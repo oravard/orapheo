@@ -36,9 +36,24 @@ class SttConfig:
 
 
 @dataclass
+class AudioConfig:
+    input_device: str | None = None  # name (or part of it) of the microphone; None = system default
+    max_capture_s: float = 300.0  # safety limit for a single capture
+
+
+@dataclass
 class HotkeyConfig:
     dictation_key: str = "KEY_RIGHTCTRL"  # evdev key name
     min_hold_s: float = 0.3  # shorter presses are ignored
+
+
+@dataclass
+class InjectionConfig:
+    # auto: uinput virtual keyboard if /dev/uinput is writable, else wtype
+    method: Literal["auto", "uinput", "wtype"] = "auto"
+    xkb_layout: str | None = None  # keyboard layout (e.g. "fr"); None = detected
+    xkb_variant: str | None = None  # e.g. "oss"
+    key_delay_ms: float = 2.0  # pause between key events (uinput)
 
 
 @dataclass
@@ -51,7 +66,9 @@ class DictationConfig:
 class Config:
     language: str = "fr"
     stt: SttConfig = field(default_factory=SttConfig)
+    audio: AudioConfig = field(default_factory=AudioConfig)
     hotkey: HotkeyConfig = field(default_factory=HotkeyConfig)
+    injection: InjectionConfig = field(default_factory=InjectionConfig)
     dictation: DictationConfig = field(default_factory=DictationConfig)
 
 

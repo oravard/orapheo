@@ -101,6 +101,18 @@ Test : `wtype` sur une ligne contenant accents, `œ`, `« »`, espace insécable
 2. La solution de secours par presse-papiers devra simuler Ctrl+V autrement (ydotool, au niveau noyau). Elle devra aussi **sauvegarder et restaurer** le presse-papiers de l'utilisateur.
 3. KDE et GNOME n'exposent pas *virtual-keyboard* : il faudra ydotool, IBus ou le portail RemoteDesktop. À traiter quand on ciblera ces bureaux.
 
+### Révision après l'essai réel de l'étape 2.2
+
+Avec `wtype`, les **accents ne passent pas dans VSCodium** (Electron, Wayland natif), ni le texte dans **OnlyOffice** (Flatpak). Le problème est connu : wtype attribue à chaque caractère un code de touche arbitraire (1, 2, 3…), et Chromium interprète ces codes comme des touches physiques (Échap, Retour arrière, Entrée…). Voxtype contourne ce problème en basculant sur dotool ou ydotool.
+
+**Nouvelle méthode par défaut : clavier virtuel noyau (uinput)**, créé avec python-evdev, déjà utilisé pour le raccourci :
+
+- Chaque caractère est converti en **touche + modificateurs** (Maj, AltGr) d'après la disposition de l'utilisateur. Cette disposition est lue dans la configuration COSMIC, sinon dans `localectl`. La correspondance est calculée avec libxkbcommon. Les touches mortes servent pour les lettres accentuées absentes de la disposition.
+- Avec `fr(oss)`, 199 caractères sont disponibles directement, dont É À Ç « » œ € ’ … ainsi que l'espace insécable et l'espace fine insécable.
+- Les applications reçoivent de vraies frappes : ça fonctionne quel que soit le compositeur (y compris KDE et GNOME) et quelle que soit la boîte à outils (Electron, Qt, GTK, XWayland, Flatpak).
+- Il faut un accès en écriture à `/dev/uinput`. Sous Fedora, le groupe `input` le donne. Aucun service à lancer, contrairement à ydotool.
+- Le reste ne change pas : `wtype` reste utilisé pour les caractères absents de la disposition, et devient la méthode de secours si `/dev/uinput` est inaccessible.
+
 ## 2.0.4 Raccourci push-to-talk — 2 décembre 2026
 
 | Approche | Résultat |
@@ -131,7 +143,7 @@ Test : touche Ctrl droite, 4 appuis de 0,1 s à 1,8 s, clavier « MOSART Semi. T
 | Transcription cloud | client HTTP générique compatible OpenAI (testé avec Groq) |
 | Silences | VAD Silero locale, en amont de tous les moteurs |
 | Ponctuation dictée | amorce de style + vocabulaire personnel, puis post-traitement par règles |
-| Saisie du texte (COSMIC) | `wtype` |
+| Saisie du texte | clavier virtuel uinput selon la disposition XKB (`wtype` en secours) |
 | Raccourci | evdev |
 
 Aucun risque bloquant identifié : l'étape 2.1 (squelette du projet) peut démarrer.

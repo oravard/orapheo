@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 
 from aivoicecontrol.config import Config
 from aivoicecontrol.platform.base import HotkeyBackend, PlatformError, TextInjector
 
 __all__ = ["HotkeyBackend", "PlatformError", "TextInjector", "create_hotkey", "create_text_injector"]
+
+log = logging.getLogger(__name__)
 
 
 def create_hotkey(config: Config) -> HotkeyBackend:
@@ -20,7 +23,29 @@ def create_hotkey(config: Config) -> HotkeyBackend:
 
 def create_text_injector(config: Config) -> TextInjector:
     if sys.platform.startswith("linux"):
-        from aivoicecontrol.platform.linux.wtype import WtypeInjector
-
-        return WtypeInjector()
+        return _create_linux_injector(config)
     raise PlatformError(f"Text injection not supported yet on {sys.platform}")
+
+
+def _create_linux_injector(config: Config) -> TextInjector:
+    from aivoicecontrol.platform.linux.wtype import WtypeInjector
+
+    cfg = config.injection
+    if cfg.method == "wtype":
+        return WtypeInjector()
+
+    from aivoicecontrol.platform.linux.uinput import UInputInjector
+    from aivoicecontrol.platform.linux.xkb import LayoutName, build_char_map, detect_layout
+
+    try:
+        layout = LayoutName(cfg.xkb_layout, cfg.xkb_variant or "") if cfg.xkb_layout else detect_layout()
+        try:
+            fallback: TextInjector | None = WtypeInjector()
+        except PlatformError:
+            fallback = None
+        return UInputInjector(build_char_map(layout), key_delay_s=cfg.key_delay_ms / 1000, fallback=fallback)
+    except PlatformError as exc:
+        if cfg.method == "uinput":
+            raise
+        log.warning("Virtual keyboard unavailable, falling back to wtype: %s", exc)
+        return WtypeInjector()

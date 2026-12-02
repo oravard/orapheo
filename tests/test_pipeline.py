@@ -1,0 +1,148 @@
+import numpy as np
+import pytest
+
+from aivoicecontrol.audio.capture import CaptureError
+from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage
+from aivoicecontrol.platform.base import PlatformError, TextInjector
+from aivoicecontrol.stt.base import SttEngine, SttError
+
+ONE_SECOND = np.ones(16000, dtype=np.float32) * 0.1
+
+
+class FakeEngine(SttEngine):
+    def __init__(self, text="bonjour", error=None):
+        self.text, self.error, self.calls = text, error, []
+
+    def transcribe(self, audio, *, prompt=None):
+        self.calls.append((audio.size, prompt))
+        if self.error:
+            raise self.error
+        return self.text
+
+
+class FakeInjector(TextInjector):
+    def __init__(self, error=None):
+        self.typed, self.error = [], error
+
+    def type_text(self, text):
+        if self.error:
+            raise self.error
+        self.typed.append(text)
+
+
+class FakeRecorder:
+    def __init__(self, audio=ONE_SECOND, error=None):
+        self.audio, self.error = audio, error
+        self.recording = False
+        self.cancelled = 0
+
+    def start(self):
+        if self.error:
+            raise self.error
+        self.recording = True
+
+    def stop(self):
+        self.recording = False
+        return self.audio
+
+    def cancel(self):
+        self.recording = False
+        self.cancelled += 1
+
+
+def make(engine=None, injector=None, recorder=None, vad=lambda a: a, **kw):
+    statuses = []
+    p = DictationPipeline(
+        engine or FakeEngine(),
+        injector or FakeInjector(),
+        recorder or FakeRecorder(),
+        vad=vad,
+        on_status=statuses.append,
+        **kw,
+    )
+    return p, statuses
+
+
+def test_process_types_text_with_trailing_space():
+    inj = FakeInjector()
+    eng = FakeEngine("bonjour virgule")
+    p, statuses = make(engine=eng, injector=inj, prompt="style")
+    status = p.process(ONE_SECOND)
+    assert status.stage is Stage.TYPED
+    assert status.text == "bonjour virgule"
+    assert inj.typed == ["bonjour virgule "]
+    assert eng.calls == [(16000, "style")]
+    assert [s.stage for s in statuses] == [Stage.PROCESSING, Stage.TYPED]
+
+
+def test_postprocess_is_applied():
+    inj = FakeInjector()
+    p, _ = make(injector=inj, postprocess=str.upper)
+    p.process(ONE_SECOND)
+    assert inj.typed == ["BONJOUR "]
+
+
+def test_silence_skips_engine_and_typing():
+    eng, inj = FakeEngine(), FakeInjector()
+    p, _ = make(engine=eng, injector=inj, vad=lambda a: a[:0])
+    assert p.process(ONE_SECOND).stage is Stage.NO_SPEECH
+    assert eng.calls == [] and inj.typed == []
+
+
+def test_too_little_speech_is_ignored():
+    eng = FakeEngine()
+    p, _ = make(engine=eng, vad=lambda a: a[:1600])  # 0.1 s
+    assert p.process(ONE_SECOND).stage is Stage.NO_SPEECH
+    assert eng.calls == []
+
+
+def test_empty_transcription_types_nothing():
+    inj = FakeInjector()
+    p, _ = make(engine=FakeEngine(""), injector=inj)
+    assert p.process(ONE_SECOND).stage is Stage.NO_SPEECH
+    assert inj.typed == []
+
+
+@pytest.mark.parametrize(
+    "engine,injector",
+    [
+        (FakeEngine(error=SttError("quota")), FakeInjector()),
+        (FakeEngine(), FakeInjector(error=PlatformError("wtype missing"))),
+    ],
+)
+def test_errors_are_reported_not_raised(engine, injector):
+    p, _ = make(engine=engine, injector=injector)
+    status = p.process(ONE_SECOND)
+    assert status.stage is Stage.ERROR
+    assert status.error in ("quota", "wtype missing")
+
+
+def test_hotkey_flow_through_worker():
+    inj = FakeInjector()
+    rec = FakeRecorder()
+    p, statuses = make(injector=inj, recorder=rec)
+    p.start()
+    p.on_start()
+    assert rec.recording
+    p.on_finish()
+    p.stop()  # drains the queue
+    assert inj.typed == ["bonjour "]
+    assert statuses[0].stage is Stage.LISTENING
+    assert statuses[-1].stage is Stage.TYPED
+
+
+def test_cancel_discards_capture():
+    inj, rec = FakeInjector(), FakeRecorder()
+    p, statuses = make(injector=inj, recorder=rec)
+    p.on_start()
+    p.on_cancel()
+    assert rec.cancelled == 1 and not rec.recording
+    assert inj.typed == []
+    assert statuses[-1].stage is Stage.CANCELLED
+
+
+def test_microphone_error_is_reported():
+    p, statuses = make(recorder=FakeRecorder(error=CaptureError("no mic")))
+    p.on_start()
+    assert statuses[-1].stage is Stage.ERROR
+    assert "no mic" in statuses[-1].error

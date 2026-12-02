@@ -124,8 +124,7 @@ L'utilisateur choisit le moteur dans l'interface :
 
 | Plateforme | Mécanismes | Remarques |
 |---|---|---|
-| Linux (Wayland) | ydotool, wtype, IBus, portail XDG RemoteDesktop | ydotool demande un service et les droits sur `/dev/uinput` ; wtype ne fonctionne pas sous KWin |
-| Linux (X11) | xdotool | |
+| Linux (Wayland et X11) | **Clavier virtuel uinput** (par défaut), wtype en secours | uinput demande les droits sur `/dev/uinput` (groupe `input`) et la disposition du clavier, détectée automatiquement. wtype ne fonctionne pas sous KWin et pose problème avec Electron |
 | Windows | API `SendInput` | |
 | Secours | Presse-papiers + simulation de Ctrl+V | Quand aucun mécanisme direct n'est disponible |
 
@@ -249,7 +248,7 @@ core/                  commun à toutes les plateformes
   ui/                  barre système, configuration, journal, confirmations
 platform/              adaptateurs : une interface, une implémentation par OS
   hotkey               Linux : evdev ou portail XDG GlobalShortcuts │ Windows : RegisterHotKey
-  text_input           Linux : ydotool / wtype / IBus / xdotool     │ Windows : SendInput
+  text_input           Linux : uinput (+ disposition XKB) / wtype   │ Windows : SendInput
   screenshot           Linux : portail XDG Screenshot / grim / mss  │ Windows : mss
 mcp_servers/
   files, apps, web     communs
@@ -272,7 +271,7 @@ Les interfaces `HotkeyBackend`, `TextInjector` et `ScreenCapturer` sont définie
 - **Linux** : Flatpak ou AppImage ; `pipx install` pour les développeurs.
 - **Windows** : `.exe` produit avec PyInstaller ou Nuitka.
 - **Modèles non inclus** dans le paquet (500 Mo à 3 Go) : téléchargés au premier lancement, après choix de l'utilisateur dans l'interface.
-- **Assistant de premier lancement** : choix du micro avec test, choix de la langue, du moteur et du modèle, vérification des dépendances système (ydotool, permissions) avec instructions si nécessaire.
+- **Assistant de premier lancement** : choix du micro avec test, choix de la langue, du moteur et du modèle, vérification des dépendances système (droits sur `/dev/uinput` et `/dev/input`, disposition du clavier) avec instructions si nécessaire.
 
 ## 11. Déroulé
 
@@ -286,6 +285,7 @@ Les interfaces `HotkeyBackend`, `TextInjector` et `ScreenCapturer` sont définie
 
 - **Dictionnaire de mots-clés** : à compléter (autres commandes d'écoute, d'édition, de bascule de mode…).
 - **Mots-clés définitifs** : « Jarvis » est-il assez distinctif à la française ? « Allez go ! » risque-t-il d'apparaître dans un texte dicté ?
+- **Licence** : libre et open source, sans exclure une distribution commerciale ultérieure (double licence, version payante…). En conséquence : éviter les dépendances à usage non commercial (modèles pré-entraînés d'openWakeWord, certaines voix Piper) ou sous licence copyleft chargées dans le processus (Piper récent, GPL-3.0) ; prévoir un accord de contribution (CLA) si des contributions externes sont acceptées.
 - **Raccourci pendant la veille** : un appui sur le raccourci clavier en mode veille est-il prioritaire sur le mot d'activation ?
 
 ## 13. Choix laissés à l'implémentation

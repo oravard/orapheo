@@ -1,0 +1,148 @@
+"""Dictation pipeline: capture → VAD → transcription → post-processing → typing.
+
+Hotkey callbacks (on_start / on_finish / on_cancel) return immediately; the heavy
+work runs on a single worker thread, so dictations are processed in order.
+"""
+
+from __future__ import annotations
+
+import logging
+import queue
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum
+
+import numpy as np
+
+from aivoicecontrol.audio import SAMPLE_RATE
+from aivoicecontrol.audio.capture import CaptureError, Recorder
+from aivoicecontrol.dictation.vad import trim_silence
+from aivoicecontrol.platform.base import PlatformError, TextInjector
+from aivoicecontrol.stt.base import SttEngine, SttError
+
+log = logging.getLogger(__name__)
+
+MIN_SPEECH_S = 0.2  # less speech than this after VAD is treated as nothing said
+
+
+class Stage(Enum):
+    LISTENING = "listening"
+    CANCELLED = "cancelled"
+    PROCESSING = "processing"
+    NO_SPEECH = "no_speech"
+    TYPED = "typed"
+    ERROR = "error"
+
+
+@dataclass
+class Status:
+    stage: Stage
+    text: str = ""
+    error: str = ""
+    audio_s: float = 0.0  # captured duration
+    speech_s: float = 0.0  # duration kept by the VAD
+    latency_s: float = 0.0  # from key release to text typed
+
+
+StatusCallback = Callable[[Status], None]
+
+
+class DictationPipeline:
+    def __init__(
+        self,
+        engine: SttEngine,
+        injector: TextInjector,
+        recorder: Recorder,
+        *,
+        prompt: str | None = None,
+        postprocess: Callable[[str], str] = lambda text: text,
+        vad: Callable[[np.ndarray], np.ndarray] = trim_silence,
+        on_status: StatusCallback = lambda status: None,
+    ) -> None:
+        self.engine = engine
+        self.injector = injector
+        self.recorder = recorder
+        self.prompt = prompt
+        self.postprocess = postprocess
+        self.vad = vad
+        self.on_status = on_status
+        self._queue: queue.Queue[tuple[np.ndarray, float] | None] = queue.Queue()
+        self._worker: threading.Thread | None = None
+
+    # --- lifecycle -----------------------------------------------------------
+
+    def start(self) -> None:
+        if self._worker is None:
+            self._worker = threading.Thread(target=self._work, name="dictation", daemon=True)
+            self._worker.start()
+
+    def stop(self) -> None:
+        if self.recorder.recording:
+            self.recorder.cancel()
+        if self._worker is not None:
+            self._queue.put(None)
+            self._worker.join(timeout=30)
+            self._worker = None
+
+    # --- hotkey callbacks (must return quickly) ------------------------------
+
+    def on_start(self) -> None:
+        try:
+            self.recorder.start()
+        except CaptureError as exc:
+            self._emit(Status(Stage.ERROR, error=str(exc)))
+            return
+        self._emit(Status(Stage.LISTENING))
+
+    def on_finish(self) -> None:
+        released_at = time.perf_counter()
+        audio = self.recorder.stop()
+        self._queue.put((audio, released_at))
+
+    def on_cancel(self) -> None:
+        self.recorder.cancel()
+        self._emit(Status(Stage.CANCELLED))
+
+    # --- processing ----------------------------------------------------------
+
+    def _work(self) -> None:
+        while (job := self._queue.get()) is not None:
+            self.process(*job)
+
+    def process(self, audio: np.ndarray, released_at: float | None = None) -> Status:
+        """Turn one capture into typed text. Synchronous; returns the final status."""
+        released_at = released_at or time.perf_counter()
+        audio_s = audio.size / SAMPLE_RATE
+        self._emit(Status(Stage.PROCESSING, audio_s=audio_s))
+        try:
+            speech = self.vad(audio)
+            speech_s = speech.size / SAMPLE_RATE
+            if speech_s < MIN_SPEECH_S:
+                return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s))
+            text = self.postprocess(self.engine.transcribe(speech, prompt=self.prompt))
+            if not text:
+                return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s))
+            self.injector.type_text(text + " ")  # separator before the next dictation
+        except (SttError, PlatformError) as exc:
+            return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s))
+        except Exception as exc:
+            log.exception("Unexpected dictation failure")
+            return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s))
+        return self._emit(
+            Status(
+                Stage.TYPED,
+                text=text,
+                audio_s=audio_s,
+                speech_s=speech_s,
+                latency_s=time.perf_counter() - released_at,
+            )
+        )
+
+    def _emit(self, status: Status) -> Status:
+        try:
+            self.on_status(status)
+        except Exception:
+            log.exception("Status callback failed")
+        return status

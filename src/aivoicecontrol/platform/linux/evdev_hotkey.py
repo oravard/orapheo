@@ -17,6 +17,7 @@ import evdev
 from evdev import ecodes
 
 from aivoicecontrol.platform.base import Callback, HotkeyBackend, PlatformError
+from aivoicecontrol.platform.linux.uinput import VIRTUAL_KEYBOARD_NAME
 from aivoicecontrol.platform.ptt import PttEvent, PushToTalkFilter
 
 log = logging.getLogger(__name__)
@@ -25,6 +26,8 @@ RESCAN_INTERVAL_S = 2.0  # hot-plugged keyboards are picked up within this delay
 
 
 def _is_keyboard(dev: evdev.InputDevice) -> bool:
+    if dev.name == VIRTUAL_KEYBOARD_NAME:
+        return False  # our own text injection device
     keys = dev.capabilities().get(ecodes.EV_KEY, [])
     return ecodes.KEY_A in keys and ecodes.KEY_ENTER in keys
 
@@ -37,9 +40,11 @@ def list_keyboards() -> list[tuple[str, str]]:
             dev = evdev.InputDevice(path)
         except OSError:
             continue
-        with dev:
+        try:  # InputDevice is not a context manager in python-evdev 2.x
             if _is_keyboard(dev):
                 found.append((path, dev.name))
+        finally:
+            dev.close()
     return found
 
 
