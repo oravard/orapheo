@@ -1,0 +1,358 @@
+{
+  "config": {
+    "model": "large-v3-turbo",
+    "device": "cuda",
+    "compute_type": "float16",
+    "beam_size": 5,
+    "no_vad": false,
+    "only": null,
+    "out": "spikes/results/turbo_cuda_vad.json"
+  },
+  "load_s": 2.0542617118917406,
+  "results": [
+    {
+      "file": "amb-01_take1.wav",
+      "id": "amb-01",
+      "duration": 5.7583125,
+      "latency": 0.6258172679226846,
+      "wer": 0.0,
+      "text": "Sur ce point, virgule, je suis d'accord avec toi, point."
+    },
+    {
+      "file": "amb-01_take2.wav",
+      "id": "amb-01",
+      "duration": 4.8409375,
+      "latency": 0.348329494940117,
+      "wer": 0.0,
+      "text": "Sur ce point, virgule, je suis d'accord avec toi. Point."
+    },
+    {
+      "file": "amb-02_take1.wav",
+      "id": "amb-02",
+      "duration": 6.9529375,
+      "latency": 0.44007095298729837,
+      "wer": 0.05555555555555555,
+      "text": "Le point de départ de la course est à la ligne d'arrivée de l'an dernier."
+    },
+    {
+      "file": "amb-02_take2.wav",
+      "id": "amb-02",
+      "duration": 7.5289375,
+      "latency": 0.4439299020450562,
+      "wer": 0.0,
+      "text": "Le point de départ de la course est à la ligne d'arrivée de l'an dernier. Point."
+    },
+    {
+      "file": "amb-03_take1.wav",
+      "id": "amb-03",
+      "duration": 7.571625,
+      "latency": 0.446360080037266,
+      "wer": 0.2857142857142857,
+      "text": "En informatique, les nombres à virgules flottantes posent des problèmes de précision."
+    },
+    {
+      "file": "amb-03_take2.wav",
+      "id": "amb-03",
+      "duration": 7.9343125,
+      "latency": 0.5319979819469154,
+      "wer": 0.21428571428571427,
+      "text": "En informatique, les nombres à virgule flottantes posent des problèmes de précision."
+    },
+    {
+      "file": "amb-04_take1.wav",
+      "id": "amb-04",
+      "duration": 5.3743125,
+      "latency": 0.3664037080015987,
+      "wer": 0.0,
+      "text": "L'équipe a marqué deux points en fin de match. Point."
+    },
+    {
+      "file": "amb-04_take2.wav",
+      "id": "amb-04",
+      "duration": 5.011625,
+      "latency": 0.4056538650766015,
+      "wer": 0.0,
+      "text": "L'équipe a marqué deux points en fin de match. Point."
+    },
+    {
+      "file": "amb-05_take1.wav",
+      "id": "amb-05",
+      "duration": 5.779625,
+      "latency": 0.32877579098567367,
+      "wer": 0.14285714285714285,
+      "text": "Mais les guillemets autour du titre, point."
+    },
+    {
+      "file": "amb-05_take2.wav",
+      "id": "amb-05",
+      "duration": 3.859625,
+      "latency": 0.33275530487298965,
+      "wer": 0.0,
+      "text": "Mets les guillemets autour du titre. Point."
+    },
+    {
+      "file": "auto-01_take1.wav",
+      "id": "auto-01",
+      "duration": 6.3769375,
+      "latency": 0.3658405179157853,
+      "wer": 0.0,
+      "text": "Tu viens ce soir ? On pourrait aller au cinéma, si tu veux."
+    },
+    {
+      "file": "auto-01_take2.wav",
+      "id": "auto-01",
+      "duration": 5.5663125,
+      "latency": 0.3363679910544306,
+      "wer": 0.0,
+      "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux."
+    },
+    {
+      "file": "auto-02_take1.wav",
+      "id": "auto-02",
+      "duration": 21.523625,
+      "latency": 1.0750807349104434,
+      "wer": 0.0,
+      "text": "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant."
+    },
+    {
+      "file": "auto-02_take2.wav",
+      "id": "auto-02",
+      "duration": 18.4089375,
+      "latency": 1.126186426030472,
+      "wer": 0.0,
+      "text": "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant."
+    },
+    {
+      "file": "court-01_take1.wav",
+      "id": "court-01",
+      "duration": 2.0889375,
+      "latency": 0.257213976001367,
+      "wer": 0.0,
+      "text": "Oui."
+    },
+    {
+      "file": "court-01_take2.wav",
+      "id": "court-01",
+      "duration": 2.6009375,
+      "latency": 0.24510841793380678,
+      "wer": 0.0,
+      "text": "Oui."
+    },
+    {
+      "file": "dict-01_take1.wav",
+      "id": "dict-01",
+      "duration": 6.1209375,
+      "latency": 0.36405799980275333,
+      "wer": 0.375,
+      "text": "Bonjour, virgule, comment vas-tu ?"
+    },
+    {
+      "file": "dict-01_take2.wav",
+      "id": "dict-01",
+      "duration": 9.683625,
+      "latency": 0.3693510240409523,
+      "wer": 0.0,
+      "text": "Bonjour, virgule. Comment vas-tu ? Point d'interrogation."
+    },
+    {
+      "file": "dict-02_take1.wav",
+      "id": "dict-02",
+      "duration": 9.3423125,
+      "latency": 0.4654698050580919,
+      "wer": 0.0,
+      "text": "Je t'envoie le rapport demain matin. Point à la ligne. Cordialement, virgule, Jean."
+    },
+    {
+      "file": "dict-02_take2.wav",
+      "id": "dict-02",
+      "duration": 7.443625,
+      "latency": 0.4808310328517109,
+      "wer": 0.0,
+      "text": "Je t'envoie le rapport demain matin, point à la ligne, cordialement, virgule, Jean."
+    },
+    {
+      "file": "dict-03_take1.wav",
+      "id": "dict-03",
+      "duration": 7.4649375,
+      "latency": 0.6157496529631317,
+      "wer": 0.0,
+      "text": "Il m'a dit, deux points, ouvrez les guillemets, je reviens dans dix minutes, fermez les guillemets, point."
+    },
+    {
+      "file": "dict-03_take2.wav",
+      "id": "dict-03",
+      "duration": 8.2969375,
+      "latency": 0.5527203790843487,
+      "wer": 0.0,
+      "text": "Il m'a dit, deux points, ouvrez les guillemets, je reviens dans dix minutes, fermez les guillemets, point."
+    },
+    {
+      "file": "dict-04_take1.wav",
+      "id": "dict-04",
+      "duration": 12.2009375,
+      "latency": 0.7223250311799347,
+      "wer": 0.047619047619047616,
+      "text": "La réunion est reportée. Ouvrez la parenthèse, sauve contre-ordre, fermez la parenthèse. Point virgule, merci de prévenir l'équipe. Point."
+    },
+    {
+      "file": "dict-04_take2.wav",
+      "id": "dict-04",
+      "duration": 9.4489375,
+      "latency": 0.7003061729483306,
+      "wer": 0.047619047619047616,
+      "text": "La réunion est reportée. Ouvrez la parenthèse. Sauve contre ordre. Fermez la parenthèse. Point virgule. Merci de prévenir l'équipe. Point."
+    },
+    {
+      "file": "dict-05_take1.wav",
+      "id": "dict-05",
+      "duration": 6.5049375,
+      "latency": 0.5271077738143504,
+      "wer": 0.07142857142857142,
+      "text": "« Quelle journée ! » point d'exclamation. « Je ne sais plus quoi faire ! » point de suspension."
+    },
+    {
+      "file": "dict-05_take2.wav",
+      "id": "dict-05",
+      "duration": 8.1049375,
+      "latency": 0.507995244115591,
+      "wer": 0.2857142857142857,
+      "text": "« Quelle journée ? » « Je ne sais plus quoi faire. » Point de suspension."
+    },
+    {
+      "file": "edit-01_take1.wav",
+      "id": "edit-01",
+      "duration": 7.123625,
+      "latency": 0.356509359087795,
+      "wer": 0.0,
+      "text": "Je pars demain matin. Efface le dernier mot. Soir. Point."
+    },
+    {
+      "file": "edit-01_take2.wav",
+      "id": "edit-01",
+      "duration": 8.2543125,
+      "latency": 0.5668446058407426,
+      "wer": 0.0,
+      "text": "Je pars demain matin. Efface le dernier mot. Soir. Point."
+    },
+    {
+      "file": "hes-01_take1.wav",
+      "id": "hes-01",
+      "duration": 9.427625,
+      "latency": 0.4811031350400299,
+      "wer": 0.38461538461538464,
+      "text": "Alors, je pense qu'on devrait partir vers 10h. Point."
+    },
+    {
+      "file": "hes-01_take2.wav",
+      "id": "hes-01",
+      "duration": 7.6783125,
+      "latency": 0.4881246609147638,
+      "wer": 0.38461538461538464,
+      "text": "Alors, je pense qu'on devrait partir vers 10h. Point."
+    },
+    {
+      "file": "merci-01_take1.wav",
+      "id": "merci-01",
+      "duration": 3.7103125,
+      "latency": 0.30347686586901546,
+      "wer": 0.0,
+      "text": "Merci beaucoup pour ton aide. Point."
+    },
+    {
+      "file": "merci-01_take2.wav",
+      "id": "merci-01",
+      "duration": 3.667625,
+      "latency": 0.3068125010468066,
+      "wer": 0.0,
+      "text": "Merci beaucoup pour ton aide. Point."
+    },
+    {
+      "file": "pause-01_take1.wav",
+      "id": "pause-01",
+      "duration": 9.4063125,
+      "latency": 0.44906259584240615,
+      "wer": 0.0,
+      "text": "Je voudrais que tu prépares le compte-rendu de la réunion. Point."
+    },
+    {
+      "file": "pause-01_take2.wav",
+      "id": "pause-01",
+      "duration": 9.491625,
+      "latency": 0.44783337297849357,
+      "wer": 0.0,
+      "text": "Je voudrais que tu prépares le compte-rendu de la réunion. Point."
+    },
+    {
+      "file": "sil-01_take1.wav",
+      "id": "sil-01",
+      "duration": 10.5369375,
+      "latency": 0.011151546146720648,
+      "wer": 0.0,
+      "text": ""
+    },
+    {
+      "file": "voc-01_take1.wav",
+      "id": "voc-01",
+      "duration": 8.4889375,
+      "latency": 0.3538354057818651,
+      "wer": 0.35714285714285715,
+      "text": "Ouvre le projet AI Voice Control dans VS Code, puis lance les tests avec Pitest."
+    },
+    {
+      "file": "voc-01_take2.wav",
+      "id": "voc-01",
+      "duration": 8.7663125,
+      "latency": 0.41837010299786925,
+      "wer": 0.21428571428571427,
+      "text": "Ouvre le projet iVosControl dans VS Code, puis lance les tests avec PITEST."
+    },
+    {
+      "file": "voc-02_take1.wav",
+      "id": "voc-02",
+      "duration": 13.0969375,
+      "latency": 0.45568560995161533,
+      "wer": 0.15384615384615385,
+      "text": "La facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes, soit 12% de plus que l'an dernier."
+    },
+    {
+      "file": "voc-02_take2.wav",
+      "id": "voc-02",
+      "duration": 13.2249375,
+      "latency": 0.5452264859341085,
+      "wer": 0.15384615384615385,
+      "text": "La facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes, soit 12% de plus que l'an dernier."
+    },
+    {
+      "file": "voc-03_take1.wav",
+      "id": "voc-03",
+      "duration": 8.6809375,
+      "latency": 0.4637287419755012,
+      "wer": 0.2777777777777778,
+      "text": "Ces enfants ont posé leur verre vert dans la fenêtre, c'est ce qu'ils voulaient, point."
+    },
+    {
+      "file": "voc-03_take2.wav",
+      "id": "voc-03",
+      "duration": 9.0009375,
+      "latency": 0.47886348189786077,
+      "wer": 0.16666666666666666,
+      "text": "Ces enfants ont posé leur verre vert vers la fenêtre, virgule, c'est ce qu'ils voulaient, point."
+    },
+    {
+      "file": "voc-04_take1.wav",
+      "id": "voc-04",
+      "duration": 7.1449375,
+      "latency": 0.35772403702139854,
+      "wer": 0.3333333333333333,
+      "text": "Rendez-vous à 14h30 au 12 rue Victor Hugo."
+    },
+    {
+      "file": "voc-04_take2.wav",
+      "id": "voc-04",
+      "duration": 5.4169375,
+      "latency": 0.3475723739247769,
+      "wer": 0.3333333333333333,
+      "text": "Rendez-vous à 14h30 au 12 rue Victor Hugo."
+    }
+  ]
+}

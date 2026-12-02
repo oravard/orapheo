@@ -1,0 +1,137 @@
+# Prototypes techniques (étape 2.0)
+
+## 2.0.1 Transcription locale sur GPU — 2 décembre 2026
+
+**Configuration** : faster-whisper 1.2.1 (CTranslate2 4.9.1), modèle `large-v3-turbo`, float16, beam 5, VAD Silero activée, langue forcée `fr`. RTX 5060 8 Go (Blackwell, sm_120), Python 3.12.
+**Corpus** : 22 phrases (`tests/corpus/sentences.json`), 43 enregistrements, 345 s d'audio.
+**Script** : `spikes/bench_stt.py` ; résultats bruts dans `spikes/results/`.
+
+### Vitesse
+
+| Mesure | Valeur |
+|---|---|
+| Chargement du modèle | 2,1 s (une fois, au démarrage de l'application) |
+| Latence moyenne par phrase | **0,4 à 0,5 s** (phrases de 2 à 13 s) |
+| Paragraphe de 21 s | 1,1 s |
+| Facteur temps réel | 0,05 (20 fois plus rapide que le temps réel) |
+
+Le GPU Blackwell est pris en charge sans difficulté via les paquets pip `nvidia-cublas-cu12` et `nvidia-cudnn-cu12` (à rendre visibles par `LD_LIBRARY_PATH`).
+
+### Robustesse
+
+- **Silence de 10 s : transcription vide.** Aucune hallucination (ni « Merci. », ni « Sous-titres… ») grâce à la VAD.
+- **Pause de 5 s en milieu de phrase** : transcrite correctement, d'un seul tenant.
+- **« euh »** : supprimés spontanément par Whisper.
+- **Mot isolé** (« Oui ») et **« merci » réellement prononcé** : transcrits correctement.
+
+### Ponctuation dictée : l'amorce (*initial prompt*) est indispensable
+
+**Sans amorce**, Whisper ajoute sa propre ponctuation autour des mots dictés (« Bonjour, virgule, comment… ») et, de façon **imprévisible**, remplace un mot de ponctuation par le signe ou le supprime (« comment vas-tu ? » sans « point d'interrogation » ; « l'an dernier. » sans « point » ; « Quelle journée ? » au lieu de « point d'exclamation »). Impossible alors de retrouver ce qui a été dicté.
+
+**Avec une amorce** rédigée en minuscules, sans signes, avec la ponctuation en toutes lettres et le vocabulaire technique, Whisper transcrit **littéralement** : tous les mots de ponctuation sont présents, sans aucun signe ajouté. Le vocabulaire est aussi corrigé (« AIVoiceControl », « pytest » au lieu de « iVosControl », « Pitest »).
+
+Amorce utilisée :
+
+> bonjour virgule je vous écris au sujet du projet AIVoiceControl point à la ligne pouvez-vous lancer les tests avec pytest dans VS Code point d'interrogation merci point
+
+| Mesure (items en mode dictée) | Sans amorce | Avec amorce |
+|---|---|---|
+| WER moyen (mesure brute, sévère sur l'écriture des nombres) | 11,0 % | **5,7 %** |
+| Mots de ponctuation conservés | partiel, imprévisible | **tous** |
+
+Le WER restant vient surtout de l'écriture des nombres (« 10h », « 14h30 », « 1250 »), qui n'est pas une erreur.
+
+### Erreurs réelles restantes
+
+| Dit | Transcrit | Nature |
+|---|---|---|
+| sauf contre-ordre | sauve contre ordre | confusion phonétique |
+| Mets les guillemets | mais / met les guillemets | homophones, conjugaison |
+| à virgule flottante | à virgule flottantes | accord |
+| que on | que on (au lieu de qu'on) | élision |
+| leurs verres verts vers | leur verre vert vers | homophones **indiscernables à l'oral** |
+
+### Décisions
+
+1. **Moteur local par défaut** : faster-whisper + `large-v3-turbo` sur GPU. Latence imperceptible ; la lenteur observée dans whisrs venait vraisemblablement d'une exécution sur CPU.
+2. **VAD activée en permanence.**
+3. **Mode ponctuation dictée** : amorce de style systématique, enrichie d'un **vocabulaire personnel configurable** (noms de projets, termes techniques).
+4. **Mode ponctuation automatique** : pas d'amorce de style (ponctuation de Whisper conservée).
+5. **Le post-traitement doit gérer** : majuscules (début de phrase, après `. ? !` et retour à la ligne), singulier/pluriel des commandes (« point(s) de suspension »), élisions simples. Les noms propres perdent leur majuscule avec une amorce en minuscules (« jean ») : piste à tester, une amorce avec majuscules mais sans signes.
+6. **PyAV** : la version récente est incompatible avec faster-whisper 1.2.1 pour le décodage de fichiers ; sans conséquence, l'application fournira directement les échantillons du micro.
+
+### À faire
+
+- Mesurer un moteur cloud (API compatible OpenAI) sur le même corpus.
+- Tester `large-v3` (non turbo) pour voir s'il corrige les confusions phonétiques, et un modèle plus petit pour les machines sans GPU.
+
+## 2.0.2 Moteur cloud Groq — 2 décembre 2026
+
+**Configuration** : API Groq compatible OpenAI (`/audio/transcriptions`), modèle `whisper-large-v3-turbo`, langue `fr`, même amorce qu'en local ; audio brut envoyé (pas de VAD locale).
+
+| Mesure | Local (RTX 5060) | Groq |
+|---|---|---|
+| WER moyen (hors silence) | 5,9 % | 5,9 % |
+| Latence médiane (hors attente de quota) | 0,39 s | 0,60 s |
+| Silence de 10 s | vide | **« merci »** |
+| Limite gratuite | aucune | environ 20 requêtes/min (attente de 3 s au-delà) |
+
+- Qualité **identique** au local (même modèle) ; l'amorce est respectée de la même façon.
+- **Hallucination « merci » sur silence** : c'est exactement le défaut observé dans whisrs. La **VAD doit être appliquée localement avant tout envoi** au cloud : elle supprime les hallucinations, économise le quota et évite d'envoyer du silence.
+- Le quota gratuit suffit largement pour la dictée (20 phrases par minute).
+
+### Décisions
+
+1. Le moteur cloud passe par un client HTTP **compatible OpenAI générique** (URL de base + clé + modèle configurables) : Groq, OpenRouter ou serveur local.
+2. La VAD fait partie de la chaîne commune, **en amont de tous les moteurs**.
+3. Clé API : jamais dans le dépôt ; à terme dans le trousseau du système (Secret Service / Windows Credential Manager).
+
+## 2.0.3 Saisie du texte sous COSMIC — 2 décembre 2026
+
+Test : `wtype` sur une ligne contenant accents, `œ`, `« »`, espace insécable (U+00A0), espace fine insécable (U+202F), `…`, `€`, apostrophe typographique, retour à la ligne ; puis collage via `wl-copy` + `wtype -M ctrl v`.
+
+| Méthode | Résultat |
+|---|---|
+| `wtype` (saisie directe) | **Parfait**, vérifié octet par octet ; 115 caractères en 0,5 s |
+| `wl-copy` + Ctrl+V simulé par `wtype` | **Échec** : un « v » est tapé, le modificateur Ctrl n'est pas pris en compte par COSMIC |
+
+### Décisions
+
+1. **`wtype` est la méthode par défaut** sous COSMIC (et les compositeurs qui exposent le protocole *virtual-keyboard* : wlroots, Hyprland, Sway…).
+2. La solution de secours par presse-papiers devra simuler Ctrl+V autrement (ydotool, au niveau noyau). Elle devra aussi **sauvegarder et restaurer** le presse-papiers de l'utilisateur.
+3. KDE et GNOME n'exposent pas *virtual-keyboard* : il faudra ydotool, IBus ou le portail RemoteDesktop. À traiter quand on ciblera ces bureaux.
+
+## 2.0.4 Raccourci push-to-talk — 2 décembre 2026
+
+| Approche | Résultat |
+|---|---|
+| Portail XDG GlobalShortcuts | **Indisponible** : le portail COSMIC ne l'implémente pas (il fournit Screenshot, ScreenCast, RemoteDesktop) |
+| evdev (`python-evdev`, groupe `input`) | **Fonctionne** : appui et relâchement détectés, y compris un appui de 0,1 s ; délai négligeable |
+| Raccourci COSMIC lançant une commande | Non testé : ne détecte que l'appui (mode bascule seulement), inutile puisque evdev fonctionne |
+
+Test : touche Ctrl droite, 4 appuis de 0,1 s à 1,8 s, clavier « MOSART Semi. Trust Deskset » (`/dev/input/event3`).
+
+### Décisions
+
+1. **evdev est le mécanisme de raccourci par défaut sous Linux** : indépendant du compositeur, détecte appui et relâchement.
+2. Prérequis : appartenance au groupe `input`, que l'assistant de premier lancement doit vérifier et expliquer. **Contrepartie de sécurité à documenter** : tout programme de l'utilisateur peut alors lire le clavier.
+3. L'application ne lit **que la touche configurée** et ne conserve rien d'autre ; elle ne capture pas le clavier (la touche continue d'arriver aux applications).
+4. Règles à implémenter :
+   - **durée minimale** d'appui (environ 0,3 s) pour ignorer les appuis accidentels ;
+   - **annuler la capture si une autre touche est pressée** pendant l'appui (l'utilisateur faisait en fait un Ctrl+C) ;
+   - **branchement à chaud** des claviers (surveillance udev) ;
+   - surveiller tous les claviers (plusieurs nœuds par appareil).
+5. Piste ultérieure : le micro Razer expose quelques touches à evdev ; un bouton du micro pourrait servir de déclencheur.
+
+## Synthèse de l'étape 2.0
+
+| Brique | Choix retenu |
+|---|---|
+| Transcription locale | faster-whisper, `large-v3-turbo`, CUDA float16 |
+| Transcription cloud | client HTTP générique compatible OpenAI (testé avec Groq) |
+| Silences | VAD Silero locale, en amont de tous les moteurs |
+| Ponctuation dictée | amorce de style + vocabulaire personnel, puis post-traitement par règles |
+| Saisie du texte (COSMIC) | `wtype` |
+| Raccourci | evdev |
+
+Aucun risque bloquant identifié : l'étape 2.1 (squelette du projet) peut démarrer.

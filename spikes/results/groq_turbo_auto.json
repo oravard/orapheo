@@ -1,0 +1,50 @@
+{
+  "config": {
+    "engine": "groq",
+    "model": "whisper-large-v3-turbo",
+    "device": "cuda",
+    "compute_type": "float16",
+    "beam_size": 5,
+    "no_vad": false,
+    "only": null,
+    "out": "spikes/results/groq_turbo_auto.json",
+    "prompt": null,
+    "hotwords": null,
+    "mode": "auto"
+  },
+  "load_s": 0.0,
+  "results": [
+    {
+      "file": "auto-01_take1.wav",
+      "id": "auto-01",
+      "duration": 6.3769375,
+      "latency": 4.00868645706214,
+      "wer": 0.0,
+      "text": "Tu viens ce soir ? On pourrait aller au cinéma, si tu veux."
+    },
+    {
+      "file": "auto-01_take2.wav",
+      "id": "auto-01",
+      "duration": 5.5663125,
+      "latency": 3.6437619409989566,
+      "wer": 0.0,
+      "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux."
+    },
+    {
+      "file": "auto-02_take1.wav",
+      "id": "auto-02",
+      "duration": 21.523625,
+      "latency": 4.564664181089029,
+      "wer": 0.0,
+      "text": "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant."
+    },
+    {
+      "file": "auto-02_take2.wav",
+      "id": "auto-02",
+      "duration": 18.4089375,
+      "latency": 4.4843937498517334,
+      "wer": 0.0,
+      "text": "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant."
+    }
+  ]
+}

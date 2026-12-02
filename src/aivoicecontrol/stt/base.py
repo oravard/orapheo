@@ -1,0 +1,28 @@
+"""Speech-to-text engine interface."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+
+import numpy as np
+
+
+class SttError(RuntimeError):
+    """Transcription failed (engine unavailable, API error, quota exceeded…)."""
+
+
+class SttEngine(ABC):
+    """Turns a mono float32 16 kHz audio buffer into text.
+
+    Engines do not apply voice activity detection: silence trimming is done
+    once, upstream, by the dictation pipeline, whatever the engine.
+    """
+
+    name: str = "engine"
+
+    def load(self) -> None:  # noqa: B027 - optional hook, no-op by default
+        """Prepare the engine (load a model, open a connection). Optional; called once at startup."""
+
+    @abstractmethod
+    def transcribe(self, audio: np.ndarray, *, prompt: str | None = None) -> str:
+        """Transcribe ``audio``. ``prompt`` biases style and vocabulary (Whisper initial prompt)."""

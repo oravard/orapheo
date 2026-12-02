@@ -1,0 +1,53 @@
+[project]
+name = "aivoicecontrol"
+version = "0.1.0"
+description = "Voice dictation and voice-driven desktop assistant (Linux first, Windows later)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "evdev>=2.0.0; sys_platform == 'linux'",
+    "faster-whisper>=1.2.1",
+    "httpx>=0.29.0",
+    "numpy>=2.0",
+    "platformdirs>=4.0",
+]
+
+[project.optional-dependencies]
+cuda = [
+    "nvidia-cublas-cu12>=12.9.3.13",
+    "nvidia-cudnn-cu12>=9,<10",
+]
+
+[project.scripts]
+aivc = "aivoicecontrol.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aivoicecontrol"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["voxtype", ".history"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# French text legitimately uses typographic characters (’ « » non-breaking spaces).
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: needs a CUDA GPU and the local model (run with: pytest -m gpu)",
+    "cloud: calls a real cloud API and needs an API key (run with: pytest -m cloud)",
+]
+addopts = "-m 'not gpu and not cloud'"

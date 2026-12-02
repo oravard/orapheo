@@ -1,0 +1,15 @@
+# Secrets
+.grock-api-key
+*.api-key
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Local, not part of the project
+.history/
+voxtype/

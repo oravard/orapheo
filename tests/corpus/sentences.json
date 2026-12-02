@@ -1,0 +1,171 @@
+{
+  "description": "Corpus de test pour la dictée en français. 'read' est le texte à lire à voix haute (les crochets sont des consignes, à ne pas lire). 'expected' est le texte attendu après transcription et post-traitement. Les espaces avant ; : ! ? et dans « » sont écrits comme des espaces simples : la comparaison normalisera les espaces insécables.",
+  "items": [
+    {
+      "id": "dict-01",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "Bonjour virgule comment vas-tu point d'interrogation",
+      "expected": "Bonjour, comment vas-tu ?"
+    },
+    {
+      "id": "dict-02",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "Je t'envoie le rapport demain matin point à la ligne Cordialement virgule Jean",
+      "expected": "Je t'envoie le rapport demain matin.\nCordialement, Jean"
+    },
+    {
+      "id": "dict-03",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "Il m'a dit deux points ouvrez les guillemets je reviens dans dix minutes fermez les guillemets point",
+      "expected": "Il m'a dit : « Je reviens dans dix minutes ».",
+      "notes": "Majuscule après le guillemet ouvrant : règle à décider."
+    },
+    {
+      "id": "dict-04",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "La réunion est reportée ouvrez la parenthèse sauf contre-ordre fermez la parenthèse point-virgule merci de prévenir l'équipe point",
+      "expected": "La réunion est reportée (sauf contre-ordre) ; merci de prévenir l'équipe.",
+      "notes": "Le « merci » au milieu de la phrase doit être conservé par le filtre d'hallucinations."
+    },
+    {
+      "id": "dict-05",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "Quelle journée point d'exclamation Je ne sais plus quoi faire points de suspension",
+      "expected": "Quelle journée ! Je ne sais plus quoi faire…"
+    },
+    {
+      "id": "amb-01",
+      "category": "ambiguïté",
+      "mode": "dictee",
+      "read": "Sur ce point virgule je suis d'accord avec toi point",
+      "expected": "Sur ce point, je suis d'accord avec toi.",
+      "notes": "Piège : « point virgule » ne doit pas devenir « ; »."
+    },
+    {
+      "id": "amb-02",
+      "category": "ambiguïté",
+      "mode": "dictee",
+      "read": "Le point de départ de la course est à la ligne d'arrivée de l'an dernier point",
+      "expected": "Le point de départ de la course est à la ligne d'arrivée de l'an dernier.",
+      "notes": "« point de départ » et « à la ligne » sont des mots, pas des commandes."
+    },
+    {
+      "id": "amb-03",
+      "category": "ambiguïté",
+      "mode": "dictee",
+      "read": "En informatique virgule les nombres à virgule flottante posent des problèmes de précision point",
+      "expected": "En informatique, les nombres à virgule flottante posent des problèmes de précision."
+    },
+    {
+      "id": "amb-04",
+      "category": "ambiguïté",
+      "mode": "dictee",
+      "read": "L'équipe a marqué deux points en fin de match point",
+      "expected": "L'équipe a marqué deux points en fin de match.",
+      "notes": "« deux points » au sens propre, pas « : »."
+    },
+    {
+      "id": "amb-05",
+      "category": "ambiguïté",
+      "mode": "dictee",
+      "read": "Mets les guillemets autour du titre point",
+      "expected": "Mets les guillemets autour du titre."
+    },
+    {
+      "id": "voc-01",
+      "category": "vocabulaire technique",
+      "mode": "dictee",
+      "read": "Ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pytest point",
+      "expected": "Ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pytest."
+    },
+    {
+      "id": "voc-02",
+      "category": "nombres",
+      "mode": "dictee",
+      "read": "La facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule soit 12 pour cent de plus que l'an dernier point",
+      "expected": "La facture du 3 mars 2026 s'élève à 1 250,50 €, soit 12 % de plus que l'an dernier.",
+      "notes": "Comparaison souple : plusieurs écritures des nombres sont acceptables."
+    },
+    {
+      "id": "voc-03",
+      "category": "homophones",
+      "mode": "dictee",
+      "read": "Ces enfants ont posé leurs verres verts vers la fenêtre virgule c'est ce qu'ils voulaient point",
+      "expected": "Ces enfants ont posé leurs verres verts vers la fenêtre, c'est ce qu'ils voulaient."
+    },
+    {
+      "id": "voc-04",
+      "category": "nombres",
+      "mode": "dictee",
+      "read": "Rendez-vous à 14 h 30 au 12 rue Victor-Hugo point",
+      "expected": "Rendez-vous à 14 h 30 au 12 rue Victor-Hugo.",
+      "notes": "Comparaison souple sur l'écriture de l'heure."
+    },
+    {
+      "id": "auto-01",
+      "category": "ponctuation automatique",
+      "mode": "auto",
+      "read": "[Lire naturellement, sans dire la ponctuation] Tu viens ce soir ? On pourrait aller au cinéma, si tu veux.",
+      "expected": "Tu viens ce soir ? On pourrait aller au cinéma, si tu veux."
+    },
+    {
+      "id": "auto-02",
+      "category": "ponctuation automatique",
+      "mode": "auto",
+      "read": "[Lire naturellement, sans dire la ponctuation] Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant.",
+      "expected": "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n'ont jamais été prononcés. C'est pourquoi j'ai décidé de développer mon propre assistant."
+    },
+    {
+      "id": "sil-01",
+      "category": "robustesse",
+      "mode": "dictee",
+      "read": "[Ne rien dire : rester silencieux une dizaine de secondes, puis arrêter l'enregistrement]",
+      "expected": "",
+      "notes": "Détecte les hallucinations sur silence (« Merci. », « Sous-titres… »).",
+      "takes": 1
+    },
+    {
+      "id": "pause-01",
+      "category": "robustesse",
+      "mode": "dictee",
+      "read": "Je voudrais [pause de 5 secondes] que tu prépares le compte rendu de la réunion point",
+      "expected": "Je voudrais que tu prépares le compte rendu de la réunion."
+    },
+    {
+      "id": "hes-01",
+      "category": "robustesse",
+      "mode": "dictee",
+      "read": "Alors euh je pense que euh on devrait partir vers dix heures point",
+      "expected": "Alors je pense qu'on devrait partir vers dix heures.",
+      "notes": "Hésitations : à supprimer ou non, règle à décider."
+    },
+    {
+      "id": "court-01",
+      "category": "robustesse",
+      "mode": "dictee",
+      "read": "Oui",
+      "expected": "Oui",
+      "notes": "Les captures très courtes favorisent les hallucinations."
+    },
+    {
+      "id": "merci-01",
+      "category": "robustesse",
+      "mode": "dictee",
+      "read": "Merci beaucoup pour ton aide point",
+      "expected": "Merci beaucoup pour ton aide.",
+      "notes": "Un « merci » réellement prononcé ne doit pas être filtré."
+    },
+    {
+      "id": "edit-01",
+      "category": "édition",
+      "mode": "dictee",
+      "read": "Je pars demain matin efface le dernier mot soir point",
+      "expected": "Je pars demain soir."
+    }
+  ]
+}
