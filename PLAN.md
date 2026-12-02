@@ -38,7 +38,7 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
   - amorce en minuscules confirmée, VAD réglée pour ne plus couper un « point » isolé (voir spikes/REPORT.md).
   - Retours du premier essai réel : « tiret » entendu « tirez » / « tirer » → mot ajouté à l'amorce, et ces variantes acceptées en début de ligne (`list-01` enregistré, validé en usage réel).
   - Reste à valider en usage réel (2.5) : listes de contextes à enrichir, nombres (« 1 250,50 € »).
-- 🔄 **2.4 Interface** (`aivc tray`, `ui/`) — réalisée, en attente d'essai réel
+- ✅ **2.4 Interface** (`aivc tray`, `ui/`), validée en usage réel
   - icône dans la barre système (SNI, compatible COSMIC) : chargement, prêt, écoute, transcription, pause, erreur ; infobulle avec la dernière dictée ; notifications pour les erreurs et les commandes vocales ;
   - menu : dictée active / en pause, mode de ponctuation, configuration, relancer (après une erreur), quitter ;
   - fenêtre de configuration en PySide6 : langue, ponctuation, typographie, vocabulaire ; moteur local (modèle, calcul) ou cloud (adresse, modèle, clé API, stockée en fichier privé) ; micro, touche de dictée (détection de la touche pressée), appui minimal ;
