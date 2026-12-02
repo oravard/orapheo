@@ -270,6 +270,9 @@ def run(config_path: Path | None = None) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("AIVoiceControl")
     app.setQuitOnLastWindowClosed(False)
+    from aivoicecontrol.ui.theme import SystemTheme
+
+    SystemTheme(app)  # parented to the application: follows the desktop's light/dark theme
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log.warning("No system tray found: the icon may not be visible")
     tray = TrayApp(config_path)

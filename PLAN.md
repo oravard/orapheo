@@ -45,6 +45,7 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
   - enregistrement du fichier de configuration en conservant les commentaires (tomlkit) ; redémarrage du service en gardant le modèle chargé quand la transcription ne change pas ;
   - service de dictée commun à `aivc run` et `aivc tray` ;
   - corrections trouvées en route : micros PipeWire à 48 kHz (rééchantillonnage), chargement du modèle sans accès réseau.
+  - thème clair / sombre du système suivi (portail freedesktop, pour COSMIC que Qt ne reconnaît pas), y compris en cours d'exécution ; couleur d'accent du système : plus tard.
 - ⬜ **2.5 Validation en usage réel**
   - usage quotidien ;
   - mesure des latences ;

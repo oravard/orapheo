@@ -172,3 +172,36 @@ def test_settings_applied_during_load_are_kept(qapp, tray):
     tray._launch(new, None)
     assert tray._pending is new
     tray._loading = None
+
+
+# --- theme -----------------------------------------------------------------------------------
+
+
+def test_theme_switches_between_dark_and_light(qapp):
+    from aivoicecontrol.ui.theme import SystemTheme
+
+    theme = SystemTheme(qapp)
+    try:
+        theme.apply(1)
+        assert theme.dark and qapp.palette().window().color().lightness() < 60
+        theme.apply(2)
+        assert theme.dark is False and qapp.palette().window().color().lightness() > 180
+        theme.apply(0)  # no preference: light
+        assert theme.dark is False
+    finally:
+        qapp.setPalette(qapp.style().standardPalette())
+
+
+def test_portal_value_unwrapping():
+    from aivoicecontrol.ui.theme import _unwrap
+
+    class Variant:
+        def __init__(self, value):
+            self.value = value
+
+        def variant(self):
+            return self.value
+
+    assert _unwrap(Variant(Variant(1))) == 1
+    assert _unwrap(2) == 2
+    assert _unwrap("dark") is None
