@@ -11,7 +11,7 @@ import threading
 
 import numpy as np
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.audio.wav import SAMPLE_RATE, resample
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,9 @@ class Recorder:
     ) -> None:
         self.device = device
         self.sample_rate = sample_rate
+        self.max_duration_s = max_duration_s
         self.max_samples = int(max_duration_s * sample_rate)
+        self._stream_rate = sample_rate  # rate the microphone is opened at (resampled on stop)
         self._stream = None
         self._chunks: list[np.ndarray] = []
         self._count = 0
@@ -44,17 +46,35 @@ class Recorder:
                 return
             self._chunks, self._count = [], 0
             try:
-                stream = sd.InputStream(
-                    samplerate=self.sample_rate,
-                    channels=1,
-                    dtype="float32",
-                    device=self.device,
-                    callback=self._callback,
-                )
-                stream.start()
+                stream = self._open(sd, self._stream_rate)
             except Exception as exc:  # PortAudioError, invalid device…
-                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
+                native = self._native_rate(sd)
+                if native is None or native == self._stream_rate:
+                    raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
+                # Some sources only run at their own rate (PipeWire through JACK: 48 kHz).
+                log.info("Microphone opened at %d Hz, resampled to %d Hz", native, self.sample_rate)
+                self._stream_rate = native
+                try:
+                    stream = self._open(sd, native)
+                except Exception as exc2:
+                    raise CaptureError(
+                        f"Cannot open microphone {self.device or '(default)'}: {exc2}"
+                    ) from exc2
             self._stream = stream
+
+    def _open(self, sd, rate: int):
+        self.max_samples = int(self.max_duration_s * rate)
+        stream = sd.InputStream(
+            samplerate=rate, channels=1, dtype="float32", device=self.device, callback=self._callback
+        )
+        stream.start()
+        return stream
+
+    def _native_rate(self, sd) -> int | None:
+        try:
+            return int(sd.query_devices(self.device, "input")["default_samplerate"])
+        except Exception:
+            return None
 
     def _callback(self, indata, frames, time_info, status) -> None:
         if status:
@@ -75,7 +95,10 @@ class Recorder:
             chunks, self._chunks = self._chunks, []
         if not chunks:
             return np.zeros(0, dtype=np.float32)
-        return np.concatenate(chunks)[: self.max_samples]
+        audio = np.concatenate(chunks)[: self.max_samples]
+        if self._stream_rate != self.sample_rate:
+            audio = resample(audio, self._stream_rate, self.sample_rate)
+        return audio
 
     def cancel(self) -> None:
         """Close the microphone and discard the captured audio."""

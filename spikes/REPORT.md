@@ -153,6 +153,20 @@ Essai d'une amorce avec majuscules mais sans signes (« Bonjour virgule je vous 
 
 Un « point » final, prononcé après un petit blanc, dure moins de 250 ms : la VAD le prenait pour du bruit et le supprimait (`pause-01`, prise 2). Avec une durée minimale de parole ramenée à **100 ms**, il est conservé ; le silence de 10 s reste transcrit vide.
 
+## Compléments de l'étape 2.4 — 2 décembre 2026
+
+### Choix du micro : sources PipeWire à 48 kHz
+
+PortAudio liste le même micro plusieurs fois : périphérique ALSA brut (`Razer Seiren V3 Mini: USB Audio (hw:2,0)`, qui bloque le micro pour les autres applications), entrées génériques (`default`, `pipewire`, `sysdefault`) et sources PipeWire nommées via l'API JACK (`Razer Seiren V3 Mini Mono`). Ces dernières, les plus lisibles pour l'utilisateur, **refusent 16 kHz** : elles tournent à la fréquence du graphe PipeWire (48 kHz).
+
+**Décisions** :
+1. La fenêtre de configuration ne propose que les sources du serveur de son, plus « Micro par défaut du système ». Les entrées ALSA brutes ne sont affichées que s'il n'y a rien d'autre.
+2. La capture tente 16 kHz, et sinon ouvre le micro à sa fréquence native puis **rééchantillonne avec libswresample (PyAV)** : 22 ms pour 10 s d'audio, sans repliement de spectre.
+
+### Moteur local réellement hors ligne
+
+faster-whisper interrogeait huggingface.co **à chaque démarrage**, même avec le modèle en cache. Le modèle est désormais chargé d'abord depuis le cache local, sans aucun accès réseau (1,4 s) ; le téléchargement n'a lieu que s'il manque.
+
 ## Synthèse de l'étape 2.0
 
 | Brique | Choix retenu |

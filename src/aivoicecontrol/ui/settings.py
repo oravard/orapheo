@@ -1,0 +1,362 @@
+"""Settings window: every option of the configuration file, with clear choices."""
+
+from __future__ import annotations
+
+import copy
+import os
+import threading
+
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QRadioButton,
+    QStackedWidget,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from aivoicecontrol.config import API_KEY_ENV, Config, resolve_api_key
+
+LANGUAGES = [
+    ("fr", "Français"),
+    ("en", "English"),
+    ("de", "Deutsch"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+]
+LOCAL_MODELS = [
+    ("large-v3-turbo", "large-v3-turbo — très bon, rapide sur GPU (recommandé)"),
+    ("large-v3", "large-v3 — le plus précis, plus lent"),
+    ("medium", "medium — bon compromis"),
+    ("small", "small — correct, utilisable sans GPU"),
+    ("base", "base — rapide, moins précis"),
+]
+DEVICES = [("auto", "Automatique"), ("cuda", "Carte graphique (CUDA)"), ("cpu", "Processeur")]
+HOTKEYS = [
+    ("KEY_RIGHTCTRL", "Ctrl droite"),
+    ("KEY_RIGHTALT", "AltGr"),
+    ("KEY_RIGHTMETA", "Super droite"),
+    ("KEY_COMPOSE", "Menu"),
+    ("KEY_CAPSLOCK", "Verr. Maj"),
+    ("KEY_SCROLLLOCK", "Arrêt défil."),
+    ("KEY_PAUSE", "Pause"),
+    ("KEY_INSERT", "Inser"),
+]
+
+
+_GENERIC_DEVICES = {"default", "sysdefault", "pipewire", "pulse", "dmix", "dsnoop"}
+
+
+def list_microphones() -> list[str]:
+    """Names of the audio input devices worth offering.
+
+    With PipeWire/PulseAudio, the sound server's sources are listed and raw ALSA devices
+    ("… (hw:2,0)", which would lock the microphone for other applications) are hidden.
+    """
+    try:
+        import sounddevice as sd
+
+        names = [d["name"] for d in sd.query_devices() if d["max_input_channels"] > 0]
+    except Exception:
+        return []
+    names = [n for n in names if n not in _GENERIC_DEVICES]
+    return [n for n in names if "(hw:" not in n] or names
+
+
+def _select(combo: QComboBox, value: object, label: str | None = None) -> None:
+    """Select the item holding ``value``, adding it when unknown (custom value from the file)."""
+    index = combo.findData(value)
+    if index < 0:
+        combo.addItem(label or str(value), value)
+        index = combo.count() - 1
+    combo.setCurrentIndex(index)
+
+
+def _combo(items: list[tuple[object, str]]) -> QComboBox:
+    combo = QComboBox()
+    for value, label in items:
+        combo.addItem(label, value)
+    return combo
+
+
+class SettingsDialog(QDialog):
+    def __init__(
+        self, config: Config, *, microphones: list[str] | None = None, parent: QWidget | None = None
+    ):
+        super().__init__(parent)
+        self.setWindowTitle("AIVoiceControl — Configuration")
+        self.setMinimumWidth(560)
+        self._config = copy.deepcopy(config)
+        self._microphones = list_microphones() if microphones is None else microphones
+
+        tabs = QTabWidget()
+        tabs.addTab(self._dictation_tab(), "Dictée")
+        tabs.addTab(self._engine_tab(), "Transcription")
+        tabs.addTab(self._input_tab(), "Micro et raccourci")
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Enregistrer")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(tabs)
+        layout.addWidget(buttons)
+        self._load(self._config)
+
+    # --- tabs --------------------------------------------------------------------------
+
+    def _dictation_tab(self) -> QWidget:
+        page = QWidget()
+        form = QFormLayout(page)
+
+        self.language = _combo(list(LANGUAGES))
+        self.language.currentIndexChanged.connect(self._update_language_note)
+        form.addRow("Langue :", self.language)
+        self.language_note = QLabel(
+            "La ponctuation dictée et les commandes vocales n'existent pour l'instant qu'en français."
+        )
+        self.language_note.setWordWrap(True)
+        form.addRow("", self.language_note)
+
+        self.punct_dictee = QRadioButton("Dictée : dire « virgule », « point », « à la ligne »…")
+        self.punct_auto = QRadioButton("Automatique : ponctuation déduite de l'intonation")
+        group = QButtonGroup(page)
+        group.addButton(self.punct_dictee)
+        group.addButton(self.punct_auto)
+        box = QVBoxLayout()
+        box.addWidget(self.punct_dictee)
+        box.addWidget(self.punct_auto)
+        form.addRow("Ponctuation :", box)
+
+        self.nonbreaking = QCheckBox("Espaces insécables avant ; : ! ? % et dans « »")
+        self.apostrophe = QCheckBox("Apostrophe typographique ( ’ au lieu de ' )")
+        typo = QVBoxLayout()
+        typo.addWidget(self.nonbreaking)
+        typo.addWidget(self.apostrophe)
+        form.addRow("Typographie :", typo)
+
+        self.vocabulary = QPlainTextEdit()
+        self.vocabulary.setPlaceholderText(
+            "Un terme par ligne, avec sa casse : AIVoiceControl, pytest, Jean…"
+        )
+        self.vocabulary.setMinimumHeight(120)
+        form.addRow("Vocabulaire :", self.vocabulary)
+        hint = QLabel(
+            "Noms propres et termes techniques : la transcription les reconnaît mieux et les écrit ainsi."
+        )
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        return page
+
+    def _engine_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        form = QFormLayout()
+        self.engine = _combo(
+            [("local", "Local, sur cet ordinateur"), ("openai", "Cloud (API compatible OpenAI)")]
+        )
+        self.engine.currentIndexChanged.connect(self._update_engine_page)
+        form.addRow("Moteur :", self.engine)
+        layout.addLayout(form)
+
+        local = QWidget()
+        local_form = QFormLayout(local)
+        self.model = _combo(list(LOCAL_MODELS))
+        local_form.addRow("Modèle :", self.model)
+        self.device = _combo(list(DEVICES))
+        local_form.addRow("Calcul :", self.device)
+        note = QLabel("Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation.")
+        note.setWordWrap(True)
+        local_form.addRow("", note)
+
+        cloud = QWidget()
+        cloud_form = QFormLayout(cloud)
+        self.api_base_url = QLineEdit()
+        cloud_form.addRow("Adresse de l'API :", self.api_base_url)
+        self.api_model = QLineEdit()
+        cloud_form.addRow("Modèle :", self.api_model)
+        self.api_key = QLineEdit()
+        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        cloud_form.addRow("Clé API :", self.api_key)
+        self.api_key_note = QLabel()
+        self.api_key_note.setWordWrap(True)
+        cloud_form.addRow("", self.api_key_note)
+        cloud_note = QLabel(
+            "Exemple : Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). "
+            "L'audio est envoyé au service ; les silences sont retirés avant l'envoi."
+        )
+        cloud_note.setWordWrap(True)
+        cloud_form.addRow("", cloud_note)
+
+        self.engine_pages = QStackedWidget()
+        self.engine_pages.addWidget(local)
+        self.engine_pages.addWidget(cloud)
+        layout.addWidget(self.engine_pages)
+        layout.addStretch()
+        return page
+
+    def _input_tab(self) -> QWidget:
+        page = QWidget()
+        form = QFormLayout(page)
+        self.microphone = QComboBox()
+        self.microphone.addItem("Micro par défaut du système", None)
+        for name in self._microphones:
+            self.microphone.addItem(name, name)
+        form.addRow("Micro :", self.microphone)
+
+        self.hotkey = _combo(list(HOTKEYS))
+        detect = QPushButton("Détecter…")
+        detect.setAutoDefault(False)
+        detect.clicked.connect(self._capture_hotkey)
+        row = QHBoxLayout()
+        row.addWidget(self.hotkey, 1)
+        row.addWidget(detect)
+        form.addRow("Touche de dictée :", row)
+        hint = QLabel("Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte.")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+
+        self.min_hold = QDoubleSpinBox()
+        self.min_hold.setRange(0.1, 2.0)
+        self.min_hold.setSingleStep(0.1)
+        self.min_hold.setDecimals(1)
+        self.min_hold.setSuffix(" s")
+        form.addRow("Appui minimal :", self.min_hold)
+        return page
+
+    # --- config <-> widgets --------------------------------------------------------------
+
+    def _load(self, c: Config) -> None:
+        _select(self.language, c.language)
+        (self.punct_dictee if c.dictation.punctuation == "dictee" else self.punct_auto).setChecked(True)
+        self.nonbreaking.setChecked(c.dictation.nonbreaking_spaces)
+        self.apostrophe.setChecked(c.dictation.typographic_apostrophe)
+        self.vocabulary.setPlainText("\n".join(c.dictation.vocabulary))
+
+        _select(self.engine, c.stt.engine)
+        _select(self.model, c.stt.model)
+        _select(self.device, c.stt.device)
+        self.api_base_url.setText(c.stt.api_base_url)
+        self.api_model.setText(c.stt.api_model)
+
+        _select(self.microphone, c.audio.input_device)
+        _select(self.hotkey, c.hotkey.dictation_key)
+        self.min_hold.setValue(c.hotkey.min_hold_s)
+        self._update_engine_page()
+        self._update_language_note()
+
+    def result_config(self) -> Config:
+        c = copy.deepcopy(self._config)
+        c.language = self.language.currentData()
+        d = c.dictation
+        d.punctuation = "dictee" if self.punct_dictee.isChecked() else "auto"
+        d.nonbreaking_spaces = self.nonbreaking.isChecked()
+        d.typographic_apostrophe = self.apostrophe.isChecked()
+        d.vocabulary = [t.strip() for t in self.vocabulary.toPlainText().splitlines() if t.strip()]
+
+        c.stt.engine = self.engine.currentData()
+        c.stt.model = self.model.currentData()
+        c.stt.device = self.device.currentData()
+        c.stt.api_base_url = self.api_base_url.text().strip()
+        c.stt.api_model = self.api_model.text().strip()
+
+        c.audio.input_device = self.microphone.currentData()
+        c.hotkey.dictation_key = self.hotkey.currentData()
+        c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
+        return c
+
+    def new_api_key(self) -> str | None:
+        """The API key typed in the window, if any (to be stored by the caller)."""
+        return self.api_key.text().strip() or None
+
+    # --- behaviour -----------------------------------------------------------------------
+
+    def _update_engine_page(self) -> None:
+        self.engine_pages.setCurrentIndex(0 if self.engine.currentData() == "local" else 1)
+        if os.environ.get(API_KEY_ENV):
+            text = f"La variable d'environnement {API_KEY_ENV} est définie : elle est prioritaire."
+        elif self._has_stored_key():
+            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+        else:
+            text = "Aucune clé enregistrée."
+        self.api_key_note.setText(text)
+
+    def _has_stored_key(self) -> bool:
+        try:
+            return bool(resolve_api_key(self._config.stt))
+        except OSError:
+            return False
+
+    def _update_language_note(self) -> None:
+        self.language_note.setVisible(self.language.currentData() != "fr")
+
+    def _capture_hotkey(self) -> None:
+        dialog = KeyCaptureDialog(self)
+        if dialog.exec() and dialog.key_name:
+            label = dict(HOTKEYS).get(dialog.key_name, dialog.key_name)
+            _select(self.hotkey, dialog.key_name, label)
+
+
+class _CaptureSignals(QObject):
+    done = Signal(object)  # key name, None (nothing pressed) or an Exception
+
+
+class KeyCaptureDialog(QDialog):
+    """Waits for a key press read from the keyboards (as the hotkey backend sees it)."""
+
+    TIMEOUT_S = 10.0
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Touche de dictée")
+        self.key_name: str | None = None
+        self._cancel = threading.Event()
+        self._signals = _CaptureSignals()
+        self._signals.done.connect(self._finished)
+
+        self.label = QLabel(f"Appuyez sur la touche à utiliser pour dicter…\n({int(self.TIMEOUT_S)} s)")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cancel = QPushButton("Annuler")
+        cancel.setAutoDefault(False)
+        cancel.clicked.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.label)
+        layout.addWidget(cancel, alignment=Qt.AlignmentFlag.AlignRight)
+        self.finished.connect(lambda _: self._cancel.set())
+        threading.Thread(target=self._wait, name="key-capture", daemon=True).start()
+
+    def _wait(self) -> None:
+        from aivoicecontrol.platform import capture_hotkey
+
+        try:
+            result: object = capture_hotkey(self.TIMEOUT_S, self._cancel)
+        except Exception as exc:
+            result = exc
+        self._signals.done.emit(result)
+
+    def _finished(self, result: object) -> None:
+        if self._cancel.is_set():
+            return
+        if isinstance(result, Exception):
+            self.label.setText(f"Impossible de lire le clavier :\n{result}")
+        elif result is None:
+            self.label.setText("Aucune touche détectée.")
+        else:
+            self.key_name = str(result)
+            self.accept()

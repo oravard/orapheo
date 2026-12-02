@@ -47,3 +47,43 @@ def test_api_key_env_wins_over_file(tmp_path, monkeypatch):
     assert resolve_api_key(stt) == "from-file"
     monkeypatch.setenv("AIVC_API_KEY", "from-env")
     assert resolve_api_key(stt) == "from-env"
+
+
+def test_save_then_load_roundtrip(tmp_path):
+    from aivoicecontrol.config import save_config
+
+    c = Config()
+    c.language = "en"
+    c.stt.engine = "openai"
+    c.audio.input_device = "Razer"
+    c.dictation.vocabulary = ["AIVoiceControl", "Jean"]
+    path = save_config(c, tmp_path / "sub" / "config.toml")
+    assert load_config(path) == c
+
+
+def test_save_keeps_comments_and_removes_none(tmp_path):
+    from aivoicecontrol.config import save_config
+
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '# my settings\n[audio]\ninput_device = "Razer"  # USB mic\n[dictation]\npunctuation = "auto"\n',
+        encoding="utf-8",
+    )
+    c = load_config(path)
+    c.audio.input_device = None
+    c.language = "de"
+    save_config(c, path)
+    text = path.read_text(encoding="utf-8")
+    assert "# my settings" in text
+    assert "input_device" not in text
+    assert load_config(path) == c
+
+
+def test_store_api_key_is_private(tmp_path, monkeypatch):
+    from aivoicecontrol.config import API_KEY_ENV, SttConfig, store_api_key
+
+    monkeypatch.delenv(API_KEY_ENV, raising=False)
+    stt = SttConfig(api_key_file=str(tmp_path / "key"))
+    path = store_api_key(stt, " secret \n")
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert resolve_api_key(stt) == "secret"

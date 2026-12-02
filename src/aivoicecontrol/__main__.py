@@ -33,39 +33,11 @@ def _load(args: argparse.Namespace) -> Config:
     return config
 
 
-def make_formatter(config: Config):
-    from aivoicecontrol.dictation.postprocess import DictationFormatter
-
-    d = config.dictation
-    return DictationFormatter(
-        config.language,
-        d.punctuation,
-        d.vocabulary,
-        nonbreaking_spaces=d.nonbreaking_spaces,
-        typographic_apostrophe=d.typographic_apostrophe,
-    )
-
-
 def cmd_run(args: argparse.Namespace) -> int:
-    from aivoicecontrol.audio.capture import Recorder
-    from aivoicecontrol.dictation import vad
-    from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status
-    from aivoicecontrol.platform import create_hotkey, create_text_injector
-    from aivoicecontrol.stt import create_engine
+    from aivoicecontrol.dictation.pipeline import Stage, Status
+    from aivoicecontrol.dictation.service import DictationService
 
     config = _load(args)
-    injector = create_text_injector(config)
-    hotkey = create_hotkey(config)
-    engine = create_engine(config)
-
-    recorder = Recorder(config.audio.input_device, max_duration_s=config.audio.max_capture_s)
-
-    print(f"Chargement du moteur « {engine.name} »…", flush=True)
-    t = time.perf_counter()
-    engine.load()
-    vad.warm_up()
-    recorder.warm_up()
-    print(f"Prêt en {time.perf_counter() - t:.1f}s.", flush=True)
 
     def show(s: Status) -> None:
         if s.raw and args.verbose:
@@ -87,27 +59,30 @@ def cmd_run(args: argparse.Namespace) -> int:
         elif s.stage is Stage.ERROR:
             print(f"⚠ erreur : {s.error}", flush=True)
 
-    pipeline = DictationPipeline(
-        engine,
-        injector,
-        recorder,
-        formatter=make_formatter(config),
-        on_status=show,
-    )
-    pipeline.start()
-    hotkey.start(pipeline.on_start, pipeline.on_finish, pipeline.on_cancel)
+    service = DictationService(config, show)
+    print("Chargement du moteur…", flush=True)
+    t = time.perf_counter()
+    service.load()
+    print(f"Prêt en {time.perf_counter() - t:.1f}s.", flush=True)
+    service.start()
     print(f"Maintenir {config.hotkey.dictation_key} pour dicter ; Ctrl+C pour quitter.", flush=True)
     try:
         wait_for_exit()
     finally:
-        hotkey.stop()
-        pipeline.stop()
+        service.stop()
     print("Arrêt.")
     return 0
 
 
+def cmd_tray(args: argparse.Namespace) -> int:
+    from aivoicecontrol.ui.tray import run
+
+    return run(args.config)
+
+
 def cmd_transcribe(args: argparse.Namespace) -> int:
     from aivoicecontrol.audio import read_wav
+    from aivoicecontrol.dictation.service import make_formatter
     from aivoicecontrol.dictation.vad import trim_silence
     from aivoicecontrol.stt import create_engine
 
@@ -189,6 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("run", help="push-to-talk dictation into the focused window")
     p.add_argument("--engine", choices=["local", "openai"], help="override the configured engine")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("tray", help="dictation with a tray icon and a settings window")
+    p.set_defaults(func=cmd_tray)
 
     p = sub.add_parser("transcribe", help="transcribe WAV files (16 kHz mono)")
     p.add_argument("files", nargs="+", type=Path)

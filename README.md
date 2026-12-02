@@ -12,10 +12,13 @@ Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe 
 uv sync --extra cuda   # sans GPU NVIDIA : uv sync
 ```
 
+Attention : `uv add` resynchronise l'environnement sans l'option `cuda`. Relancer ensuite `uv sync --extra cuda`, sinon la transcription sur GPU échoue (`libcublas.so.12` introuvable).
+
 ## Commandes de développement
 
 ```bash
-uv run aivc run                             # dictée : maintenir Ctrl droite, parler, relâcher
+uv run aivc tray                            # dictée avec icône dans la barre système et fenêtre de configuration
+uv run aivc run                             # dictée en ligne de commande : maintenir Ctrl droite, parler, relâcher
 uv run aivc devices                         # micros et claviers détectés
 uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono (avec post-traitement ; --raw : sans)
 uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (clé : AIVC_API_KEY)
@@ -30,7 +33,7 @@ uv run ruff check . && uv run ruff format --check .
 
 ## Configuration
 
-Fichier `~/.config/aivoicecontrol/config.toml` (toutes les clés sont facultatives) :
+Tous les réglages courants se font dans la fenêtre de configuration (`aivc tray`, menu « Configuration… »). Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` en conservant ses commentaires ; on peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
 ```toml
 language = "fr"

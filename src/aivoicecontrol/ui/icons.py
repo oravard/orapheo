@@ -1,0 +1,98 @@
+"""Tray icons, drawn at runtime: a white microphone on a disc whose color shows the state.
+
+The disc keeps the icon readable on light and dark panels alike.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+
+
+class TrayState(Enum):
+    LOADING = "loading"
+    READY = "ready"
+    LISTENING = "listening"
+    PROCESSING = "processing"
+    PAUSED = "paused"
+    ERROR = "error"
+
+
+LABELS = {
+    TrayState.LOADING: "Chargement…",
+    TrayState.READY: "Prêt",
+    TrayState.LISTENING: "Écoute",
+    TrayState.PROCESSING: "Transcription…",
+    TrayState.PAUSED: "En pause",
+    TrayState.ERROR: "Erreur",
+}
+
+_COLORS = {
+    TrayState.LOADING: "#8a94a6",
+    TrayState.READY: "#3d5a80",
+    TrayState.LISTENING: "#e03131",
+    TrayState.PROCESSING: "#e8890c",
+    TrayState.PAUSED: "#8a94a6",
+    TrayState.ERROR: "#c92a2a",
+}
+
+SIZE = 64
+
+
+def make_icon(state: TrayState) -> QIcon:
+    return QIcon(make_pixmap(state))
+
+
+def make_pixmap(state: TrayState, size: int = SIZE) -> QPixmap:
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(size / SIZE, size / SIZE)
+
+    disc = QColor(_COLORS[state])
+    if state is TrayState.PAUSED:
+        disc.setAlpha(150)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(disc)
+    p.drawEllipse(QRectF(2, 2, 60, 60))
+
+    _draw_microphone(p, QColor("white"))
+
+    if state is TrayState.PAUSED:  # struck-through microphone
+        p.setPen(QPen(QColor("white"), 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(17, 15), QPointF(47, 49))
+    elif state is TrayState.LOADING:  # three dots
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("white"))
+        for x in (40, 47, 54):
+            p.drawEllipse(QPointF(x, 52), 3, 3)
+    elif state is TrayState.ERROR:  # exclamation badge
+        p.setPen(QPen(QColor("white"), 2))
+        p.setBrush(QColor("#f59f00"))
+        p.drawEllipse(QRectF(38, 36, 24, 24))
+        font = QFont()
+        font.setBold(True)
+        font.setPixelSize(19)
+        p.setFont(font)
+        p.setPen(QColor("white"))
+        p.drawText(QRectF(38, 36, 24, 24), Qt.AlignmentFlag.AlignCenter, "!")
+    p.end()
+    return pix
+
+
+def _draw_microphone(p: QPainter, color: QColor) -> None:
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QBrush(color))
+    p.drawRoundedRect(QRectF(25, 12, 14, 24), 7, 7)  # capsule
+    pen = QPen(color, 4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    cradle = QPainterPath()
+    cradle.moveTo(19, 28)
+    cradle.cubicTo(19, 46, 45, 46, 45, 28)
+    p.drawPath(cradle)
+    p.drawLine(QPointF(32, 42), QPointF(32, 50))  # stand
+    p.drawLine(QPointF(25, 51), QPointF(39, 51))  # base

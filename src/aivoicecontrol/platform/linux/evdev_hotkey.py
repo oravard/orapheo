@@ -125,3 +125,43 @@ class EvdevHotkey(HotkeyBackend):
             for dev in open_devs.values():
                 dev.close()
             sel.close()
+
+
+def key_name(code: int) -> str:
+    """evdev name of a key code (the first one when the code has aliases)."""
+    name = ecodes.KEY.get(code) or ecodes.BTN.get(code) or f"KEY_{code}"
+    if isinstance(name, (list, tuple)):  # aliases: skip range markers such as KEY_MIN_INTERESTING
+        name = next((n for n in name if "_MIN_" not in n and "_MAX" not in n), name[0])
+    return name
+
+
+def capture_key(timeout_s: float = 10.0, cancel: threading.Event | None = None) -> str | None:
+    """Wait for the next key pressed on any keyboard; its evdev name, or None (timeout/cancel)."""
+    cancel = cancel or threading.Event()
+    deadline = time.monotonic() + timeout_s
+    devices = []
+    for path, _ in list_keyboards():
+        try:
+            devices.append(evdev.InputDevice(path))
+        except OSError:
+            continue
+    if not devices:
+        raise PlatformError("No readable keyboard found in /dev/input (is the user in the 'input' group?)")
+    sel = selectors.DefaultSelector()
+    try:
+        for dev in devices:
+            sel.register(dev, selectors.EVENT_READ)
+        while not cancel.is_set() and time.monotonic() < deadline:
+            for key, _ in sel.select(timeout=0.2):
+                try:
+                    events = list(key.fileobj.read())
+                except OSError:
+                    continue
+                for ev in events:
+                    if ev.type == ecodes.EV_KEY and ev.value == 1:
+                        return key_name(ev.code)
+        return None
+    finally:
+        sel.close()
+        for dev in devices:
+            dev.close()

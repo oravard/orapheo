@@ -102,6 +102,57 @@ def load_config(path: Path | None = None) -> Config:
         return _build(Config, tomllib.load(fh), "")
 
 
+def save_config(config: Config, path: Path | None = None) -> Path:
+    """Write the configuration, keeping the comments and layout of an existing file.
+
+    Values equal to the defaults are written too, so the file documents the current settings;
+    ``None`` values are removed.
+    """
+    import tomlkit
+
+    path = path or default_config_path()
+    doc = tomlkit.parse(path.read_text(encoding="utf-8")) if path.exists() else tomlkit.document()
+    _update_table(doc, dataclasses.asdict(config))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
+def _update_table(table: Any, values: dict[str, Any]) -> None:
+    import tomlkit
+
+    for key, value in values.items():
+        if isinstance(value, dict):
+            if key not in table:
+                table[key] = tomlkit.table()
+            _update_table(table[key], value)
+        elif value is None:
+            table.pop(key, None)
+        elif table.get(key) != value:
+            table[key] = value
+
+
+def store_api_key(stt: SttConfig, key: str) -> Path:
+    """Write the API key to ``stt.api_key_file`` (default: next to the config), readable by the user only.
+
+    To be replaced by the system keyring (Secret Service / Windows Credential Manager).
+    """
+    path = (
+        Path(stt.api_key_file).expanduser()
+        if stt.api_key_file
+        else default_config_path().with_name("api-key")
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(key.strip() + "\n")
+    os.chmod(path, 0o600)
+    stt.api_key_file = str(path)
+    return path
+
+
 def resolve_api_key(stt: SttConfig) -> str | None:
     """API key from the AIVC_API_KEY environment variable, else from ``stt.api_key_file``."""
     if key := os.environ.get(API_KEY_ENV):

@@ -5,12 +5,15 @@ description = "Voice dictation and voice-driven desktop assistant (Linux first, 
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "av>=12",
     "evdev>=2.0.0; sys_platform == 'linux'",
     "faster-whisper>=1.2.1",
     "httpx>=0.29.0",
     "numpy>=2.0",
     "platformdirs>=4.0",
+    "pyside6-essentials>=6.8",
     "sounddevice>=0.5.6",
+    "tomlkit>=0.13",
 ]
 
 [project.optional-dependencies]

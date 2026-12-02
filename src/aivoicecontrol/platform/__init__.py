@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 
 from aivoicecontrol.config import Config
 from aivoicecontrol.platform.base import HotkeyBackend, PlatformError, TextInjector
 
-__all__ = ["HotkeyBackend", "PlatformError", "TextInjector", "create_hotkey", "create_text_injector"]
+__all__ = [
+    "HotkeyBackend",
+    "PlatformError",
+    "TextInjector",
+    "capture_hotkey",
+    "create_hotkey",
+    "create_text_injector",
+]
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +27,15 @@ def create_hotkey(config: Config) -> HotkeyBackend:
 
         return EvdevHotkey(config.hotkey.dictation_key, config.hotkey.min_hold_s)
     raise PlatformError(f"Hotkey not supported yet on {sys.platform}")
+
+
+def capture_hotkey(timeout_s: float = 10.0, cancel: threading.Event | None = None) -> str | None:
+    """Wait for the next key press and return its name in the hotkey backend's naming."""
+    if sys.platform.startswith("linux"):
+        from aivoicecontrol.platform.linux.evdev_hotkey import capture_key
+
+        return capture_key(timeout_s, cancel)
+    raise PlatformError(f"Hotkey capture not supported yet on {sys.platform}")
 
 
 def create_text_injector(config: Config) -> TextInjector:

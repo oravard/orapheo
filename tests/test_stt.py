@@ -116,3 +116,13 @@ def test_corpus_file_is_valid():
     for it in data["items"]:
         assert {"id", "category", "mode", "read", "expected"} <= it.keys()
         assert it["mode"] in ("dictee", "auto")
+
+
+def test_missing_cached_model_is_recognized():
+    from aivoicecontrol.stt.local import _is_missing_model
+
+    class LocalEntryNotFoundError(Exception):
+        pass
+
+    assert _is_missing_model(LocalEntryNotFoundError("Cannot find an appropriate cached snapshot"))
+    assert not _is_missing_model(RuntimeError("CUDA failed with error out of memory"))

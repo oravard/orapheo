@@ -55,7 +55,15 @@ class FasterWhisperEngine(SttEngine):
         device, compute_type = self._resolve_device()
         log.info("Loading %s on %s (%s)", self.model_name, device, compute_type)
         try:
-            self._model = WhisperModel(self.model_name, device=device, compute_type=compute_type)
+            try:  # cached model: no network access at all (offline, nothing disclosed)
+                self._model = WhisperModel(
+                    self.model_name, device=device, compute_type=compute_type, local_files_only=True
+                )
+            except Exception as cached_exc:
+                if not _is_missing_model(cached_exc):
+                    raise
+                log.info("Model %s not cached: downloading it", self.model_name)
+                self._model = WhisperModel(self.model_name, device=device, compute_type=compute_type)
         except Exception as exc:  # model download / CUDA init errors
             raise SttError(f"Could not load model {self.model_name}: {exc}") from exc
 
@@ -72,3 +80,11 @@ class FasterWhisperEngine(SttEngine):
             initial_prompt=prompt,
         )
         return " ".join(seg.text.strip() for seg in segments).strip()
+
+
+def _is_missing_model(exc: Exception) -> bool:
+    """True when loading failed only because the model is not in the local cache."""
+    names = {type(e).__name__ for e in (exc, exc.__cause__, exc.__context__) if e is not None}
+    return bool(names & {"LocalEntryNotFoundError", "EntryNotFoundError", "FileNotFoundError"}) or (
+        "local_files_only" in str(exc) or "cannot find the requested files" in str(exc).lower()
+    )
