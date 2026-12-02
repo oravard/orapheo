@@ -45,18 +45,28 @@ class UInputInjector(TextInjector):
         self.fallback = fallback
         self._sleep = sleep
         factory = device_factory or _create_device
-        self._device = factory(char_map.key_codes())
+        self._device = factory(char_map.key_codes() | {ecodes.KEY_BACKSPACE})
         self._ready_at = time.monotonic() + DEVICE_SETTLE_S
 
     def close(self) -> None:
         self._device.close()
 
-    def type_text(self, text: str) -> None:
-        if not text:
-            return
+    def _wait_until_ready(self) -> None:
         wait = self._ready_at - time.monotonic()
         if wait > 0:
             self._sleep(wait)
+
+    def delete_backward(self, count: int) -> None:
+        if count <= 0:
+            return
+        self._wait_until_ready()
+        for _ in range(count):
+            self._press(KeyStroke(ecodes.KEY_BACKSPACE))
+
+    def type_text(self, text: str) -> None:
+        if not text:
+            return
+        self._wait_until_ready()
         unmapped: list[str] = []
         for char in text:
             strokes = self.char_map.strokes_for(char)

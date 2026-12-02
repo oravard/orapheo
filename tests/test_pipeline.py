@@ -3,6 +3,7 @@ import pytest
 
 from aivoicecontrol.audio.capture import CaptureError
 from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage
+from aivoicecontrol.dictation.postprocess import DictationFormatter, Edit, PlainFormatter
 from aivoicecontrol.platform.base import PlatformError, TextInjector
 from aivoicecontrol.stt.base import SttEngine, SttError
 
@@ -28,6 +29,9 @@ class FakeInjector(TextInjector):
         if self.error:
             raise self.error
         self.typed.append(text)
+
+    def delete_backward(self, count):
+        self.typed.append(f"<{count}")
 
 
 class FakeRecorder:
@@ -66,20 +70,54 @@ def make(engine=None, injector=None, recorder=None, vad=lambda a: a, **kw):
 def test_process_types_text_with_trailing_space():
     inj = FakeInjector()
     eng = FakeEngine("bonjour virgule")
-    p, statuses = make(engine=eng, injector=inj, prompt="style")
+    p, statuses = make(engine=eng, injector=inj, formatter=PlainFormatter("style"))
     status = p.process(ONE_SECOND)
     assert status.stage is Stage.TYPED
-    assert status.text == "bonjour virgule"
+    assert status.text == status.raw == "bonjour virgule"
     assert inj.typed == ["bonjour virgule "]
     assert eng.calls == [(16000, "style")]
     assert [s.stage for s in statuses] == [Stage.PROCESSING, Stage.TYPED]
 
 
-def test_postprocess_is_applied():
+def test_formatter_output_is_typed_after_erasing():
     inj = FakeInjector()
-    p, _ = make(injector=inj, postprocess=str.upper)
-    p.process(ONE_SECOND)
-    assert inj.typed == ["BONJOUR "]
+    formatter = DictationFormatter()
+    formatter.format("je pars demain matin point")
+    p, _ = make(engine=FakeEngine("efface le dernier mot soir point"), injector=inj, formatter=formatter)
+    status = p.process(ONE_SECOND)
+    assert inj.typed == ["<7", "soir. "]
+    assert (status.stage, status.text, status.deleted) == (Stage.TYPED, "soir.", 7)
+    assert "virgule" in p.engine.calls[0][1]  # the formatter provides the prompt
+
+
+def test_voice_command_is_reported():
+    inj = FakeInjector()
+    p, _ = make(engine=FakeEngine("ponctuation automatique"), injector=inj, formatter=DictationFormatter())
+    status = p.process(ONE_SECOND)
+    assert (status.stage, status.text) == (Stage.COMMAND, "ponctuation automatique")
+    assert inj.typed == []
+
+
+def test_typing_failure_resets_the_formatter_context():
+    class Recording(PlainFormatter):
+        resets = 0
+
+        def reset(self):
+            self.resets += 1
+
+    formatter = Recording()
+    p, _ = make(injector=FakeInjector(error=PlatformError("boom")), formatter=formatter)
+    assert p.process(ONE_SECOND).stage is Stage.ERROR
+    assert formatter.resets == 1
+
+
+def test_filtered_transcription_types_nothing():
+    inj = FakeInjector()
+    p, _ = make(engine=FakeEngine("Merci."), injector=inj, formatter=DictationFormatter())
+    status = p.process(ONE_SECOND)
+    assert (status.stage, status.raw) == (Stage.NO_SPEECH, "Merci.")
+    assert inj.typed == []
+    assert isinstance(DictationFormatter().format(""), Edit)
 
 
 def test_silence_skips_engine_and_typing():
@@ -146,3 +184,18 @@ def test_microphone_error_is_reported():
     p.on_start()
     assert statuses[-1].stage is Stage.ERROR
     assert "no mic" in statuses[-1].error
+
+
+def test_leading_mode_command_transcribes_again_with_the_new_prompt():
+    class SwitchingEngine(FakeEngine):
+        def transcribe(self, audio, *, prompt=None):
+            self.calls.append((audio.size, prompt))
+            return "ponctuation automatique oui" if len(self.calls) == 1 else "Ponctuation automatique. Oui."
+
+    eng, inj = SwitchingEngine(), FakeInjector()
+    p, _ = make(engine=eng, injector=inj, formatter=DictationFormatter())
+    status = p.process(ONE_SECOND)
+    assert [prompt for _, prompt in eng.calls][1] is None  # "auto" prompt without vocabulary
+    assert "virgule" in eng.calls[0][1]
+    assert inj.typed == ["Oui. "]
+    assert (status.stage, status.message) == (Stage.TYPED, "ponctuation automatique")

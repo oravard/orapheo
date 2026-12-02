@@ -39,3 +39,7 @@ class TextInjector(ABC):
 
     @abstractmethod
     def type_text(self, text: str) -> None: ...
+
+    def delete_backward(self, count: int) -> None:
+        """Erase ``count`` characters before the cursor (Backspace)."""
+        raise PlatformError(f"{type(self).__name__} cannot erase text")

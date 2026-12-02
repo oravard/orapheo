@@ -25,15 +25,19 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
   - amorce de style et de vocabulaire ;
   - transcription, puis saisie dans la fenêtre active ;
   - **saisie par clavier virtuel uinput** selon la disposition XKB (wtype en secours), validée dans VSCodium, OnlyOffice et le terminal.
-- ⬜ **2.3 Post-traitement du français**
-  - ponctuation dictée : « virgule », « point », « à la ligne », « ouvrez les guillemets »… ;
-  - ambiguïtés : « point » comme nom commun, « deux points »… ;
-  - typographie française : espaces insécables avant `; : ! ?` et dans `« »`, apostrophe ;
-  - majuscules en début de phrase et noms propres du vocabulaire ;
-  - filtre des hallucinations (« Merci. » isolé…) ;
-  - commandes d'édition : « efface le dernier mot », « annule »… ;
-  - mode de ponctuation automatique ;
-  - tests sur les résultats attendus du corpus (`tests/corpus/sentences.json`).
+- ✅ **2.3 Post-traitement du français** (`dictation/postprocess.py`, règles dans `i18n/fr.py`)
+  - ponctuation dictée : « virgule », « point », « à la ligne », « ouvrez les guillemets », « tiret »… ;
+  - ambiguïtés résolues par le contexte : déterminant devant (« sur ce point »), compléments connus derrière (« point de départ », « à la ligne d'arrivée », « deux points en fin de match »), nombres (« 3 virgule 14 ») ;
+  - typographie française : espaces insécables (fine avant `; ! ?`, normale avant `:` et `%` et dans `« »`), apostrophe `’` ; les deux sont désactivables ;
+  - majuscules en début de phrase, d'une dictée à l'autre ; majuscule après `: «` ; casse du vocabulaire personnel ;
+  - élisions (« que on » → « qu'on », « si il » → « s'il ») ; hésitations (« euh ») supprimées ;
+  - filtre des hallucinations : « Merci. » seul, « Merci d'avoir regardé… », crédits de sous-titres ;
+  - commandes d'édition : « efface le dernier mot », « efface la phrase », « annule » (par retours arrière, y compris sur la dictée précédente) ;
+  - bascule vocale entre ponctuation dictée et automatique : dite seule, en début de dictée (retranscription immédiate dans le nouveau mode) ou en fin de dictée (pour la suivante) ;
+  - tests sur les transcriptions réelles du corpus (`tests/corpus/transcripts.json`), `aivc transcribe` applique le post-traitement ;
+  - amorce en minuscules confirmée, VAD réglée pour ne plus couper un « point » isolé (voir spikes/REPORT.md).
+  - Retours du premier essai réel : « tiret » entendu « tirez » / « tirer » → mot ajouté à l'amorce, et ces variantes acceptées en début de ligne (`list-01` enregistré, validé en usage réel).
+  - Reste à valider en usage réel (2.5) : listes de contextes à enrichir, nombres (« 1 250,50 € »).
 - ⬜ **2.4 Interface**
   - icône dans la barre système avec l'état (prêt, écoute, traitement, erreur) ;
   - fenêtre de configuration en PySide6 : micro, moteur, langue, raccourci, vocabulaire, ponctuation.
@@ -52,6 +56,7 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
 
 ## Étape 4 — Mode mains libres ⬜
 
+- ⬜ Préfixe pour les commandes prononcées au milieu d'une dictée (idée « slash ») : choisir un mot que Whisper transcrit toujours pareil et qu'on ne dicte jamais, à tester sur le corpus
 - ⬜ Mot d'activation (« Jarvis ») et mots-clés (« allez go ! », « laisse tomber », « mets-toi en veille », « oui, vas-y »)
 - ⬜ Validation vocale des actions
 - ⬜ Retour vocal (synthèse de qualité)

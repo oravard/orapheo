@@ -175,3 +175,10 @@ def test_waits_for_the_compositor_to_pick_up_the_device():
     inj = UInputInjector(TOY, device_factory=FakeDevice, sleep=slept.append, key_delay_s=0)
     inj.type_text("a")
     assert slept[0] > 0.3
+
+
+def test_delete_backward_presses_backspace():
+    inj, dev = make_injector(TOY)
+    inj.delete_backward(2)
+    inj.delete_backward(0)
+    assert dev.events == [(e.KEY_BACKSPACE, 1), (e.KEY_BACKSPACE, 0)] * 2

@@ -1,0 +1,92 @@
+"""Language-dependent data: spoken punctuation, voice commands, typography, known hallucinations.
+
+Each language is a module exposing ``RULES``; the post-processing code itself is language-neutral.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+NBSP = "\u00a0"  # no-break space
+NNBSP = "\u202f"  # narrow no-break space
+
+HYPHEN = "\u2010"  # key of the joining hyphen (typed as "-"); "-" alone is a dash used as a word
+
+
+@dataclass(frozen=True)
+class SpokenSymbol:
+    """A spoken phrase replaced by a symbol, unless its context shows it is an ordinary word.
+
+    Phrases are lowercase token tuples (apostrophes kept inside tokens: ``("point", "d'interrogation")``).
+    Context patterns: an exact token, ``"d'*"`` (prefix), ``"#"`` (a number).
+    """
+
+    phrase: tuple[str, ...]
+    symbol: str
+    # previous token making the phrase a plain noun (also after one of the language's
+    # ``noun_adjectives``: « le dernier point »)
+    word_if_before: frozenset[str] = frozenset()
+    word_if_after: tuple[tuple[str, ...], ...] = ()  # following tokens making it a plain noun
+    line_start_only: bool = False  # recognized only at the start of a line (misheard variants)
+
+
+@dataclass(frozen=True)
+class Spacing:
+    """Space before and after a symbol. ``None`` before = the previous item's space after."""
+
+    before: str | None
+    after: str
+    text: str | None = None  # text typed for the symbol, when it differs from its key
+
+
+@dataclass(frozen=True)
+class LanguageRules:
+    code: str
+    # Lowercase example text with spelled-out punctuation, used as Whisper prompt in "dictee" mode.
+    dictee_style: str = ""
+    symbols: tuple[SpokenSymbol, ...] = ()
+    spacing: dict[str, Spacing] = field(default_factory=dict)
+    sentence_end: frozenset[str] = frozenset({".", "!", "?", "…"})
+    # Commands inside the dictation: phrase -> action ("delete_word", "delete_sentence")
+    edit_commands: dict[tuple[str, ...], str] = field(default_factory=dict)
+    # Commands making up a whole dictation: normalized text -> action
+    # ("undo", "punctuation_auto", "punctuation_dictee")
+    voice_commands: dict[str, str] = field(default_factory=dict)
+    # Known hallucinations: whole transcription (normalized) / patterns removed anywhere
+    hallucinations: frozenset[str] = frozenset()
+    hallucination_patterns: tuple[re.Pattern[str], ...] = ()
+    fillers: frozenset[str] = frozenset()
+    # Elision: first word -> (elided form, next words triggering it), e.g. "que on" -> "qu'on"
+    elisions: dict[str, tuple[str, frozenset[str]]] = field(default_factory=dict)
+    noun_adjectives: frozenset[str] = frozenset()
+    space_before_percent: bool = False
+    # Capitalize the first word of a quotation introduced by a colon
+    capitalize_quote_after_colon: bool = False
+
+
+DEFAULT_SPACING = {
+    ",": Spacing("", " "),
+    ".": Spacing("", " "),
+    "…": Spacing("", " "),
+    ";": Spacing("", " "),
+    ":": Spacing("", " "),
+    "!": Spacing("", " "),
+    "?": Spacing("", " "),
+    ")": Spacing("", " "),
+    "(": Spacing(None, ""),
+    "\n": Spacing("", ""),
+    "\n\n": Spacing("", ""),
+    "-": Spacing(None, " "),  # dash used as a word (list item)
+    HYPHEN: Spacing("", "", "-"),  # hyphen joining two words
+}
+
+GENERIC = LanguageRules(code="", spacing=DEFAULT_SPACING)
+
+
+def get_rules(language: str) -> LanguageRules:
+    if language == "fr":
+        from aivoicecontrol.i18n.fr import RULES
+
+        return RULES
+    return GENERIC

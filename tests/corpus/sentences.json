@@ -166,6 +166,14 @@
       "mode": "dictee",
       "read": "Je pars demain matin efface le dernier mot soir point",
       "expected": "Je pars demain soir."
+    },
+    {
+      "id": "list-01",
+      "category": "ponctuation dictée",
+      "mode": "dictee",
+      "read": "Les courses deux points à la ligne tiret du pain à la ligne tiret du lait",
+      "expected": "Les courses :\n- du pain\n- du lait",
+      "notes": "« tiret » souvent entendu « tirez » ou « tirer » par Whisper."
     }
   ]
 }

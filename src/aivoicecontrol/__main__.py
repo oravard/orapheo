@@ -33,11 +33,23 @@ def _load(args: argparse.Namespace) -> Config:
     return config
 
 
+def make_formatter(config: Config):
+    from aivoicecontrol.dictation.postprocess import DictationFormatter
+
+    d = config.dictation
+    return DictationFormatter(
+        config.language,
+        d.punctuation,
+        d.vocabulary,
+        nonbreaking_spaces=d.nonbreaking_spaces,
+        typographic_apostrophe=d.typographic_apostrophe,
+    )
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     from aivoicecontrol.audio.capture import Recorder
     from aivoicecontrol.dictation import vad
     from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status
-    from aivoicecontrol.dictation.prompt import build_prompt
     from aivoicecontrol.platform import create_hotkey, create_text_injector
     from aivoicecontrol.stt import create_engine
 
@@ -56,6 +68,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"Prêt en {time.perf_counter() - t:.1f}s.", flush=True)
 
     def show(s: Status) -> None:
+        if s.raw and args.verbose:
+            print(f"  brut : {s.raw}", flush=True)
         if s.stage is Stage.LISTENING:
             print("● écoute…", flush=True)
         elif s.stage is Stage.CANCELLED:
@@ -63,10 +77,13 @@ def cmd_run(args: argparse.Namespace) -> int:
         elif s.stage is Stage.NO_SPEECH:
             print(f"∅ aucune parole détectée ({s.audio_s:.1f}s capturées)", flush=True)
         elif s.stage is Stage.TYPED:
-            print(
-                f"✓ {s.latency_s:.2f}s (parole {s.speech_s:.1f}s / capture {s.audio_s:.1f}s) : {s.text}",
-                flush=True,
-            )
+            erased = f" ⌫{s.deleted}" if s.deleted else ""
+            timing = f"{s.latency_s:.2f}s (parole {s.speech_s:.1f}s / capture {s.audio_s:.1f}s)"
+            print(f"✓ {timing}{erased} : {s.text!r}", flush=True)
+            if s.message:
+                print(f"⚙ {s.message}", flush=True)
+        elif s.stage is Stage.COMMAND:
+            print(f"⚙ {s.text}", flush=True)
         elif s.stage is Stage.ERROR:
             print(f"⚠ erreur : {s.error}", flush=True)
 
@@ -74,7 +91,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         engine,
         injector,
         recorder,
-        prompt=build_prompt(config.language, config.dictation.punctuation, config.dictation.vocabulary),
+        formatter=make_formatter(config),
         on_status=show,
     )
     pipeline.start()
@@ -94,17 +111,26 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
     from aivoicecontrol.dictation.vad import trim_silence
     from aivoicecontrol.stt import create_engine
 
-    engine = create_engine(_load(args))
+    config = _load(args)
+    if args.punctuation:
+        config.dictation.punctuation = args.punctuation
+    engine = create_engine(config)
     t = time.perf_counter()
     engine.load()
     print(f"[{engine.name}] prêt en {time.perf_counter() - t:.1f}s", file=sys.stderr)
     for path in args.files:
+        formatter = make_formatter(config)  # each file is a separate dictation context
+        prompt = args.prompt if args.prompt is not None else formatter.prompt
         audio = read_wav(path)
         t = time.perf_counter()
         if not args.no_vad:
             audio = trim_silence(audio)
-        text = engine.transcribe(audio, prompt=args.prompt)
-        print(f"{path.name}\t{time.perf_counter() - t:.2f}s\t{text}")
+        text = engine.transcribe(audio, prompt=prompt or None)
+        if not args.raw and args.prompt is None and formatter.leading_mode_switch(text):
+            text = engine.transcribe(audio, prompt=formatter.prompt)
+        if not args.raw:
+            text = formatter.format(text).text.rstrip(" ")
+        print(f"{path.name}\t{time.perf_counter() - t:.2f}s\t{text!r}")
     return 0
 
 
@@ -167,7 +193,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("transcribe", help="transcribe WAV files (16 kHz mono)")
     p.add_argument("files", nargs="+", type=Path)
     p.add_argument("--engine", choices=["local", "openai"], help="override the configured engine")
-    p.add_argument("--prompt", help="style/vocabulary prompt")
+    p.add_argument("--prompt", help="style/vocabulary prompt (default: from the configuration)")
+    p.add_argument("--punctuation", choices=["dictee", "auto"], help="override the punctuation mode")
+    p.add_argument("--raw", action="store_true", help="print the transcription without post-processing")
     p.add_argument("--no-vad", action="store_true", help="do not trim silences")
     p.set_defaults(func=cmd_transcribe)
 

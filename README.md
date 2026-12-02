@@ -17,7 +17,7 @@ uv sync --extra cuda   # sans GPU NVIDIA : uv sync
 ```bash
 uv run aivc run                             # dictée : maintenir Ctrl droite, parler, relâcher
 uv run aivc devices                         # micros et claviers détectés
-uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono
+uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono (avec post-traitement ; --raw : sans)
 uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (clé : AIVC_API_KEY)
 uv run aivc hotkey                          # afficher les événements du raccourci push-to-talk
 uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active
@@ -56,5 +56,31 @@ method = "auto"                  # auto | uinput | wtype
 
 [dictation]
 punctuation = "dictee"           # dictee | auto
-vocabulary = ["AIVoiceControl", "pytest"]
+vocabulary = ["AIVoiceControl", "pytest", "Jean"]  # termes et noms propres, avec leur casse
+nonbreaking_spaces = true        # espaces insécables avant ; : ! ? % et dans « »
+typographic_apostrophe = true    # ’ au lieu de '
 ```
+
+## Dictée en français
+
+En mode `dictee` (par défaut), la ponctuation se dit :
+
+| Dire | Obtenir |
+|---|---|
+| virgule · point (ou point final) · point-virgule · deux points | `,` `.` `;` `:` |
+| point d'interrogation · point d'exclamation · points de suspension | `?` `!` `…` |
+| à la ligne (ou retour à la ligne, nouvelle ligne) · point à la ligne · nouveau paragraphe | saut de ligne · `.` + saut de ligne · ligne vide |
+| ouvrez / fermez les guillemets · ouvrez / fermez la parenthèse | `« »` `( )` |
+| tiret · trait d'union | `- ` en début d'élément de liste · `-` entre deux mots |
+
+« Tirez », « tirer »… (ce que Whisper entend souvent à la place de « tiret ») donnent aussi un tiret, mais seulement en début de ligne.
+
+Le contexte distingue la commande du mot ordinaire : « sur ce point virgule » donne `sur ce point,`, et « le point de départ », « à virgule flottante » ou « marquer deux points en fin de match » restent des mots.
+
+Commandes d'édition :
+
+- « efface le dernier mot », « efface la phrase » : agissent sur ce qui vient d'être dicté, y compris lors de la dictée précédente ;
+- « annule », dit seul : défait la dernière dictée ;
+- « ponctuation automatique » / « ponctuation dictée » : change de mode, dit seul ou dans une dictée. Dit au début, le changement s'applique tout de suite (l'enregistrement est retranscrit, environ 0,4 s de plus) ; dit à la fin, il s'applique à la dictée suivante.
+
+Les dictées successives s'enchaînent : majuscule seulement en début de phrase, et pas d'espace devant la ponctuation. Le programme suppose que le curseur n'a pas bougé entre deux dictées ; il oublie ce contexte après 5 minutes sans dictée.

@@ -135,6 +135,24 @@ Test : touche Ctrl droite, 4 appuis de 0,1 s à 1,8 s, clavier « MOSART Semi. T
    - surveiller tous les claviers (plusieurs nœuds par appareil).
 5. Piste ultérieure : le micro Razer expose quelques touches à evdev ; un bouton du micro pourrait servir de déclencheur.
 
+## Compléments de l'étape 2.3 — 2 décembre 2026
+
+### Amorce avec majuscules (décision 5 de 2.0.1)
+
+Essai d'une amorce avec majuscules mais sans signes (« Bonjour virgule je vous écris au sujet du projet de Jean Dupont à Paris point à la ligne Pouvez-vous… »), comparée à l'amorce en minuscules, sur tout le corpus en mode dictée.
+
+| | Minuscules | Majuscules |
+|---|---|---|
+| Noms propres (« Jean », « Victor Hugo ») | en minuscules | **corrects** |
+| Mots de ponctuation | intacts | parfois capitalisés (« Ouvrez la parenthèse Sauve… Point ») ou entourés de virgules (« point, virgule, ») |
+| Commandes d'édition | intactes | **cassées** (« et face le dernier mot ») |
+
+**Décision** : on garde l'amorce en minuscules. Les majuscules de début de phrase sont rétablies par le post-traitement, et les noms propres par le **vocabulaire personnel**, dont la casse est appliquée au texte.
+
+### VAD : mot court isolé en fin de phrase
+
+Un « point » final, prononcé après un petit blanc, dure moins de 250 ms : la VAD le prenait pour du bruit et le supprimait (`pause-01`, prise 2). Avec une durée minimale de parole ramenée à **100 ms**, il est conservé ; le silence de 10 s reste transcrit vide.
+
 ## Synthèse de l'étape 2.0
 
 | Brique | Choix retenu |

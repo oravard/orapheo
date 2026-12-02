@@ -18,6 +18,7 @@ import numpy as np
 
 from aivoicecontrol.audio import SAMPLE_RATE
 from aivoicecontrol.audio.capture import CaptureError, Recorder
+from aivoicecontrol.dictation.postprocess import Formatter, PlainFormatter
 from aivoicecontrol.dictation.vad import trim_silence
 from aivoicecontrol.platform.base import PlatformError, TextInjector
 from aivoicecontrol.stt.base import SttEngine, SttError
@@ -33,6 +34,7 @@ class Stage(Enum):
     PROCESSING = "processing"
     NO_SPEECH = "no_speech"
     TYPED = "typed"
+    COMMAND = "command"  # voice command applied (text = its description)
     ERROR = "error"
 
 
@@ -41,6 +43,9 @@ class Status:
     stage: Stage
     text: str = ""
     error: str = ""
+    raw: str = ""  # transcription before post-processing
+    message: str = ""  # voice command applied with this dictation
+    deleted: int = 0  # characters erased before typing (editing commands)
     audio_s: float = 0.0  # captured duration
     speech_s: float = 0.0  # duration kept by the VAD
     latency_s: float = 0.0  # from key release to text typed
@@ -56,16 +61,14 @@ class DictationPipeline:
         injector: TextInjector,
         recorder: Recorder,
         *,
-        prompt: str | None = None,
-        postprocess: Callable[[str], str] = lambda text: text,
+        formatter: Formatter | None = None,
         vad: Callable[[np.ndarray], np.ndarray] = trim_silence,
         on_status: StatusCallback = lambda status: None,
     ) -> None:
         self.engine = engine
         self.injector = injector
         self.recorder = recorder
-        self.prompt = prompt
-        self.postprocess = postprocess
+        self.formatter: Formatter = formatter or PlainFormatter()
         self.vad = vad
         self.on_status = on_status
         self._queue: queue.Queue[tuple[np.ndarray, float] | None] = queue.Queue()
@@ -121,10 +124,21 @@ class DictationPipeline:
             speech_s = speech.size / SAMPLE_RATE
             if speech_s < MIN_SPEECH_S:
                 return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s))
-            text = self.postprocess(self.engine.transcribe(speech, prompt=self.prompt))
-            if not text:
-                return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s))
-            self.injector.type_text(text + " ")  # separator before the next dictation
+            raw = self.engine.transcribe(speech, prompt=self.formatter.prompt)
+            if self.formatter.leading_mode_switch(raw):  # the new mode needs its own prompt
+                raw = self.engine.transcribe(speech, prompt=self.formatter.prompt)
+            edit = self.formatter.format(raw)
+            if edit.empty:
+                if edit.message:
+                    return self._emit(Status(Stage.COMMAND, text=edit.message, raw=raw, audio_s=audio_s))
+                return self._emit(Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s))
+            try:
+                if edit.backspaces:
+                    self.injector.delete_backward(edit.backspaces)
+                self.injector.type_text(edit.text)
+            except Exception:
+                self.formatter.reset()  # what is before the cursor is now unknown
+                raise
         except (SttError, PlatformError) as exc:
             return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s))
         except Exception as exc:
@@ -133,7 +147,10 @@ class DictationPipeline:
         return self._emit(
             Status(
                 Stage.TYPED,
-                text=text,
+                text=edit.text.rstrip(" "),
+                message=edit.message,
+                raw=raw,
+                deleted=edit.backspaces,
                 audio_s=audio_s,
                 speech_s=speech_s,
                 latency_s=time.perf_counter() - released_at,

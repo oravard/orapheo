@@ -60,6 +60,8 @@ class InjectionConfig:
 class DictationConfig:
     punctuation: Literal["dictee", "auto"] = "dictee"
     vocabulary: list[str] = field(default_factory=list)  # names/terms to bias the transcription
+    nonbreaking_spaces: bool = True  # French typography: no-break spaces before ; : ! ? and inside « »
+    typographic_apostrophe: bool = True  # ’ instead of '
 
 
 @dataclass

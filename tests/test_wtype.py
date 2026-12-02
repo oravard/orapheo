@@ -45,3 +45,16 @@ def test_missing_wtype(monkeypatch):
     monkeypatch.setattr(wtype_mod.shutil, "which", lambda name: None)
     with pytest.raises(PlatformError, match="not installed"):
         wtype_mod.WtypeInjector()
+
+
+def test_delete_backward_sends_backspace_keys(injector, monkeypatch):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(wtype_mod.subprocess, "run", fake_run)
+    injector.delete_backward(2)
+    injector.delete_backward(0)
+    assert calls == [["/usr/bin/wtype", "-k", "BackSpace", "-k", "BackSpace"]]

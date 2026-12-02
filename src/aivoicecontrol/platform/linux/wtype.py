@@ -23,8 +23,20 @@ class WtypeInjector(TextInjector):
         if not text:
             return
         # "-" reads the text from stdin, so text starting with "-" is never taken for an option.
+        self._run(["-"], text)
+
+    def delete_backward(self, count: int) -> None:
+        if count > 0:
+            self._run(["-k", "BackSpace"] * count)
+
+    def _run(self, args: list[str], stdin: str | None = None) -> None:
         result = subprocess.run(
-            [self._exe, "-"], input=text, text=True, capture_output=True, timeout=self.timeout_s, check=False
+            [self._exe, *args],
+            input=stdin,
+            text=True,
+            capture_output=True,
+            timeout=self.timeout_s,
+            check=False,
         )
         if result.returncode != 0:
             raise PlatformError(f"wtype failed ({result.returncode}): {result.stderr.strip()}")

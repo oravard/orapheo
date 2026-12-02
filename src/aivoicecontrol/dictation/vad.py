@@ -16,7 +16,7 @@ def trim_silence(
     audio: np.ndarray,
     *,
     threshold: float = 0.5,
-    min_speech_ms: int = 250,
+    min_speech_ms: int = 100,  # short enough for an isolated « point » after a pause
     min_silence_ms: int = 500,
     speech_pad_ms: int = 300,
 ) -> np.ndarray:
