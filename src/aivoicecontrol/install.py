@@ -155,7 +155,24 @@ def check_system(config: Config) -> list[Check]:
     checks.append(_microphone_check(config))
     if config.stt.engine == "local":
         checks.append(_gpu_check(config))
+    checks.append(_llm_key_check(config))
     return checks
+
+
+def _llm_key_check(config: Config) -> Check:
+    from aivoicecontrol.config import LLM_API_KEY_ENV, resolve_llm_api_key
+
+    name = "Clé API du LLM (commandes vocales)"
+    fix = f"Indiquer le fichier de la clé dans [llm] api_key_file, ou la variable {LLM_API_KEY_ENV}"
+    try:
+        key = resolve_llm_api_key(config.llm)
+    except OSError as exc:
+        return Check(name, False, str(exc), fix, required=False)
+    if not key:
+        return Check(
+            name, False, "aucune clé : les commandes vocales ne fonctionneront pas", fix, required=False
+        )
+    return Check(name, True, config.llm.api_base_url)
 
 
 def _linux_checks(config: Config) -> list[Check]:

@@ -181,6 +181,41 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ask(args: argparse.Namespace) -> int:
+    import asyncio
+    import json
+
+    from aivoicecontrol.agent import Action, open_agent
+
+    config = load_config(args.config)
+    if args.model:
+        config.llm.models = args.model
+
+    def show(kind: str, action: Action) -> None:
+        if kind == "tool":
+            print(f"→ {action.tool} {json.dumps(action.arguments, ensure_ascii=False)}", flush=True)
+        else:
+            mark = "←" if action.ok else "✗"
+            print(f"  {mark} {action.result}  ({action.duration_s:.2f}s)", flush=True)
+
+    async def main() -> int:
+        t = time.perf_counter()
+        async with open_agent(config) as agent:
+            tools = ", ".join(tool.name for tool in agent.hub.tools) or "aucun"
+            print(f"Outils : {tools} (prêts en {time.perf_counter() - t:.1f}s)", file=sys.stderr)
+            result = await agent.run(args.request, on_event=show)
+        if result.answer:
+            print(result.answer, flush=True)
+        models = ", ".join(dict.fromkeys(result.models)) or "-"
+        print(f"[{result.duration_s:.1f}s, {result.turns} échange(s), {models}]", file=sys.stderr)
+        if result.error:
+            print(f"⚠ {result.error}", file=sys.stderr)
+            return 1
+        return 0
+
+    return asyncio.run(main())
+
+
 def cmd_type(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_text_injector
 
@@ -253,6 +288,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--raw", action="store_true", help="print the transcription without post-processing")
     p.add_argument("--no-vad", action="store_true", help="do not trim silences")
     p.set_defaults(func=cmd_transcribe)
+
+    p = sub.add_parser("ask", help="run a command through the language model and its tools")
+    p.add_argument("request", help='e.g. "cherche la météo à Lyon"')
+    p.add_argument("--model", action="append", help="model to use (repeatable: fallback order)")
+    p.set_defaults(func=cmd_ask)
 
     p = sub.add_parser("setup", help="install the launcher and autostart entry, check the system")
     p.add_argument("--no-autostart", action="store_true", help="do not start with the session")

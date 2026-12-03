@@ -18,7 +18,8 @@ from platformdirs import user_config_path
 
 log = logging.getLogger(__name__)
 
-API_KEY_ENV = "AIVC_API_KEY"
+API_KEY_ENV = "AIVC_API_KEY"  # transcription API key
+LLM_API_KEY_ENV = "AIVC_LLM_API_KEY"
 
 
 @dataclass
@@ -65,6 +66,30 @@ class DictationConfig:
 
 
 @dataclass
+class LlmConfig:
+    """Language model interpreting voice commands (OpenAI-compatible chat API)."""
+
+    api_base_url: str = "https://openrouter.ai/api/v1"
+    # Tried in order: the next one is used when a model is saturated or unavailable.
+    models: list[str] = field(
+        default_factory=lambda: ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:free"]
+    )
+    api_key_file: str | None = None
+    timeout_s: float = 30.0  # per request
+    max_turns: int = 6  # model calls per command (each may call tools)
+
+
+@dataclass
+class McpConfig:
+    """Tool servers (Model Context Protocol)."""
+
+    builtin: list[str] = field(default_factory=lambda: ["web"])  # servers shipped with the application
+    # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
+    servers: list[dict[str, Any]] = field(default_factory=list)
+    call_timeout_s: float = 30.0
+
+
+@dataclass
 class Config:
     language: str = "fr"
     stt: SttConfig = field(default_factory=SttConfig)
@@ -72,6 +97,8 @@ class Config:
     hotkey: HotkeyConfig = field(default_factory=HotkeyConfig)
     injection: InjectionConfig = field(default_factory=InjectionConfig)
     dictation: DictationConfig = field(default_factory=DictationConfig)
+    llm: LlmConfig = field(default_factory=LlmConfig)
+    mcp: McpConfig = field(default_factory=McpConfig)
 
 
 def default_config_path() -> Path:
@@ -105,14 +132,14 @@ def load_config(path: Path | None = None) -> Config:
 def save_config(config: Config, path: Path | None = None) -> Path:
     """Write the configuration, keeping the comments and layout of an existing file.
 
-    Values equal to the defaults are written too, so the file documents the current settings;
-    ``None`` values are removed.
+    Only values that differ from the defaults are written (and default or ``None`` values are
+    removed), so that a later version's better defaults reach existing installations.
     """
     import tomlkit
 
     path = path or default_config_path()
     doc = tomlkit.parse(path.read_text(encoding="utf-8")) if path.exists() else tomlkit.document()
-    _update_table(doc, dataclasses.asdict(config))
+    _update_table(doc, dataclasses.asdict(config), dataclasses.asdict(Config()))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
@@ -120,15 +147,17 @@ def save_config(config: Config, path: Path | None = None) -> Path:
     return path
 
 
-def _update_table(table: Any, values: dict[str, Any]) -> None:
+def _update_table(table: Any, values: dict[str, Any], defaults: dict[str, Any]) -> None:
     import tomlkit
 
     for key, value in values.items():
         if isinstance(value, dict):
             if key not in table:
                 table[key] = tomlkit.table()
-            _update_table(table[key], value)
-        elif value is None:
+            _update_table(table[key], value, defaults.get(key, {}))
+            if not table[key]:
+                table.pop(key)
+        elif value is None or value == defaults.get(key):
             table.pop(key, None)
         elif table.get(key) != value:
             table[key] = value
@@ -155,8 +184,17 @@ def store_api_key(stt: SttConfig, key: str) -> Path:
 
 def resolve_api_key(stt: SttConfig) -> str | None:
     """API key from the AIVC_API_KEY environment variable, else from ``stt.api_key_file``."""
-    if key := os.environ.get(API_KEY_ENV):
+    return _read_key(API_KEY_ENV, stt.api_key_file)
+
+
+def resolve_llm_api_key(llm: LlmConfig) -> str | None:
+    """API key from the AIVC_LLM_API_KEY environment variable, else from ``llm.api_key_file``."""
+    return _read_key(LLM_API_KEY_ENV, llm.api_key_file)
+
+
+def _read_key(env: str, file: str | None) -> str | None:
+    if key := os.environ.get(env):
         return key.strip()
-    if stt.api_key_file:
-        return Path(stt.api_key_file).expanduser().read_text(encoding="utf-8").strip()
+    if file:
+        return Path(file).expanduser().read_text(encoding="utf-8").strip()
     return None

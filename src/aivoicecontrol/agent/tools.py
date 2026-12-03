@@ -1,0 +1,135 @@
+"""Tool servers (MCP): started as subprocesses, their tools offered to the language model.
+
+Usage::
+
+    async with ToolHub(servers) as hub:
+        hub.tools                 # tools of every server
+        await hub.call("web_search", {"query": "météo Lyon"})
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, field
+from typing import Any
+
+import anyio
+
+from aivoicecontrol.config import McpConfig
+
+log = logging.getLogger(__name__)
+
+MAX_RESULT_CHARS = 4000  # tool output sent back to the model
+
+
+class ToolError(RuntimeError):
+    """A tool server could not be started or reached."""
+
+
+@dataclass
+class ServerSpec:
+    name: str
+    command: str
+    args: list[str] = field(default_factory=list)
+    env: dict[str, str] | None = None
+
+
+@dataclass
+class Tool:
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+    server: str
+
+    def as_openai(self) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "function": {"name": self.name, "description": self.description, "parameters": self.input_schema},
+        }
+
+
+@dataclass
+class ToolResult:
+    text: str
+    is_error: bool = False
+
+
+def server_specs(config: McpConfig) -> list[ServerSpec]:
+    """Built-in servers (run with this Python, so with this installation) then configured ones.
+
+    Built-in servers get the whole environment: they open windows and talk to the desktop
+    (WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS…). Other servers only get the SDK's minimal
+    environment (HOME, PATH…) plus what their configuration gives them.
+    """
+    specs = [
+        ServerSpec(name, sys.executable, ["-m", f"aivoicecontrol.mcp_servers.{name}"], dict(os.environ))
+        for name in config.builtin
+    ]
+    for entry in config.servers:
+        try:
+            specs.append(
+                ServerSpec(entry["name"], entry["command"], list(entry.get("args", [])), entry.get("env"))
+            )
+        except KeyError as exc:
+            log.warning("MCP server ignored, %s missing: %r", exc, entry)
+    return specs
+
+
+class ToolHub:
+    def __init__(self, specs: list[ServerSpec], *, call_timeout_s: float = 30.0) -> None:
+        self.specs = specs
+        self.call_timeout_s = call_timeout_s
+        self.tools: list[Tool] = []
+        self._clients: dict[str, Any] = {}  # server name -> mcp.Client
+        self._by_tool: dict[str, str] = {}  # tool name -> server name
+        self._stack = AsyncExitStack()
+
+    async def __aenter__(self) -> ToolHub:
+        from mcp import Client, StdioServerParameters
+
+        try:
+            for spec in self.specs:
+                params = StdioServerParameters(command=spec.command, args=spec.args, env=spec.env)
+                try:
+                    client = await self._stack.enter_async_context(Client(params))
+                    listing = await client.list_tools()
+                except Exception as exc:
+                    log.warning("MCP server %s unavailable: %s", spec.name, exc)
+                    continue
+                self._clients[spec.name] = client
+                for t in listing.tools:
+                    if t.name in self._by_tool:
+                        log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[t.name])
+                        continue
+                    self._by_tool[t.name] = spec.name
+                    self.tools.append(Tool(t.name, t.description or "", dict(t.input_schema), spec.name))
+        except BaseException:
+            await self._stack.aclose()
+            raise
+        return self
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        await self._stack.aclose()
+
+    def get(self, name: str) -> Tool | None:
+        return next((t for t in self.tools if t.name == name), None)
+
+    async def call(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+        server = self._by_tool.get(name)
+        if server is None:
+            return ToolResult(f"Outil inconnu : {name}", is_error=True)
+        try:
+            with anyio.fail_after(self.call_timeout_s):
+                result = await self._clients[server].call_tool(name, arguments)
+        except TimeoutError:
+            return ToolResult(f"L'outil {name} n'a pas répondu en {self.call_timeout_s:.0f} s", is_error=True)
+        except Exception as exc:
+            return ToolResult(f"Échec de l'outil {name} : {exc}", is_error=True)
+        texts = [block.text for block in result.content if getattr(block, "type", "") == "text"]
+        text = "\n".join(texts) or ("(erreur sans message)" if result.is_error else "(fait, sans résultat)")
+        if len(text) > MAX_RESULT_CHARS:
+            text = text[:MAX_RESULT_CHARS] + "\n[… résultat tronqué]"
+        return ToolResult(text, bool(result.is_error))

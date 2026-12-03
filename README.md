@@ -40,6 +40,7 @@ uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (c
 uv run aivc hotkey                          # afficher les événements du raccourci push-to-talk
 uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active (\n : saut de ligne ; --key-delay ms)
 uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
+uv run aivc ask "cherche la météo à Lyon"    # commande interprétée par le LLM, qui appelle les outils (MCP)
 uv run aivc setup --check-only              # vérifier droits, micro, GPU
 
 uv run pytest                 # tests unitaires
@@ -49,6 +50,8 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 ## Configuration
+
+Seules les valeurs différentes des valeurs par défaut sont enregistrées : les améliorations des valeurs par défaut s'appliquent ainsi aux installations existantes.
 
 Tous les réglages courants se font dans la fenêtre de configuration (`aivc tray`, menu « Configuration… »). Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` en conservant ses commentaires ; on peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
@@ -74,6 +77,18 @@ method = "auto"                  # auto | uinput | wtype
 key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des caractères se perdent
 # xkb_layout = "fr"              # disposition du clavier ; absente = détectée (COSMIC, localectl)
 # xkb_variant = "oss"
+
+[llm]                            # commandes vocales (étape 3, en cours)
+api_base_url = "https://openrouter.ai/api/v1"
+models = ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:free"]  # essayés dans l'ordre
+api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
+
+[mcp]
+builtin = ["web"]                # serveurs d'outils fournis
+# [[mcp.servers]]                # autres serveurs MCP (stdio)
+# name = "exemple"
+# command = "npx"
+# args = ["-y", "@exemple/serveur-mcp"]
 
 [dictation]
 punctuation = "dictee"           # dictee | auto

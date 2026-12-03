@@ -79,6 +79,23 @@ def test_save_keeps_comments_and_removes_none(tmp_path):
     assert load_config(path) == c
 
 
+def test_save_writes_only_non_default_values(tmp_path):
+    from aivoicecontrol.config import save_config
+
+    path = tmp_path / "config.toml"
+    path.write_text('[injection]\nkey_delay_ms = 0.5\nmethod = "auto"\n', encoding="utf-8")
+    c = load_config(path)  # 0.5 is the default: removed, like the whole emptied table
+    c.llm.models = ["some/model:free"]
+    save_config(c, path)
+    text = path.read_text(encoding="utf-8")
+    assert "injection" not in text and "key_delay_ms" not in text
+    assert 'models = ["some/model:free"]' in text
+    assert "api_base_url" not in text
+    assert load_config(path) == c
+    save_config(Config(), path)
+    assert path.read_text(encoding="utf-8").strip() == ""
+
+
 def test_store_api_key_is_private(tmp_path, monkeypatch):
     from aivoicecontrol.config import API_KEY_ENV, SttConfig, store_api_key
 

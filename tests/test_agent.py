@@ -1,0 +1,216 @@
+import asyncio
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+import pytest
+
+from aivoicecontrol.agent.agent import Agent, standard_folders, system_prompt
+from aivoicecontrol.agent.llm import LlmClient, LlmError, LlmReply, ToolCall
+from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
+from aivoicecontrol.config import McpConfig
+
+TEST_SERVER = ServerSpec("test", sys.executable, [str(Path(__file__).with_name("mcp_test_server.py"))])
+
+
+# --- LLM client -------------------------------------------------------------------------
+
+
+def llm_with(handler, models=("a", "b")):
+    client = httpx.AsyncClient(base_url="https://llm.test/v1", transport=httpx.MockTransport(handler))
+    return LlmClient(base_url="", api_key="k", models=list(models), client=client)
+
+
+def completion(message, model="a"):
+    return httpx.Response(200, json={"model": model, "choices": [{"message": message}]})
+
+
+def test_llm_falls_back_to_the_next_model():
+    seen = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        seen.append(body["model"])
+        if body["model"] == "a":
+            return httpx.Response(429, json={"error": {"message": "Provider returned error"}})
+        return completion({"content": " Bonjour "}, "b")
+
+    reply = asyncio.run(llm_with(handler).chat([{"role": "user", "content": "x"}], []))
+    assert seen == ["a", "b"]
+    assert (reply.content, reply.model) == ("Bonjour", "b")
+
+
+def test_llm_error_when_every_model_fails():
+    llm = llm_with(lambda r: httpx.Response(503, text="down"))
+    with pytest.raises(LlmError, match=r"a: HTTP 503.*b: HTTP 503"):
+        asyncio.run(llm.chat([], []))
+
+
+def test_llm_bad_key_stops_at_once():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(401, json={"error": {"message": "No auth"}})
+
+    with pytest.raises(LlmError, match="key"):
+        asyncio.run(llm_with(handler).chat([], []))
+    assert len(calls) == 1
+
+
+def test_llm_parses_tool_calls():
+    message = {
+        "content": None,
+        "tool_calls": [
+            {"id": "c1", "function": {"name": "add", "arguments": '{"a": 1, "b": 2}'}},
+            {"id": "c2", "function": {"name": "add", "arguments": "{broken"}},
+        ],
+    }
+    reply = asyncio.run(llm_with(lambda r: completion(message)).chat([], [{"type": "function"}]))
+    assert reply.tool_calls[0] == ToolCall("c1", "add", {"a": 1, "b": 2}, '{"a": 1, "b": 2}')
+    assert reply.tool_calls[1].arguments is None
+    assert reply.message["tool_calls"][1]["function"]["arguments"] == "{broken"
+
+
+def test_llm_sends_tools_only_when_there_are_some():
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return completion({"content": "ok"})
+
+    llm = llm_with(handler)
+    asyncio.run(llm.chat([], []))
+    asyncio.run(llm.chat([], [{"type": "function", "function": {"name": "t"}}]))
+    assert "tools" not in bodies[0] and bodies[1]["tool_choice"] == "auto"
+
+
+# --- agent loop with a real MCP server ------------------------------------------------------
+
+
+class ScriptedLlm:
+    """Replies given in advance; records the messages it received."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.received = []
+
+    async def chat(self, messages, tools):
+        self.received.append((list(messages), tools))
+        if not self.replies:
+            raise LlmError("no more replies")
+        return self.replies.pop(0)
+
+
+def reply(content="", *calls):
+    message = {"role": "assistant", "content": content}
+    return LlmReply(content, list(calls), "m", 0.1, message)
+
+
+def run_agent(llm, request="calcule", max_turns=6):
+    async def main():
+        async with ToolHub([TEST_SERVER]) as hub:
+            events = []
+            result = await Agent(llm, hub, max_turns=max_turns).run(
+                request, on_event=lambda kind, action: events.append(kind), prompt="système"
+            )
+            return hub, result, events
+
+    return asyncio.run(main())
+
+
+def test_agent_calls_tools_then_answers():
+    llm = ScriptedLlm(
+        reply("", ToolCall("1", "add", {"a": 2, "b": 3}), ToolCall("2", "refuse", {"reason": "non"})),
+        reply("Ça fait 5."),
+    )
+    hub, result, events = run_agent(llm)
+    assert sorted(t.name for t in hub.tools) == ["add", "refuse"]
+    assert result.answer == "Ça fait 5." and not result.error
+    assert [(a.tool, a.ok, a.result) for a in result.actions] == [
+        ("add", True, "5"),
+        ("refuse", False, "Error executing tool refuse: non"),
+    ]
+    assert events == ["tool", "result", "tool", "result"]
+    second_call = llm.received[1][0]
+    assert [m["role"] for m in second_call] == ["system", "user", "assistant", "tool", "tool"]
+    assert second_call[3] == {"role": "tool", "tool_call_id": "1", "content": "5"}
+    assert llm.received[0][1][0]["function"]["name"] in {"add", "refuse"}
+
+
+def test_agent_reports_bad_calls_to_the_model():
+    llm = ScriptedLlm(
+        reply("", ToolCall("1", "delete_everything", {}), ToolCall("2", "add", None, "{oops")),
+        reply("Désolé."),
+    )
+    _, result, _ = run_agent(llm)
+    assert [a.ok for a in result.actions] == [False, False]
+    assert "inconnu" in result.actions[0].result and "invalides" in result.actions[1].result
+
+
+def test_agent_stops_after_max_turns():
+    endless = [reply("", ToolCall(str(i), "add", {"a": i, "b": 0})) for i in range(5)]
+    _, result, _ = run_agent(ScriptedLlm(*endless), max_turns=3)
+    assert result.turns == 3 and len(result.actions) == 3
+    assert "3 échanges" in result.error and result.answer == ""
+
+
+def test_agent_llm_failure_is_reported():
+    _, result, _ = run_agent(ScriptedLlm())
+    assert result.error == "no more replies"
+
+
+def test_unavailable_server_is_skipped():
+    broken = ServerSpec("broken", sys.executable, ["-c", "raise SystemExit(1)"])
+
+    async def main():
+        async with ToolHub([broken, TEST_SERVER]) as hub:
+            return [t.name for t in hub.tools]
+
+    assert sorted(asyncio.run(main())) == ["add", "refuse"]
+
+
+# --- configuration and prompt ----------------------------------------------------------------
+
+
+def test_server_specs(monkeypatch):
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
+    config = McpConfig(
+        builtin=["web"],
+        servers=[{"name": "x", "command": "npx", "args": ["srv"], "env": {"K": "v"}}, {"name": "bad"}],
+    )
+    web, other = server_specs(config)
+    assert web.args == ["-m", "aivoicecontrol.mcp_servers.web"]
+    assert web.env["WAYLAND_DISPLAY"] == "wayland-1"  # built-in: whole environment
+    assert (other.command, other.args, other.env) == ("npx", ["srv"], {"K": "v"})
+
+
+def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):
+    home = tmp_path / "jdupont"
+    for name in ("Documents", "Téléchargements", "secret-projet"):
+        (home / name).mkdir(parents=True)
+    (tmp_path / "cfg").mkdir()
+    (tmp_path / "cfg" / "user-dirs.dirs").write_text(
+        'XDG_DOCUMENTS_DIR="$HOME/Documents"\nXDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n'
+        'XDG_MUSIC_DIR="$HOME/"\nXDG_VIDEOS_DIR="$HOME/Vidéos"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    assert standard_folders(home) == ["Documents", "Téléchargements"]
+    prompt = system_prompt(datetime(2026, 12, 3, 9, 5), home)
+    assert "jeudi 3 décembre 2026, 09:05" in prompt
+    assert "Documents, Téléchargements" in prompt
+    assert "jdupont" not in prompt and "secret" not in prompt
+
+
+def test_web_search_tool(monkeypatch):
+    from aivoicecontrol.mcp_servers import web
+
+    opened = []
+    monkeypatch.setattr(web, "open_with_desktop", opened.append)
+    assert "météo Lyon" in web.web_search("  météo Lyon ")
+    assert opened == ["https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"]
+    with pytest.raises(Exception, match="vide"):
+        web.web_search(" ")

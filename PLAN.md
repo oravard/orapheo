@@ -69,7 +69,14 @@ Décisions (3 décembre 2026) :
   - **modèle par défaut : `nvidia/nemotron-3.5-lightning:free`** (97 % de bons appels sur 75, médiane 1,2 s) ; secours : `nemotron-3.5-super-vl:free` (lit aussi les images) ;
   - liste de modèles de secours essayés dans l'ordre (gemma-4 gratuit saturé : l'offre gratuite est instable) ;
   - observé : modèles qui prétendent avoir agi sans appeler d'outil, et un modèle qui nettoie le disque en réponse à « merci » → compte rendu tiré du journal, autorisations indispensables.
-- ⬜ **3.1 Cœur de l'agent** (`agent/`, commande `aivc ask`) : client LLM (API de type OpenAI), client MCP (serveurs lancés en sous-processus), boucle d'appels d'outils bornée (nombre de tours, délais), clé API comme pour la transcription.
+- ✅ **3.1 Cœur de l'agent** (`agent/`, commande `aivc ask`), validé par un essai réel
+  - client LLM pour toute API de type OpenAI, avec liste de modèles essayés dans l'ordre (saturation, panne) ; clé dans `[llm] api_key_file` ou `AIVC_LLM_API_KEY`, vérifiée par `aivc setup` ;
+  - client MCP (SDK `mcp` 2.x) : serveurs en sous-processus, ceux qui ne démarrent pas sont ignorés ; les serveurs fournis reçoivent l'environnement du bureau, les autres l'environnement minimal du SDK ;
+  - boucle bornée (6 échanges par défaut, délai par appel d'outil), chaque appel enregistré comme une action réellement faite, erreurs d'outil et arguments invalides renvoyés au modèle ;
+  - invite système en français : date, dossier personnel écrit `~` et seuls les dossiers standard nommés (rien de personnel envoyé), consigne de ne jamais prétendre avoir agi ;
+  - premier serveur fourni : `web` (`web_search`, recherche ouverte dans le navigateur, DuckDuckGo par défaut, `AIVC_SEARCH_URL`) ;
+  - essai réel : recherche météo en 5,6 s (2 échanges), blague sans outil en 1,2 s, demande sans outil adapté refusée honnêtement ;
+  - en passant : la configuration n'enregistre plus que les valeurs différentes des défauts (une liste de modèles gratuits figée serait vite périmée).
 - ⬜ **3.2 Premiers serveurs MCP** (Python, SDK officiel `mcp`, licence MIT) : fichiers (rechercher, ouvrir), applications (lancer, ouvrir un projet dans l'éditeur), web (recherche dans le navigateur) ; outils sans risque.
 - ⬜ **3.3 Autorisations par modèle** : interdit / avec confirmation / autorisé, par catégorie ou par outil ; profil le plus restrictif pour un modèle inconnu ; vérification par l'application au moment de l'appel ; fenêtre de confirmation (« pour la session » possible) ; premiers outils à risque (déplacer, mettre à la corbeille).
 - ⬜ **3.4 Journal des actions** : date, modèle, demande, outil, paramètres, décision, résultat ; fenêtre de consultation depuis l'icône.
