@@ -1,0 +1,147 @@
+import json
+import os
+from datetime import datetime
+
+import pytest
+
+from aivoicecontrol.agent.agent import Action, AgentResult
+from aivoicecontrol.agent.journal import (
+    MAX_RESULT_CHARS,
+    ActionJournal,
+    account,
+    default_journal_path,
+    describe_action,
+    read_journal,
+    to_record,
+)
+
+
+def sample_result():
+    return AgentResult(
+        request="mets brouillon.txt à la corbeille et ouvre Documents",
+        answer="C'est fait.",
+        actions=[
+            Action(
+                "trash_path",
+                {"path": "~/Documents/brouillon.txt"},
+                "Action refusée",
+                False,
+                0.001,
+                "m",
+                "refused",
+            ),
+            Action("open_path", {"path": "~/Documents"}, "Ouvert : ~/Documents", True, 0.02, "m", "auto"),
+            Action("wipe", {}, "x" * (MAX_RESULT_CHARS + 50), True, 0.1, "m2", "confirmed"),
+        ],
+        models=["m", "m", "m2"],
+        turns=3,
+        duration_s=2.345,
+    )
+
+
+def test_record_and_read_back(tmp_path):
+    path = tmp_path / "sub" / "actions.jsonl"
+    journal = ActionJournal(path)
+    journal.record(sample_result())
+    journal.record(AgentResult(request="raconte une blague", answer="…", models=["m"], turns=1))
+    path.open("a").write("ligne abîmée\n")
+    records = read_journal(path)
+    assert [r["request"] for r in records] == ["raconte une blague", sample_result().request]  # latest first
+    first = records[1]
+    assert first["models"] == ["m", "m2"] and first["duration_s"] == 2.35
+    assert first["actions"][0] == {
+        "tool": "trash_path",
+        "arguments": {"path": "~/Documents/brouillon.txt"},
+        "result": "Action refusée",
+        "ok": False,
+        "duration_s": 0.001,
+        "model": "m",
+        "decision": "refused",
+    }
+    assert first["actions"][2]["result"].endswith(" […]")
+    assert read_journal(path, limit=1)[0]["request"] == "raconte une blague"
+    assert read_journal(tmp_path / "absent.jsonl") == []
+
+
+def test_journal_failure_is_not_fatal(tmp_path, caplog):
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    ActionJournal(blocker / "actions.jsonl").record(sample_result())
+    assert "Journal not written" in caplog.text
+
+
+def test_default_path_is_in_the_state_dir():
+    assert os.environ["XDG_STATE_HOME"] in str(default_journal_path())
+
+
+def test_record_time():
+    assert to_record(sample_result(), datetime(2026, 12, 3, 10, 0, 5))["time"] == "2026-12-03T10:00:05"
+
+
+def test_account_is_built_from_actions_not_from_the_answer():
+    text = account(sample_result())
+    assert text.splitlines() == [
+        "2 action(s) effectuée(s) sur 3 demandée(s).",
+        "- mise à la corbeille « ~/Documents/brouillon.txt » : refusé par l'utilisateur",
+        "- ouverture « ~/Documents » : fait",
+        "- wipe : fait",
+    ]
+    claimed = AgentResult(request="lance Firefox", answer="Voilà, Firefox est lancé.")
+    assert account(claimed) == "Aucune action effectuée."
+
+
+def test_describe_action_from_a_journal_record():
+    record = json.loads(json.dumps(to_record(sample_result())))
+    assert describe_action(record["actions"][1]) == "ouverture « ~/Documents » : fait"
+
+
+def test_agent_records_every_request(tmp_path):
+    import asyncio
+
+    from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
+
+    from aivoicecontrol.agent.agent import Agent
+    from aivoicecontrol.agent.tools import ToolHub
+
+    journal = ActionJournal(tmp_path / "a.jsonl")
+
+    async def main():
+        async with ToolHub([TEST_SERVER]) as hub:
+            llm = ScriptedLlm(reply("", ToolCall("1", "add", {"a": 1, "b": 2})), reply("3"))
+            await Agent(llm, hub, journal=journal).run("calcule")
+            await Agent(ScriptedLlm(), hub, journal=journal).run("échec")  # LLM error: recorded too
+
+    asyncio.run(main())
+    records = read_journal(journal.path)
+    assert [(r["request"], len(r["actions"]), r["error"]) for r in records] == [
+        ("échec", 0, "no more replies"),
+        ("calcule", 1, ""),
+    ]
+
+
+# --- window ------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def test_journal_window_shows_requests_and_actions(qapp, tmp_path):
+    from aivoicecontrol.ui.journal import JournalWindow
+
+    path = tmp_path / "actions.jsonl"
+    window = JournalWindow(path)  # no file yet
+    assert window.tree.topLevelItemCount() == 0
+    ActionJournal(path).record(sample_result())
+    window.reload()
+    item = window.tree.topLevelItem(0)
+    assert item.text(2) == "3 action(s)" and item.childCount() == 3
+    refused = item.child(0)
+    assert refused.text(1).startswith("✗ mise à la corbeille")
+    assert refused.text(2) == "refusé par l'utilisateur"
+    assert item.child(1).text(1).startswith("✓ ouverture")
+    assert "1 demande(s), 3 action(s)" in window.summary.text()
+    window.close()

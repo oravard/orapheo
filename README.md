@@ -41,6 +41,7 @@ uv run aivc hotkey                          # afficher les événements du racco
 uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active (\n : saut de ligne ; --key-delay ms)
 uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
 uv run aivc ask "cherche la météo à Lyon"    # commande interprétée par le LLM, qui appelle les outils (MCP)
+uv run aivc journal                         # dernières commandes et actions effectuées (-n 50 : davantage)
 uv run aivc setup --check-only              # vérifier droits, micro, GPU
 
 uv run pytest                 # tests unitaires
@@ -129,6 +130,10 @@ tools = { trash_path = "deny" }  # par outil : le plus précis l'emporte
 ```
 
 Un motif est accepté comme nom de modèle (`"nvidia/*"`). Quel que soit le modèle, les outils qui modifient des fichiers restent dans le dossier personnel, ne touchent pas aux fichiers et dossiers cachés et n'écrasent rien.
+
+### Journal des actions
+
+Chaque commande est enregistrée dans `~/.local/state/aivoicecontrol/actions.jsonl` (sur l'ordinateur uniquement) : date, demande, modèle, réponse et, pour chaque appel d'outil, les paramètres, la décision (autorisé, confirmé, refusé par l'utilisateur, interdit au modèle), le résultat et la durée. Les demandes sans appel d'outil y figurent aussi : un modèle qui prétend avoir agi sans rien faire s'y voit. À consulter avec `aivc journal` ou depuis l'icône (« Journal des actions… »), fenêtre qui se met à jour d'elle-même.
 
 ### Confidentialité
 

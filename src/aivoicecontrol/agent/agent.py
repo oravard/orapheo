@@ -13,13 +13,16 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.permissions import Level, Policy
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.userdirs import user_dirs
+
+if TYPE_CHECKING:
+    from aivoicecontrol.agent.journal import ActionJournal
 
 log = logging.getLogger(__name__)
 
@@ -108,13 +111,16 @@ class Agent:
         *,
         policy: Policy | None = None,
         confirm: ConfirmCallback | None = None,
+        journal: ActionJournal | None = None,
         max_turns: int = 6,
     ) -> None:
-        """Without ``confirm``, calls needing a confirmation are refused."""
+        """Without ``confirm``, calls needing a confirmation are refused. Every request is
+        recorded in ``journal`` when given."""
         self.llm = llm
         self.hub = hub
         self.policy = policy or Policy(PermissionsConfig())
         self.confirm = confirm
+        self.journal = journal
         self.max_turns = max_turns
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
 
@@ -156,6 +162,8 @@ class Agent:
         except LlmError as exc:
             result.error = str(exc)
         result.duration_s = time.perf_counter() - start
+        if self.journal is not None:
+            self.journal.record(result)
         return result
 
     async def _execute(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:

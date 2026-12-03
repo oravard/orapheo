@@ -12,12 +12,24 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from aivoicecontrol.agent.agent import Action, Agent, AgentResult, ConfirmCallback
+from aivoicecontrol.agent.journal import ActionJournal, account, read_journal
 from aivoicecontrol.agent.llm import LlmClient, LlmError
 from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.tools import ToolHub, server_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
 
-__all__ = ["Action", "Agent", "AgentResult", "ConfirmCallback", "LlmError", "Policy", "open_agent"]
+__all__ = [
+    "Action",
+    "ActionJournal",
+    "Agent",
+    "AgentResult",
+    "ConfirmCallback",
+    "LlmError",
+    "Policy",
+    "account",
+    "open_agent",
+    "read_journal",
+]
 
 
 def create_llm(config: Config) -> LlmClient:
@@ -38,7 +50,13 @@ async def open_agent(config: Config, *, confirm: ConfirmCallback | None = None) 
     llm = create_llm(config)
     try:
         async with ToolHub(server_specs(config.mcp), call_timeout_s=config.mcp.call_timeout_s) as hub:
-            policy = Policy(config.permissions)
-            yield Agent(llm, hub, policy=policy, confirm=confirm, max_turns=config.llm.max_turns)
+            yield Agent(
+                llm,
+                hub,
+                policy=Policy(config.permissions),
+                confirm=confirm,
+                journal=ActionJournal(),
+                max_turns=config.llm.max_turns,
+            )
     finally:
         await llm.aclose()

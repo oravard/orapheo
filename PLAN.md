@@ -94,10 +94,17 @@ Décisions (3 décembre 2026) :
   - essai réel : corbeille refusée sans terminal (le modèle le dit sans réessayer) ; modèle sans profil → corbeille non proposée ; renommage confirmé en 1,9 s ;
   - en passant : les tables de la configuration (profils) se fusionnent avec les valeurs par défaut au chargement.
   - validé par un essai réel (renommer, corbeille acceptée puis refusée, dossier caché refusé).
-- ⬜ **3.4 Journal des actions** : date, modèle, demande, outil, paramètres, décision, résultat ; fenêtre de consultation depuis l'icône.
+- ✅ **3.4 Journal des actions** (`agent/journal.py`, `ui/journal.py`)
+  - une ligne JSON par demande dans `~/.local/state/aivoicecontrol/actions.jsonl` : date, demande, modèles, réponse ou erreur, et pour chaque appel d'outil : paramètres, modèle, décision, résultat (2 000 caractères au plus), durée ; demandes sans outil comprises ;
+  - compte rendu factuel tiré des actions enregistrées, pas de la réponse du modèle (`account`), pour les notifications et la voix ;
+  - `aivc journal` et fenêtre « Journal des actions… » dans le menu de l'icône (demandes et actions en arbre, refus en rouge, mise à jour automatique quand le fichier change) ;
+  - essai réel : blague (aucune action), projet ouvert après deux recherches inutiles, `.ssh` refusé.
+  - validé par un essai réel.
 - ⬜ **3.5 Commandes à la voix** : push-to-talk sur Maj droite → transcription (sans post-traitement de dictée) → agent → résultat en notification ; état « réflexion » de l'icône ; sections LLM et autorisations dans la configuration.
 - ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.
-- ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir.
+- ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir. Déjà relevé :
+  - `search_files` ne trouve pas les dossiers (le modèle a cherché le dossier d'un projet : « aucun fichier trouvé ») ;
+  - « Lance LibreOffice » : le modèle choisit Writer lui-même au lieu de demander.
 
 ## Étape 4 — Mode mains libres ⬜
 

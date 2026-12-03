@@ -59,6 +59,7 @@ class TrayApp(QObject):
         self._pending: Config | None = None  # configuration applied while a load was running
         self._paused = False
         self._settings = None
+        self._journal = None
 
         self._signals = _Signals()
         self._signals.status.connect(self._on_status)
@@ -94,6 +95,7 @@ class TrayApp(QObject):
             self.punct_actions[mode] = action
 
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
+        menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
         self.restart_action = menu.addAction("Relancer")
         self.restart_action.triggered.connect(
             lambda: self.apply_config(self.config, save=False, reuse_engine=False)
@@ -217,6 +219,17 @@ class TrayApp(QObject):
 
         dialog.finished.connect(done)
         dialog.show()
+
+    def open_journal(self) -> None:
+        from aivoicecontrol.ui.journal import JournalWindow
+
+        if self._journal is None:
+            self._journal = JournalWindow()
+        else:
+            self._journal.reload()
+        self._journal.show()
+        self._journal.raise_()
+        self._journal.activateWindow()
 
     # --- status ------------------------------------------------------------------------
 

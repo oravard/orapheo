@@ -227,6 +227,36 @@ def cmd_ask(args: argparse.Namespace) -> int:
     return asyncio.run(main())
 
 
+def cmd_journal(args: argparse.Namespace) -> int:
+    from aivoicecontrol.agent.journal import (
+        DECISION_LABELS,
+        default_journal_path,
+        describe_action,
+        read_journal,
+    )
+
+    records = read_journal(limit=args.n)
+    if not records:
+        print(f"Journal vide ({default_journal_path()})")
+        return 0
+    for r in reversed(records):  # oldest first, the latest at the bottom of the terminal
+        models = ", ".join(r.get("models") or []) or "-"
+        print(
+            f"\n{r['time'].replace('T', ' ')}  « {r['request']} »  [{models}, {r.get('duration_s', 0):.1f}s]"
+        )
+        for a in r.get("actions") or []:
+            mark = "✓" if a.get("ok") else "✗"
+            decision = a.get("decision", "")
+            how = f"  ({DECISION_LABELS[decision]})" if decision in ("auto", "confirmed", "session") else ""
+            print(f"  {mark} {describe_action(a)}{how}")
+        if r.get("answer"):
+            print(f"  → {r['answer']}")
+        if r.get("error"):
+            print(f"  ⚠ {r['error']}")
+    print(f"\n({default_journal_path()})")
+    return 0
+
+
 def cmd_type(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_text_injector
 
@@ -304,6 +334,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("request", help='e.g. "cherche la météo à Lyon"')
     p.add_argument("--model", action="append", help="model to use (repeatable: fallback order)")
     p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("journal", help="show the journal of voice commands and their actions")
+    p.add_argument("-n", type=int, default=20, help="number of requests (default: 20)")
+    p.set_defaults(func=cmd_journal)
 
     p = sub.add_parser("setup", help="install the launcher and autostart entry, check the system")
     p.add_argument("--no-autostart", action="store_true", help="do not start with the session")
