@@ -1,13 +1,17 @@
-"""File tools: search files, open a file or folder with its default application.
+"""File tools: search, open, move or rename, move to the trash.
 
 Hidden folders (``.cache``, ``.local``…) and bulky build folders are not searched. Paths are
-shown with ``~`` for the home folder.
+shown with ``~`` for the home folder. Whatever the model asks, modifications stay inside the
+home folder, never touch hidden files or folders, never overwrite, and deletion goes to the
+trash.
 """
 
 from __future__ import annotations
 
 import fnmatch
 import os
+import shutil
+import subprocess
 import time
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -18,7 +22,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from aivoicecontrol.mcp_servers._common import open_with_desktop
+from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, open_with_desktop
 from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
 
 server = MCPServer("files", log_level="WARNING")  # expected tool errors are not logged
@@ -139,7 +143,7 @@ def _size(n: int) -> str:
     return ""
 
 
-@server.tool()
+@server.tool(annotations=READ_ONLY)
 def search_files(
     name: Annotated[str | None, Field(description="Nom ou partie du nom ; motif accepté, ex. *.pdf")] = None,
     kind: Annotated[
@@ -194,7 +198,7 @@ contenu. Renvoie les chemins, les plus récents d'abord. Les dossiers cachés ne
     return head + " :\n" + "\n".join(lines)
 
 
-@server.tool()
+@server.tool(annotations=OPENS)
 def open_path(
     path: Annotated[str, Field(description="Chemin du fichier ou du dossier, ex. ~/Documents/a.pdf")],
 ) -> str:
@@ -204,6 +208,63 @@ def open_path(
         raise ToolError(f"introuvable : {display_path(target)}")
     open_with_desktop(str(target))
     return f"Ouvert : {display_path(target)}"
+
+
+def modifiable(path: Path, home: Path | None = None) -> Path:
+    """``path`` if the tools may modify it: inside the home folder, not hidden. Raises otherwise."""
+    home = (home or Path.home()).resolve()
+    resolved = path.parent.resolve() / path.name  # the link itself, not its target
+    try:
+        rel = resolved.relative_to(home)
+    except ValueError:
+        raise ToolError(f"hors du dossier personnel : {display_path(resolved)}") from None
+    if rel == Path("."):
+        raise ToolError("le dossier personnel lui-même ne peut pas être modifié")
+    if any(part.startswith(".") for part in rel.parts):
+        raise ToolError(f"fichier ou dossier caché, non modifiable : {display_path(resolved)}")
+    return resolved
+
+
+@server.tool(annotations=DESTRUCTIVE)
+def move_path(
+    source: Annotated[str, Field(description="Chemin actuel, ex. ~/Documents/rapport.odt")],
+    destination: Annotated[
+        str, Field(description="Nouveau nom (renommage sur place), nouveau chemin, ou dossier de destination")
+    ],
+) -> str:
+    """Déplacer ou renommer un fichier ou un dossier (dans le dossier personnel). N'écrase jamais."""
+    src = resolve_user_path(source)
+    if not src.exists():
+        raise ToolError(f"introuvable : {display_path(src)}")
+    src = modifiable(src)
+    if "/" not in destination and not destination.startswith("~"):
+        dest = src.with_name(destination.strip())  # a bare name: rename in place
+    else:
+        dest = resolve_user_path(destination)
+    if dest.is_dir():
+        dest = dest / src.name
+    dest = modifiable(dest)
+    if dest.exists():
+        raise ToolError(f"existe déjà, rien n'est écrasé : {display_path(dest)}")
+    if not dest.parent.is_dir():
+        raise ToolError(f"dossier de destination introuvable : {display_path(dest.parent)}")
+    shutil.move(src, dest)
+    return f"Déplacé : {display_path(src)} → {display_path(dest)}"
+
+
+@server.tool(annotations=DESTRUCTIVE)
+def trash_path(path: Annotated[str, Field(description="Chemin du fichier ou du dossier")]) -> str:
+    """Mettre un fichier ou un dossier à la corbeille (récupérable)."""
+    target = resolve_user_path(path)
+    if not target.exists():
+        raise ToolError(f"introuvable : {display_path(target)}")
+    target = modifiable(target)
+    if not shutil.which("gio"):
+        raise ToolError("corbeille indisponible (gio absent)")
+    done = subprocess.run(["gio", "trash", "--", str(target)], capture_output=True, text=True, timeout=30)
+    if done.returncode != 0:
+        raise ToolError(f"mise à la corbeille impossible : {done.stderr.strip()[:200]}")
+    return f"Mis à la corbeille : {display_path(target)}"
 
 
 if __name__ == "__main__":

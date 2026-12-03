@@ -106,10 +106,31 @@ typographic_apostrophe = true    # ’ au lieu de '
 | `web` | `web_search` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`) |
 | `files` | `search_files` | fichiers par nom, type, date, taille ou contenu (dossiers cachés exclus) |
 | `files` | `open_path` | ouvrir un fichier ou un dossier avec l'application par défaut |
+| `files` | `move_path` ⚠ | déplacer ou renommer, sans jamais écraser |
+| `files` | `trash_path` ⚠ | mettre à la corbeille (récupérable) |
 | `apps` | `launch_app` | lancer une application ; « navigateur », « terminal », « gestionnaire de fichiers »… lancent celle par défaut |
 | `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
 
 Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `AIVC_PROJECT_DIRS` (dossiers séparés par `:`). L'éditeur par défaut est le premier installé de VS Code puis VSCodium, ou `AIVC_EDITOR` (`vscode`, `vscodium` ou une commande).
+
+### Autorisations par modèle
+
+Chaque outil se déclare sans risque ou à risque (⚠ ci-dessus ; un outil tiers qui ne se déclare pas sans risque est traité comme à risque). Pour chaque modèle, chaque outil est **interdit** (`deny` : il n'est même pas proposé au modèle), **avec confirmation** (`confirm` : `aivc ask` pose la question ; « session » évite de la reposer) ou **autorisé** (`allow`). L'application vérifie au moment de chaque appel, avec le modèle qui a réellement fait la demande.
+
+```toml
+[permissions]                    # modèles sans profil (valeurs par défaut)
+safe = "allow"
+risky = "deny"
+
+[permissions.models."nvidia/nemotron-3.5-lightning:free"]   # profil fourni : risky = "confirm"
+risky = "confirm"
+categories = { web = "allow" }   # par serveur d'outils : files, apps, web…
+tools = { trash_path = "deny" }  # par outil : le plus précis l'emporte
+```
+
+Un motif est accepté comme nom de modèle (`"nvidia/*"`). Quel que soit le modèle, les outils qui modifient des fichiers restent dans le dossier personnel, ne touchent pas aux fichiers et dossiers cachés et n'écrasent rien.
+
+### Confidentialité
 
 Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés.
 

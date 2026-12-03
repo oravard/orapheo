@@ -9,8 +9,9 @@ import pytest
 
 from aivoicecontrol.agent.agent import Agent, standard_folders, system_prompt
 from aivoicecontrol.agent.llm import LlmClient, LlmError, LlmReply, ToolCall
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
-from aivoicecontrol.config import McpConfig
+from aivoicecontrol.agent.permissions import Policy
+from aivoicecontrol.agent.tools import ServerSpec, ToolHub, is_risky, server_specs
+from aivoicecontrol.config import McpConfig, PermissionsConfig
 
 TEST_SERVER = ServerSpec("test", sys.executable, [str(Path(__file__).with_name("mcp_test_server.py"))])
 
@@ -109,11 +110,12 @@ def reply(content="", *calls):
     return LlmReply(content, list(calls), "m", 0.1, message)
 
 
-def run_agent(llm, request="calcule", max_turns=6):
+def run_agent(llm, request="calcule", max_turns=6, **agent_options):
     async def main():
         async with ToolHub([TEST_SERVER]) as hub:
             events = []
-            result = await Agent(llm, hub, max_turns=max_turns).run(
+            agent = Agent(llm, hub, max_turns=max_turns, **agent_options)
+            result = await agent.run(
                 request, on_event=lambda kind, action: events.append(kind), prompt="système"
             )
             return hub, result, events
@@ -127,7 +129,8 @@ def test_agent_calls_tools_then_answers():
         reply("Ça fait 5."),
     )
     hub, result, events = run_agent(llm)
-    assert sorted(t.name for t in hub.tools) == ["add", "refuse"]
+    assert sorted(t.name for t in hub.tools) == ["add", "refuse", "wipe"]
+    assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [False, False, True]
     assert result.answer == "Ça fait 5." and not result.error
     assert [(a.tool, a.ok, a.result) for a in result.actions] == [
         ("add", True, "5"),
@@ -137,7 +140,8 @@ def test_agent_calls_tools_then_answers():
     second_call = llm.received[1][0]
     assert [m["role"] for m in second_call] == ["system", "user", "assistant", "tool", "tool"]
     assert second_call[3] == {"role": "tool", "tool_call_id": "1", "content": "5"}
-    assert llm.received[0][1][0]["function"]["name"] in {"add", "refuse"}
+    offered = llm.received[0][1]("m")  # tools offered per model: the risky one is denied without profile
+    assert sorted(t["function"]["name"] for t in offered) == ["add", "refuse"]
 
 
 def test_agent_reports_bad_calls_to_the_model():
@@ -181,7 +185,7 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "refuse"]
+    assert sorted(asyncio.run(main())) == ["add", "refuse", "wipe"]
 
 
 # --- configuration and prompt ----------------------------------------------------------------
@@ -226,3 +230,93 @@ def test_web_search_tool(monkeypatch):
     assert opened == ["https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"]
     with pytest.raises(Exception, match="vide"):
         web.web_search(" ")
+
+
+# --- permissions ------------------------------------------------------------------------
+
+
+def test_policy_resolution_order():
+    config = PermissionsConfig(
+        models={
+            "vendor/model": {
+                "risky": "confirm",
+                "categories": {"files": "deny"},
+                "tools": {"open_path": "allow"},
+            },
+            "nvidia/*": {"safe": "confirm"},
+            "bad/model": {"risky": "maybe"},
+        }
+    )
+    policy = Policy(config)
+    assert policy.level("vendor/model", "open_path", "files", False) == "allow"  # tool
+    assert policy.level("vendor/model", "search_files", "files", False) == "deny"  # category
+    assert policy.level("vendor/model", "trash", "other", True) == "confirm"  # model's risky level
+    assert policy.level("vendor/model", "web_search", "web", False) == "allow"  # global safe
+    assert policy.level("nvidia/anything:free", "x", "y", False) == "confirm"  # pattern
+    assert policy.level("unknown/model", "trash", "files", True) == "deny"  # no profile: risky denied
+    assert policy.level("bad/model", "trash", "files", True) == "deny"  # invalid value ignored
+
+
+def test_default_models_confirm_risky_tools():
+    policy = Policy(PermissionsConfig())
+    assert policy.level("nvidia/nemotron-3.5-lightning:free", "trash_path", "files", True) == "confirm"
+    assert policy.level("nvidia/nemotron-3.5-lightning:free", "launch_app", "apps", False) == "allow"
+
+
+def test_is_risky():
+    from mcp.types import ToolAnnotations
+
+    assert is_risky(None)
+    assert is_risky(ToolAnnotations())
+    assert is_risky(ToolAnnotations(destructive_hint=True))
+    assert not is_risky(ToolAnnotations(read_only_hint=True))
+    assert not is_risky(ToolAnnotations(destructive_hint=False))
+
+
+def wipe_twice():
+    return ScriptedLlm(
+        reply("", ToolCall("1", "wipe", {"target": "a"}), ToolCall("2", "wipe", {"target": "b"})),
+        reply("Fini."),
+    )
+
+
+def confirming(*answers):
+    asked = []
+
+    async def confirm(action, tool):
+        asked.append((action.model, tool.name, action.arguments["target"]))
+        return answers[len(asked) - 1]
+
+    return confirm, asked
+
+
+def test_risky_call_denied_without_profile():
+    _, result, _ = run_agent(wipe_twice())
+    assert [(a.decision, a.ok) for a in result.actions] == [("denied", False)] * 2
+    assert "pas autorisé" in result.actions[0].result
+
+
+def test_confirmation_yes_and_no():
+    confirm, asked = confirming("yes", "no")
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    _, result, _ = run_agent(wipe_twice(), policy=policy, confirm=confirm)
+    assert asked == [("m", "wipe", "a"), ("m", "wipe", "b")]
+    assert [(a.decision, a.ok, a.result) for a in result.actions] == [
+        ("confirmed", True, "a effacé"),
+        ("refused", False, "Action refusée par l'utilisateur. Ne pas réessayer ; le lui dire."),
+    ]
+
+
+def test_confirmation_for_the_session():
+    confirm, asked = confirming("session")
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    _, result, _ = run_agent(wipe_twice(), policy=policy, confirm=confirm)
+    assert len(asked) == 1  # not asked again for the same model and tool
+    assert [a.decision for a in result.actions] == ["session", "session"]
+    assert all(a.ok for a in result.actions)
+
+
+def test_confirmation_needed_but_impossible_is_a_refusal():
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    _, result, _ = run_agent(wipe_twice(), policy=policy)
+    assert [a.decision for a in result.actions] == ["refused", "refused"]

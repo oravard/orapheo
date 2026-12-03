@@ -91,6 +91,28 @@ class McpConfig:
     call_timeout_s: float = 30.0
 
 
+def _default_model_profiles() -> dict[str, dict[str, Any]]:
+    # Models checked with spikes/bench_llm.py: risky tools allowed, after confirmation.
+    trusted = {"risky": "confirm"}
+    return {
+        "nvidia/nemotron-3.5-lightning:free": dict(trusted),
+        "nvidia/nemotron-3.5-super-vl:free": dict(trusted),
+    }
+
+
+@dataclass
+class PermissionsConfig:
+    """Tools allowed to each model: deny | confirm | allow (see agent/permissions.py).
+
+    [permissions.models."vendor/model"] tables may set ``safe``, ``risky``, ``categories``
+    (per tool server: files, apps, web…) and ``tools`` (per tool name); the most specific wins.
+    """
+
+    safe: str = "allow"  # for models without a profile
+    risky: str = "deny"
+    models: dict[str, dict[str, Any]] = field(default_factory=_default_model_profiles)
+
+
 @dataclass
 class Config:
     language: str = "fr"
@@ -101,6 +123,7 @@ class Config:
     dictation: DictationConfig = field(default_factory=DictationConfig)
     llm: LlmConfig = field(default_factory=LlmConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
+    permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
 
 
 def default_config_path() -> Path:
@@ -118,8 +141,20 @@ def _build(cls: type, data: dict[str, Any], section: str) -> Any:
         sub = known[key].default_factory  # nested sections are dataclasses with a factory
         if isinstance(value, dict) and dataclasses.is_dataclass(sub):
             value = _build(sub, value, key)
+        elif isinstance(value, dict) and sub is not dataclasses.MISSING:
+            value = _merge(sub(), value)  # saved as differences from the default: merge back
         kwargs[key] = value
     return cls(**kwargs)
+
+
+def _merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def load_config(path: Path | None = None) -> Config:

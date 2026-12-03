@@ -2,20 +2,28 @@
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
-server = MCPServer("test")
+server = MCPServer("test", log_level="WARNING")
+SAFE = ToolAnnotations(read_only_hint=True)
 
 
-@server.tool()
+@server.tool(annotations=SAFE)
 def add(a: int, b: int) -> str:
     """Additionner deux nombres."""
     return str(a + b)
 
 
-@server.tool()
+@server.tool(annotations=ToolAnnotations(destructive_hint=False))
 def refuse(reason: str) -> str:
     """Échoue toujours."""
     raise ToolError(reason)
+
+
+@server.tool()  # no annotations: risky
+def wipe(target: str) -> str:
+    """Effacer quelque chose."""
+    return f"{target} effacé"
 
 
 if __name__ == "__main__":

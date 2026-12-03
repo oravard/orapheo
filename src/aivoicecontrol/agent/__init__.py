@@ -11,12 +11,13 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from aivoicecontrol.agent.agent import Action, Agent, AgentResult
+from aivoicecontrol.agent.agent import Action, Agent, AgentResult, ConfirmCallback
 from aivoicecontrol.agent.llm import LlmClient, LlmError
+from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.tools import ToolHub, server_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
 
-__all__ = ["Action", "Agent", "AgentResult", "LlmError", "open_agent"]
+__all__ = ["Action", "Agent", "AgentResult", "ConfirmCallback", "LlmError", "Policy", "open_agent"]
 
 
 def create_llm(config: Config) -> LlmClient:
@@ -29,11 +30,15 @@ def create_llm(config: Config) -> LlmClient:
 
 
 @asynccontextmanager
-async def open_agent(config: Config) -> AsyncIterator[Agent]:
-    """Start the tool servers and connect to the language model, for one or more requests."""
+async def open_agent(config: Config, *, confirm: ConfirmCallback | None = None) -> AsyncIterator[Agent]:
+    """Start the tool servers and connect to the language model, for one or more requests.
+
+    ``confirm`` asks the user about calls needing a confirmation (refused without it).
+    """
     llm = create_llm(config)
     try:
         async with ToolHub(server_specs(config.mcp), call_timeout_s=config.mcp.call_timeout_s) as hub:
-            yield Agent(llm, hub, max_turns=config.llm.max_turns)
+            policy = Policy(config.permissions)
+            yield Agent(llm, hub, policy=policy, confirm=confirm, max_turns=config.llm.max_turns)
     finally:
         await llm.aclose()

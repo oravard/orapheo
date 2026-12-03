@@ -21,6 +21,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from aivoicecontrol.mcp_servers._common import OPENS
 from aivoicecontrol.userdirs import display_path, normalize
 
 server = MCPServer("apps", log_level="WARNING")  # expected tool errors are not logged
@@ -205,7 +206,7 @@ def find_app(query: str, apps: list[App]) -> list[tuple[float, App]]:
     return [(s, a) for s, a in ranked if s >= MIN_SCORE]
 
 
-@server.tool()
+@server.tool(annotations=OPENS)
 def launch_app(name: Annotated[str, Field(description="Nom de l'application, ex. Firefox, terminal")]) -> str:
     """Lancer une application installée. Une demande générique (navigateur, terminal, gestionnaire de \
 fichiers, messagerie, éditeur de texte) lance l'application par défaut."""
@@ -265,7 +266,7 @@ def default_editor() -> str:
     return next((key for key, cmd in EDITORS.items() if shutil.which(cmd)), "vscode")
 
 
-@server.tool()
+@server.tool(annotations=OPENS)
 def open_project(
     project: Annotated[str, Field(description="Nom du projet (dossier de code), même approximatif")],
     editor: Annotated[

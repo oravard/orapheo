@@ -84,7 +84,16 @@ Décisions (3 décembre 2026) :
   - essai réel (lanceurs simulés) : projet, terminal, navigateur, dossier en 2 à 3 s ; recherche de PDF en 4,4 s ; « LibreOffice » ambigu → le modèle choisit Writer de lui-même ;
   - à savoir : les résultats d'outils (chemins de fichiers) partent chez le fournisseur du modèle ;
   - validé par un essai réel ; éditeur par défaut : VS Code.
-- ⬜ **3.3 Autorisations par modèle** : interdit / avec confirmation / autorisé, par catégorie ou par outil ; profil le plus restrictif pour un modèle inconnu ; vérification par l'application au moment de l'appel ; fenêtre de confirmation (« pour la session » possible) ; premiers outils à risque (déplacer, mettre à la corbeille).
+- ✅ **3.3 Autorisations par modèle** (`agent/permissions.py`, section `[permissions]`)
+  - risque déclaré par chaque outil (annotations MCP) ; un outil qui ne se déclare pas sans risque est traité comme à risque ;
+  - deny / confirm / allow, résolus dans l'ordre : outil, catégorie (serveur), niveau safe/risky du modèle, niveau global ; motifs acceptés (`nvidia/*`) ; modèle sans profil : outils à risque interdits ; profils fournis pour les deux modèles par défaut : outils à risque avec confirmation ;
+  - outils interdits non proposés au modèle, et vérification au moment de chaque appel avec le modèle qui l'a demandé (le modèle de secours a son propre profil) ;
+  - confirmation dans le terminal pour `aivc ask` (oui / session / non ; sans terminal : refus) ; la fenêtre Qt viendra avec la voix (3.5) ;
+  - décision enregistrée dans chaque action (auto, confirmed, session, refused, denied, invalid), pour le journal ;
+  - premiers outils à risque : `move_path` et `trash_path` (corbeille via `gio`), limités au dossier personnel, hors fichiers cachés, sans écrasement, quel que soit le modèle ;
+  - essai réel : corbeille refusée sans terminal (le modèle le dit sans réessayer) ; modèle sans profil → corbeille non proposée ; renommage confirmé en 1,9 s ;
+  - en passant : les tables de la configuration (profils) se fusionnent avec les valeurs par défaut au chargement.
+  - validé par un essai réel (renommer, corbeille acceptée puis refusée, dossier caché refusé).
 - ⬜ **3.4 Journal des actions** : date, modèle, demande, outil, paramètres, décision, résultat ; fenêtre de consultation depuis l'icône.
 - ⬜ **3.5 Commandes à la voix** : push-to-talk sur Maj droite → transcription (sans post-traitement de dictée) → agent → résultat en notification ; état « réflexion » de l'icône ; sections LLM et autorisations dans la configuration.
 - ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.

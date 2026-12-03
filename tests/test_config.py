@@ -96,6 +96,21 @@ def test_save_writes_only_non_default_values(tmp_path):
     assert path.read_text(encoding="utf-8").strip() == ""
 
 
+def test_permission_profiles_merge_with_defaults(tmp_path):
+    from aivoicecontrol.config import save_config
+
+    path = tmp_path / "config.toml"
+    c = Config()
+    c.permissions.models["openai/gpt-x"] = {"risky": "deny", "tools": {"trash_path": "confirm"}}
+    c.permissions.models["nvidia/nemotron-3.5-lightning:free"]["tools"] = {"move_path": "allow"}
+    save_config(c, path)
+    text = path.read_text(encoding="utf-8")
+    assert "super-vl" not in text  # unchanged default profile: not written
+    loaded = load_config(path)
+    assert loaded == c
+    assert loaded.permissions.models["nvidia/nemotron-3.5-lightning:free"]["risky"] == "confirm"
+
+
 def test_store_api_key_is_private(tmp_path, monkeypatch):
     from aivoicecontrol.config import API_KEY_ENV, SttConfig, store_api_key
 

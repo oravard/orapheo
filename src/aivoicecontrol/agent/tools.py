@@ -42,7 +42,8 @@ class Tool:
     name: str
     description: str
     input_schema: dict[str, Any]
-    server: str
+    server: str  # also the tool's category for permissions
+    risky: bool = True
 
     def as_openai(self) -> dict[str, Any]:
         return {
@@ -55,6 +56,16 @@ class Tool:
 class ToolResult:
     text: str
     is_error: bool = False
+
+
+def is_risky(annotations: Any) -> bool:
+    """Safe only when the server says so: read-only, or explicitly not destructive.
+
+    MCP's own default for a tool without annotations is "may be destructive".
+    """
+    if annotations is None:
+        return True
+    return not (annotations.read_only_hint or annotations.destructive_hint is False)
 
 
 def server_specs(config: McpConfig) -> list[ServerSpec]:
@@ -105,7 +116,15 @@ class ToolHub:
                         log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[t.name])
                         continue
                     self._by_tool[t.name] = spec.name
-                    self.tools.append(Tool(t.name, t.description or "", dict(t.input_schema), spec.name))
+                    self.tools.append(
+                        Tool(
+                            t.name,
+                            t.description or "",
+                            dict(t.input_schema),
+                            spec.name,
+                            is_risky(t.annotations),
+                        )
+                    )
         except BaseException:
             await self._stack.aclose()
             raise

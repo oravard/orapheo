@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,14 +62,21 @@ class LlmClient:
         await self._client.aclose()
 
     async def chat(
-        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, tool_choice: str = "auto"
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | Callable[[str], list[dict[str, Any]]],
+        *,
+        tool_choice: str = "auto",
     ) -> LlmReply:
-        """One completion. ``tools`` are in OpenAI function format; ``tool_choice="none"`` forbids calls."""
+        """One completion. ``tools`` are in OpenAI function format, or a function giving the tools
+        offered to a given model (permissions differ between models). ``tool_choice="none"``
+        forbids calls. The reply's ``model`` is the configured id of the model that answered."""
         failures = []
         for model in self.models:
             body: dict[str, Any] = {"model": model, "messages": messages, "temperature": 0}
-            if tools:
-                body["tools"] = tools
+            offered = tools(model) if callable(tools) else tools
+            if offered:
+                body["tools"] = offered
                 body["tool_choice"] = tool_choice
             t = time.perf_counter()
             try:
@@ -122,7 +130,7 @@ def _parse_reply(data: dict[str, Any], model: str, latency: float) -> LlmReply:
     return LlmReply(
         content=(message.get("content") or "").strip(),
         tool_calls=calls,
-        model=data.get("model") or model,
+        model=model,  # the id permissions are configured with (the API may report a variant)
         latency_s=latency,
         message=history,
     )

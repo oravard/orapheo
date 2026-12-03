@@ -9,14 +9,16 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
-from aivoicecontrol.agent.tools import ToolHub
+from aivoicecontrol.agent.permissions import Level, Policy
+from aivoicecontrol.agent.tools import Tool, ToolHub
+from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.userdirs import user_dirs
 
 log = logging.getLogger(__name__)
@@ -46,6 +48,8 @@ Les demandes de l'utilisateur sont dictées en français puis transcrites automa
 elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
 Utilise les outils pour agir. Si la demande ne nécessite aucun outil, réponds sans outil.
 N'affirme jamais avoir fait une action sans avoir appelé l'outil correspondant et reçu son résultat.
+Certaines actions demandent la confirmation de l'utilisateur ou ne te sont pas permises : \
+une action refusée ne doit pas être retentée ; dis-le simplement.
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
 Date : {date}, {now:%H:%M}.
 Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"})."""
@@ -57,15 +61,26 @@ FINAL_TURN = (
 )
 
 
+# How a tool call was decided
+AUTO = "auto"  # allowed by the model's permissions
+CONFIRMED = "confirmed"  # the user said yes for this call
+SESSION = "session"  # the user said yes for the whole session
+REFUSED = "refused"  # the user said no (or could not be asked)
+DENIED = "denied"  # forbidden to this model
+INVALID = "invalid"  # unknown tool or invalid arguments
+
+
 @dataclass
 class Action:
     """A tool call requested by the model, and what came of it."""
 
     tool: str
     arguments: dict[str, Any] | None
-    result: str
-    ok: bool
-    duration_s: float
+    result: str = ""
+    ok: bool = False
+    duration_s: float = 0.0
+    model: str = ""
+    decision: str = ""
 
 
 @dataclass
@@ -81,13 +96,34 @@ class AgentResult:
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
 EventCallback = Callable[[str, Action], None]
+# Asks the user about a call needing confirmation: "yes", "session" or "no".
+ConfirmCallback = Callable[[Action, Tool], Awaitable[str]]
 
 
 class Agent:
-    def __init__(self, llm: LlmClient, hub: ToolHub, *, max_turns: int = 6) -> None:
+    def __init__(
+        self,
+        llm: LlmClient,
+        hub: ToolHub,
+        *,
+        policy: Policy | None = None,
+        confirm: ConfirmCallback | None = None,
+        max_turns: int = 6,
+    ) -> None:
+        """Without ``confirm``, calls needing a confirmation are refused."""
         self.llm = llm
         self.hub = hub
+        self.policy = policy or Policy(PermissionsConfig())
+        self.confirm = confirm
         self.max_turns = max_turns
+        self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
+
+    def offered_tools(self, model: str) -> list[dict[str, Any]]:
+        """Tools proposed to ``model``: those its permissions do not deny."""
+        return [t.as_openai() for t in self.hub.tools if self._level(model, t) != "deny"]
+
+    def _level(self, model: str, tool: Tool) -> Level:
+        return self.policy.level(model, tool.name, tool.server, tool.risky)
 
     async def run(
         self, request: str, *, on_event: EventCallback = lambda kind, action: None, prompt: str | None = None
@@ -98,7 +134,7 @@ class Agent:
             {"role": "system", "content": prompt or system_prompt()},
             {"role": "user", "content": request},
         ]
-        tools = [t.as_openai() for t in self.hub.tools]
+        tools = self.offered_tools
         try:
             while True:
                 last = result.turns >= self.max_turns - 1
@@ -114,7 +150,7 @@ class Agent:
                     break
                 messages.append(reply.message)
                 for call in reply.tool_calls:
-                    action = await self._execute(call, on_event)
+                    action = await self._execute(call, reply.model, on_event)
                     result.actions.append(action)
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
         except LlmError as exc:
@@ -122,23 +158,57 @@ class Agent:
         result.duration_s = time.perf_counter() - start
         return result
 
-    async def _execute(self, call: ToolCall, on_event: EventCallback) -> Action:
-        action = Action(call.name, call.arguments, "", False, 0.0)
+    async def _execute(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+        action = Action(call.name, call.arguments, model=model)
         on_event("tool", action)
         t = time.perf_counter()
+        tool = self.hub.get(call.name)
         if call.arguments is None:
+            action.decision = INVALID
             action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"
-        elif self.hub.get(call.name) is None:
-            action.result = f"Outil inconnu : {call.name}"
+        elif tool is None:
+            action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
         else:
-            outcome = await self.hub.call(call.name, call.arguments)
-            action.result, action.ok = outcome.text, not outcome.is_error
+            action.decision = await self._decide(action, tool)
+            if action.decision in (DENIED, REFUSED):
+                action.result = REFUSAL_MESSAGES[action.decision]
+            else:
+                outcome = await self.hub.call(call.name, call.arguments)
+                action.result, action.ok = outcome.text, not outcome.is_error
         action.duration_s = time.perf_counter() - t
         log.info(
-            "Tool %s(%s) -> %s",
+            "Tool %s(%s) [%s, %s] -> %s",
             call.name,
             json.dumps(call.arguments, ensure_ascii=False),
+            model,
+            action.decision,
             action.result[:200],
         )
         on_event("result", action)
         return action
+
+    async def _decide(self, action: Action, tool: Tool) -> str:
+        level = self._level(action.model, tool)
+        if level == "allow":
+            return AUTO
+        if level == "deny":
+            return DENIED
+        if (action.model, tool.name) in self.session_approvals:
+            return SESSION
+        if self.confirm is None:
+            return REFUSED
+        try:
+            answer = await self.confirm(action, tool)
+        except Exception:
+            log.exception("Confirmation failed")
+            return REFUSED
+        if answer == "session":
+            self.session_approvals.add((action.model, tool.name))
+            return SESSION
+        return CONFIRMED if answer == "yes" else REFUSED
+
+
+REFUSAL_MESSAGES = {
+    DENIED: "Action refusée : cet outil n'est pas autorisé pour ce modèle. Ne pas réessayer.",
+    REFUSED: "Action refusée par l'utilisateur. Ne pas réessayer ; le lui dire.",
+}

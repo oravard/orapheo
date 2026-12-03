@@ -6,6 +6,13 @@ import os
 import subprocess
 import sys
 
+from mcp.types import ToolAnnotations
+
+# Risk declared to the client (permissions): opening something changes nothing on disk.
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False)
+OPENS = ToolAnnotations(read_only_hint=False, destructive_hint=False)
+DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
+
 
 def open_with_desktop(target: str) -> None:
     """Open a file, folder or URL with the user's default application, detached.

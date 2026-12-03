@@ -184,3 +184,74 @@ def test_open_project(home, desktop, monkeypatch):
     assert "__pycache__" not in str(err.value)
     monkeypatch.setenv("AIVC_PROJECT_DIRS", "dev")
     assert [p.name for p in apps.list_projects(apps.project_dirs())] == ["eolienne"]
+
+
+# --- risky file tools ---------------------------------------------------------------------
+
+
+def test_move_and_rename(home):
+    touch(home / "Documents" / "rapport.odt")
+    assert files.move_path("documents/rapport.odt", "rapport-final.odt") == (
+        "Déplacé : ~/Documents/rapport.odt → ~/Documents/rapport-final.odt"
+    )
+    files.move_path("~/Documents/rapport-final.odt", "~/Images")  # into a folder
+    assert (home / "Images" / "rapport-final.odt").exists()
+    touch(home / "Documents" / "rapport-final.odt")
+    with pytest.raises(ToolError, match="existe déjà"):
+        files.move_path("~/Documents/rapport-final.odt", "~/Images")
+    with pytest.raises(ToolError, match="introuvable"):
+        files.move_path("~/Documents/absent.odt", "x.odt")
+    with pytest.raises(ToolError, match="destination introuvable"):
+        files.move_path("~/Documents/rapport-final.odt", "~/Nulle/part.odt")
+
+
+def test_modifications_stay_in_the_home_folder(home, tmp_path):
+    touch(home / ".ssh" / "id_rsa")
+    touch(tmp_path / "outside.txt")
+    touch(home / "Documents" / "a.txt")
+    with pytest.raises(ToolError, match="caché"):
+        files.trash_path("~/.ssh/id_rsa")
+    with pytest.raises(ToolError, match="caché"):
+        files.move_path("~/Documents/a.txt", "~/.config/a.txt")
+    with pytest.raises(ToolError, match="hors du dossier personnel"):
+        files.trash_path(str(tmp_path / "outside.txt"))
+    with pytest.raises(ToolError, match="hors du dossier personnel"):
+        files.move_path("~/Documents/a.txt", str(tmp_path))
+    with pytest.raises(ToolError, match="dossier personnel lui-même"):
+        files.trash_path("~")
+    (home / "Documents" / "lien").symlink_to(tmp_path / "outside.txt")
+    assert files.modifiable(home / "Documents" / "lien") == home / "Documents" / "lien"  # the link itself
+
+
+def test_trash_uses_gio(home, monkeypatch):
+    calls = []
+
+    class Done:
+        returncode, stderr = 0, ""
+
+    monkeypatch.setattr(files.shutil, "which", lambda cmd: "/usr/bin/gio")
+    monkeypatch.setattr(files.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or Done())
+    touch(home / "Documents" / "brouillon.txt")
+    assert files.trash_path("documents/brouillon.txt") == "Mis à la corbeille : ~/Documents/brouillon.txt"
+    assert calls == [["gio", "trash", "--", str(home / "Documents" / "brouillon.txt")]]
+
+
+def test_builtin_tools_declare_their_risk():
+    import asyncio
+
+    from aivoicecontrol.agent.tools import ToolHub, server_specs
+    from aivoicecontrol.config import McpConfig
+
+    async def main():
+        async with ToolHub(server_specs(McpConfig())) as hub:
+            return {t.name: t.risky for t in hub.tools}
+
+    assert asyncio.run(main()) == {
+        "web_search": False,
+        "search_files": False,
+        "open_path": False,
+        "move_path": True,
+        "trash_path": True,
+        "launch_app": False,
+        "open_project": False,
+    }

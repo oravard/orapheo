@@ -196,11 +196,22 @@ def cmd_ask(args: argparse.Namespace) -> int:
             print(f"→ {action.tool} {json.dumps(action.arguments, ensure_ascii=False)}", flush=True)
         else:
             mark = "←" if action.ok else "✗"
-            print(f"  {mark} {action.result}  ({action.duration_s:.2f}s)", flush=True)
+            print(f"  {mark} {action.result}  ({action.duration_s:.2f}s, {action.decision})", flush=True)
+
+    async def confirm(action: Action, tool) -> str:
+        """Ask in the terminal; without a terminal, refuse."""
+        if not sys.stdin.isatty():
+            return "no"
+        question = (
+            f"  ⚠ {action.model} veut utiliser {action.tool} (action à risque).\n"
+            "    Autoriser ? [o]ui / [s]ession (ne plus demander) / [N]on : "
+        )
+        answer = (await asyncio.to_thread(input, question)).strip().lower()
+        return {"o": "yes", "oui": "yes", "s": "session", "session": "session"}.get(answer, "no")
 
     async def main() -> int:
         t = time.perf_counter()
-        async with open_agent(config) as agent:
+        async with open_agent(config, confirm=confirm) as agent:
             tools = ", ".join(tool.name for tool in agent.hub.tools) or "aucun"
             print(f"Outils : {tools} (prêts en {time.perf_counter() - t:.1f}s)", file=sys.stderr)
             result = await agent.run(args.request, on_event=show)
