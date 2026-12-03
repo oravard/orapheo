@@ -20,6 +20,11 @@ class SttEngine(ABC):
 
     name: str = "engine"
 
+    @property
+    def label(self) -> str:
+        """Engine and model, for logs and statistics."""
+        return self.name
+
     def load(self) -> None:  # noqa: B027 - optional hook, no-op by default
         """Prepare the engine (load a model, open a connection). Optional; called once at startup."""
 

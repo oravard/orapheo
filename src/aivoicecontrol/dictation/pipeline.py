@@ -49,6 +49,10 @@ class Status:
     audio_s: float = 0.0  # captured duration
     speech_s: float = 0.0  # duration kept by the VAD
     latency_s: float = 0.0  # from key release to text typed
+    # Breakdown of the latency (the rest is capture stop, queueing and post-processing)
+    vad_s: float = 0.0
+    stt_s: float = 0.0  # every transcription pass
+    type_s: float = 0.0  # erasing and typing
 
 
 StatusCallback = Callable[[Status], None]
@@ -120,18 +124,23 @@ class DictationPipeline:
         audio_s = audio.size / SAMPLE_RATE
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s))
         try:
+            t = time.perf_counter()
             speech = self.vad(audio)
+            vad_s = time.perf_counter() - t
             speech_s = speech.size / SAMPLE_RATE
             if speech_s < MIN_SPEECH_S:
                 return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s))
+            t = time.perf_counter()
             raw = self.engine.transcribe(speech, prompt=self.formatter.prompt)
             if self.formatter.leading_mode_switch(raw):  # the new mode needs its own prompt
                 raw = self.engine.transcribe(speech, prompt=self.formatter.prompt)
+            stt_s = time.perf_counter() - t
             edit = self.formatter.format(raw)
             if edit.empty:
                 if edit.message:
                     return self._emit(Status(Stage.COMMAND, text=edit.message, raw=raw, audio_s=audio_s))
                 return self._emit(Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s))
+            t = time.perf_counter()
             try:
                 if edit.backspaces:
                     self.injector.delete_backward(edit.backspaces)
@@ -139,6 +148,7 @@ class DictationPipeline:
             except Exception:
                 self.formatter.reset()  # what is before the cursor is now unknown
                 raise
+            type_s = time.perf_counter() - t
         except (SttError, PlatformError) as exc:
             return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s))
         except Exception as exc:
@@ -154,6 +164,9 @@ class DictationPipeline:
                 audio_s=audio_s,
                 speech_s=speech_s,
                 latency_s=time.perf_counter() - released_at,
+                vad_s=vad_s,
+                stt_s=stt_s,
+                type_s=type_s,
             )
         )
 

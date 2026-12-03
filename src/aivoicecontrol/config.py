@@ -53,7 +53,7 @@ class InjectionConfig:
     method: Literal["auto", "uinput", "wtype"] = "auto"
     xkb_layout: str | None = None  # keyboard layout (e.g. "fr"); None = detected
     xkb_variant: str | None = None  # e.g. "oss"
-    key_delay_ms: float = 2.0  # pause between key events (uinput)
+    key_delay_ms: float = 0.5  # pause between key events (uinput); 0 loses characters
 
 
 @dataclass

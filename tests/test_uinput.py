@@ -94,11 +94,20 @@ def test_parse_localectl():
     assert _parse_localectl("VC Keymap: n/a\n") is None
 
 
+class FakeLeds:
+    def __init__(self):
+        self.on: list[int] = []
+
+    def leds(self):
+        return self.on
+
+
 class FakeDevice:
     def __init__(self, codes):
         self.codes = codes
         self.events: list[tuple[int, int]] = []
         self.closed = False
+        self.device = FakeLeds()  # the event node of the created device
 
     def write(self, etype, code, value):
         assert etype == e.EV_KEY
@@ -182,3 +191,29 @@ def test_delete_backward_presses_backspace():
     inj.delete_backward(2)
     inj.delete_backward(0)
     assert dev.events == [(e.KEY_BACKSPACE, 1), (e.KEY_BACKSPACE, 0)] * 2
+
+
+def test_caps_lock_switched_off_while_typing():
+    inj, dev = make_injector(TOY)
+    dev.device.on = [e.LED_CAPSL]
+    inj.type_text("a")
+    caps = [(e.KEY_CAPSLOCK, 1), (e.KEY_CAPSLOCK, 0)]
+    assert dev.events == [*caps, (e.KEY_Q, 1), (e.KEY_Q, 0), *caps]
+
+
+def test_caps_lock_restored_when_typing_fails():
+    fallback = RecordingFallback()
+    fallback.type_text = lambda t: (_ for _ in ()).throw(RuntimeError("boom"))
+    inj, dev = make_injector(TOY, fallback)
+    dev.device.on = [e.LED_CAPSL]
+    with pytest.raises(RuntimeError):
+        inj.type_text("😀")
+    assert dev.events[-2:] == [(e.KEY_CAPSLOCK, 1), (e.KEY_CAPSLOCK, 0)]
+
+
+def test_caps_lock_untouched_when_off_or_unknown():
+    inj, dev = make_injector(TOY)
+    inj.type_text("a")
+    del dev.device  # LED state not readable
+    inj.type_text("a")
+    assert dev.events == [(e.KEY_Q, 1), (e.KEY_Q, 0)] * 2

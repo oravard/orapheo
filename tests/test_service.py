@@ -8,10 +8,11 @@ import aivoicecontrol.stt as stt
 from aivoicecontrol.config import Config
 from aivoicecontrol.dictation.pipeline import Stage
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
+from aivoicecontrol.dictation.timings import read_log
 
 
 class FakeEngine:
-    name = "fake"
+    name = label = "fake"
 
     def __init__(self):
         self.loads = 0
@@ -89,6 +90,8 @@ def test_service_types_formatted_text(fakes):
     assert statuses[-1].stage is Stage.TYPED
     service.stop()
     assert fakes["injector"].closed
+    (row,) = read_log()  # timings logged, without the text
+    assert row["chars"] == "8" and "Bonjour" not in str(row)
 
 
 def test_paused_service_ignores_the_hotkey(fakes):

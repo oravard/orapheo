@@ -4,6 +4,21 @@ Assistant vocal pour l'ordinateur : dictée dans n'importe quelle application et
 
 **État : en développement (étape 2, dictée en push-to-talk).** Voir [SPEC.md](SPEC.md) pour les spécifications et [spikes/REPORT.md](spikes/REPORT.md) pour les choix techniques.
 
+## Installation
+
+Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input` (raccourci clavier et clavier virtuel `/dev/uinput`, qui sert à taper le texte). Depuis le dossier du projet :
+
+```bash
+uv tool install '.[cuda]'      # sans GPU NVIDIA : uv tool install .
+aivc setup                     # menu des applications, démarrage avec la session, vérification du système
+```
+
+`aivc setup` vérifie l'accès au clavier, à `/dev/uinput`, au micro et au GPU, et indique les commandes à lancer s'il manque quelque chose (par exemple la règle udev pour `/dev/uinput`). Options : `--no-autostart` (pas de démarrage avec la session), `--check-only` (vérification seule), `--remove` (retirer le lanceur et le démarrage automatique).
+
+Mise à jour après une modification du code : `uv tool install --reinstall '.[cuda]'`. Désinstallation : `aivc setup --remove`, puis `uv tool uninstall aivoicecontrol`.
+
+Une seule instance tourne à la fois (sinon chaque dictée serait tapée deux fois) : arrêter la version installée avant de lancer `uv run aivc tray`.
+
 ## Installation (développement)
 
 Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input`. Ce groupe donne accès au raccourci clavier et au clavier virtuel `/dev/uinput`, qui sert à taper le texte. `wtype` est facultatif : il sert de secours.
@@ -23,7 +38,9 @@ uv run aivc devices                         # micros et claviers détectés
 uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono (avec post-traitement ; --raw : sans)
 uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (clé : AIVC_API_KEY)
 uv run aivc hotkey                          # afficher les événements du raccourci push-to-talk
-uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active
+uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active (\n : saut de ligne ; --key-delay ms)
+uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
+uv run aivc setup --check-only              # vérifier droits, micro, GPU
 
 uv run pytest                 # tests unitaires
 uv run pytest -m gpu          # tests avec le modèle local (GPU)
@@ -54,6 +71,7 @@ min_hold_s = 0.3
 
 [injection]
 method = "auto"                  # auto | uinput | wtype
+key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des caractères se perdent
 # xkb_layout = "fr"              # disposition du clavier ; absente = détectée (COSMIC, localectl)
 # xkb_variant = "oss"
 
@@ -85,5 +103,9 @@ Commandes d'édition :
 - « efface le dernier mot », « efface la phrase » : agissent sur ce qui vient d'être dicté, y compris lors de la dictée précédente ;
 - « annule », dit seul : défait la dernière dictée ;
 - « ponctuation automatique » / « ponctuation dictée » : change de mode, dit seul ou dans une dictée. Dit au début, le changement s'applique tout de suite (l'enregistrement est retranscrit, environ 0,4 s de plus) ; dit à la fin, il s'applique à la dictée suivante.
+
+Le verrouillage des majuscules est neutralisé pendant la saisie (puis rétabli), pour ne pas inverser la casse du texte dicté.
+
+Chaque dictée saisie ajoute une ligne à `~/.local/state/aivoicecontrol/latency.csv` : durées de chaque étape (VAD, transcription, saisie) et nombre de caractères, jamais le texte. `aivc stats` en fait la synthèse.
 
 Les dictées successives s'enchaînent : majuscule seulement en début de phrase, et pas d'espace devant la ponctuation. Le programme suppose que le curseur n'a pas bougé entre deux dictées ; il oublie ce contexte après 5 minutes sans dictée.

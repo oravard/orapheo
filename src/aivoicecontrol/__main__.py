@@ -1,6 +1,6 @@
 """Command-line entry point: ``aivc`` (or ``python -m aivoicecontrol``).
 
-Command-line front-end until the tray application (step 2.4).
+Command-line front-end and development tools; ``aivc tray`` is the desktop application.
 """
 
 from __future__ import annotations
@@ -36,7 +36,11 @@ def _load(args: argparse.Namespace) -> Config:
 def cmd_run(args: argparse.Namespace) -> int:
     from aivoicecontrol.dictation.pipeline import Stage, Status
     from aivoicecontrol.dictation.service import DictationService
+    from aivoicecontrol.instance import acquire_instance_lock, running_pid
 
+    if not acquire_instance_lock():
+        print(f"AIVoiceControl est déjà lancé (processus {running_pid() or '?'}).", file=sys.stderr)
+        return 1
     config = _load(args)
 
     def show(s: Status) -> None:
@@ -52,6 +56,11 @@ def cmd_run(args: argparse.Namespace) -> int:
             erased = f" ⌫{s.deleted}" if s.deleted else ""
             timing = f"{s.latency_s:.2f}s (parole {s.speech_s:.1f}s / capture {s.audio_s:.1f}s)"
             print(f"✓ {timing}{erased} : {s.text!r}", flush=True)
+            if args.verbose:
+                stages = (
+                    f"VAD {s.vad_s * 1000:.0f} ms · transcription {s.stt_s:.2f}s · saisie {s.type_s:.2f}s"
+                )
+                print(f"  {stages}", flush=True)
             if s.message:
                 print(f"⚙ {s.message}", flush=True)
         elif s.stage is Stage.COMMAND:
@@ -109,12 +118,80 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_setup(args: argparse.Namespace) -> int:
+    from aivoicecontrol import install
+
+    if args.remove:
+        removed = install.uninstall()
+        for path in removed:
+            print(f"supprimé : {path}")
+        if not removed:
+            print("Rien à supprimer.")
+        print("Pour retirer le programme lui-même : uv tool uninstall aivoicecontrol")
+        return 0
+
+    if not args.check_only:
+        exe = install.aivc_executable()
+        if ".venv" in exe.parts:
+            print(f"Attention : {exe} est un environnement de développement (uv run).")
+            print("Pour une installation durable : uv tool install '.[cuda]' puis aivc setup.\n")
+        print("Intégration au bureau :")
+        for path in install.install(exe, autostart=not args.no_autostart):
+            print(f"  ✓ {path}")
+        if args.no_autostart:
+            print("  (pas de démarrage automatique avec la session)")
+        print()
+
+    print("Vérification du système :")
+    blocking = False
+    for check in install.check_system(_load(args)):
+        mark = "✓" if check.ok else ("✗" if check.required else "!")
+        print(f"  {mark} {check.name}" + (f" : {check.detail}" if check.detail else ""))
+        if check.fix:  # how to fix, or a recommendation when ok
+            print("    " + check.fix.replace("\n", "\n    "))
+        blocking |= check.required and not check.ok
+    if blocking:
+        print("\nÀ corriger avant de lancer AIVoiceControl (✗ ci-dessus).")
+        return 1
+    if not args.check_only:
+        print("\nPrêt : AIVoiceControl est dans le menu des applications (ou : aivc tray).")
+    return 0
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    from aivoicecontrol.dictation.timings import default_log_path, read_log, summarize
+
+    path = args.file or default_log_path()
+    rows = read_log(path)
+    if not rows:
+        print(f"Aucune dictée enregistrée dans {path}")
+        return 0
+    print(f"{len(rows)} dictées ({rows[0]['time'][:10]} → {rows[-1]['time'][:10]}), {path}")
+    print("Médianes par étape ; p90 : 90 % des dictées sont plus rapides.\n")
+    header = f"{'moteur':<28} {'parole':<7} {'nb':>4} {'VAD':>7} {'transcr.':>8}"
+    header += f" {'saisie':>7} {'total':>7} {'p90':>7}"
+    print(header)
+    print("-" * len(header))
+    for s in summarize(rows):
+        m = s.median
+        print(
+            f"{s.engine:<28} {s.speech:<7} {s.count:>4} {m['vad_s'] * 1000:>5.0f}ms"
+            f" {m['stt_s']:>7.2f}s {m['type_s']:>6.2f}s {m['latency_s']:>6.2f}s {s.p90_latency:>6.2f}s"
+        )
+    return 0
+
+
 def cmd_type(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_text_injector
 
-    injector = create_text_injector(load_config(args.config))
+    config = load_config(args.config)
+    if args.key_delay is not None:
+        config.injection.key_delay_ms = args.key_delay
+    injector = create_text_injector(config)
     time.sleep(args.delay)
-    injector.type_text(args.text)
+    t = time.perf_counter()
+    injector.type_text(args.text.replace("\\n", "\n"))
+    print(f"{len(args.text)} caractères tapés en {time.perf_counter() - t:.2f}s", file=sys.stderr)
     return 0
 
 
@@ -177,9 +254,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-vad", action="store_true", help="do not trim silences")
     p.set_defaults(func=cmd_transcribe)
 
+    p = sub.add_parser("setup", help="install the launcher and autostart entry, check the system")
+    p.add_argument("--no-autostart", action="store_true", help="do not start with the session")
+    p.add_argument("--check-only", action="store_true", help="only check the system")
+    p.add_argument("--remove", action="store_true", help="remove the launcher and autostart entry")
+    p.set_defaults(func=cmd_setup)
+
+    p = sub.add_parser("stats", help="latency statistics of past dictations")
+    p.add_argument("file", nargs="?", type=Path, help="latency log (default: user state dir)")
+    p.set_defaults(func=cmd_stats)
+
     p = sub.add_parser("type", help="type text into the focused window")
     p.add_argument("text")
     p.add_argument("--delay", type=float, default=3.0, help="seconds to wait before typing")
+    p.add_argument("--key-delay", type=float, help="pause between key events in ms (default: configuration)")
     p.set_defaults(func=cmd_type)
 
     p = sub.add_parser("hotkey", help="show push-to-talk hotkey events")

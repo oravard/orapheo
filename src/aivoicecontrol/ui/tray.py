@@ -267,9 +267,19 @@ def run(config_path: Path | None = None) -> int:
 
     from PySide6.QtCore import QTimer
 
+    from aivoicecontrol.instance import acquire_instance_lock, running_pid
+
     app = QApplication(sys.argv)
     app.setApplicationName("AIVoiceControl")
+    app.setDesktopFileName("aivoicecontrol")  # matches the launcher installed by ``aivc setup``
     app.setQuitOnLastWindowClosed(False)
+    if not acquire_instance_lock():
+        from PySide6.QtWidgets import QMessageBox
+
+        message = f"AIVoiceControl est déjà lancé (processus {running_pid() or '?'})."
+        print(message, file=sys.stderr)
+        QMessageBox.information(None, "AIVoiceControl", message)
+        return 1
     from aivoicecontrol.ui.theme import SystemTheme
 
     SystemTheme(app)  # parented to the application: follows the desktop's light/dark theme

@@ -30,6 +30,10 @@ class FasterWhisperEngine(SttEngine):
         self.beam_size = beam_size
         self._model = None
 
+    @property
+    def label(self) -> str:
+        return f"{self.name}/{self.model_name}"
+
     def _resolve_device(self) -> tuple[str, str]:
         device = self.device
         if device in ("auto", "cuda"):

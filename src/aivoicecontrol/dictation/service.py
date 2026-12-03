@@ -18,8 +18,9 @@ import logging
 import threading
 
 from aivoicecontrol.config import Config
-from aivoicecontrol.dictation.pipeline import DictationPipeline, StatusCallback
+from aivoicecontrol.dictation.pipeline import DictationPipeline, Status, StatusCallback
 from aivoicecontrol.dictation.postprocess import DictationFormatter, Punctuation
+from aivoicecontrol.dictation.timings import TimingLog
 from aivoicecontrol.stt.base import SttEngine
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ class DictationService:
         self.pipeline: DictationPipeline | None = None
         self._hotkey = None
         self._injector = None
+        self._timings: TimingLog | None = None
         self._paused = threading.Event()
 
     # --- lifecycle -----------------------------------------------------------------------
@@ -71,8 +73,9 @@ class DictationService:
         vad.warm_up()
         recorder = Recorder(config.audio.input_device, max_duration_s=config.audio.max_capture_s)
         recorder.warm_up()
+        self._timings = TimingLog(self.engine.label)
         self.pipeline = DictationPipeline(
-            self.engine, self._injector, recorder, formatter=self.formatter, on_status=self.on_status
+            self.engine, self._injector, recorder, formatter=self.formatter, on_status=self._on_status
         )
 
     def start(self) -> None:
@@ -111,6 +114,11 @@ class DictationService:
 
     def set_punctuation(self, mode: Punctuation) -> None:
         self.formatter.punctuation = mode
+
+    def _on_status(self, status: Status) -> None:
+        if self._timings is not None:
+            self._timings.record(status)
+        self.on_status(status)
 
     def _on_start(self) -> None:
         if not self.paused and self.pipeline is not None:

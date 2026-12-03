@@ -7,6 +7,10 @@ the usual udev rules, or a dedicated rule).
 
 The compositor translates key codes with the user's keyboard layout, so each character is
 mapped back to a key and modifiers with :mod:`aivoicecontrol.platform.linux.xkb`.
+
+Caps Lock would invert the case of every letter: the device declares a Caps Lock LED, which
+the compositor keeps in sync with the seat's lock state, and Caps Lock is switched off while
+typing (then back on).
 """
 
 from __future__ import annotations
@@ -34,7 +38,7 @@ class UInputInjector(TextInjector):
         self,
         char_map: CharMap,
         *,
-        key_delay_s: float = 0.002,
+        key_delay_s: float = 0.0005,
         fallback: TextInjector | None = None,
         device_factory: Callable[[set[int]], UInput] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -45,7 +49,7 @@ class UInputInjector(TextInjector):
         self.fallback = fallback
         self._sleep = sleep
         factory = device_factory or _create_device
-        self._device = factory(char_map.key_codes() | {ecodes.KEY_BACKSPACE})
+        self._device = factory(char_map.key_codes() | {ecodes.KEY_BACKSPACE, ecodes.KEY_CAPSLOCK})
         self._ready_at = time.monotonic() + DEVICE_SETTLE_S
 
     def close(self) -> None:
@@ -67,16 +71,33 @@ class UInputInjector(TextInjector):
         if not text:
             return
         self._wait_until_ready()
-        unmapped: list[str] = []
-        for char in text:
-            strokes = self.char_map.strokes_for(char)
-            if strokes is None:
-                unmapped.append(char)
-                continue
+        caps_lock = self.caps_lock_on()
+        if caps_lock:
+            self._press(KeyStroke(ecodes.KEY_CAPSLOCK))
+        try:
+            unmapped: list[str] = []
+            for char in text:
+                strokes = self.char_map.strokes_for(char)
+                if strokes is None:
+                    unmapped.append(char)
+                    continue
+                self._flush_unmapped(unmapped)
+                for stroke in strokes:
+                    self._press(stroke)
             self._flush_unmapped(unmapped)
-            for stroke in strokes:
-                self._press(stroke)
-        self._flush_unmapped(unmapped)
+        finally:
+            if caps_lock:
+                self._press(KeyStroke(ecodes.KEY_CAPSLOCK))
+
+    def caps_lock_on(self) -> bool:
+        """Caps Lock state, from the LED the compositor sets on the virtual device.
+
+        False when unknown (compositor not syncing LEDs to new devices).
+        """
+        try:
+            return ecodes.LED_CAPSL in self._device.device.leds()
+        except (AttributeError, OSError):
+            return False
 
     def _flush_unmapped(self, chars: list[str]) -> None:
         if not chars:
@@ -104,7 +125,9 @@ class UInputInjector(TextInjector):
 
 def _create_device(key_codes: set[int]) -> UInput:
     try:
-        return UInput({ecodes.EV_KEY: sorted(key_codes)}, name=VIRTUAL_KEYBOARD_NAME)
+        return UInput(
+            {ecodes.EV_KEY: sorted(key_codes), ecodes.EV_LED: [ecodes.LED_CAPSL]}, name=VIRTUAL_KEYBOARD_NAME
+        )
     except Exception as exc:  # UInputError, PermissionError…
         raise PlatformError(
             f"Cannot create a virtual keyboard ({exc}). Write access to /dev/uinput is required "

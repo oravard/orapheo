@@ -77,6 +77,7 @@ def test_process_types_text_with_trailing_space():
     assert inj.typed == ["bonjour virgule "]
     assert eng.calls == [(16000, "style")]
     assert [s.stage for s in statuses] == [Stage.PROCESSING, Stage.TYPED]
+    assert 0 <= status.vad_s + status.stt_s + status.type_s <= status.latency_s
 
 
 def test_formatter_output_is_typed_after_erasing():

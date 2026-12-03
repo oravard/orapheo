@@ -37,6 +37,10 @@ class OpenAICompatEngine(SttEngine):
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = client or httpx.Client(base_url=base_url, headers=headers, timeout=timeout_s)
 
+    @property
+    def label(self) -> str:
+        return f"{self.name}/{self.model}"
+
     def transcribe(self, audio: np.ndarray, *, prompt: str | None = None) -> str:
         if audio.size == 0:
             return ""

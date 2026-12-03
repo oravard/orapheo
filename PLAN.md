@@ -46,12 +46,17 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
   - service de dictée commun à `aivc run` et `aivc tray` ;
   - corrections trouvées en route : micros PipeWire à 48 kHz (rééchantillonnage), chargement du modèle sans accès réseau.
   - thème clair / sombre du système suivi (portail freedesktop, pour COSMIC que Qt ne reconnaît pas), y compris en cours d'exécution ; couleur d'accent du système : plus tard.
-- ⬜ **2.5 Validation en usage réel**
-  - usage quotidien ;
-  - mesure des latences ;
-  - corrections ;
-  - verrouillage des majuscules pendant la saisie ;
-  - paquet d'installation.
+- 🔄 **2.5 Validation en usage réel**
+  - 🔄 usage quotidien (dictée des prompts en permanence) : relevé `aivc stats` à faire ;
+  - ✅ mesure des latences : durée de chaque étape (VAD, transcription, saisie) dans `aivc run -v`, journal `latency.csv` (sans le texte) et synthèse `aivc stats` ;
+    - corpus rejoué sur GPU (44 dictées) : total médian 0,60 s pour 3 à 10 s de parole, dont transcription 0,37 s et **saisie 0,23 s** ; 2,0 s pour une dictée de 18 s (saisie 1,2 s pour 291 caractères) ;
+    - la saisie (2 ms entre événements clavier) était le premier levier : essai réel sans perte jusqu'à 0,1 ms, pertes à 0 → **0,5 ms par défaut** (saisie 4 fois plus rapide, marge ×5) ;
+  - ⬜ corrections ;
+  - ✅ verrouillage des majuscules neutralisé pendant la saisie, puis rétabli : le clavier virtuel déclare un voyant Verr Maj, que le compositeur tient à jour ; validé en usage réel ;
+  - 🔄 installation par `uv tool install '.[cuda]'` (Flatpak / AppImage plus tard, pour une version sans GPU) :
+    - `aivc setup` : lanceur dans le menu, icône, démarrage avec la session ; vérification du clavier, de `/dev/uinput` (signale un accès accordé par la règle udev d'un autre logiciel, ici whisrs, et donne la nôtre), du micro, du GPU ; `--remove` ;
+    - une seule instance à la fois (verrou dans le répertoire d'exécution) ;
+    - `uv tool install` et `aivc setup` validés en usage réel ; reste à confirmer le démarrage automatique sous COSMIC.
 
 ## Étape 3 — LLM et outils (MCP) ⬜
 
