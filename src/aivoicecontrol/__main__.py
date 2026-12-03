@@ -261,6 +261,7 @@ def cmd_journal(args: argparse.Namespace) -> int:
         DECISION_LABELS,
         default_journal_path,
         describe_action,
+        heard_differently,
         read_journal,
         short_model,
     )
@@ -275,6 +276,11 @@ def cmd_journal(args: argparse.Namespace) -> int:
         print(
             f"\n{r['time'].replace('T', ' ')}  « {r['request']} »  [{names}, {r.get('duration_s', 0):.1f}s]"
         )
+        turns = r.get("llm_s") or []
+        if turns and max(turns) >= 10:  # slow model: show where the time went
+            print("  ⏱ temps de réponse du modèle : " + ", ".join(f"{t:.1f}s" for t in turns))
+        if heard := heard_differently(r):
+            print(f"  🎤 entendu : {heard}")
         for failure in r.get("fallbacks") or []:
             print(f"  ↺ repli, en échec : {failure}")
         for a in r.get("actions") or []:

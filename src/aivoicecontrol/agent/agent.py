@@ -64,6 +64,20 @@ FINAL_TURN = (
 )
 
 
+NULL_WORDS = {"", "none", "null", "nil", "undefined"}
+
+
+def clean_arguments(arguments: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+    """Drop optional arguments the model filled with a null word: models write "None" for
+    "nothing" (``disk_usage(folder="None")``), which would cost a failed call and a retry."""
+    required = set(schema.get("required") or [])
+    return {
+        key: value
+        for key, value in arguments.items()
+        if key in required or not (isinstance(value, str) and value.strip().lower() in NULL_WORDS)
+    }
+
+
 # How a tool call was decided
 AUTO = "auto"  # allowed by the model's permissions
 CONFIRMED = "confirmed"  # the user said yes for this call
@@ -92,10 +106,12 @@ class AgentResult:
     answer: str = ""
     actions: list[Action] = field(default_factory=list)
     models: list[str] = field(default_factory=list)  # model of each turn (fallbacks show here)
+    llm_s: list[float] = field(default_factory=list)  # response time of each turn
     fallbacks: list[str] = field(default_factory=list)  # "model: why it failed", before another answered
     turns: int = 0
     duration_s: float = 0.0
     error: str = ""
+    voice: dict[str, Any] | None = None  # spoken request: what was heard, audio and transcription times
 
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
@@ -133,10 +149,15 @@ class Agent:
         return self.policy.level(model, tool.name, tool.server, tool.risky)
 
     async def run(
-        self, request: str, *, on_event: EventCallback = lambda kind, action: None, prompt: str | None = None
+        self,
+        request: str,
+        *,
+        on_event: EventCallback = lambda kind, action: None,
+        prompt: str | None = None,
+        voice: dict[str, Any] | None = None,
     ) -> AgentResult:
         start = time.perf_counter()
-        result = AgentResult(request)
+        result = AgentResult(request, voice=voice)
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": prompt or system_prompt()},
             {"role": "user", "content": request},
@@ -150,6 +171,7 @@ class Agent:
                 reply = await self.llm.chat(messages, tools, tool_choice="none" if last else "auto")
                 result.turns += 1
                 result.models.append(reply.model)
+                result.llm_s.append(round(reply.latency_s, 2))
                 result.fallbacks += [f for f in reply.failures if f not in result.fallbacks]
                 if not reply.tool_calls or last:
                     result.answer = reply.content
@@ -169,10 +191,12 @@ class Agent:
         return result
 
     async def _execute(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+        tool = self.hub.get(call.name)
+        if tool is not None and call.arguments is not None:
+            call.arguments = clean_arguments(call.arguments, tool.input_schema)
         action = Action(call.name, call.arguments, model=model)
         on_event("tool", action)
         t = time.perf_counter()
-        tool = self.hub.get(call.name)
         if call.arguments is None:
             action.decision = INVALID
             action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"

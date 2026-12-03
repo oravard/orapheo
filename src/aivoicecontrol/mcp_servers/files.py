@@ -22,7 +22,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, open_with_desktop
+from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, human_size, open_with_desktop
 from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
 
 server = MCPServer("files", log_level="WARNING")  # expected tool errors are not logged
@@ -50,6 +50,7 @@ class Found:
     path: Path
     size: int
     mtime: float
+    folder: bool = False
 
 
 def _parse_date(text: str | None, field: str) -> float | None:
@@ -93,9 +94,15 @@ def search(
     contains_text: str | None = None,
     budget_s: float = SEARCH_BUDGET_S,
 ) -> tuple[list[Found], bool]:
-    """Matching files under ``folder``, and whether the search was cut short by the time budget."""
+    """Matching files under ``folder``, and whether the search was cut short by the time budget.
+
+    Folders match by name too (``kind`` "folder", or "any" with a name and no file criterion);
+    skipped folders (``node_modules``, ``target``…) can be found, just not searched inside."""
     match_name = _name_matcher(name)
     suffixes = KINDS.get(kind)
+    folders = kind == "folder" or (
+        kind == "any" and bool(name) and not (after or before or min_size or contains_text)
+    )
     deadline = time.monotonic() + budget_s
     found: list[Found] = []
     stack = [folder]
@@ -114,6 +121,11 @@ def search(
                     if entry.is_dir(follow_symlinks=False):
                         if entry.name not in SKIP_DIRS:
                             stack.append(Path(entry.path))
+                        if folders and match_name(entry.name):
+                            st = entry.stat(follow_symlinks=False)
+                            found.append(Found(Path(entry.path), 0, st.st_mtime, folder=True))
+                        continue
+                    if kind == "folder":
                         continue
                     if not entry.is_file(follow_symlinks=False) or not match_name(entry.name):
                         continue
@@ -135,20 +147,12 @@ def search(
     return found, False
 
 
-def _size(n: int) -> str:
-    for unit in ("o", "Ko", "Mo", "Go"):
-        if n < 1024 or unit == "Go":
-            return f"{n:.0f} {unit}" if unit == "o" else f"{n:.1f} {unit}".replace(".", ",")
-        n /= 1024
-    return ""
-
-
 @server.tool(annotations=READ_ONLY)
 def search_files(
     name: Annotated[str | None, Field(description="Nom ou partie du nom ; motif accepté, ex. *.pdf")] = None,
     kind: Annotated[
-        Literal["document", "image", "video", "audio", "archive", "code", "any"],
-        Field(description="Type de fichier"),
+        Literal["document", "image", "video", "audio", "archive", "code", "folder", "any"],
+        Field(description="Type de fichier, ou folder pour les dossiers seulement"),
     ] = "any",
     folder: Annotated[
         str, Field(description="Dossier où chercher, ex. ~/Documents (défaut : dossier personnel)")
@@ -165,8 +169,9 @@ def search_files(
     ] = None,
     max_results: Annotated[int, Field(description="Nombre maximal de résultats", ge=1, le=100)] = 20,
 ) -> str:
-    """Rechercher des fichiers selon leur nom, leur type, leur date de modification, leur taille ou leur \
-contenu. Renvoie les chemins, les plus récents d'abord. Les dossiers cachés ne sont pas parcourus."""
+    """Rechercher des fichiers ou des dossiers selon leur nom, leur type, leur date de modification, \
+leur taille ou leur contenu. Renvoie les chemins, dossiers d'abord puis les plus récents. Les dossiers \
+cachés ne sont pas parcourus."""
     root = resolve_user_path(folder)
     if not root.is_dir():
         raise ToolError(f"dossier introuvable : {display_path(root)}")
@@ -180,19 +185,28 @@ contenu. Renvoie les chemins, les plus récents d'abord. Les dossiers cachés ne
         contains_text=contains_text,
     )
     where = display_path(root)
+    if not found and name and not any(c in name for c in "*?["):
+        # a path whose « slash » was lost in transcription: « WorkspaceSurveoTarget »
+        guess = resolve_user_path(str(root / name.strip()))
+        if guess.exists() and guess.parent != root:
+            st = guess.stat()
+            found = [Found(guess, st.st_size, st.st_mtime, folder=guess.is_dir())]
     if not found:
-        return f"Aucun fichier trouvé dans {where}." + (
+        return f"Aucun fichier ni dossier trouvé dans {where}." + (
             " (recherche interrompue : trop longue)" if truncated else ""
         )
-    found.sort(key=lambda f: f.mtime, reverse=True)
+    found.sort(key=lambda f: (not f.folder, -f.mtime))
     shown = found[:max_results]
-    lines = [
-        f"{display_path(f.path)}  ({_size(f.size)}, modifié le {datetime.fromtimestamp(f.mtime):%Y-%m-%d})"
-        for f in shown
-    ]
-    head = f"{len(found)} fichier(s) trouvé(s) dans {where}"
+    lines = []
+    for f in shown:
+        modified = f"modifié le {datetime.fromtimestamp(f.mtime):%Y-%m-%d}"
+        if f.folder:
+            lines.append(f"{display_path(f.path)}/  (dossier, {modified})")
+        else:
+            lines.append(f"{display_path(f.path)}  ({human_size(f.size)}, {modified})")
+    head = f"{len(found)} résultat(s) trouvé(s) dans {where}"
     if len(found) > len(shown):
-        head += f", les {len(shown)} plus récents"
+        head += f", les {len(shown)} premiers (dossiers, puis fichiers les plus récents)"
     if truncated:
         head += " (recherche interrompue : trop longue, résultats partiels)"
     return head + " :\n" + "\n".join(lines)

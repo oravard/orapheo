@@ -79,10 +79,38 @@ def resolve_user_path(text: str, home: Path | None = None) -> Path:
     for i, part in enumerate(parts[1:], start=1):
         candidate = current / part
         if not candidate.exists():
-            candidate = _loose_child(current, part, home) or candidate
+            candidate = _loose_child(current, part, home) or _split_child(current, part, home) or candidate
         if not candidate.exists():
             return candidate.joinpath(*parts[i + 1 :])
         current = candidate
+    return current
+
+
+def _split_child(folder: Path, name: str, home: Path) -> Path | None:
+    """A path whose separators were lost in transcription: « slash » heard as a dot
+    (« workspace.surveo.target ») or dropped (« WorkspaceSurveoTarget »). Only a split leading
+    to existing folders is kept; names with dots (« config.toml ») are tried whole first."""
+    if "." in name.strip("."):
+        prefix = "." if name.startswith(".") else ""  # hidden folder: « .config.aivoicecontrol »
+        tokens, glue = name.lstrip(".").split("."), "."
+        tokens[0] = prefix + tokens[0]
+    else:
+        tokens, glue = re.findall(r"[^\W\d_]?[^\W_A-ZÀ-Þ]*\d*", name), ""
+        tokens = [t for t in tokens if t]
+        if "".join(tokens) != name:
+            return None
+    if len(tokens) < 2:
+        return None
+    current, i = folder, 0
+    while i < len(tokens):
+        for j in range(len(tokens), i, -1):  # longest name first: « config.toml » stays whole
+            part = glue.join(tokens[i:j])
+            child = current / part if (current / part).exists() else _loose_child(current, part, home)
+            if child is not None and (j == len(tokens) or child.is_dir()):
+                current, i = child, j
+                break
+        else:
+            return None
     return current
 
 

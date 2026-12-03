@@ -58,7 +58,7 @@ class AgentRunner:
         self._opener = opener
         self.confirm_timeout_s = confirm_timeout_s
         self._loop = asyncio.new_event_loop()
-        self._queue: asyncio.Queue[tuple[str, DoneCallback] | None] | None = None
+        self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None] | None] | None = None
         self._ready = threading.Event()  # the queue exists: requests can be submitted
         self._thread: threading.Thread | None = None
         self._main_task: asyncio.Task[None] | None = None
@@ -90,12 +90,13 @@ class AgentRunner:
             log.warning("Agent thread did not stop in time")
         self._thread = None
 
-    def submit(self, request: str, done: DoneCallback) -> None:
-        """Queue a request; ``done`` is called with its result, on the agent's thread."""
+    def submit(self, request: str, done: DoneCallback, *, voice: dict | None = None) -> None:
+        """Queue a request; ``done`` is called with its result, on the agent's thread.
+        ``voice``: how the request was heard (recorded in the journal)."""
         if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
-            done(AgentResult(request, error="Commandes vocales arrêtées."))
+            done(AgentResult(request, error="Commandes vocales arrêtées.", voice=voice))
             return
-        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done))
+        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice))
 
     # --- agent thread --------------------------------------------------------------------
 
@@ -117,10 +118,10 @@ class AgentRunner:
         async with AsyncExitStack() as stack:
             await self._open(stack)
             while (job := await self._queue.get()) is not None:
-                request, done = job
+                request, done, voice = job
                 self.busy, self._request = True, request
                 try:
-                    result = await self._handle(stack, request)
+                    result = await self._handle(stack, request, voice)
                 finally:
                     self.busy = False
                 try:
@@ -140,16 +141,17 @@ class AgentRunner:
             log.warning("Voice commands unavailable: %s", exc)
             self.open_error = str(exc) or type(exc).__name__
 
-    async def _handle(self, stack: AsyncExitStack, request: str) -> AgentResult:
+    async def _handle(self, stack: AsyncExitStack, request: str, voice: dict | None) -> AgentResult:
         if self.agent is None:
             await self._open(stack)
         if self.agent is None:
-            return AgentResult(request, error=f"Commandes vocales indisponibles : {self.open_error}")
+            error = f"Commandes vocales indisponibles : {self.open_error}"
+            return AgentResult(request, error=error, voice=voice)
         try:
-            return await self.agent.run(request, on_event=self._event)
+            return await self.agent.run(request, on_event=self._event, voice=voice)
         except Exception as exc:  # the agent itself reports model failures in the result
             log.exception("Voice command failed")
-            return AgentResult(request, error=repr(exc))
+            return AgentResult(request, error=repr(exc), voice=voice)
 
     def _event(self, kind: str, action: Action) -> None:
         if self._on_event is not None:

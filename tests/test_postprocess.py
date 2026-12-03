@@ -292,13 +292,21 @@ def test_mode_words_inside_the_text_are_kept():
 
 def test_command_prompt_and_request_cleaning():
     f = DictationFormatter("fr", "dictee", ["AIVoiceControl", "pytest"])
-    assert f.command_prompt == "AIVoiceControl, pytest."
+    assert (
+        f.command_prompt == "Ouvre le dossier workspace slash projets slash factures. AIVoiceControl, pytest."
+    )
     assert (
         f.clean_request("  Ouvre   le projet, euh, AIVoiceControl. ")
         == "Ouvre le projet, euh, AIVoiceControl."
     )
     assert f.clean_request("Merci.") == ""
     assert f.clean_request("Merci pour tout") == "Merci pour tout"
-    assert DictationFormatter("fr").command_prompt is None
+    assert (
+        DictationFormatter("fr").command_prompt == "Ouvre le dossier workspace slash projets slash factures."
+    )
+    assert DictationFormatter("en").command_prompt is None
+    assert f.clean_request("Ouvre workspace slash Surveo Slash target.") == "Ouvre workspace/Surveo/target."
+    assert f.clean_request("ouvre documents barre oblique factures") == "ouvre documents/factures"
+    assert f.clean_request("Ouvre le dossier slashdot") == "Ouvre le dossier slashdot"
     plain = PlainFormatter("x")
     assert plain.command_prompt == "x" and plain.clean_request(" a ") == "a"

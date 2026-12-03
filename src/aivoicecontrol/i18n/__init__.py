@@ -45,6 +45,11 @@ class LanguageRules:
     code: str
     # Lowercase example text with spelled-out punctuation, used as Whisper prompt in "dictee" mode.
     dictee_style: str = ""
+    # Example voice command, used as Whisper prompt for commands: shows paths spoken with "slash"
+    # (without it, Whisper drops the word or writes a dot: "workspace.surveo.target").
+    command_style: str = ""
+    # Spoken path separators in voice commands, turned into "/"
+    path_separators: tuple[str, ...] = ("slash",)
     symbols: tuple[SpokenSymbol, ...] = ()
     spacing: dict[str, Spacing] = field(default_factory=dict)
     sentence_end: frozenset[str] = frozenset({".", "!", "?", "…"})

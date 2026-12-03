@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from dataclasses import asdict
 from datetime import datetime
@@ -45,6 +46,10 @@ TOOL_LABELS = {
     "trash_path": "mise à la corbeille",
     "launch_app": "lancement d'application",
     "open_project": "ouverture de projet",
+    "system_status": "état de l'ordinateur",
+    "disk_usage": "espace disque",
+    "service_status": "état des services",
+    "network_status": "état du réseau",
 }
 
 
@@ -68,8 +73,10 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         "models": list(dict.fromkeys(result.models)),
         "fallbacks": list(result.fallbacks),
         "turns": result.turns,
+        "llm_s": list(result.llm_s),
         "duration_s": round(result.duration_s, 2),
         "actions": actions,
+        **({"voice": result.voice} if result.voice else {}),
     }
 
 
@@ -108,6 +115,13 @@ def read_journal(path: Path | None = None, limit: int | None = None) -> list[dic
     return records
 
 
+def heard_differently(record: dict[str, Any]) -> str:
+    """What Whisper heard, when it differs from the request given to the model (slash converted,
+    hallucination removed); empty otherwise."""
+    heard = (record.get("voice") or {}).get("heard", "")
+    return heard if " ".join(heard.split()) != record.get("request", "") else ""
+
+
 def short_model(model: str) -> str:
     """« nemotron-3.5-lightning:free » for « nvidia/nemotron-3.5-lightning:free »."""
     return model.rsplit("/", 1)[-1] if model else "-"
@@ -121,7 +135,9 @@ def action_label(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     label = TOOL_LABELS.get(a["tool"], a["tool"])
     args = a.get("arguments") or {}
-    target = next((str(args[k]) for k in ("path", "source", "project", "name", "query") if args.get(k)), "")
+    target = next(
+        (str(args[k]) for k in ("path", "source", "project", "name", "query", "folder") if args.get(k)), ""
+    )
     return f"{label} « {target} »" if target else label
 
 
@@ -147,9 +163,18 @@ def account(result: AgentResult) -> str:
 MAX_NOTIFIED_ACTIONS = 4
 
 
+def plain_text(text: str) -> str:
+    """The answer without Markdown emphasis or code marks (models add them despite the prompt)."""
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = re.sub(r"^#+\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
 def notification(result: AgentResult) -> str:
     """Notification text: the model's answer (or the error), then what was really done."""
-    lines = [result.answer or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
+    lines = [plain_text(result.answer) or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
     if result.error and result.answer:
         lines.append(f"⚠ {result.error}")
     if not result.actions:

@@ -114,9 +114,22 @@ Décisions (3 décembre 2026) :
   - vérifié : `AgentRunner` réel avec OpenRouter et les serveurs fournis (lanceurs simulés) : recherche météo 4,7 s, corbeille → confirmation demandée, blague 0,8 s sans outil ; transcription des commandes sur GPU avec le corpus.
   - en passant : les tests n'atteignent plus la session D-Bus du bureau (ils laissaient des icônes fantômes dans la barre de COSMIC et envoyaient de vraies notifications) ;
   - relevé pour 3.7 : corbeille refusée par l'utilisateur, le modèle répond « refusée par le système (probablement le fichier n'existe pas) » — la ligne factuelle de la notification corrige.
-- ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.
+- ✅ **3.6 Outils système** (`mcp_servers/system.py`, psutil ajouté : licence BSD, portable vers Windows), validé en essai réel
+  - quatre outils en lecture seule, donc sans confirmation : `system_status` (allumé depuis, processeur, mémoire, batterie, carte graphique, plus gros consommateurs regroupés par programme), `disk_usage` (espace libre par disque, un disque monté plusieurs fois n'apparaît qu'une fois ; ou ce qui prend de la place dans un dossier, dossiers cachés compris), `service_status` (un service systemd, système ou utilisateur, avec ses derniers messages s'il est arrêté ou en échec ; sans nom : services en échec, instances d'un même modèle regroupées), `network_status` (accès à Internet, connexions actives, Wi-Fi et signal, VPN, adresses, passerelle, DNS ; avec `ports` : programmes à l'écoute, services système nommés d'après leur port, connexions ouvertes par programme) ;
+  - taille d'un dossier : un `du` par élément, 8 en parallèle, arrêt au bout de 8 s avec résultat partiel signalé ; dossier personnel (3,6 millions de fichiers) mesuré en 0,8 s, cache chaud (fils Python en parallèle : plus lents à cause du GIL ; parcours Python seulement sans `du`) ;
+  - nom de service approximatif : « ssh » → sshd.service ; références à des services supprimés ignorées ;
+  - agent : un argument facultatif rempli par « None », « null » ou vide est retiré (le modèle écrivait `folder="None"`, d'où un appel en échec et un échange de plus) ; Markdown retiré des réponses dans les notifications ;
+  - essai réel (11 outils) : 8 questions, bon outil à chaque fois, 1,1 à 5,5 s (« pourquoi mon ordinateur rame ? » → état + espace disque) ;
+  - à savoir : les résultats partent chez le fournisseur du modèle (noms des dossiers du dossier personnel, noms des programmes, adresses locales, nom du Wi-Fi).
+  - commandes système validées par un essai réel ;
+  - retours d'usage : chemins dictés avec « slash » mal transcrits (Whisper écrit `workspace.surveo.target` ou `WorkspaceSurveoTarget`) :
+    - l'amorce des commandes contient un exemple avec « slash », et « slash », « barre oblique » deviennent `/` avant d'aller au modèle ;
+    - chemins tolérants : un élément introuvable est redécoupé sur les points ou les majuscules collées, si cela mène à des dossiers existants (`config.toml` reste entier) ;
+    - `search_files` trouve aussi les dossiers (affichés en premier, type `folder`, y compris `target` ou `node_modules`, non parcourus), et retrouve un chemin collé quand rien ne correspond ;
+    - rejoué : `workspace.surveo.target` ouvert en 1 appel, `WorkspaceSurveoTarget` en 2 (5,2 s) ;
+  - journal : pour une commande à la voix, ce que Whisper a entendu (affiché quand il diffère de la demande transmise) et les durées audio et de transcription ; temps de réponse de chaque échange avec le modèle (un échange de 80 s observé avec le modèle gratuit, outils en 0,1 s).
 - ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir. Déjà relevé :
-  - `search_files` ne trouve pas les dossiers (le modèle a cherché le dossier d'un projet : « aucun fichier trouvé ») ;
+  - ✅ `search_files` ne trouvait pas les dossiers (corrigé en 3.6) ;
   - « Lance LibreOffice » : le modèle choisit Writer lui-même au lieu de demander.
 
 ## Étape 4 — Mode mains libres ⬜

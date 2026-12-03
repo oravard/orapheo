@@ -31,3 +31,12 @@ def open_with_desktop(target: str) -> None:
         os.startfile(target)  # type: ignore[attr-defined]
     else:
         subprocess.Popen(["open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def human_size(n: float) -> str:
+    """« 1,5 Go »: French decimal comma, binary units."""
+    for unit in ("o", "Ko", "Mo", "Go", "To"):
+        if n < 1024 or unit == "To":
+            return f"{n:.0f} {unit}" if unit == "o" else f"{n:.1f} {unit}".replace(".", ",")
+        n /= 1024
+    return ""

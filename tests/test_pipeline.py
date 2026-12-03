@@ -213,8 +213,10 @@ def test_command_is_transcribed_without_dictation_formatting():
     p.on_start(command=True)
     assert statuses[-1].stage is Stage.LISTENING and statuses[-1].command
     p.process(p.recorder.stop(), command=True)
-    assert requests == ["Ouvre le projet AIVoiceControl."]
-    assert engine.calls[0][1] == "AIVoiceControl."  # vocabulary only, no dictation style
+    assert [r.text for r in requests] == ["Ouvre le projet AIVoiceControl."]
+    assert requests[0].raw == " Ouvre le projet AIVoiceControl. "
+    prompt = engine.calls[0][1]  # command example and vocabulary, no dictation style
+    assert prompt == "Ouvre le dossier workspace slash projets slash factures. AIVoiceControl."
     assert p.injector.typed == []
     assert [s.stage for s in statuses] == [Stage.LISTENING, Stage.PROCESSING, Stage.REQUEST]
     assert all(s.command for s in statuses)
@@ -246,5 +248,5 @@ def test_capture_kind_follows_the_key_through_the_queue():
     p.on_start()  # a dictation right after
     p.on_finish()
     p.stop()
-    assert requests == ["cherche la météo"]
+    assert [r.text for r in requests] == ["cherche la météo"]
     assert p.injector.typed == ["cherche la météo "]

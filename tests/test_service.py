@@ -65,9 +65,10 @@ class FakeRunner:
     def stop(self):
         self.stopped = True
 
-    def submit(self, request, done):
+    def submit(self, request, done, voice=None):
         self.submitted.append(request)
-        done(AgentResult(request, answer="C'est ouvert."))
+        self.voice = voice
+        done(AgentResult(request, answer="C'est ouvert.", voice=voice))
 
 
 class FakeRecorder:
@@ -182,6 +183,12 @@ def test_voice_command_goes_to_the_agent(fakes):
     run_dictation(service, fakes["command_hotkey"])
     (agent,) = FakeRunner.instances
     assert agent.started and agent.submitted == ["Ouvre le projet AIVoiceControl."]
+    assert agent.voice == {
+        "heard": "Ouvre le projet AIVoiceControl.",
+        "audio_s": 1.0,
+        "speech_s": 1.0,
+        "stt_s": 0.0,
+    }
     assert fakes["injector"].typed == []
     stages = [s.stage for s in statuses]
     assert stages == [Stage.LISTENING, Stage.PROCESSING, Stage.REQUEST, Stage.ANSWER]

@@ -1,6 +1,7 @@
 """Dictation pipeline: capture → VAD → transcription → post-processing → typing.
 
-A capture can also be a voice command: capture → VAD → transcription → ``on_command``
+A capture can also be a voice command: capture → VAD → transcription → ``on_command`` (given
+the REQUEST status: request, raw transcription, durations)
 (the agent runs elsewhere, so dictation goes on while it works).
 
 Hotkey callbacks (on_start / on_finish / on_cancel) return immediately; the heavy
@@ -74,7 +75,7 @@ class DictationPipeline:
         formatter: Formatter | None = None,
         vad: Callable[[np.ndarray], np.ndarray] = trim_silence,
         on_status: StatusCallback = lambda status: None,
-        on_command: Callable[[str], None] | None = None,
+        on_command: Callable[[Status], None] | None = None,
     ) -> None:
         self.engine = engine
         self.injector = injector
@@ -222,7 +223,7 @@ class DictationPipeline:
         )
         if self.on_command is not None:
             try:
-                self.on_command(request)
+                self.on_command(status)
             except Exception:
                 log.exception("Voice command hand-over failed")
         return status

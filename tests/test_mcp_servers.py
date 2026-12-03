@@ -67,7 +67,7 @@ def test_search_by_name_kind_date_size(home):
     touch(home / "Téléchargements" / "petit.mp4", size=10)
     touch(home / ".cache" / "caché.pdf")
     out = files.search_files(name="*.PDF")
-    assert out.startswith("2 fichier(s) trouvé(s) dans ~ :")
+    assert out.startswith("2 résultat(s) trouvé(s) dans ~ :")
     assert out.index("Rapport été.pdf") < out.index("facture-octobre.pdf")  # most recent first
     assert "caché" not in out and "jdupont" not in out
     assert "Rapport été.pdf" in files.search_files(name="ete")  # accents ignored
@@ -75,7 +75,28 @@ def test_search_by_name_kind_date_size(home):
     assert "facture" not in files.search_files(kind="document", modified_after=since)
     out = files.search_files(kind="video", min_size_mb=1, folder="Downloads")
     assert "film.mkv" in out and "petit" not in out and "~/Téléchargements" in out
-    assert files.search_files(name="absent").startswith("Aucun fichier")
+    assert files.search_files(name="absent").startswith("Aucun fichier ni dossier")
+
+
+def test_search_finds_folders(home):
+    target = home / "workspace" / "surveo" / "target"  # a skipped build folder: found, not searched
+    touch(target / "debug" / "surveo-agent")
+    touch(home / "surveo" / "surveo-0.12.tar.gz", days_ago=1)
+    out = files.search_files(name="surveo")
+    lines = out.splitlines()
+    assert lines[0] == "3 résultat(s) trouvé(s) dans ~ :"
+    assert lines[1].startswith(("~/surveo/  (dossier", "~/workspace/surveo/  (dossier"))  # folders first
+    assert "~/workspace/surveo/target/debug/surveo-agent" not in out
+    assert "~/surveo/surveo-0.12.tar.gz  (" in out
+    assert (
+        files.search_files(name="target", kind="folder")
+        .splitlines()[1]
+        .startswith("~/workspace/surveo/target/")
+    )
+    assert "dossier" not in files.search_files(name="surveo", kind="archive")
+    # « workspace slash surveo slash target » transcribed without its slashes
+    out = files.search_files(name="WorkspaceSurveoTarget")
+    assert out.splitlines()[1].startswith("~/workspace/surveo/target/  (dossier")
 
 
 def test_search_content_and_limits(home):
@@ -86,7 +107,7 @@ def test_search_content_and_limits(home):
     for i in range(5):
         touch(home / "Documents" / f"f{i}.txt", days_ago=i)
     out = files.search_files(name="*.txt", max_results=2)
-    assert "les 2 plus récents" in out and "f0.txt" in out and "f4.txt" not in out
+    assert "les 2 premiers" in out and "f0.txt" in out and "f4.txt" not in out
     with pytest.raises(ToolError, match="introuvable"):
         files.search_files(folder="~/nulle-part")
     with pytest.raises(ToolError, match="AAAA-MM-JJ"):
@@ -254,4 +275,23 @@ def test_builtin_tools_declare_their_risk():
         "trash_path": True,
         "launch_app": False,
         "open_project": False,
+        "system_status": False,
+        "disk_usage": False,
+        "service_status": False,
+        "network_status": False,
     }
+
+
+def test_paths_whose_separators_were_lost(home):
+    target = home / "workspace" / "surveo" / "target"
+    target.mkdir(parents=True)
+    touch(home / ".config" / "aivoicecontrol" / "config.toml")
+    assert resolve_user_path("workspace.surveo.target", home) == target  # « slash » heard as a dot
+    assert resolve_user_path("WorkspaceSurveoTarget", home) == target  # « slash » dropped
+    assert resolve_user_path("~/workspace/Surveo.Target", home) == target
+    assert resolve_user_path(".config.aiVoiceControl", home) == home / ".config" / "aivoicecontrol"
+    assert (
+        resolve_user_path(".config.aivoicecontrol.config.toml", home)
+        == home / ".config" / "aivoicecontrol" / "config.toml"
+    )
+    assert resolve_user_path("Documents/rapport.final.pdf", home) == home / "Documents" / "rapport.final.pdf"

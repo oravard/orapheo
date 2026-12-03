@@ -145,7 +145,8 @@ class DictationFormatter:
 
     @property
     def command_prompt(self) -> str | None:
-        return build_prompt(self.language, "auto", self.vocabulary)
+        parts = [self.rules.command_style, build_prompt(self.language, "auto", self.vocabulary)]
+        return " ".join(p for p in parts if p) or None
 
     def reset(self) -> None:
         """Forget the text before the cursor (it moved, or typing failed)."""
@@ -161,7 +162,11 @@ class DictationFormatter:
         key = _normalize(text)
         if not key or key in self._hallucinations:
             return ""
-        return " ".join(text.split())
+        text = " ".join(text.split())
+        if self.rules.path_separators:  # « Documents slash Factures » -> « Documents/Factures »
+            words = "|".join(re.escape(w) for w in self.rules.path_separators)
+            text = re.sub(rf"\s*\b(?:{words})\b\s*", "/", text, flags=re.IGNORECASE)
+        return text
 
     # --- entry point ------------------------------------------------------------------
 

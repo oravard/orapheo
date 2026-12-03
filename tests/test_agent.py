@@ -152,6 +152,7 @@ def test_agent_records_model_fallbacks():
     last.failures = ["a: HTTP 429 saturé", "b: ReadTimeout"]
     _hub, result, _events = run_agent(ScriptedLlm(first, last))
     assert result.fallbacks == ["a: HTTP 429 saturé", "b: ReadTimeout"]
+    assert result.llm_s == [0.1, 0.1]
 
 
 def test_agent_reports_bad_calls_to_the_model():
@@ -330,3 +331,15 @@ def test_confirmation_needed_but_impossible_is_a_refusal():
     policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
     _, result, _ = run_agent(wipe_twice(), policy=policy)
     assert [a.decision for a in result.actions] == ["refused", "refused"]
+
+
+def test_null_words_in_optional_arguments_are_dropped():
+    from aivoicecontrol.agent.agent import clean_arguments
+
+    schema = {"properties": {"name": {}, "folder": {}, "ports": {}}, "required": ["name"]}
+    assert clean_arguments({"name": "None", "folder": " None ", "ports": False}, schema) == {
+        "name": "None",  # required: left to the tool
+        "ports": False,
+    }
+    assert clean_arguments({"folder": "null"}, {}) == {}
+    assert clean_arguments({"folder": "~/Nones"}, {}) == {"folder": "~/Nones"}

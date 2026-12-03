@@ -27,6 +27,7 @@ from aivoicecontrol.agent.journal import (
     DECISION_LABELS,
     TOOL_LABELS,
     default_journal_path,
+    heard_differently,
     read_journal,
     short_model,
 )
@@ -115,8 +116,18 @@ class JournalWindow(QDialog):
                 _one_line(outcome),
             ]
         )
-        item.setToolTip(REQUEST, record.get("request", ""))
+        tip = record.get("request", "")
+        if voice := record.get("voice"):
+            if heard := heard_differently(record):
+                tip += f"\n\nEntendu : {heard}"
+            tip += (
+                f"\n\nDictée de {voice.get('audio_s', 0):.1f} s (parole {voice.get('speech_s', 0):.1f} s),"
+                f" transcrite en {voice.get('stt_s', 0):.2f} s"
+            )
+        item.setToolTip(REQUEST, tip)
         tip = "Modèle(s) : " + (", ".join(models) or "-")
+        if turns := record.get("llm_s"):
+            tip += "\nTemps de réponse du modèle : " + ", ".join(f"{t:.1f} s" for t in turns)
         if fallbacks:
             tip += "\n\nModèles en échec avant la réponse :\n" + "\n".join(fallbacks)
             item.setForeground(MODEL, QBrush(FALLBACK_COLOR))

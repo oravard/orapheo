@@ -23,7 +23,7 @@ class FakeAgent:
         self.hub = SimpleNamespace(tools=[TRASH])
         self.threads = set()
 
-    async def run(self, request, *, on_event):
+    async def run(self, request, *, on_event, voice=None):
         self.threads.add(threading.current_thread().name)
         if request == "risky":
             action = Action("trash_path", {"path": "~/a.txt"}, model="m")

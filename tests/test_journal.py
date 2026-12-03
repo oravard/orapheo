@@ -36,6 +36,7 @@ def sample_result():
             Action("wipe", {}, "x" * (MAX_RESULT_CHARS + 50), True, 0.1, "vendor/m2:free", "confirmed"),
         ],
         models=["m", "m", "vendor/m2:free"],
+        llm_s=[1.2, 0.8, 30.5],
         fallbacks=["m: HTTP 429 Provider returned error"],
         turns=3,
         duration_s=2.345,
@@ -53,6 +54,7 @@ def test_record_and_read_back(tmp_path):
     first = records[1]
     assert first["models"] == ["m", "vendor/m2:free"] and first["duration_s"] == 2.35
     assert first["fallbacks"] == ["m: HTTP 429 Provider returned error"]
+    assert first["llm_s"] == [1.2, 0.8, 30.5]
     assert first["actions"][0] == {
         "tool": "trash_path",
         "arguments": {"path": "~/Documents/brouillon.txt"},
@@ -173,3 +175,25 @@ def test_notification_without_action_or_with_error():
     assert notification(failed).startswith("⚠ No language model answered")
     many = AgentResult("x", answer="ok", actions=[Action("open_path", {}, ok=True)] * 6)
     assert notification(many).splitlines()[-1] == "… et 2 autre(s) (voir le journal)"
+
+
+def test_notification_without_markdown():
+    from aivoicecontrol.agent.journal import plain_text
+
+    answer = "## Bilan\nIl reste **320 Go** libres sur `/`.   \n\n\n- `~/.cache/` : 54 Go"
+    assert plain_text(answer) == "Bilan\nIl reste 320 Go libres sur /.\n\n- ~/.cache/ : 54 Go"
+    assert plain_text("2 * 3 = 6") == "2 * 3 = 6"
+
+
+def test_voice_details_are_recorded(tmp_path):
+    from aivoicecontrol.agent.journal import heard_differently
+
+    voice = {"heard": " Ouvre workspace slash surveo.", "audio_s": 2.4, "speech_s": 1.9, "stt_s": 0.31}
+    path = tmp_path / "actions.jsonl"
+    ActionJournal(path).record(AgentResult("Ouvre workspace/surveo.", answer="ok", voice=voice))
+    ActionJournal(path).record(AgentResult("blague", answer="ok"))  # typed: no voice details
+    typed, spoken = read_journal(path)
+    assert spoken["voice"] == voice and "voice" not in typed
+    assert heard_differently(spoken) == " Ouvre workspace slash surveo."
+    spoken["voice"]["heard"] = " Ouvre workspace/surveo. "
+    assert heard_differently(spoken) == ""

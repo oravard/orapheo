@@ -221,10 +221,16 @@ class DictationService:
 
     # --- voice commands --------------------------------------------------------------------
 
-    def _on_request(self, request: str) -> None:
+    def _on_request(self, status: Status) -> None:
         if self.agent is None:
             return
-        self.agent.submit(request, self._on_answer)
+        voice = {  # for the journal: what Whisper heard, and the time it took
+            "heard": status.raw.strip(),
+            "audio_s": round(status.audio_s, 2),
+            "speech_s": round(status.speech_s, 2),
+            "stt_s": round(status.stt_s, 2),
+        }
+        self.agent.submit(status.text, self._on_answer, voice=voice)
 
     def _on_answer(self, result: AgentResult) -> None:
         from aivoicecontrol.agent.journal import notification
