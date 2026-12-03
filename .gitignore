@@ -1,6 +1,8 @@
 # Secrets
 .grock-api-key
 *.api-key
+*-api-key
+.*-api-key
 .env
 
 # Python

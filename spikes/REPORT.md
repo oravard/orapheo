@@ -179,3 +179,36 @@ faster-whisper interrogeait huggingface.co **à chaque démarrage**, même avec 
 | Raccourci | evdev |
 
 Aucun risque bloquant identifié : l'étape 2.1 (squelette du projet) peut démarrer.
+
+## 3.0 Choix du LLM pour les commandes — 3 décembre 2026
+
+`spikes/bench_llm.py` envoie 25 commandes françaises écrites (`spikes/llm_tools/commands.json`) avec 12 outils fictifs reprenant la liste du §6.7 de SPEC.md (`tools.json`), et note le **premier appel d'outil** : bon outil, puis bon outil avec les bons paramètres. Les outils ne sont pas exécutés. Le jeu comprend des demandes en deux temps (chercher puis ouvrir), une transcription bruitée (« le projet à ivoire voix contrôle ») et deux demandes qui ne doivent appeler aucun outil. Date fixe et dossier personnel neutre (`/home/utilisateur`) dans l'invite système : rien de personnel n'est envoyé.
+
+Modèles : les 12 modèles gratuits (`:free`) d'OpenRouter annoncés comme gérant les outils. Un passage pour tous, trois passages (75 appels) pour les quatre meilleurs.
+
+| Modèle | Appels | Bon outil | Outil + paramètres | Latence médiane | p90 |
+|---|---|---|---|---|---|
+| **nvidia/nemotron-3.5-lightning** | 75 | 97 % | **97 %** | **1,2 s** | 3,7 s |
+| nvidia/nemotron-3.5-super-vl (lit les images) | 75 | 92 % | 92 % | 1,2 s | 4,2 s |
+| nvidia/nemotron-3-nano-omni-30b (raisonnement) | 75 | 96 % | 91 % | 3,8 s | 15,2 s |
+| nvidia/nemotron-3-ultra-550b | 25 | 92 % | 92 % | 4,3 s | 9,5 s |
+| scaledown/toolcall | 25 | 92 % | 88 % | 3,1 s | 11,0 s |
+| baidu/ernie-5.5-flash-preview | 75 | 87 % | 85 % | 1,3 s | 2,3 s |
+| particle-1, recursive/flint, liquid/lfm-3-1.7b | 25 | 68 à 80 % | | 4,5 à 6,2 s | jusqu'à 37 s |
+| google/gemma-4-26b et 31b | 25 | — | — | fournisseur saturé : erreur 429 sur 48 appels sur 50 | |
+
+### Constats
+
+- **La latence est compatible avec la voix** : environ 1 s pour les meilleurs modèles, p90 sous 5 s.
+- Les « erreurs » de nemotron-3.5-lightning sont défendables : « cherche comment écrire une règle udev » reçoit une réponse directe au lieu d'une recherche web ; pour la transcription bruitée, il cherche « ivoire » dans les projets plutôt que de deviner. Avec les vrais outils, le résultat de la recherche lui serait renvoyé et il pourrait poursuivre.
+- **Certains modèles prétendent avoir agi sans appeler d'outil** : ernie répond « Voilà, Firefox est lancé », invente l'état de docker, une liste de connexions réseau et un tableau d'occupation du disque. D'où la règle du §6.4 : le compte rendu se construit à partir du journal, jamais à partir de ce qu'affirme le modèle.
+- **Certains modèles appellent des outils à tort** : scaledown/toolcall répond à « Merci, ce sera tout » par `clean_disk` (cache, fichiers temporaires, corbeille) et à « raconte-moi une blague » par une recherche web. Les autorisations par modèle (3.3) sont indispensables, et le profil par défaut d'un modèle inconnu doit interdire les outils à risque.
+- **L'offre gratuite est instable** : les modèles gemma-4 gratuits sont saturés. Il faut une liste de modèles de secours, essayés dans l'ordre en cas d'erreur 429 ou 5xx.
+- Quota : le compte ayant des crédits achetés, la limite est de 1 000 requêtes gratuites par jour ; le spike en a utilisé environ 550.
+
+### Décisions
+
+1. **Modèle par défaut : `nvidia/nemotron-3.5-lightning:free`**.
+2. **Secours : `nvidia/nemotron-3.5-super-vl:free`**, qui lit aussi les images (utile pour la capture d'écran de l'étape 4).
+3. Le client LLM accepte une **liste ordonnée de modèles** et passe au suivant en cas de saturation ou de panne.
+4. Le jeu de commandes et le banc d'essai restent dans le dépôt : ils serviront à évaluer un nouveau modèle avant de lui accorder des autorisations, et à vérifier les descriptions d'outils des vrais serveurs MCP.

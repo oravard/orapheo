@@ -51,7 +51,7 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 
 | Mode | Début | Fin | Usage |
 |---|---|---|---|
-| **Raccourci clavier** (push-to-talk, par défaut) | Appui maintenu | Relâchement | Devant l'écran. Un raccourci pour la dictée, un pour les commandes. |
+| **Raccourci clavier** (push-to-talk, par défaut) | Appui maintenu | Relâchement | Devant l'écran. Un raccourci pour la dictée (Ctrl droite), un pour les commandes (Maj droite). |
 | **Mot d'activation** (wake word) | « Jarvis » | Mot de fin : « allez go ! » | À distance de l'écran, mains occupées. |
 
 ### 4.2 États d'écoute
@@ -203,6 +203,8 @@ Règles :
 |---|---|
 | Local | Ollama avec un modèle de 4 à 20 milliards de paramètres supportant l'appel d'outils (Qwen3, gpt-oss:20b ou équivalent récent) |
 | Cloud gratuit | Modèles gratuits d'OpenRouter (attention aux limites de débit et à une offre qui change souvent) |
+
+**Choix par défaut (décidé) : OpenRouter**, modèle gratuit choisi par un comparatif sur des commandes françaises. Les modèles cloud d'Ollama ne sont plus gratuits, et un modèle local ne tient pas avec Whisper dans un GPU de 8 Go. Le client utilise l'API de type OpenAI : Ollama local reste utilisable pour qui a la mémoire nécessaire.
 
 ### 6.7 Liste des outils (première version)
 

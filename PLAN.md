@@ -58,11 +58,23 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
     - une seule instance à la fois (verrou dans le répertoire d'exécution) ;
     - `uv tool install` et `aivc setup` validés en usage réel ; reste à confirmer le démarrage automatique sous COSMIC.
 
-## Étape 3 — LLM et outils (MCP) ⬜
+## Étape 3 — LLM et outils (MCP) 🔄
 
-- ⬜ Client MCP et premiers serveurs d'outils (fichiers, applications, web)
-- ⬜ Autorisations par modèle (interdit / avec confirmation / autorisé)
-- ⬜ Journal des actions
+Décisions (3 décembre 2026) :
+- **LLM par défaut : OpenRouter**, modèles gratuits (les modèles cloud d'Ollama ne sont plus gratuits, et un modèle local ne tient pas avec Whisper dans les 8 Go du GPU). Un seul client de type OpenAI, donc Ollama local, Groq… restent possibles.
+- **Touche des commandes : Maj droite** (la dictée reste sur Ctrl droite ; Alt droite est AltGr en français).
+- **Le texte d'abord, la voix ensuite** : l'agent est mis au point avec `aivc ask "…"`, la voix n'est branchée qu'en 3.5.
+
+- ✅ **3.0 Spike LLM** (`spikes/bench_llm.py`, voir spikes/REPORT.md) : 25 commandes françaises, 12 outils fictifs, 12 modèles gratuits d'OpenRouter.
+  - **modèle par défaut : `nvidia/nemotron-3.5-lightning:free`** (97 % de bons appels sur 75, médiane 1,2 s) ; secours : `nemotron-3.5-super-vl:free` (lit aussi les images) ;
+  - liste de modèles de secours essayés dans l'ordre (gemma-4 gratuit saturé : l'offre gratuite est instable) ;
+  - observé : modèles qui prétendent avoir agi sans appeler d'outil, et un modèle qui nettoie le disque en réponse à « merci » → compte rendu tiré du journal, autorisations indispensables.
+- ⬜ **3.1 Cœur de l'agent** (`agent/`, commande `aivc ask`) : client LLM (API de type OpenAI), client MCP (serveurs lancés en sous-processus), boucle d'appels d'outils bornée (nombre de tours, délais), clé API comme pour la transcription.
+- ⬜ **3.2 Premiers serveurs MCP** (Python, SDK officiel `mcp`, licence MIT) : fichiers (rechercher, ouvrir), applications (lancer, ouvrir un projet dans l'éditeur), web (recherche dans le navigateur) ; outils sans risque.
+- ⬜ **3.3 Autorisations par modèle** : interdit / avec confirmation / autorisé, par catégorie ou par outil ; profil le plus restrictif pour un modèle inconnu ; vérification par l'application au moment de l'appel ; fenêtre de confirmation (« pour la session » possible) ; premiers outils à risque (déplacer, mettre à la corbeille).
+- ⬜ **3.4 Journal des actions** : date, modèle, demande, outil, paramètres, décision, résultat ; fenêtre de consultation depuis l'icône.
+- ⬜ **3.5 Commandes à la voix** : push-to-talk sur Maj droite → transcription (sans post-traitement de dictée) → agent → résultat en notification ; état « réflexion » de l'icône ; sections LLM et autorisations dans la configuration.
+- ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.
 
 ## Étape 4 — Mode mains libres ⬜
 
@@ -71,6 +83,7 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
 - ⬜ Validation vocale des actions
 - ⬜ Retour vocal (synthèse de qualité)
 - ⬜ Capture d'écran envoyée au LLM
+- ⬜ Dictée en flux (texte tapé pendant qu'on parle), utile dans un éditeur : impossible avec une touche maintenue (Ctrl enfoncé transformerait la saisie en raccourcis), naturel en mains libres. Retranscription glissante sur GPU, en ne tapant que les mots stables d'une passe à l'autre et en retenant les derniers mots pour le post-traitement (« point de départ », « efface la phrase »…) ; moteur local seulement (coût et quotas en cloud).
 
 ## Étape 5 — Portage Windows ⬜
 

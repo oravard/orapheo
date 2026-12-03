@@ -1,0 +1,124 @@
+[
+  {
+    "name": "search_files",
+    "description": "Rechercher des fichiers sur l'ordinateur selon leur nom, leur type, leur date, leur taille ou leur contenu.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "Nom ou partie du nom (motif accepté, ex. *.pdf)"},
+        "kind": {"type": "string", "enum": ["document", "image", "video", "audio", "archive", "code", "any"], "description": "Type de fichier"},
+        "folder": {"type": "string", "description": "Dossier où chercher (défaut : dossier personnel)"},
+        "modified_after": {"type": "string", "description": "Modifiés à partir de cette date (AAAA-MM-JJ)"},
+        "modified_before": {"type": "string", "description": "Modifiés avant cette date (AAAA-MM-JJ)"},
+        "min_size_mb": {"type": "number", "description": "Taille minimale en mégaoctets"},
+        "contains_text": {"type": "string", "description": "Texte contenu dans le fichier"}
+      }
+    }
+  },
+  {
+    "name": "open_path",
+    "description": "Ouvrir un fichier ou un dossier avec l'application par défaut.",
+    "parameters": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "description": "Chemin du fichier ou du dossier"}},
+      "required": ["path"]
+    }
+  },
+  {
+    "name": "launch_app",
+    "description": "Lancer une application installée.",
+    "parameters": {
+      "type": "object",
+      "properties": {"name": {"type": "string", "description": "Nom de l'application"}},
+      "required": ["name"]
+    }
+  },
+  {
+    "name": "open_project",
+    "description": "Ouvrir un projet de développement (dossier de code) dans un éditeur de code.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "project": {"type": "string", "description": "Nom ou chemin du projet"},
+        "editor": {"type": "string", "enum": ["vscode", "vscodium"], "description": "Éditeur (défaut : vscodium)"}
+      },
+      "required": ["project"]
+    }
+  },
+  {
+    "name": "web_search",
+    "description": "Lancer une recherche web dans le navigateur.",
+    "parameters": {
+      "type": "object",
+      "properties": {"query": {"type": "string", "description": "Termes de la recherche"}},
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "move_path",
+    "description": "Déplacer ou renommer un fichier ou un dossier.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "source": {"type": "string", "description": "Chemin actuel"},
+        "destination": {"type": "string", "description": "Nouveau chemin (ou dossier de destination)"}
+      },
+      "required": ["source", "destination"]
+    }
+  },
+  {
+    "name": "trash_path",
+    "description": "Mettre un fichier ou un dossier à la corbeille.",
+    "parameters": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "description": "Chemin du fichier ou du dossier"}},
+      "required": ["path"]
+    }
+  },
+  {
+    "name": "disk_usage",
+    "description": "Analyser l'occupation du disque : espace libre et plus gros dossiers.",
+    "parameters": {
+      "type": "object",
+      "properties": {"folder": {"type": "string", "description": "Dossier à analyser (défaut : dossier personnel)"}}
+    }
+  },
+  {
+    "name": "service_status",
+    "description": "Donner l'état d'un service système (actif, arrêté, en échec).",
+    "parameters": {
+      "type": "object",
+      "properties": {"service": {"type": "string", "description": "Nom du service systemd"}},
+      "required": ["service"]
+    }
+  },
+  {
+    "name": "network_connections",
+    "description": "Lister les connexions réseau actives et les programmes qui les utilisent.",
+    "parameters": {"type": "object", "properties": {}}
+  },
+  {
+    "name": "clean_disk",
+    "description": "Libérer de l'espace disque en supprimant des fichiers inutiles.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "targets": {"type": "array", "items": {"type": "string", "enum": ["cache", "temp", "trash", "logs"]}, "description": "Ce qu'il faut nettoyer"}
+      },
+      "required": ["targets"]
+    }
+  },
+  {
+    "name": "draft_email",
+    "description": "Rédiger un brouillon de mail (il n'est pas envoyé).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "to": {"type": "string", "description": "Destinataire (nom ou adresse)"},
+        "subject": {"type": "string", "description": "Objet"},
+        "body": {"type": "string", "description": "Texte du mail"}
+      },
+      "required": ["to", "body"]
+    }
+  }
+]
