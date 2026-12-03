@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,6 +17,7 @@ from typing import Any
 
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.tools import ToolHub
+from aivoicecontrol.userdirs import user_dirs
 
 log = logging.getLogger(__name__)
 
@@ -34,17 +33,7 @@ def standard_folders(home: Path | None = None) -> list[str]:
 
     Only these are described to the model: other folder names may be private.
     """
-    home = home or Path.home()
-    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
-    try:
-        text = config.read_text(encoding="utf-8")
-    except OSError:
-        return []
-    found = []
-    for value in re.findall(r'^XDG_\w+_DIR="\$HOME/([^"]+)"', text, re.MULTILINE):
-        if value not in found and (home / value).is_dir():
-            found.append(value)
-    return found
+    return list(user_dirs(home).values())
 
 
 def system_prompt(now: datetime | None = None, home: Path | None = None) -> str:
@@ -60,6 +49,12 @@ N'affirme jamais avoir fait une action sans avoir appelé l'outil correspondant 
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
 Date : {date}, {now:%H:%M}.
 Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"})."""
+
+
+FINAL_TURN = (
+    "Limite d'actions atteinte. Réponds maintenant à l'utilisateur sans appeler d'outil : "
+    "dis ce que tu as fait et trouvé, ou ce que tu n'as pas trouvé."
+)
 
 
 @dataclass
@@ -106,16 +101,16 @@ class Agent:
         tools = [t.as_openai() for t in self.hub.tools]
         try:
             while True:
-                if result.turns >= self.max_turns:
-                    result.error = (
-                        f"Arrêt après {self.max_turns} échanges avec le modèle, sans réponse finale."
-                    )
-                    break
-                reply = await self.llm.chat(messages, tools)
+                last = result.turns >= self.max_turns - 1
+                if last:  # no more tool calls: the model must conclude with what it has
+                    messages.append({"role": "user", "content": FINAL_TURN})
+                reply = await self.llm.chat(messages, tools, tool_choice="none" if last else "auto")
                 result.turns += 1
                 result.models.append(reply.model)
-                if not reply.tool_calls:
+                if not reply.tool_calls or last:
                     result.answer = reply.content
+                    if not result.answer:
+                        result.error = f"Pas de réponse du modèle après {result.turns} échange(s)."
                     break
                 messages.append(reply.message)
                 for call in reply.tool_calls:

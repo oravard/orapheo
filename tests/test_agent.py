@@ -97,8 +97,8 @@ class ScriptedLlm:
         self.replies = list(replies)
         self.received = []
 
-    async def chat(self, messages, tools):
-        self.received.append((list(messages), tools))
+    async def chat(self, messages, tools, tool_choice="auto"):
+        self.received.append((list(messages), tools, tool_choice))
         if not self.replies:
             raise LlmError("no more replies")
         return self.replies.pop(0)
@@ -150,11 +150,23 @@ def test_agent_reports_bad_calls_to_the_model():
     assert "inconnu" in result.actions[0].result and "invalides" in result.actions[1].result
 
 
-def test_agent_stops_after_max_turns():
-    endless = [reply("", ToolCall(str(i), "add", {"a": i, "b": 0})) for i in range(5)]
-    _, result, _ = run_agent(ScriptedLlm(*endless), max_turns=3)
-    assert result.turns == 3 and len(result.actions) == 3
-    assert "3 échanges" in result.error and result.answer == ""
+def test_agent_must_conclude_on_the_last_turn():
+    llm = ScriptedLlm(
+        reply("", ToolCall("1", "add", {"a": 1, "b": 0})),
+        reply("", ToolCall("2", "add", {"a": 2, "b": 0})),
+        reply("Rien trouvé.", ToolCall("3", "add", {"a": 3, "b": 0})),  # call ignored on the last turn
+    )
+    _, result, _ = run_agent(llm, max_turns=3)
+    assert result.turns == 3 and len(result.actions) == 2
+    assert result.answer == "Rien trouvé." and not result.error
+    assert [choice for _, _, choice in llm.received] == ["auto", "auto", "none"]
+    assert "Limite d'actions" in llm.received[2][0][-1]["content"]
+
+
+def test_agent_without_final_answer_reports_an_error():
+    llm = ScriptedLlm(reply("", ToolCall("1", "add", {"a": 1, "b": 0})), reply(""))
+    _, result, _ = run_agent(llm, max_turns=2)
+    assert result.answer == "" and "Pas de réponse" in result.error
 
 
 def test_agent_llm_failure_is_reported():

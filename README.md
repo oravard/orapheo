@@ -84,7 +84,7 @@ models = ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:fr
 api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
 
 [mcp]
-builtin = ["web"]                # serveurs d'outils fournis
+builtin = ["web", "files", "apps"]             # serveurs d'outils fournis
 # [[mcp.servers]]                # autres serveurs MCP (stdio)
 # name = "exemple"
 # command = "npx"
@@ -96,6 +96,22 @@ vocabulary = ["AIVoiceControl", "pytest", "Jean"]  # termes et noms propres, ave
 nonbreaking_spaces = true        # espaces insécables avant ; : ! ? % et dans « »
 typographic_apostrophe = true    # ’ au lieu de '
 ```
+
+## Commandes (étape 3, en cours)
+
+`aivc ask "…"` envoie une demande au LLM (OpenRouter par défaut), qui appelle des outils exposés par des serveurs MCP. Outils fournis :
+
+| Serveur | Outil | Effet |
+|---|---|---|
+| `web` | `web_search` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`) |
+| `files` | `search_files` | fichiers par nom, type, date, taille ou contenu (dossiers cachés exclus) |
+| `files` | `open_path` | ouvrir un fichier ou un dossier avec l'application par défaut |
+| `apps` | `launch_app` | lancer une application ; « navigateur », « terminal », « gestionnaire de fichiers »… lancent celle par défaut |
+| `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
+
+Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `AIVC_PROJECT_DIRS` (dossiers séparés par `:`). L'éditeur par défaut est le premier installé de VS Code puis VSCodium, ou `AIVC_EDITOR` (`vscode`, `vscodium` ou une commande).
+
+Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés.
 
 ## Dictée en français
 

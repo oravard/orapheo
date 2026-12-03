@@ -1,0 +1,186 @@
+"""Built-in tool servers, tested as plain functions on a fake home folder."""
+
+import os
+import time
+from pathlib import Path
+
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
+
+from aivoicecontrol.mcp_servers import apps, files
+from aivoicecontrol.userdirs import display_path, resolve_user_path, user_dirs
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    home = tmp_path / "jdupont"
+    folders = ["Documents", "Téléchargements", "Images", ".cache", "dev/eolienne"]
+    folders += [
+        f"workspace/{p}" for p in ("AIVoiceControl", "invest_v1", "invest_trading_invest_v2", "__pycache__")
+    ]
+    for d in folders:
+        (home / d).mkdir(parents=True)
+    (home / ".config").mkdir()
+    (home / ".config" / "user-dirs.dirs").write_text(
+        'XDG_DOCUMENTS_DIR="$HOME/Documents"\nXDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n'
+        'XDG_PICTURES_DIR="$HOME/Images"\nXDG_MUSIC_DIR="$HOME/"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.delenv("AIVC_PROJECT_DIRS", raising=False)
+    return home
+
+
+def touch(path: Path, size=10, days_ago=0, text=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    else:
+        path.write_bytes(b"x" * size)
+    t = time.time() - days_ago * 86400
+    os.utime(path, (t, t))
+    return path
+
+
+# --- user dirs ----------------------------------------------------------------------------
+
+
+def test_user_dirs_and_paths(home):
+    assert user_dirs(home) == {"DOCUMENTS": "Documents", "DOWNLOAD": "Téléchargements", "PICTURES": "Images"}
+    assert display_path(home / "Documents" / "a.pdf", home) == "~/Documents/a.pdf"
+    assert display_path(home, home) == "~"
+    assert resolve_user_path("~/Downloads/x.pdf", home) == home / "Téléchargements" / "x.pdf"
+    assert resolve_user_path("telechargements", home) == home / "Téléchargements"
+    assert resolve_user_path("documents/rapport.odt", home) == home / "Documents" / "rapport.odt"
+    assert resolve_user_path(f"{home}/Images", home) == home / "Images"
+    assert resolve_user_path("~", home) == home
+
+
+# --- files --------------------------------------------------------------------------------
+
+
+def test_search_by_name_kind_date_size(home):
+    touch(home / "Documents" / "facture-octobre.pdf", days_ago=40)
+    touch(home / "Documents" / "Rapport été.pdf", days_ago=2)
+    touch(home / "Téléchargements" / "film.mkv", size=3 * 1024 * 1024)
+    touch(home / "Téléchargements" / "petit.mp4", size=10)
+    touch(home / ".cache" / "caché.pdf")
+    out = files.search_files(name="*.PDF")
+    assert out.startswith("2 fichier(s) trouvé(s) dans ~ :")
+    assert out.index("Rapport été.pdf") < out.index("facture-octobre.pdf")  # most recent first
+    assert "caché" not in out and "jdupont" not in out
+    assert "Rapport été.pdf" in files.search_files(name="ete")  # accents ignored
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400))
+    assert "facture" not in files.search_files(kind="document", modified_after=since)
+    out = files.search_files(kind="video", min_size_mb=1, folder="Downloads")
+    assert "film.mkv" in out and "petit" not in out and "~/Téléchargements" in out
+    assert files.search_files(name="absent").startswith("Aucun fichier")
+
+
+def test_search_content_and_limits(home):
+    touch(home / "Documents" / "notes.md", text="Le DEVIS est accepté")
+    touch(home / "Documents" / "devis.pdf")
+    assert "notes.md" in files.search_files(contains_text="devis")
+    assert "devis.pdf" not in files.search_files(contains_text="devis")  # PDF content is not read
+    for i in range(5):
+        touch(home / "Documents" / f"f{i}.txt", days_ago=i)
+    out = files.search_files(name="*.txt", max_results=2)
+    assert "les 2 plus récents" in out and "f0.txt" in out and "f4.txt" not in out
+    with pytest.raises(ToolError, match="introuvable"):
+        files.search_files(folder="~/nulle-part")
+    with pytest.raises(ToolError, match="AAAA-MM-JJ"):
+        files.search_files(modified_after="hier")
+
+
+def test_search_time_budget(home):
+    touch(home / "Documents" / "a.txt")
+    found, truncated = files.search(home, budget_s=-1)
+    assert truncated and found == []
+
+
+def test_open_path(home, monkeypatch):
+    opened = []
+    monkeypatch.setattr(files, "open_with_desktop", opened.append)
+    touch(home / "Documents" / "a.pdf")
+    assert files.open_path("documents/a.pdf") == "Ouvert : ~/Documents/a.pdf"
+    assert opened == [str(home / "Documents" / "a.pdf")]
+    with pytest.raises(ToolError, match="introuvable"):
+        files.open_path("~/Documents/b.pdf")
+
+
+# --- apps ----------------------------------------------------------------------------------
+
+
+def write_desktop(folder: Path, app_id: str, **fields):
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = ["[Desktop Entry]", "Type=Application"] + [f"{k}={v}" for k, v in fields.items()]
+    (folder / app_id).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def desktop(tmp_path, monkeypatch):
+    user, system = tmp_path / "user", tmp_path / "system"
+    write_desktop(system, "org.mozilla.firefox.desktop", Name="Firefox", GenericName="Navigateur Web")
+    write_desktop(system, "chromium.desktop", Name="Chromium", GenericName="Navigateur Web")
+    write_desktop(system, "org.gnome.Ptyxis.desktop", Name="Terminal", Categories="System;TerminalEmulator;")
+    write_desktop(system, "com.system76.CosmicTerm.desktop", Name="Terminal COSMIC",
+                  Categories="System;TerminalEmulator;")  # fmt: skip
+    write_desktop(system, "xfce-browser.desktop", Name="Navigateur", OnlyShowIn="XFCE;")
+    write_desktop(system, "hidden.desktop", Name="Caché", NoDisplay="true")
+    write_desktop(system, "calc.desktop", Name="LibreOffice Calc")
+    write_desktop(system, "writer.desktop", Name="LibreOffice Writer")
+    write_desktop(system, "old.desktop", Name="Old")
+    write_desktop(user, "old.desktop", Name="Old", Hidden="true")  # the user removed it
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "COSMIC")
+    monkeypatch.setattr(apps, "_application_dirs", lambda: [user, system])
+    monkeypatch.setattr(apps, "default_app_id", lambda mime: "org.mozilla.firefox.desktop")
+    launched = []
+    monkeypatch.setattr(apps, "_detached", launched.append)
+    monkeypatch.setattr(apps.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
+    return launched
+
+
+def test_installed_apps_respects_visibility(desktop):
+    names = sorted(a.name for a in apps.installed_apps())
+    assert names == [
+        "Chromium",
+        "Firefox",
+        "LibreOffice Calc",
+        "LibreOffice Writer",
+        "Terminal",
+        "Terminal COSMIC",
+    ]
+
+
+def test_launch_app(desktop):
+    assert apps.launch_app("firefox") == "Lancé : Firefox"
+    assert desktop[-1][:2] == ["gio", "launch"] and desktop[-1][2].endswith("org.mozilla.firefox.desktop")
+    assert apps.launch_app("le navigateur") == "Lancé : Firefox"  # default browser
+    assert apps.launch_app("un terminal") == "Lancé : Terminal COSMIC"  # this desktop's terminal
+    with pytest.raises(ToolError, match="Calc, LibreOffice Writer"):
+        apps.launch_app("libre office")
+    with pytest.raises(ToolError, match="aucune application"):
+        apps.launch_app("photoshop")
+
+
+def test_score():
+    assert apps.score("AI voice control", "AIVoiceControl") == 1.0
+    assert apps.score("le projet freecad", "freecad") == 1.0
+    assert apps.score("invest v2", "invest_trading_invest_v2") > apps.score("invest v2", "invest_v1")
+    assert apps.score("à ivoire voix contrôle", "AIVoiceControl") >= apps.MIN_SCORE
+    assert apps.score("voxtype", "eolienne") < apps.MIN_SCORE
+
+
+def test_open_project(home, desktop, monkeypatch):
+    monkeypatch.delenv("AIVC_EDITOR", raising=False)
+    out = apps.open_project("à ivoire voix contrôle", editor="vscodium")
+    assert out == "Projet AIVoiceControl (~/workspace/AIVoiceControl) ouvert dans vscodium."
+    assert desktop[-1] == ["codium", str(home / "workspace" / "AIVoiceControl")]
+    apps.open_project("invest v2")
+    assert desktop[-1] == ["code", str(home / "workspace" / "invest_trading_invest_v2")]
+    with pytest.raises(ToolError, match=r"Projets disponibles : .*eolienne") as err:
+        apps.open_project("voxtype")
+    assert "__pycache__" not in str(err.value)
+    monkeypatch.setenv("AIVC_PROJECT_DIRS", "dev")
+    assert [p.name for p in apps.list_projects(apps.project_dirs())] == ["eolienne"]

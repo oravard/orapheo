@@ -60,14 +60,16 @@ class LlmClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LlmReply:
-        """One completion. ``tools`` are in OpenAI function format."""
+    async def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, tool_choice: str = "auto"
+    ) -> LlmReply:
+        """One completion. ``tools`` are in OpenAI function format; ``tool_choice="none"`` forbids calls."""
         failures = []
         for model in self.models:
             body: dict[str, Any] = {"model": model, "messages": messages, "temperature": 0}
             if tools:
                 body["tools"] = tools
-                body["tool_choice"] = "auto"
+                body["tool_choice"] = tool_choice
             t = time.perf_counter()
             try:
                 resp = await self._client.post("/chat/completions", json=body)

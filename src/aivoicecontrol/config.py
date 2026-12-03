@@ -83,7 +83,9 @@ class LlmConfig:
 class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
-    builtin: list[str] = field(default_factory=lambda: ["web"])  # servers shipped with the application
+    builtin: list[str] = field(
+        default_factory=lambda: ["web", "files", "apps"]
+    )  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
     servers: list[dict[str, Any]] = field(default_factory=list)
     call_timeout_s: float = 30.0

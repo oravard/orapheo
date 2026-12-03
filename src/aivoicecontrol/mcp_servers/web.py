@@ -14,7 +14,7 @@ from aivoicecontrol.mcp_servers._common import open_with_desktop
 
 SEARCH_URL = os.environ.get("AIVC_SEARCH_URL", "https://duckduckgo.com/?q={query}")
 
-server = MCPServer("web")
+server = MCPServer("web", log_level="WARNING")  # expected tool errors are not logged
 
 
 def search_url(query: str) -> str:

@@ -77,11 +77,18 @@ Décisions (3 décembre 2026) :
   - premier serveur fourni : `web` (`web_search`, recherche ouverte dans le navigateur, DuckDuckGo par défaut, `AIVC_SEARCH_URL`) ;
   - essai réel : recherche météo en 5,6 s (2 échanges), blague sans outil en 1,2 s, demande sans outil adapté refusée honnêtement ;
   - en passant : la configuration n'enregistre plus que les valeurs différentes des défauts (une liste de modèles gratuits figée serait vite périmée).
-- ⬜ **3.2 Premiers serveurs MCP** (Python, SDK officiel `mcp`, licence MIT) : fichiers (rechercher, ouvrir), applications (lancer, ouvrir un projet dans l'éditeur), web (recherche dans le navigateur) ; outils sans risque.
+- ✅ **3.2 Premiers serveurs MCP** (`mcp_servers/`, Python, SDK officiel `mcp`) : outils sans risque
+  - `files` : `search_files` (nom avec motif, type, dates, taille, contenu des fichiers texte ; accents et casse ignorés ; dossiers cachés exclus ; plus récents d'abord ; 5 s au plus) et `open_path` ; chemins tolérants (« Downloads » → Téléchargements, sans accents) et affichés avec `~` ;
+  - `apps` : `launch_app` (lanceurs freedesktop, Flatpak compris, `OnlyShowIn`/`NotShowIn` respectés ; « navigateur », « gestionnaire de fichiers », « messagerie », « éditeur de texte » → application par défaut du système, « terminal » → celui du bureau ; homonymes → liste renvoyée au modèle) et `open_project` (VS Code / VSCodium, nom approximatif : « à ivoire voix contrôle » → AIVoiceControl) ;
+  - agent : au dernier échange autorisé, le modèle doit conclure sans outil (une facture introuvable donnait 6 recherches puis aucune réponse) ;
+  - essai réel (lanceurs simulés) : projet, terminal, navigateur, dossier en 2 à 3 s ; recherche de PDF en 4,4 s ; « LibreOffice » ambigu → le modèle choisit Writer de lui-même ;
+  - à savoir : les résultats d'outils (chemins de fichiers) partent chez le fournisseur du modèle ;
+  - validé par un essai réel ; éditeur par défaut : VS Code.
 - ⬜ **3.3 Autorisations par modèle** : interdit / avec confirmation / autorisé, par catégorie ou par outil ; profil le plus restrictif pour un modèle inconnu ; vérification par l'application au moment de l'appel ; fenêtre de confirmation (« pour la session » possible) ; premiers outils à risque (déplacer, mettre à la corbeille).
 - ⬜ **3.4 Journal des actions** : date, modèle, demande, outil, paramètres, décision, résultat ; fenêtre de consultation depuis l'icône.
 - ⬜ **3.5 Commandes à la voix** : push-to-talk sur Maj droite → transcription (sans post-traitement de dictée) → agent → résultat en notification ; état « réflexion » de l'icône ; sections LLM et autorisations dans la configuration.
 - ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.
+- ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir.
 
 ## Étape 4 — Mode mains libres ⬜
 
