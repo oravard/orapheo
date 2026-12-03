@@ -100,7 +100,20 @@ Décisions (3 décembre 2026) :
   - `aivc journal` et fenêtre « Journal des actions… » dans le menu de l'icône (demandes et actions en arbre, refus en rouge, mise à jour automatique quand le fichier change) ;
   - essai réel : blague (aucune action), projet ouvert après deux recherches inutiles, `.ssh` refusé.
   - validé par un essai réel.
-- ⬜ **3.5 Commandes à la voix** : push-to-talk sur Maj droite → transcription (sans post-traitement de dictée) → agent → résultat en notification ; état « réflexion » de l'icône ; sections LLM et autorisations dans la configuration.
+- ✅ **3.5 Commandes à la voix** (`agent/runner.py`, `ui/confirm.py`), validé par un essai réel
+  - push-to-talk sur **Maj droite** (`[hotkey] command_key`, vide = désactivé) ; une seule capture à la fois, le micro est partagé avec la dictée ;
+  - Maj droite sert aussi aux majuscules : le micro ne s'ouvre qu'après 0,2 s de maintien sans autre touche, donc taper une majuscule ne l'ouvre jamais ;
+  - transcription sans post-traitement de dictée : amorce réduite au vocabulaire, ponctuation de Whisper, seules les hallucinations connues sont retirées (« Merci. » seul n'atteint pas le modèle) ;
+  - agent ouvert une fois sur son propre fil (boucle asyncio) : serveurs MCP démarrés au lancement, autorisations « pour la session » conservées jusqu'au redémarrage du service ; demandes traitées dans l'ordre, la dictée continue pendant ce temps ;
+  - icône : « Écoute (commande) » (violet clair), « Réflexion… » (violet, trois points) ; une dictée pendant la réflexion revient à « Réflexion… » ;
+  - notification : réponse du modèle, puis les actions réellement faites, tirées des enregistrements (« Aucune action effectuée. » sinon) ; un échec du modèle ne met pas l'icône en erreur ;
+  - fenêtre de confirmation Qt (Autoriser / pour la session / Refuser, refus par défaut, Échap, sans réponse en 2 min → refus et fermeture) ;
+  - configuration : touche des commandes, onglets « Commandes vocales » (adresse, modèles dans l'ordre, clé API enregistrée en fichier privé, nombre d'échanges) et « Autorisations » (niveaux des modèles non listés, profils par modèle ; réglages par catégorie et par outil conservés) ;
+  - `aivc run` gère aussi les commandes (confirmation dans le terminal) ;
+  - journal : modèle de chaque demande et de chaque action (colonne « Modèle » dans la fenêtre, `aivc journal`) ; replis enregistrés avec la raison de l'échec des modèles précédents (saturation 429, panne), signalés en orange ;
+  - vérifié : `AgentRunner` réel avec OpenRouter et les serveurs fournis (lanceurs simulés) : recherche météo 4,7 s, corbeille → confirmation demandée, blague 0,8 s sans outil ; transcription des commandes sur GPU avec le corpus.
+  - en passant : les tests n'atteignent plus la session D-Bus du bureau (ils laissaient des icônes fantômes dans la barre de COSMIC et envoyaient de vraies notifications) ;
+  - relevé pour 3.7 : corbeille refusée par l'utilisateur, le modèle répond « refusée par le système (probablement le fichier n'existe pas) » — la ligne factuelle de la notification corrige.
 - ⬜ **3.6 Outils système et usage réel** : état des services, occupation du disque, connexions réseau.
 - ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir. Déjà relevé :
   - `search_files` ne trouve pas les dossiers (le modèle a cherché le dossier d'un projet : « aucun fichier trouvé ») ;

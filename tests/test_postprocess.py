@@ -288,3 +288,17 @@ def test_mode_command_at_end_applies_to_the_next_dictation():
 def test_mode_words_inside_the_text_are_kept():
     out = fmt("la ponctuation automatique de whisper est correcte point")
     assert out == "La ponctuation automatique de whisper est correcte."
+
+
+def test_command_prompt_and_request_cleaning():
+    f = DictationFormatter("fr", "dictee", ["AIVoiceControl", "pytest"])
+    assert f.command_prompt == "AIVoiceControl, pytest."
+    assert (
+        f.clean_request("  Ouvre   le projet, euh, AIVoiceControl. ")
+        == "Ouvre le projet, euh, AIVoiceControl."
+    )
+    assert f.clean_request("Merci.") == ""
+    assert f.clean_request("Merci pour tout") == "Merci pour tout"
+    assert DictationFormatter("fr").command_prompt is None
+    plain = PlainFormatter("x")
+    assert plain.command_prompt == "x" and plain.clean_request(" a ") == "a"

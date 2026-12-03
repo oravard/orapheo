@@ -21,11 +21,12 @@ __all__ = [
 log = logging.getLogger(__name__)
 
 
-def create_hotkey(config: Config) -> HotkeyBackend:
+def create_hotkey(config: Config, key: str | None = None) -> HotkeyBackend:
+    """Push-to-talk on ``key`` (default: the dictation key)."""
     if sys.platform.startswith("linux"):
         from aivoicecontrol.platform.linux.evdev_hotkey import EvdevHotkey
 
-        return EvdevHotkey(config.hotkey.dictation_key, config.hotkey.min_hold_s)
+        return EvdevHotkey(key or config.hotkey.dictation_key, config.hotkey.min_hold_s)
     raise PlatformError(f"Hotkey not supported yet on {sys.platform}")
 
 

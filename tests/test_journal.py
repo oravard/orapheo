@@ -9,8 +9,10 @@ from aivoicecontrol.agent.journal import (
     MAX_RESULT_CHARS,
     ActionJournal,
     account,
+    action_label,
     default_journal_path,
     describe_action,
+    notification,
     read_journal,
     to_record,
 )
@@ -31,9 +33,10 @@ def sample_result():
                 "refused",
             ),
             Action("open_path", {"path": "~/Documents"}, "Ouvert : ~/Documents", True, 0.02, "m", "auto"),
-            Action("wipe", {}, "x" * (MAX_RESULT_CHARS + 50), True, 0.1, "m2", "confirmed"),
+            Action("wipe", {}, "x" * (MAX_RESULT_CHARS + 50), True, 0.1, "vendor/m2:free", "confirmed"),
         ],
-        models=["m", "m", "m2"],
+        models=["m", "m", "vendor/m2:free"],
+        fallbacks=["m: HTTP 429 Provider returned error"],
         turns=3,
         duration_s=2.345,
     )
@@ -48,7 +51,8 @@ def test_record_and_read_back(tmp_path):
     records = read_journal(path)
     assert [r["request"] for r in records] == ["raconte une blague", sample_result().request]  # latest first
     first = records[1]
-    assert first["models"] == ["m", "m2"] and first["duration_s"] == 2.35
+    assert first["models"] == ["m", "vendor/m2:free"] and first["duration_s"] == 2.35
+    assert first["fallbacks"] == ["m: HTTP 429 Provider returned error"]
     assert first["actions"][0] == {
         "tool": "trash_path",
         "arguments": {"path": "~/Documents/brouillon.txt"},
@@ -138,10 +142,34 @@ def test_journal_window_shows_requests_and_actions(qapp, tmp_path):
     ActionJournal(path).record(sample_result())
     window.reload()
     item = window.tree.topLevelItem(0)
-    assert item.text(2) == "3 action(s)" and item.childCount() == 3
+    assert item.text(3) == "3 action(s)" and item.childCount() == 3
+    assert item.text(2) == "m, m2:free (repli)"
+    assert "HTTP 429" in item.toolTip(2)
     refused = item.child(0)
     assert refused.text(1).startswith("✗ mise à la corbeille")
-    assert refused.text(2) == "refusé par l'utilisateur"
+    assert refused.text(2) == "m" and refused.text(3) == "refusé par l'utilisateur"
     assert item.child(1).text(1).startswith("✓ ouverture")
+    assert item.child(2).text(2) == "m2:free" and item.child(2).toolTip(2) == "vendor/m2:free"
     assert "1 demande(s), 3 action(s)" in window.summary.text()
     window.close()
+
+
+def test_notification_shows_answer_then_what_was_really_done():
+    text = notification(sample_result())
+    assert text.splitlines() == [
+        "C'est fait.",
+        "✗ mise à la corbeille « ~/Documents/brouillon.txt » : refusé par l'utilisateur",
+        "✓ ouverture « ~/Documents » : fait",
+        "✓ wipe : fait",
+    ]
+    assert action_label(sample_result().actions[0]) == "mise à la corbeille « ~/Documents/brouillon.txt »"
+
+
+def test_notification_without_action_or_with_error():
+    assert (
+        notification(AgentResult("blague", answer="Une blague.")) == "Une blague.\nAucune action effectuée."
+    )
+    failed = AgentResult("x", error="No language model answered")
+    assert notification(failed).startswith("⚠ No language model answered")
+    many = AgentResult("x", answer="ok", actions=[Action("open_path", {}, ok=True)] * 6)
+    assert notification(many).splitlines()[-1] == "… et 2 autre(s) (voir le journal)"

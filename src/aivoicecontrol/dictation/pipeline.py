@@ -1,5 +1,8 @@
 """Dictation pipeline: capture → VAD → transcription → post-processing → typing.
 
+A capture can also be a voice command: capture → VAD → transcription → ``on_command``
+(the agent runs elsewhere, so dictation goes on while it works).
+
 Hotkey callbacks (on_start / on_finish / on_cancel) return immediately; the heavy
 work runs on a single worker thread, so dictations are processed in order.
 """
@@ -34,7 +37,9 @@ class Stage(Enum):
     PROCESSING = "processing"
     NO_SPEECH = "no_speech"
     TYPED = "typed"
-    COMMAND = "command"  # voice command applied (text = its description)
+    COMMAND = "command"  # dictation voice command applied (text = its description)
+    REQUEST = "request"  # voice command transcribed and handed to the agent (text = request)
+    ANSWER = "answer"  # agent done (text = its answer, message = what was really done)
     ERROR = "error"
 
 
@@ -53,6 +58,7 @@ class Status:
     vad_s: float = 0.0
     stt_s: float = 0.0  # every transcription pass
     type_s: float = 0.0  # erasing and typing
+    command: bool = False  # a voice command for the agent, not a dictation
 
 
 StatusCallback = Callable[[Status], None]
@@ -68,6 +74,7 @@ class DictationPipeline:
         formatter: Formatter | None = None,
         vad: Callable[[np.ndarray], np.ndarray] = trim_silence,
         on_status: StatusCallback = lambda status: None,
+        on_command: Callable[[str], None] | None = None,
     ) -> None:
         self.engine = engine
         self.injector = injector
@@ -75,7 +82,9 @@ class DictationPipeline:
         self.formatter: Formatter = formatter or PlainFormatter()
         self.vad = vad
         self.on_status = on_status
-        self._queue: queue.Queue[tuple[np.ndarray, float] | None] = queue.Queue()
+        self.on_command = on_command
+        self._command = False  # the current capture is a voice command
+        self._queue: queue.Queue[tuple[np.ndarray, float, bool] | None] = queue.Queue()
         self._worker: threading.Thread | None = None
 
     # --- lifecycle -----------------------------------------------------------
@@ -95,22 +104,23 @@ class DictationPipeline:
 
     # --- hotkey callbacks (must return quickly) ------------------------------
 
-    def on_start(self) -> None:
+    def on_start(self, command: bool = False) -> None:
+        self._command = command
         try:
             self.recorder.start()
         except CaptureError as exc:
-            self._emit(Status(Stage.ERROR, error=str(exc)))
+            self._emit(Status(Stage.ERROR, error=str(exc), command=command))
             return
-        self._emit(Status(Stage.LISTENING))
+        self._emit(Status(Stage.LISTENING, command=command))
 
     def on_finish(self) -> None:
         released_at = time.perf_counter()
         audio = self.recorder.stop()
-        self._queue.put((audio, released_at))
+        self._queue.put((audio, released_at, self._command))
 
     def on_cancel(self) -> None:
         self.recorder.cancel()
-        self._emit(Status(Stage.CANCELLED))
+        self._emit(Status(Stage.CANCELLED, command=self._command))
 
     # --- processing ----------------------------------------------------------
 
@@ -118,8 +128,10 @@ class DictationPipeline:
         while (job := self._queue.get()) is not None:
             self.process(*job)
 
-    def process(self, audio: np.ndarray, released_at: float | None = None) -> Status:
-        """Turn one capture into typed text. Synchronous; returns the final status."""
+    def process(self, audio: np.ndarray, released_at: float | None = None, command: bool = False) -> Status:
+        """Turn one capture into typed text (or a request). Synchronous; returns the final status."""
+        if command:
+            return self.process_command(audio, released_at)
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s))
@@ -169,6 +181,51 @@ class DictationPipeline:
                 type_s=type_s,
             )
         )
+
+    def process_command(self, audio: np.ndarray, released_at: float | None = None) -> Status:
+        """Transcribe a voice command (without dictation post-processing) and hand it over."""
+        released_at = released_at or time.perf_counter()
+        audio_s = audio.size / SAMPLE_RATE
+        self._emit(Status(Stage.PROCESSING, audio_s=audio_s, command=True))
+        try:
+            t = time.perf_counter()
+            speech = self.vad(audio)
+            vad_s = time.perf_counter() - t
+            speech_s = speech.size / SAMPLE_RATE
+            if speech_s < MIN_SPEECH_S:
+                return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s, command=True))
+            t = time.perf_counter()
+            raw = self.engine.transcribe(speech, prompt=self.formatter.command_prompt)
+            stt_s = time.perf_counter() - t
+        except SttError as exc:
+            return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s, command=True))
+        except Exception as exc:
+            log.exception("Unexpected voice command failure")
+            return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True))
+        request = self.formatter.clean_request(raw)
+        if not request:
+            return self._emit(
+                Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s, command=True)
+            )
+        status = self._emit(
+            Status(
+                Stage.REQUEST,
+                text=request,
+                raw=raw,
+                audio_s=audio_s,
+                speech_s=speech_s,
+                latency_s=time.perf_counter() - released_at,
+                vad_s=vad_s,
+                stt_s=stt_s,
+                command=True,
+            )
+        )
+        if self.on_command is not None:
+            try:
+                self.on_command(request)
+            except Exception:
+                log.exception("Voice command hand-over failed")
+        return status
 
     def _emit(self, status: Status) -> Status:
         try:

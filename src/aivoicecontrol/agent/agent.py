@@ -92,6 +92,7 @@ class AgentResult:
     answer: str = ""
     actions: list[Action] = field(default_factory=list)
     models: list[str] = field(default_factory=list)  # model of each turn (fallbacks show here)
+    fallbacks: list[str] = field(default_factory=list)  # "model: why it failed", before another answered
     turns: int = 0
     duration_s: float = 0.0
     error: str = ""
@@ -149,6 +150,7 @@ class Agent:
                 reply = await self.llm.chat(messages, tools, tool_choice="none" if last else "auto")
                 result.turns += 1
                 result.models.append(reply.model)
+                result.fallbacks += [f for f in reply.failures if f not in result.fallbacks]
                 if not reply.tool_calls or last:
                     result.answer = reply.content
                     if not result.answer:

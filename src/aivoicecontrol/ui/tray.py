@@ -1,11 +1,15 @@
 """Tray application: icon showing the state, menu, settings; runs the dictation service.
 
-The service works on its own threads (hotkey, dictation worker, model loading); everything
-reaches the interface through Qt signals, so widgets are only touched on the GUI thread.
+The service works on its own threads (hotkey, dictation worker, model loading, agent);
+everything reaches the interface through Qt signals, so widgets are only touched on the GUI
+thread. Voice command answers come as notifications; actions needing a confirmation open a
+window (:class:`ConfirmDialog`).
 """
 
 from __future__ import annotations
 
+import concurrent.futures
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
@@ -15,10 +19,11 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from aivoicecontrol.config import Config, load_config, save_config, store_api_key
+from aivoicecontrol.config import Config, load_config, save_config, store_api_key, store_llm_api_key
 from aivoicecontrol.dictation.pipeline import Stage, Status
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
 from aivoicecontrol.ui.icons import LABELS, TrayState, make_icon
+from aivoicecontrol.ui.settings import key_label
 
 log = logging.getLogger(__name__)
 
@@ -27,15 +32,19 @@ ServiceFactory = Callable[..., DictationService]
 STAGE_STATES = {
     Stage.LISTENING: TrayState.LISTENING,
     Stage.PROCESSING: TrayState.PROCESSING,
+    Stage.REQUEST: TrayState.THINKING,
     Stage.ERROR: TrayState.ERROR,
 }
 PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
 NOTIFY_MS = 4000
+ANSWER_MS = 10000
 
 
 class _Signals(QObject):
     status = Signal(object)  # Status, from the dictation threads
     loaded = Signal(object, object)  # (service, exception or None), from the loading thread
+    confirm = Signal(object, object, object, object)  # (request, action, tool, future), from the agent
+    confirm_done = Signal(object)  # future answered or abandoned (timeout, stop)
 
 
 class TrayApp(QObject):
@@ -60,10 +69,15 @@ class TrayApp(QObject):
         self._paused = False
         self._settings = None
         self._journal = None
+        self._thinking = 0  # voice commands handed to the agent and not answered yet
+        self.last_command = ""
+        self._confirmations: dict[concurrent.futures.Future[str], object] = {}  # future -> dialog
 
         self._signals = _Signals()
         self._signals.status.connect(self._on_status)
         self._signals.loaded.connect(self._on_loaded)
+        self._signals.confirm.connect(self._on_confirm)
+        self._signals.confirm_done.connect(self._on_confirm_done)
 
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self._build_menu())
@@ -79,7 +93,7 @@ class TrayApp(QObject):
         self.state_action.setEnabled(False)
         menu.addSeparator()
 
-        self.active_action = menu.addAction("Dictée active")
+        self.active_action = menu.addAction("Dictée et commandes actives")
         self.active_action.setCheckable(True)
         self.active_action.setChecked(True)
         self.active_action.toggled.connect(self.set_active)
@@ -120,8 +134,11 @@ class TrayApp(QObject):
             return
         self.config = config
         self.last_error = ""
+        self._thinking = 0  # requests in progress die with the previous service
         self._set_state(TrayState.LOADING)
-        service = self._factory(config, self._signals.status.emit, engine=engine)
+        service = self._factory(
+            config, self._signals.status.emit, engine=engine, confirm=self.request_confirmation
+        )
         self._loading = service
         if self._load_in_thread:
             threading.Thread(target=self._load, args=(service,), name="service-load", daemon=True).start()
@@ -174,6 +191,8 @@ class TrayApp(QObject):
         self._launch(config, engine)
 
     def quit(self) -> None:
+        for dialog in list(self._confirmations.values()):
+            dialog.reject()  # pending questions: refused
         if self.service is not None:
             self.service.stop()
             self.service = None
@@ -189,7 +208,7 @@ class TrayApp(QObject):
         if self.service is not None:
             self.service.set_paused(self._paused)
         if self.state in (TrayState.READY, TrayState.PAUSED):
-            self._set_state(TrayState.PAUSED if self._paused else TrayState.READY)
+            self._set_state(self._idle_state())
         else:
             self._refresh()
 
@@ -214,6 +233,8 @@ class TrayApp(QObject):
                 config = dialog.result_config()
                 if key := dialog.new_api_key():
                     store_api_key(config.stt, key)
+                if key := dialog.new_llm_api_key():
+                    store_llm_api_key(config.llm, key)
                 self.apply_config(config)
             dialog.deleteLater()
 
@@ -231,22 +252,78 @@ class TrayApp(QObject):
         self._journal.raise_()
         self._journal.activateWindow()
 
+    # --- confirmations (asked by the agent's thread) -------------------------------------
+
+    def request_confirmation(self, request: str, action, tool) -> concurrent.futures.Future[str]:
+        """Called on the agent's thread: the answer comes later, from the window."""
+        future: concurrent.futures.Future[str] = concurrent.futures.Future()
+        self._signals.confirm.emit(request, action, tool, future)
+        return future
+
+    def _on_confirm(self, request: str, action, tool, future: concurrent.futures.Future[str]) -> None:
+        from aivoicecontrol.ui.confirm import ConfirmDialog
+
+        if future.done():  # abandoned before the window could open
+            return
+        dialog = ConfirmDialog(request, action, tool)
+        self._confirmations[future] = dialog
+
+        def finished(_result: int) -> None:
+            self._confirmations.pop(future, None)
+            if not future.done():
+                # abandoned at the same moment: nothing to answer
+                with contextlib.suppress(concurrent.futures.InvalidStateError):
+                    future.set_result(dialog.answer)
+            dialog.deleteLater()
+
+        dialog.finished.connect(finished)
+        future.add_done_callback(self._signals.confirm_done.emit)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _on_confirm_done(self, future: concurrent.futures.Future[str]) -> None:
+        dialog = self._confirmations.get(future)
+        if dialog is not None and future.cancelled():  # no answer in time: close the question
+            dialog.reject()
+
     # --- status ------------------------------------------------------------------------
 
     def _on_status(self, status: Status) -> None:
-        if status.stage is Stage.TYPED and status.text:
-            self.last_text = status.text
-        message = status.message or (status.text if status.stage is Stage.COMMAND else "")
-        if message:
-            self.tray.showMessage("AIVoiceControl", message, make_icon(TrayState.READY), NOTIFY_MS)
+        if status.command:
+            self._on_command_status(status)
+        else:
+            if status.stage is Stage.TYPED and status.text:
+                self.last_text = status.text
+            message = status.message or (status.text if status.stage is Stage.COMMAND else "")
+            if message:
+                self.tray.showMessage("AIVoiceControl", message, make_icon(TrayState.READY), NOTIFY_MS)
         if status.stage is Stage.ERROR:
             self._fail(status.error)
             return
         state = STAGE_STATES.get(status.stage)
-        if state is None:  # dictation over
-            state = TrayState.PAUSED if self._paused else TrayState.READY
+        if state is TrayState.LISTENING and status.command:
+            state = TrayState.COMMAND
+        if state is None:  # capture over
+            state = self._idle_state()
         self.last_error = ""
         self._set_state(state)
+
+    def _on_command_status(self, status: Status) -> None:
+        if status.stage is Stage.REQUEST:
+            self._thinking += 1
+        elif status.stage is Stage.ANSWER:
+            self._thinking = max(0, self._thinking - 1)
+            request = status.raw
+            self.last_command = f"« {request} » → {status.text or status.error}"
+            icon = QSystemTrayIcon.MessageIcon.Warning if status.error else make_icon(TrayState.READY)
+            title = f"« {request[:60]}{'…' if len(request) > 60 else ''} »"
+            self.tray.showMessage(title, status.message, icon, ANSWER_MS)
+
+    def _idle_state(self) -> TrayState:
+        if self._thinking:  # a dictation ended while the agent still works
+            return TrayState.THINKING
+        return TrayState.PAUSED if self._paused else TrayState.READY
 
     def _fail(self, error: str) -> None:
         self.last_error = error
@@ -268,9 +345,14 @@ class TrayApp(QObject):
         if self.state is TrayState.ERROR and self.last_error:
             lines.append(self.last_error)
         else:
-            lines.append(f"Touche : {self.config.hotkey.dictation_key} · {PUNCTUATION_LABELS[punctuation]}")
+            keys = self.config.hotkey
+            command = key_label(keys.command_key) if keys.command_key else "désactivées"
+            lines.append(f"Dictée : {key_label(keys.dictation_key)} · {PUNCTUATION_LABELS[punctuation]}")
+            lines.append(f"Commandes : {command}")
         if self.last_text:
             lines.append(f"Dernière dictée : {self.last_text[:80]}")
+        if self.last_command:
+            lines.append(f"Dernière commande : {self.last_command[:100]}")
         self.tray.setToolTip("\n".join(lines))
 
 

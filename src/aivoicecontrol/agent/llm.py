@@ -38,6 +38,7 @@ class LlmReply:
     model: str
     latency_s: float
     message: dict[str, Any] = field(default_factory=dict)  # assistant message, to send back as history
+    failures: list[str] = field(default_factory=list)  # models tried before this one, and why they failed
 
 
 class LlmClient:
@@ -97,7 +98,9 @@ class LlmClient:
                     "LLM %s failed (HTTP %s: %s), trying the next model", model, resp.status_code, detail
                 )
                 continue
-            return _parse_reply(data, model, latency)
+            reply = _parse_reply(data, model, latency)
+            reply.failures = failures
+            return reply
         raise LlmError("No language model answered: " + "; ".join(failures))
 
 

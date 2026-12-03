@@ -64,12 +64,25 @@ class Formatter(Protocol):
 
     def reset(self) -> None: ...
 
+    @property
+    def command_prompt(self) -> str | None:
+        """Prompt for voice commands: vocabulary only, Whisper's own punctuation."""
+        ...
+
+    def clean_request(self, raw: str) -> str:
+        """A voice command's transcription without hallucinations; empty if nothing was said."""
+        ...
+
 
 class PlainFormatter:
     """No post-processing: the transcription followed by a space."""
 
     def __init__(self, prompt: str | None = None) -> None:
         self.prompt = prompt
+        self.command_prompt = prompt
+
+    def clean_request(self, raw: str) -> str:
+        return raw.strip()
 
     def format(self, raw: str) -> Edit:
         text = raw.strip()
@@ -130,10 +143,25 @@ class DictationFormatter:
     def prompt(self) -> str | None:
         return build_prompt(self.language, self.punctuation, self.vocabulary)
 
+    @property
+    def command_prompt(self) -> str | None:
+        return build_prompt(self.language, "auto", self.vocabulary)
+
     def reset(self) -> None:
         """Forget the text before the cursor (it moved, or typing failed)."""
         self._context = ""
         self._history.clear()
+
+    def clean_request(self, raw: str) -> str:
+        """Voice commands are not post-processed: only known hallucinations are removed
+        (a model once cleaned the disk in answer to a hallucinated « Merci. »)."""
+        text = raw
+        for pattern in self.rules.hallucination_patterns:
+            text = pattern.sub(" ", text)
+        key = _normalize(text)
+        if not key or key in self._hallucinations:
+            return ""
+        return " ".join(text.split())
 
     # --- entry point ------------------------------------------------------------------
 

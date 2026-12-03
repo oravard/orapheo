@@ -200,3 +200,51 @@ def test_leading_mode_command_transcribes_again_with_the_new_prompt():
     assert "virgule" in eng.calls[0][1]
     assert inj.typed == ["Oui. "]
     assert (status.stage, status.message) == (Stage.TYPED, "ponctuation automatique")
+
+
+# --- voice commands ----------------------------------------------------------------------
+
+
+def test_command_is_transcribed_without_dictation_formatting():
+    engine = FakeEngine(" Ouvre le projet AIVoiceControl. ")
+    formatter = DictationFormatter("fr", "dictee", ["AIVoiceControl"])
+    requests = []
+    p, statuses = make(engine, formatter=formatter, on_command=requests.append)
+    p.on_start(command=True)
+    assert statuses[-1].stage is Stage.LISTENING and statuses[-1].command
+    p.process(p.recorder.stop(), command=True)
+    assert requests == ["Ouvre le projet AIVoiceControl."]
+    assert engine.calls[0][1] == "AIVoiceControl."  # vocabulary only, no dictation style
+    assert p.injector.typed == []
+    assert [s.stage for s in statuses] == [Stage.LISTENING, Stage.PROCESSING, Stage.REQUEST]
+    assert all(s.command for s in statuses)
+    assert statuses[-1].text == "Ouvre le projet AIVoiceControl."
+
+
+@pytest.mark.parametrize("text", ["Merci.", "  ", "Sous-titres réalisés par la communauté d'Amara.org"])
+def test_hallucinated_command_is_not_handed_over(text):
+    requests = []
+    p, _statuses = make(FakeEngine(text), formatter=DictationFormatter(), on_command=requests.append)
+    status = p.process(ONE_SECOND, command=True)
+    assert status.stage is Stage.NO_SPEECH and status.command and requests == []
+
+
+def test_command_transcription_error():
+    requests = []
+    p, _statuses = make(FakeEngine(error=SttError("API down")), on_command=requests.append)
+    status = p.process(ONE_SECOND, command=True)
+    assert status.stage is Stage.ERROR and status.command and "API down" in status.error
+    assert requests == []
+
+
+def test_capture_kind_follows_the_key_through_the_queue():
+    requests = []
+    p, _statuses = make(FakeEngine("cherche la météo"), on_command=requests.append)
+    p.start()
+    p.on_start(command=True)
+    p.on_finish()
+    p.on_start()  # a dictation right after
+    p.on_finish()
+    p.stop()
+    assert requests == ["cherche la météo"]
+    assert p.injector.typed == ["cherche la météo "]

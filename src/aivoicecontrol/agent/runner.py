@@ -1,0 +1,172 @@
+"""Voice commands in the background: one agent kept open on its own thread and event loop.
+
+The tool servers start once (about half a second each), and approvals given "for the
+session" last as long as the runner. Requests are handled one at a time, in order; the
+caller is never blocked (dictation goes on while the model works).
+
+Confirmations are asked through ``confirm``, called on the agent's thread: it must return at
+once a :class:`concurrent.futures.Future` that the interface completes later with "yes",
+"session" or "no". Without an answer in time, the call is refused and the future cancelled
+(the interface then closes its question).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import concurrent.futures
+import logging
+import threading
+from collections.abc import Callable
+from contextlib import AsyncExitStack
+from typing import Any
+
+from aivoicecontrol.agent.agent import Action, Agent, AgentResult, EventCallback
+from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.config import Config
+
+log = logging.getLogger(__name__)
+
+# (request, action, tool) -> future answer: "yes", "session" or "no"
+ConfirmRequest = Callable[[str, Action, Tool], "concurrent.futures.Future[str]"]
+DoneCallback = Callable[[AgentResult], None]
+
+CONFIRM_TIMEOUT_S = 120.0
+STOP_TIMEOUT_S = 5.0
+
+
+def _default_opener(config: Config, **kwargs: Any):
+    from aivoicecontrol.agent import open_agent
+
+    return open_agent(config, **kwargs)
+
+
+class AgentRunner:
+    def __init__(
+        self,
+        config: Config,
+        *,
+        confirm: ConfirmRequest | None = None,
+        on_event: EventCallback | None = None,
+        opener: Callable[..., Any] = _default_opener,
+        confirm_timeout_s: float = CONFIRM_TIMEOUT_S,
+    ) -> None:
+        self.config = config
+        self.agent: Agent | None = None
+        self.open_error = ""
+        self._confirm = confirm
+        self._on_event = on_event
+        self._opener = opener
+        self.confirm_timeout_s = confirm_timeout_s
+        self._loop = asyncio.new_event_loop()
+        self._queue: asyncio.Queue[tuple[str, DoneCallback] | None] | None = None
+        self._ready = threading.Event()  # the queue exists: requests can be submitted
+        self._thread: threading.Thread | None = None
+        self._main_task: asyncio.Task[None] | None = None
+        self._request = ""  # request being handled (shown with confirmations)
+        self.busy = False
+
+    # --- lifecycle -----------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Start the thread; the agent (tool servers) opens in the background."""
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run_loop, name="agent", daemon=True)
+            self._thread.start()
+
+    def stop(self) -> None:
+        """Stop after closing the tool servers; a request in progress is abandoned."""
+        if self._thread is None:
+            return
+        if self._ready.wait(STOP_TIMEOUT_S) and not self._loop.is_closed():
+            try:
+                if self.busy and self._main_task is not None:
+                    self._loop.call_soon_threadsafe(self._main_task.cancel)
+                else:
+                    self._loop.call_soon_threadsafe(self._queue.put_nowait, None)
+            except RuntimeError:  # loop already closed
+                pass
+        self._thread.join(STOP_TIMEOUT_S)
+        if self._thread.is_alive():
+            log.warning("Agent thread did not stop in time")
+        self._thread = None
+
+    def submit(self, request: str, done: DoneCallback) -> None:
+        """Queue a request; ``done`` is called with its result, on the agent's thread."""
+        if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
+            done(AgentResult(request, error="Commandes vocales arrêtées."))
+            return
+        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done))
+
+    # --- agent thread --------------------------------------------------------------------
+
+    def _run_loop(self) -> None:
+        asyncio.set_event_loop(self._loop)
+        try:
+            self._loop.run_until_complete(self._main())
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            log.exception("Agent thread failed")
+        finally:
+            self._loop.close()
+
+    async def _main(self) -> None:
+        self._main_task = asyncio.current_task()
+        self._queue = asyncio.Queue()
+        self._ready.set()
+        async with AsyncExitStack() as stack:
+            await self._open(stack)
+            while (job := await self._queue.get()) is not None:
+                request, done = job
+                self.busy, self._request = True, request
+                try:
+                    result = await self._handle(stack, request)
+                finally:
+                    self.busy = False
+                try:
+                    done(result)
+                except Exception:
+                    log.exception("Voice command callback failed")
+
+    async def _open(self, stack: AsyncExitStack) -> None:
+        """Open the agent within the main task (MCP connections must close in the task that
+        opened them). A failure is kept and retried with the next request."""
+        try:
+            self.agent = await stack.enter_async_context(self._opener(self.config, confirm=self._ask))
+            self.open_error = ""
+            tools = ", ".join(t.name for t in self.agent.hub.tools) or "aucun"
+            log.info("Voice commands ready, tools: %s", tools)
+        except Exception as exc:
+            log.warning("Voice commands unavailable: %s", exc)
+            self.open_error = str(exc) or type(exc).__name__
+
+    async def _handle(self, stack: AsyncExitStack, request: str) -> AgentResult:
+        if self.agent is None:
+            await self._open(stack)
+        if self.agent is None:
+            return AgentResult(request, error=f"Commandes vocales indisponibles : {self.open_error}")
+        try:
+            return await self.agent.run(request, on_event=self._event)
+        except Exception as exc:  # the agent itself reports model failures in the result
+            log.exception("Voice command failed")
+            return AgentResult(request, error=repr(exc))
+
+    def _event(self, kind: str, action: Action) -> None:
+        if self._on_event is not None:
+            try:
+                self._on_event(kind, action)
+            except Exception:
+                log.exception("Agent event callback failed")
+
+    async def _ask(self, action: Action, tool: Tool) -> str:
+        if self._confirm is None:
+            return "no"
+        future = self._confirm(self._request, action, tool)
+        try:
+            return await asyncio.wait_for(asyncio.wrap_future(future), self.confirm_timeout_s)
+        except TimeoutError:
+            log.info("No answer to the confirmation of %s: refused", action.tool)
+            return "no"
+        except asyncio.CancelledError:
+            future.cancel()
+            raise

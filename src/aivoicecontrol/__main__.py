@@ -33,7 +33,34 @@ def _load(args: argparse.Namespace) -> Config:
     return config
 
 
+def ask_in_terminal(action) -> str:
+    """Ask about an action needing a confirmation; without a terminal, refuse."""
+    if not sys.stdin.isatty():
+        return "no"
+    question = (
+        f"  ⚠ {action.model} veut utiliser {action.tool} (action à risque).\n"
+        "    Autoriser ? [o]ui / [s]ession (ne plus demander) / [N]on : "
+    )
+    try:
+        answer = input(question).strip().lower()
+    except EOFError:
+        return "no"
+    return {"o": "yes", "oui": "yes", "s": "session", "session": "session"}.get(answer, "no")
+
+
+def show_agent_event(kind: str, action) -> None:
+    import json
+
+    if kind == "tool":
+        print(f"→ {action.tool} {json.dumps(action.arguments, ensure_ascii=False)}", flush=True)
+    else:
+        mark = "←" if action.ok else "✗"
+        print(f"  {mark} {action.result}  ({action.duration_s:.2f}s, {action.decision})", flush=True)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
+    from concurrent.futures import Future
+
     from aivoicecontrol.dictation.pipeline import Stage, Status
     from aivoicecontrol.dictation.service import DictationService
     from aivoicecontrol.instance import acquire_instance_lock, running_pid
@@ -47,7 +74,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if s.raw and args.verbose:
             print(f"  brut : {s.raw}", flush=True)
         if s.stage is Stage.LISTENING:
-            print("● écoute…", flush=True)
+            print("● écoute (commande)…" if s.command else "● écoute…", flush=True)
         elif s.stage is Stage.CANCELLED:
             print("✗ annulé", flush=True)
         elif s.stage is Stage.NO_SPEECH:
@@ -65,16 +92,33 @@ def cmd_run(args: argparse.Namespace) -> int:
                 print(f"⚙ {s.message}", flush=True)
         elif s.stage is Stage.COMMAND:
             print(f"⚙ {s.text}", flush=True)
+        elif s.stage is Stage.REQUEST:
+            print(f"? « {s.text} »  (transcription {s.stt_s:.2f}s)", flush=True)
+        elif s.stage is Stage.ANSWER:
+            print(f"{s.message}\n  [{s.latency_s:.1f}s]", flush=True)
         elif s.stage is Stage.ERROR:
             print(f"⚠ erreur : {s.error}", flush=True)
 
-    service = DictationService(config, show)
+    def confirm(request: str, action, tool) -> Future:
+        future: Future = Future()
+
+        def ask() -> None:
+            answer = ask_in_terminal(action)
+            if not future.done():
+                future.set_result(answer)
+
+        threading.Thread(target=ask, name="confirm", daemon=True).start()
+        return future
+
+    service = DictationService(config, show, confirm=confirm, on_agent_event=show_agent_event)
     print("Chargement du moteur…", flush=True)
     t = time.perf_counter()
     service.load()
     print(f"Prêt en {time.perf_counter() - t:.1f}s.", flush=True)
     service.start()
-    print(f"Maintenir {config.hotkey.dictation_key} pour dicter ; Ctrl+C pour quitter.", flush=True)
+    keys = config.hotkey
+    commands = f", {keys.command_key} pour une commande" if keys.command_key else ""
+    print(f"Maintenir {keys.dictation_key} pour dicter{commands} ; Ctrl+C pour quitter.", flush=True)
     try:
         wait_for_exit()
     finally:
@@ -183,31 +227,16 @@ def cmd_stats(args: argparse.Namespace) -> int:
 
 def cmd_ask(args: argparse.Namespace) -> int:
     import asyncio
-    import json
 
     from aivoicecontrol.agent import Action, open_agent
 
     config = load_config(args.config)
     if args.model:
         config.llm.models = args.model
-
-    def show(kind: str, action: Action) -> None:
-        if kind == "tool":
-            print(f"→ {action.tool} {json.dumps(action.arguments, ensure_ascii=False)}", flush=True)
-        else:
-            mark = "←" if action.ok else "✗"
-            print(f"  {mark} {action.result}  ({action.duration_s:.2f}s, {action.decision})", flush=True)
+    show = show_agent_event
 
     async def confirm(action: Action, tool) -> str:
-        """Ask in the terminal; without a terminal, refuse."""
-        if not sys.stdin.isatty():
-            return "no"
-        question = (
-            f"  ⚠ {action.model} veut utiliser {action.tool} (action à risque).\n"
-            "    Autoriser ? [o]ui / [s]ession (ne plus demander) / [N]on : "
-        )
-        answer = (await asyncio.to_thread(input, question)).strip().lower()
-        return {"o": "yes", "oui": "yes", "s": "session", "session": "session"}.get(answer, "no")
+        return await asyncio.to_thread(ask_in_terminal, action)
 
     async def main() -> int:
         t = time.perf_counter()
@@ -233,6 +262,7 @@ def cmd_journal(args: argparse.Namespace) -> int:
         default_journal_path,
         describe_action,
         read_journal,
+        short_model,
     )
 
     records = read_journal(limit=args.n)
@@ -240,15 +270,19 @@ def cmd_journal(args: argparse.Namespace) -> int:
         print(f"Journal vide ({default_journal_path()})")
         return 0
     for r in reversed(records):  # oldest first, the latest at the bottom of the terminal
-        models = ", ".join(r.get("models") or []) or "-"
+        models = r.get("models") or []
+        names = ", ".join(short_model(m) for m in models) or "-"
         print(
-            f"\n{r['time'].replace('T', ' ')}  « {r['request']} »  [{models}, {r.get('duration_s', 0):.1f}s]"
+            f"\n{r['time'].replace('T', ' ')}  « {r['request']} »  [{names}, {r.get('duration_s', 0):.1f}s]"
         )
+        for failure in r.get("fallbacks") or []:
+            print(f"  ↺ repli, en échec : {failure}")
         for a in r.get("actions") or []:
             mark = "✓" if a.get("ok") else "✗"
             decision = a.get("decision", "")
             how = f"  ({DECISION_LABELS[decision]})" if decision in ("auto", "confirmed", "session") else ""
-            print(f"  {mark} {describe_action(a)}{how}")
+            who = f"  [{short_model(a.get('model', ''))}]" if len(models) > 1 else ""
+            print(f"  {mark} {describe_action(a)}{how}{who}")
         if r.get("answer"):
             print(f"  → {r['answer']}")
         if r.get("error"):

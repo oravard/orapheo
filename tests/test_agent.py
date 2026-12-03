@@ -41,6 +41,7 @@ def test_llm_falls_back_to_the_next_model():
     reply = asyncio.run(llm_with(handler).chat([{"role": "user", "content": "x"}], []))
     assert seen == ["a", "b"]
     assert (reply.content, reply.model) == ("Bonjour", "b")
+    assert reply.failures == ["a: HTTP 429 Provider returned error"]
 
 
 def test_llm_error_when_every_model_fails():
@@ -142,6 +143,15 @@ def test_agent_calls_tools_then_answers():
     assert second_call[3] == {"role": "tool", "tool_call_id": "1", "content": "5"}
     offered = llm.received[0][1]("m")  # tools offered per model: the risky one is denied without profile
     assert sorted(t["function"]["name"] for t in offered) == ["add", "refuse"]
+
+
+def test_agent_records_model_fallbacks():
+    first = reply("", ToolCall("1", "add", {"a": 1, "b": 1}))
+    first.failures = ["a: HTTP 429 saturé"]
+    last = reply("2")
+    last.failures = ["a: HTTP 429 saturé", "b: ReadTimeout"]
+    _hub, result, _events = run_agent(ScriptedLlm(first, last))
+    assert result.fallbacks == ["a: HTTP 429 saturé", "b: ReadTimeout"]
 
 
 def test_agent_reports_bad_calls_to_the_model():

@@ -1,4 +1,7 @@
-"""Push-to-talk dictation service: every component built from the configuration.
+"""Push-to-talk service: dictation, and voice commands for the agent, built from the configuration.
+
+Two keys share the microphone, one capture at a time: the dictation key types the text, the
+command key hands the request to the agent (:class:`AgentRunner`, on its own thread).
 
 Shared by the command line (``aivc run``) and the tray application. Lifecycle::
 
@@ -16,14 +19,23 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import TYPE_CHECKING
 
 from aivoicecontrol.config import Config
-from aivoicecontrol.dictation.pipeline import DictationPipeline, Status, StatusCallback
+from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status, StatusCallback
 from aivoicecontrol.dictation.postprocess import DictationFormatter, Punctuation
 from aivoicecontrol.dictation.timings import TimingLog
 from aivoicecontrol.stt.base import SttEngine
 
+if TYPE_CHECKING:
+    from aivoicecontrol.agent.agent import AgentResult, EventCallback
+    from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
+
 log = logging.getLogger(__name__)
+
+# The command key (Right Shift) is also pressed to type capitals: the microphone only opens
+# once it has been held this long alone, so typing never opens it. Speech starts later anyway.
+COMMAND_START_DELAY_S = 0.2
 
 
 def make_formatter(config: Config) -> DictationFormatter:
@@ -43,16 +55,33 @@ def engine_reusable(old: Config, new: Config) -> bool:
 
 
 class DictationService:
-    def __init__(self, config: Config, on_status: StatusCallback, *, engine: SttEngine | None = None) -> None:
+    def __init__(
+        self,
+        config: Config,
+        on_status: StatusCallback,
+        *,
+        engine: SttEngine | None = None,
+        confirm: ConfirmRequest | None = None,
+        on_agent_event: EventCallback | None = None,
+    ) -> None:
+        """``confirm`` asks the user about agent actions needing a confirmation (refused without it);
+        ``on_agent_event`` follows the agent's tool calls."""
         self.config = config
         self.on_status = on_status
         self.engine = engine
         self.formatter = make_formatter(config)
         self.pipeline: DictationPipeline | None = None
+        self.agent: AgentRunner | None = None
+        self._confirm = confirm
+        self._on_agent_event = on_agent_event
         self._hotkey = None
+        self._command_hotkey = None
         self._injector = None
         self._timings: TimingLog | None = None
         self._paused = threading.Event()
+        self._lock = threading.Lock()
+        self._capture: bool | None = None  # current capture: True = command, False = dictation
+        self._delayed_start: threading.Timer | None = None
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -66,6 +95,8 @@ class DictationService:
         config = self.config
         self._injector = create_text_injector(config)
         self._hotkey = create_hotkey(config)
+        if config.hotkey.command_key:
+            self._command_hotkey = create_hotkey(config, config.hotkey.command_key)
         if self.engine is None:
             engine = create_engine(config)
             engine.load()
@@ -75,21 +106,45 @@ class DictationService:
         recorder.warm_up()
         self._timings = TimingLog(self.engine.label)
         self.pipeline = DictationPipeline(
-            self.engine, self._injector, recorder, formatter=self.formatter, on_status=self._on_status
+            self.engine,
+            self._injector,
+            recorder,
+            formatter=self.formatter,
+            on_status=self._on_status,
+            on_command=self._on_request,
         )
+        if self._command_hotkey is not None:
+            from aivoicecontrol.agent.runner import AgentRunner
+
+            self.agent = AgentRunner(config, confirm=self._confirm, on_event=self._on_agent_event)
+            self.agent.start()  # the tool servers start in the background
 
     def start(self) -> None:
         if self.pipeline is None or self._hotkey is None:
             raise RuntimeError("load() must be called first")
         self.pipeline.start()
-        self._hotkey.start(self._on_start, self._on_finish, self._on_cancel)
+        self._hotkey.start(
+            lambda: self._on_start(False), lambda: self._on_finish(False), lambda: self._on_cancel(False)
+        )
+        if self._command_hotkey is not None:
+            self._command_hotkey.start(
+                lambda: self._on_start(True), lambda: self._on_finish(True), lambda: self._on_cancel(True)
+            )
 
     def stop(self) -> None:
-        if self._hotkey is not None:
-            self._hotkey.stop()
-            self._hotkey = None
+        for hotkey in (self._hotkey, self._command_hotkey):
+            if hotkey is not None:
+                hotkey.stop()
+        self._hotkey = self._command_hotkey = None
+        with self._lock:
+            if self._delayed_start is not None:
+                self._delayed_start.cancel()
+                self._delayed_start = None
         if self.pipeline is not None:
             self.pipeline.stop()
+        if self.agent is not None:
+            self.agent.stop()
+            self.agent = None
         close = getattr(self._injector, "close", None)
         if close is not None:
             close()
@@ -120,15 +175,68 @@ class DictationService:
             self._timings.record(status)
         self.on_status(status)
 
-    def _on_start(self) -> None:
-        if not self.paused and self.pipeline is not None:
-            self.pipeline.on_start()
+    # --- hotkeys (one capture at a time; the other key is ignored meanwhile) --------------
+
+    def _on_start(self, command: bool) -> None:
+        with self._lock:
+            if self.paused or self.pipeline is None or self._capture is not None:
+                return
+            self._capture = command
+            if command and COMMAND_START_DELAY_S > 0:
+                self._delayed_start = threading.Timer(COMMAND_START_DELAY_S, self._start_delayed)
+                self._delayed_start.daemon = True
+                self._delayed_start.start()
+                return
+        self.pipeline.on_start(command)
+
+    def _start_delayed(self) -> None:
+        # Under the lock: a release at the same moment must see the microphone open.
+        with self._lock:
+            if self._delayed_start is None:  # released or cancelled meanwhile
+                return
+            self._delayed_start = None
+            if self.pipeline is not None:
+                self.pipeline.on_start(True)
+
+    def _end_capture(self, command: bool) -> bool:
+        """Release the capture owned by this key; False if it owned none, or never opened the mic."""
+        with self._lock:
+            if self._capture is not command:
+                return False
+            self._capture = None
+            if self._delayed_start is not None:  # the microphone never opened
+                self._delayed_start.cancel()
+                self._delayed_start = None
+                return False
+        return self.pipeline is not None and self.pipeline.recorder.recording
 
     # A capture started before a pause still ends normally; without a capture, nothing happens.
-    def _on_finish(self) -> None:
-        if self.pipeline is not None and self.pipeline.recorder.recording:
+    def _on_finish(self, command: bool) -> None:
+        if self._end_capture(command):
             self.pipeline.on_finish()
 
-    def _on_cancel(self) -> None:
-        if self.pipeline is not None and self.pipeline.recorder.recording:
+    def _on_cancel(self, command: bool) -> None:
+        if self._end_capture(command):
             self.pipeline.on_cancel()
+
+    # --- voice commands --------------------------------------------------------------------
+
+    def _on_request(self, request: str) -> None:
+        if self.agent is None:
+            return
+        self.agent.submit(request, self._on_answer)
+
+    def _on_answer(self, result: AgentResult) -> None:
+        from aivoicecontrol.agent.journal import notification
+
+        self._on_status(
+            Status(
+                Stage.ANSWER,
+                text=result.answer,
+                message=notification(result),
+                error=result.error,
+                raw=result.request,
+                latency_s=result.duration_s,
+                command=True,
+            )
+        )

@@ -63,8 +63,8 @@ def test_settings_changes_are_returned(qapp):
 class FakeService:
     instances: ClassVar[list["FakeService"]] = []
 
-    def __init__(self, config, on_status, *, engine=None):
-        self.config, self.on_status = config, on_status
+    def __init__(self, config, on_status, *, engine=None, confirm=None):
+        self.config, self.on_status, self.confirm = config, on_status, confirm
         self.engine = engine
         self.fail = None
         self.paused = False
@@ -172,6 +172,112 @@ def test_settings_applied_during_load_are_kept(qapp, tray):
     tray._launch(new, None)
     assert tray._pending is new
     tray._loading = None
+
+
+def test_voice_command_states_and_answer(qapp, tray, monkeypatch):
+    shown = []
+    monkeypatch.setattr(tray.tray, "showMessage", lambda *args: shown.append(args))
+    send = tray.service.on_status
+    send(Status(Stage.LISTENING, command=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.COMMAND
+    send(Status(Stage.REQUEST, text="ouvre Documents", command=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.THINKING
+    send(Status(Stage.LISTENING))  # a dictation while the agent works
+    send(Status(Stage.TYPED, text="Bonjour."))
+    qapp.processEvents()
+    assert tray.state is TrayState.THINKING and shown == []
+    body = "C'est ouvert.\n✓ ouverture « ~/Documents » : fait"
+    send(Status(Stage.ANSWER, text="C'est ouvert.", message=body, raw="ouvre Documents", command=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.READY
+    ((title, message, _icon, _ms),) = shown
+    assert title == "« ouvre Documents »" and message == body
+    assert "Dernière commande : « ouvre Documents » → C'est ouvert." in tray.tray.toolTip()
+    assert "Commandes : Maj droite" in tray.tray.toolTip()
+
+
+def test_failed_command_does_not_put_the_tray_in_error(qapp, tray, monkeypatch):
+    monkeypatch.setattr(tray.tray, "showMessage", lambda *args: None)
+    tray.service.on_status(Status(Stage.REQUEST, text="x", command=True))
+    tray.service.on_status(Status(Stage.ANSWER, error="No language model answered", raw="x", command=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.READY and "No language model" in tray.last_command
+
+
+def _ask_confirmation(qapp, tray):
+    from aivoicecontrol.agent.agent import Action
+    from aivoicecontrol.agent.tools import Tool
+
+    action = Action("trash_path", {"path": "~/Documents/a.txt"}, model="nvidia/x")
+    future = tray.service.confirm("jette a.txt", action, Tool("trash_path", "", {}, "files"))
+    qapp.processEvents()
+    (dialog,) = tray._confirmations.values()
+    return future, dialog
+
+
+def test_confirmation_window(qapp, tray):
+    future, dialog = _ask_confirmation(qapp, tray)
+    assert dialog.isVisible() and dialog.refuse_button.isDefault()
+    dialog.session_button.click()
+    qapp.processEvents()
+    assert future.result(timeout=1) == "session" and tray._confirmations == {}
+
+    future, dialog = _ask_confirmation(qapp, tray)
+    dialog.reject()  # Escape or window closed
+    assert future.result(timeout=1) == "no"
+
+
+def test_unanswered_confirmation_window_closes(qapp, tray):
+    future, dialog = _ask_confirmation(qapp, tray)
+    future.cancel()  # the agent gave up waiting
+    qapp.processEvents()
+    assert not dialog.isVisible() and tray._confirmations == {}
+
+
+def test_quit_refuses_pending_confirmations(qapp, tray, monkeypatch):
+    monkeypatch.setattr(QtWidgets.QApplication, "quit", lambda *args: None)
+    future, _dialog = _ask_confirmation(qapp, tray)
+    tray.quit()
+    assert future.result(timeout=1) == "no"
+
+
+def test_settings_voice_commands_and_permissions(qapp):
+    c = Config()
+    c.hotkey.command_key = ""
+    c.llm.models = ["a/b:free", "c/d"]
+    c.permissions.models["vendor/*"] = {"risky": "allow", "tools": {"trash_path": "deny"}}
+    dialog = SettingsDialog(c, microphones=[])
+    assert dialog.result_config() == c  # nothing added to profiles that follow the global levels
+    assert dialog.new_llm_api_key() is None
+
+    dialog.command_key.setCurrentIndex(dialog.command_key.findData("KEY_RIGHTSHIFT"))
+    dialog.llm_models.setPlainText(" x/y \n\n")
+    dialog.llm_api_key.setText(" sk-or ")
+    dialog.max_turns.setValue(4)
+    dialog.perm_risky.setCurrentIndex(dialog.perm_risky.findData("confirm"))
+    row = dialog.add_profile("", {})
+    dialog.profiles.item(row, 0).setText("ollama/*")
+    dialog.profiles.cellWidget(row, 1).setCurrentIndex(1)  # safe: avec confirmation
+    r = dialog.result_config()
+    assert r.hotkey.command_key == "KEY_RIGHTSHIFT"
+    assert r.llm.models == ["x/y"] and r.llm.max_turns == 4
+    assert dialog.new_llm_api_key() == "sk-or"
+    assert r.permissions.risky == "confirm"
+    assert r.permissions.models["ollama/*"] == {"safe": "confirm"}  # risky follows the global level
+    assert r.permissions.models["vendor/*"] == {"risky": "allow", "tools": {"trash_path": "deny"}}
+
+
+def test_builtin_profiles_cannot_be_removed(qapp):
+    dialog = SettingsDialog(Config(), microphones=[])
+    dialog.profiles.setCurrentCell(0, 0)
+    assert not dialog.remove_profile_button.isEnabled()
+    row = dialog.add_profile("mine/*", {})
+    dialog.profiles.setCurrentCell(row, 0)
+    assert dialog.remove_profile_button.isEnabled()
+    dialog.remove_profile_button.click()
+    assert "mine/*" not in dialog.result_config().permissions.models
 
 
 # --- theme -----------------------------------------------------------------------------------

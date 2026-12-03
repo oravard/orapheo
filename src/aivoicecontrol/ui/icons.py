@@ -15,7 +15,9 @@ class TrayState(Enum):
     LOADING = "loading"
     READY = "ready"
     LISTENING = "listening"
+    COMMAND = "command"  # listening to a voice command
     PROCESSING = "processing"
+    THINKING = "thinking"  # the agent works on a voice command
     PAUSED = "paused"
     ERROR = "error"
 
@@ -24,7 +26,9 @@ LABELS = {
     TrayState.LOADING: "Chargement…",
     TrayState.READY: "Prêt",
     TrayState.LISTENING: "Écoute",
+    TrayState.COMMAND: "Écoute (commande)",
     TrayState.PROCESSING: "Transcription…",
+    TrayState.THINKING: "Réflexion…",
     TrayState.PAUSED: "En pause",
     TrayState.ERROR: "Erreur",
 }
@@ -33,7 +37,9 @@ _COLORS = {
     TrayState.LOADING: "#8a94a6",
     TrayState.READY: "#3d5a80",
     TrayState.LISTENING: "#e03131",
+    TrayState.COMMAND: "#ae3ec9",
     TrayState.PROCESSING: "#e8890c",
+    TrayState.THINKING: "#7048e8",
     TrayState.PAUSED: "#8a94a6",
     TrayState.ERROR: "#c92a2a",
 }
@@ -64,7 +70,7 @@ def make_pixmap(state: TrayState, size: int = SIZE) -> QPixmap:
     if state is TrayState.PAUSED:  # struck-through microphone
         p.setPen(QPen(QColor("white"), 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.drawLine(QPointF(17, 15), QPointF(47, 49))
-    elif state is TrayState.LOADING:  # three dots
+    elif state in (TrayState.LOADING, TrayState.THINKING):  # three dots
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor("white"))
         for x in (40, 47, 54):

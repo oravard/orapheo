@@ -28,10 +28,14 @@ from aivoicecontrol.agent.journal import (
     TOOL_LABELS,
     default_journal_path,
     read_journal,
+    short_model,
 )
 
 MAX_REQUESTS = 200
 REFUSED_COLOR = QColor("#c92a2a")
+FALLBACK_COLOR = QColor("#e8590c")
+
+DATE, REQUEST, MODEL, DECISION, RESULT = range(5)
 
 
 def _one_line(text: str, limit: int = 160) -> str:
@@ -44,11 +48,11 @@ class JournalWindow(QDialog):
         super().__init__(parent)
         self.path = path or default_journal_path()
         self.setWindowTitle("AIVoiceControl — Journal des actions")
-        self.resize(900, 520)
+        self.resize(1080, 520)
 
         self.tree = QTreeWidget()
-        self.tree.setColumnCount(4)
-        self.tree.setHeaderLabels(["Date", "Demande / action", "Décision", "Résultat"])
+        self.tree.setColumnCount(5)
+        self.tree.setHeaderLabels(["Date", "Demande / action", "Modèle", "Décision", "Résultat"])
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
 
@@ -89,7 +93,7 @@ class JournalWindow(QDialog):
             self.tree.addTopLevelItem(self._request_item(record))
         if records:
             self.tree.topLevelItem(0).setExpanded(True)  # the latest request
-        for column, width in enumerate((140, 380, 170)):
+        for column, width in enumerate((140, 360, 250, 160)):
             self.tree.setColumnWidth(column, width)
         actions = sum(len(r.get("actions") or []) for r in records)
         self.summary.setText(f"{len(records)} demande(s), {actions} action(s) — {self.path}")
@@ -97,19 +101,29 @@ class JournalWindow(QDialog):
     def _request_item(self, record: dict[str, Any]) -> QTreeWidgetItem:
         actions = record.get("actions") or []
         outcome = record.get("error") or record.get("answer") or ""
-        models = ", ".join(record.get("models") or [])
+        models = record.get("models") or []
+        fallbacks = record.get("fallbacks") or []
+        model_text = ", ".join(short_model(m) for m in models) or "-"
+        if fallbacks:
+            model_text += " (repli)"
         item = QTreeWidgetItem(
             [
                 record.get("time", "").replace("T", " "),
                 f"« {_one_line(record.get('request', ''), 120)} »",
+                model_text,
                 f"{len(actions)} action(s)" if actions else "aucune action",
                 _one_line(outcome),
             ]
         )
-        item.setToolTip(1, f"{record.get('request', '')}\n\nModèle : {models or '-'}")
-        item.setToolTip(3, outcome)
+        item.setToolTip(REQUEST, record.get("request", ""))
+        tip = "Modèle(s) : " + (", ".join(models) or "-")
+        if fallbacks:
+            tip += "\n\nModèles en échec avant la réponse :\n" + "\n".join(fallbacks)
+            item.setForeground(MODEL, QBrush(FALLBACK_COLOR))
+        item.setToolTip(MODEL, tip)
+        item.setToolTip(RESULT, outcome)
         if record.get("error"):
-            item.setForeground(3, QBrush(REFUSED_COLOR))
+            item.setForeground(RESULT, QBrush(REFUSED_COLOR))
         for action in actions:
             item.addChild(self._action_item(action))
         return item
@@ -119,18 +133,21 @@ class JournalWindow(QDialog):
         args = json.dumps(action.get("arguments"), ensure_ascii=False)
         decision = action.get("decision", "")
         mark = "✓" if action.get("ok") else "✗"
+        model = action.get("model", "")
         item = QTreeWidgetItem(
             [
                 "",
                 f"{mark} {TOOL_LABELS.get(tool, tool)}  {_one_line(args, 100)}",
+                short_model(model),
                 DECISION_LABELS.get(decision, decision),
                 _one_line(action.get("result", "")),
             ]
         )
-        item.setToolTip(1, f"{tool}\n{args}\nModèle : {action.get('model', '-')}")
-        item.setToolTip(3, action.get("result", ""))
+        item.setToolTip(REQUEST, f"{tool}\n{args}")
+        item.setToolTip(MODEL, model or "-")
+        item.setToolTip(RESULT, action.get("result", ""))
         if not action.get("ok"):
-            for column in (1, 2):
+            for column in (REQUEST, DECISION):
                 item.setForeground(column, QBrush(REFUSED_COLOR))
         item.setData(0, Qt.ItemDataRole.UserRole, action)
         return item

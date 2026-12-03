@@ -66,6 +66,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         "answer": result.answer,
         "error": result.error,
         "models": list(dict.fromkeys(result.models)),
+        "fallbacks": list(result.fallbacks),
         "turns": result.turns,
         "duration_s": round(result.duration_s, 2),
         "actions": actions,
@@ -107,16 +108,27 @@ def read_journal(path: Path | None = None, limit: int | None = None) -> list[dic
     return records
 
 
+def short_model(model: str) -> str:
+    """« nemotron-3.5-lightning:free » for « nvidia/nemotron-3.5-lightning:free »."""
+    return model.rsplit("/", 1)[-1] if model else "-"
+
+
 # --- accounts --------------------------------------------------------------------------------
 
 
-def describe_action(action: Action | dict[str, Any]) -> str:
-    """« mise à la corbeille de ~/Documents/a.txt : refusé par l'utilisateur »."""
+def action_label(action: Action | dict[str, Any]) -> str:
+    """« mise à la corbeille « ~/Documents/a.txt » »: the tool and its main argument."""
     a = action if isinstance(action, dict) else asdict(action)
     label = TOOL_LABELS.get(a["tool"], a["tool"])
     args = a.get("arguments") or {}
     target = next((str(args[k]) for k in ("path", "source", "project", "name", "query") if args.get(k)), "")
-    text = f"{label} « {target} »" if target else label
+    return f"{label} « {target} »" if target else label
+
+
+def describe_action(action: Action | dict[str, Any]) -> str:
+    """« mise à la corbeille « ~/Documents/a.txt » : refusé par l'utilisateur »."""
+    a = action if isinstance(action, dict) else asdict(action)
+    text = action_label(a)
     if a.get("decision") in (REFUSED, DENIED, INVALID):
         return f"{text} : {DECISION_LABELS[a['decision']]}"
     return f"{text} : {'fait' if a.get('ok') else 'échec'}"
@@ -129,4 +141,21 @@ def account(result: AgentResult) -> str:
     done = [a for a in result.actions if a.ok]
     lines = [f"{len(done)} action(s) effectuée(s) sur {len(result.actions)} demandée(s)."]
     lines += [f"- {describe_action(a)}" for a in result.actions]
+    return "\n".join(lines)
+
+
+MAX_NOTIFIED_ACTIONS = 4
+
+
+def notification(result: AgentResult) -> str:
+    """Notification text: the model's answer (or the error), then what was really done."""
+    lines = [result.answer or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
+    if result.error and result.answer:
+        lines.append(f"⚠ {result.error}")
+    if not result.actions:
+        lines.append("Aucune action effectuée.")
+    for a in result.actions[:MAX_NOTIFIED_ACTIONS]:
+        lines.append(("✓ " if a.ok else "✗ ") + describe_action(a))
+    if len(result.actions) > MAX_NOTIFIED_ACTIONS:
+        lines.append(f"… et {len(result.actions) - MAX_NOTIFIED_ACTIONS} autre(s) (voir le journal)")
     return "\n".join(lines)

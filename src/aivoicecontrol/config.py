@@ -45,6 +45,7 @@ class AudioConfig:
 @dataclass
 class HotkeyConfig:
     dictation_key: str = "KEY_RIGHTCTRL"  # evdev key name
+    command_key: str = "KEY_RIGHTSHIFT"  # voice commands for the agent; "" = disabled
     min_hold_s: float = 0.3  # shorter presses are ignored
 
 
@@ -201,21 +202,28 @@ def _update_table(table: Any, values: dict[str, Any], defaults: dict[str, Any]) 
 
 
 def store_api_key(stt: SttConfig, key: str) -> Path:
-    """Write the API key to ``stt.api_key_file`` (default: next to the config), readable by the user only.
+    """Write the transcription API key to ``stt.api_key_file`` (default: next to the config).
 
     To be replaced by the system keyring (Secret Service / Windows Credential Manager).
     """
-    path = (
-        Path(stt.api_key_file).expanduser()
-        if stt.api_key_file
-        else default_config_path().with_name("api-key")
-    )
+    stt.api_key_file = str(_write_key(stt.api_key_file, "api-key", key))
+    return Path(stt.api_key_file)
+
+
+def store_llm_api_key(llm: LlmConfig, key: str) -> Path:
+    """Write the language model's API key to ``llm.api_key_file`` (default: next to the config)."""
+    llm.api_key_file = str(_write_key(llm.api_key_file, "llm-api-key", key))
+    return Path(llm.api_key_file)
+
+
+def _write_key(file: str | None, default_name: str, key: str) -> Path:
+    """Write a key to a file readable by the user only."""
+    path = Path(file).expanduser() if file else default_config_path().with_name(default_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(key.strip() + "\n")
     os.chmod(path, 0o600)
-    stt.api_key_file = str(path)
     return path
 
 

@@ -16,18 +16,29 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QSpinBox,
     QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from aivoicecontrol.config import API_KEY_ENV, Config, resolve_api_key
+from aivoicecontrol.config import (
+    API_KEY_ENV,
+    LLM_API_KEY_ENV,
+    Config,
+    PermissionsConfig,
+    resolve_api_key,
+    resolve_llm_api_key,
+)
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -46,6 +57,7 @@ LOCAL_MODELS = [
 DEVICES = [("auto", "Automatique"), ("cuda", "Carte graphique (CUDA)"), ("cpu", "Processeur")]
 HOTKEYS = [
     ("KEY_RIGHTCTRL", "Ctrl droite"),
+    ("KEY_RIGHTSHIFT", "Maj droite"),
     ("KEY_RIGHTALT", "AltGr"),
     ("KEY_RIGHTMETA", "Super droite"),
     ("KEY_COMPOSE", "Menu"),
@@ -54,6 +66,14 @@ HOTKEYS = [
     ("KEY_PAUSE", "Pause"),
     ("KEY_INSERT", "Inser"),
 ]
+
+PERMISSION_LEVELS = [("allow", "autorisé"), ("confirm", "avec confirmation"), ("deny", "interdit")]
+BUILTIN_PROFILES = frozenset(PermissionsConfig().models)  # removing them would not last: defaults
+
+
+def key_label(name: str) -> str:
+    """« Ctrl droite » for KEY_RIGHTCTRL; the evdev name for other keys."""
+    return dict(HOTKEYS).get(name, name)
 
 
 _GENERIC_DEVICES = {"default", "sysdefault", "pipewire", "pulse", "dmix", "dsnoop"}
@@ -104,7 +124,9 @@ class SettingsDialog(QDialog):
         tabs = QTabWidget()
         tabs.addTab(self._dictation_tab(), "Dictée")
         tabs.addTab(self._engine_tab(), "Transcription")
-        tabs.addTab(self._input_tab(), "Micro et raccourci")
+        tabs.addTab(self._input_tab(), "Micro et raccourcis")
+        tabs.addTab(self._llm_tab(), "Commandes vocales")
+        tabs.addTab(self._permissions_tab(), "Autorisations")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -223,12 +245,27 @@ class SettingsDialog(QDialog):
         self.hotkey = _combo(list(HOTKEYS))
         detect = QPushButton("Détecter…")
         detect.setAutoDefault(False)
-        detect.clicked.connect(self._capture_hotkey)
+        detect.clicked.connect(lambda: self._capture_hotkey(self.hotkey))
         row = QHBoxLayout()
         row.addWidget(self.hotkey, 1)
         row.addWidget(detect)
         form.addRow("Touche de dictée :", row)
         hint = QLabel("Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte.")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+
+        self.command_key = _combo([("", "Aucune (commandes désactivées)"), *HOTKEYS])
+        detect = QPushButton("Détecter…")
+        detect.setAutoDefault(False)
+        detect.clicked.connect(lambda: self._capture_hotkey(self.command_key))
+        row = QHBoxLayout()
+        row.addWidget(self.command_key, 1)
+        row.addWidget(detect)
+        form.addRow("Touche des commandes :", row)
+        hint = QLabel(
+            "Maintenir la touche et dire une commande (« ouvre le projet… », « cherche… ») : "
+            "elle est confiée au modèle de langage, la réponse s'affiche en notification."
+        )
         hint.setWordWrap(True)
         form.addRow("", hint)
 
@@ -239,6 +276,132 @@ class SettingsDialog(QDialog):
         self.min_hold.setSuffix(" s")
         form.addRow("Appui minimal :", self.min_hold)
         return page
+
+    def _llm_tab(self) -> QWidget:
+        page = QWidget()
+        form = QFormLayout(page)
+        self.llm_api_base_url = QLineEdit()
+        form.addRow("Adresse de l'API :", self.llm_api_base_url)
+        self.llm_models = QPlainTextEdit()
+        self.llm_models.setPlaceholderText("Un modèle par ligne : vendor/model")
+        self.llm_models.setMinimumHeight(80)
+        form.addRow("Modèles :", self.llm_models)
+        hint = QLabel("Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible.")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        self.llm_api_key = QLineEdit()
+        self.llm_api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("Clé API :", self.llm_api_key)
+        self.llm_api_key_note = QLabel()
+        self.llm_api_key_note.setWordWrap(True)
+        form.addRow("", self.llm_api_key_note)
+        self.max_turns = QSpinBox()
+        self.max_turns.setRange(2, 20)
+        form.addRow("Échanges au plus :", self.max_turns)
+        hint = QLabel(
+            "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
+            "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
+            "au fournisseur du modèle ; le journal des actions reste sur cet ordinateur."
+        )
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        return page
+
+    def _permissions_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        intro = QLabel(
+            "Outils sans risque : recherche, ouverture, lancement d'applications. "
+            "Outils à risque : déplacement, mise à la corbeille… "
+            "Les autorisations sont vérifiées à chaque appel, pour le modèle qui le demande."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        form = QFormLayout()
+        self.perm_safe = _combo(list(PERMISSION_LEVELS))
+        self.perm_risky = _combo(list(PERMISSION_LEVELS))
+        form.addRow("Modèles non listés, outils sans risque :", self.perm_safe)
+        form.addRow("Modèles non listés, outils à risque :", self.perm_risky)
+        layout.addLayout(form)
+
+        self.profiles = QTableWidget(0, 3)
+        self.profiles.setHorizontalHeaderLabels(
+            ["Modèle (motif possible : vendor/*)", "Sans risque", "À risque"]
+        )
+        header = self.profiles.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for col in (1, 2):
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        self.profiles.verticalHeader().setVisible(False)
+        self.profiles.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.profiles.itemSelectionChanged.connect(self._update_profile_buttons)
+        layout.addWidget(self.profiles)
+
+        add = QPushButton("Ajouter un modèle")
+        add.setAutoDefault(False)
+        add.clicked.connect(lambda: self.add_profile("", {}, edit=True))
+        self.remove_profile_button = QPushButton("Supprimer")
+        self.remove_profile_button.setAutoDefault(False)
+        self.remove_profile_button.clicked.connect(self._remove_profile)
+        row = QHBoxLayout()
+        row.addWidget(add)
+        row.addWidget(self.remove_profile_button)
+        row.addStretch()
+        layout.addLayout(row)
+        note = QLabel(
+            "Les profils fournis ne se suppriment pas (choisir « interdit » à la place). "
+            "Réglages par catégorie ou par outil : section [permissions] du fichier de configuration."
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self._update_profile_buttons()
+        return page
+
+    def add_profile(self, model: str, profile: dict, *, edit: bool = False) -> int:
+        """Add a row; the profile's other settings (categories, tools) are kept with it."""
+        row = self.profiles.rowCount()
+        self.profiles.insertRow(row)
+        name = QTableWidgetItem(model)
+        name.setData(Qt.ItemDataRole.UserRole, dict(profile))
+        if model in BUILTIN_PROFILES:
+            name.setFlags(name.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        self.profiles.setItem(row, 0, name)
+        for col, key, fallback in ((1, "safe", self.perm_safe), (2, "risky", self.perm_risky)):
+            combo = _combo(list(PERMISSION_LEVELS))
+            _select(combo, profile.get(key, fallback.currentData()))
+            self.profiles.setCellWidget(row, col, combo)
+        if edit:
+            self.profiles.setCurrentCell(row, 0)
+            self.profiles.editItem(name)
+        return row
+
+    def _remove_profile(self) -> None:
+        row = self.profiles.currentRow()
+        if row >= 0 and self.profiles.item(row, 0).text() not in BUILTIN_PROFILES:
+            self.profiles.removeRow(row)
+
+    def _update_profile_buttons(self) -> None:
+        row = self.profiles.currentRow()
+        removable = row >= 0 and self.profiles.item(row, 0).text().strip() not in BUILTIN_PROFILES
+        self.remove_profile_button.setEnabled(removable)
+
+    def _profiles_result(self) -> dict[str, dict]:
+        globals_ = {"safe": self.perm_safe.currentData(), "risky": self.perm_risky.currentData()}
+        result = {}
+        for row in range(self.profiles.rowCount()):
+            item = self.profiles.item(row, 0)
+            model = item.text().strip()
+            if not model:
+                continue
+            original = item.data(Qt.ItemDataRole.UserRole) or {}
+            profile = {k: v for k, v in original.items() if k not in ("safe", "risky")}
+            for col, key in ((1, "safe"), (2, "risky")):
+                value = self.profiles.cellWidget(row, col).currentData()
+                if key in original or value != globals_[key]:  # unset and equal: keep following the global
+                    profile[key] = value
+            result[model] = profile
+        return result
 
     # --- config <-> widgets --------------------------------------------------------------
 
@@ -257,7 +420,16 @@ class SettingsDialog(QDialog):
 
         _select(self.microphone, c.audio.input_device)
         _select(self.hotkey, c.hotkey.dictation_key)
+        _select(self.command_key, c.hotkey.command_key)
         self.min_hold.setValue(c.hotkey.min_hold_s)
+
+        self.llm_api_base_url.setText(c.llm.api_base_url)
+        self.llm_models.setPlainText("\n".join(c.llm.models))
+        self.max_turns.setValue(c.llm.max_turns)
+        _select(self.perm_safe, c.permissions.safe)
+        _select(self.perm_risky, c.permissions.risky)
+        for model, profile in c.permissions.models.items():
+            self.add_profile(model, profile)
         self._update_engine_page()
         self._update_language_note()
 
@@ -278,12 +450,24 @@ class SettingsDialog(QDialog):
 
         c.audio.input_device = self.microphone.currentData()
         c.hotkey.dictation_key = self.hotkey.currentData()
+        c.hotkey.command_key = self.command_key.currentData()
         c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
+
+        c.llm.api_base_url = self.llm_api_base_url.text().strip()
+        c.llm.models = [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]
+        c.llm.max_turns = self.max_turns.value()
+        c.permissions.safe = self.perm_safe.currentData()
+        c.permissions.risky = self.perm_risky.currentData()
+        c.permissions.models = self._profiles_result()
         return c
 
     def new_api_key(self) -> str | None:
         """The API key typed in the window, if any (to be stored by the caller)."""
         return self.api_key.text().strip() or None
+
+    def new_llm_api_key(self) -> str | None:
+        """The language model's API key typed in the window, if any."""
+        return self.llm_api_key.text().strip() or None
 
     # --- behaviour -----------------------------------------------------------------------
 
@@ -296,6 +480,13 @@ class SettingsDialog(QDialog):
         else:
             text = "Aucune clé enregistrée."
         self.api_key_note.setText(text)
+        if os.environ.get(LLM_API_KEY_ENV):
+            text = f"La variable d'environnement {LLM_API_KEY_ENV} est définie : elle est prioritaire."
+        elif self._has_stored_llm_key():
+            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+        else:
+            text = "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
+        self.llm_api_key_note.setText(text)
 
     def _has_stored_key(self) -> bool:
         try:
@@ -303,14 +494,19 @@ class SettingsDialog(QDialog):
         except OSError:
             return False
 
+    def _has_stored_llm_key(self) -> bool:
+        try:
+            return bool(resolve_llm_api_key(self._config.llm))
+        except OSError:
+            return False
+
     def _update_language_note(self) -> None:
         self.language_note.setVisible(self.language.currentData() != "fr")
 
-    def _capture_hotkey(self) -> None:
+    def _capture_hotkey(self, combo: QComboBox | None = None) -> None:
         dialog = KeyCaptureDialog(self)
         if dialog.exec() and dialog.key_name:
-            label = dict(HOTKEYS).get(dialog.key_name, dialog.key_name)
-            _select(self.hotkey, dialog.key_name, label)
+            _select(combo or self.hotkey, dialog.key_name, key_label(dialog.key_name))
 
 
 class _CaptureSignals(QObject):
@@ -324,13 +520,13 @@ class KeyCaptureDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Touche de dictée")
+        self.setWindowTitle("Choix de la touche")
         self.key_name: str | None = None
         self._cancel = threading.Event()
         self._signals = _CaptureSignals()
         self._signals.done.connect(self._finished)
 
-        self.label = QLabel(f"Appuyez sur la touche à utiliser pour dicter…\n({int(self.TIMEOUT_S)} s)")
+        self.label = QLabel(f"Appuyez sur la touche à utiliser…\n({int(self.TIMEOUT_S)} s)")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         cancel = QPushButton("Annuler")
         cancel.setAutoDefault(False)

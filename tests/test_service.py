@@ -1,10 +1,16 @@
+import time
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
+import aivoicecontrol.agent.runner as runner
 import aivoicecontrol.audio.capture as capture
+import aivoicecontrol.dictation.service as service_module
 import aivoicecontrol.dictation.vad as vad
 import aivoicecontrol.platform as platform
 import aivoicecontrol.stt as stt
+from aivoicecontrol.agent.agent import AgentResult
 from aivoicecontrol.config import Config
 from aivoicecontrol.dictation.pipeline import Stage
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
@@ -16,12 +22,13 @@ class FakeEngine:
 
     def __init__(self):
         self.loads = 0
+        self.text = "bonjour point"
 
     def load(self):
         self.loads += 1
 
     def transcribe(self, audio, *, prompt=None):
-        return "bonjour point"
+        return self.text
 
 
 class FakeHotkey:
@@ -44,15 +51,36 @@ class FakeInjector:
         self.closed = True
 
 
+class FakeRunner:
+    instances: ClassVar[list["FakeRunner"]] = []
+
+    def __init__(self, config, *, confirm=None, on_event=None):
+        self.confirm, self.submitted = confirm, []
+        self.started = self.stopped = False
+        FakeRunner.instances.append(self)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+    def submit(self, request, done):
+        self.submitted.append(request)
+        done(AgentResult(request, answer="C'est ouvert."))
+
+
 class FakeRecorder:
     def __init__(self, device=None, max_duration_s=300):
         self.recording = False
+        self.starts = 0
 
     def warm_up(self):
         pass
 
     def start(self):
         self.recording = True
+        self.starts += 1
 
     def stop(self):
         self.recording = False
@@ -64,9 +92,19 @@ class FakeRecorder:
 
 @pytest.fixture
 def fakes(monkeypatch):
-    made = {"engine": FakeEngine(), "hotkey": FakeHotkey(), "injector": FakeInjector()}
+    made = {
+        "engine": FakeEngine(),
+        "hotkey": FakeHotkey(),
+        "command_hotkey": FakeHotkey(),
+        "injector": FakeInjector(),
+    }
+    FakeRunner.instances = []
     monkeypatch.setattr(stt, "create_engine", lambda config: made["engine"])
-    monkeypatch.setattr(platform, "create_hotkey", lambda config: made["hotkey"])
+    monkeypatch.setattr(
+        platform, "create_hotkey", lambda config, key=None: made["command_hotkey" if key else "hotkey"]
+    )
+    monkeypatch.setattr(runner, "AgentRunner", FakeRunner)
+    monkeypatch.setattr(service_module, "COMMAND_START_DELAY_S", 0)
     monkeypatch.setattr(platform, "create_text_injector", lambda config: made["injector"])
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
     monkeypatch.setattr(vad, "warm_up", lambda: None)
@@ -127,3 +165,70 @@ def test_engine_reusable_only_for_same_transcription_settings():
     c = Config()
     c.language = "en"
     assert not engine_reusable(a, c)
+
+
+def loaded(statuses, config=None):
+    service = DictationService(config or Config(), statuses.append)
+    service.load()
+    service.pipeline.vad = lambda a: a
+    service.start()
+    return service
+
+
+def test_voice_command_goes_to_the_agent(fakes):
+    statuses = []
+    service = loaded(statuses)
+    fakes["engine"].text = "Ouvre le projet AIVoiceControl."
+    run_dictation(service, fakes["command_hotkey"])
+    (agent,) = FakeRunner.instances
+    assert agent.started and agent.submitted == ["Ouvre le projet AIVoiceControl."]
+    assert fakes["injector"].typed == []
+    stages = [s.stage for s in statuses]
+    assert stages == [Stage.LISTENING, Stage.PROCESSING, Stage.REQUEST, Stage.ANSWER]
+    answer = statuses[-1]
+    assert answer.command and answer.text == "C'est ouvert."
+    assert answer.message == "C'est ouvert.\nAucune action effectuée."
+    assert answer.raw == "Ouvre le projet AIVoiceControl."
+    assert read_log() == []  # commands are not in the dictation latency log
+    service.stop()
+    assert agent.stopped
+
+
+def test_one_capture_at_a_time(fakes):
+    statuses = []
+    service = loaded(statuses)
+    dictation, command = fakes["hotkey"], fakes["command_hotkey"]
+    dictation.on_start()
+    command.on_start()  # ignored: the microphone is taken
+    command.on_finish()
+    dictation.on_finish()
+    service.pipeline.stop()
+    assert fakes["injector"].typed == ["Bonjour. "]
+    assert FakeRunner.instances[0].submitted == []
+    assert service.pipeline.recorder.starts == 1
+
+
+def test_command_key_typing_a_capital_never_opens_the_microphone(fakes, monkeypatch):
+    monkeypatch.setattr(service_module, "COMMAND_START_DELAY_S", 0.05)
+    statuses = []
+    service = loaded(statuses)
+    command = fakes["command_hotkey"]
+    command.on_start()
+    command.on_cancel()  # Shift+letter: cancelled before the delay
+    time.sleep(0.1)
+    assert service.pipeline.recorder.starts == 0 and statuses == []
+    command.on_start()  # held: the microphone opens after the delay
+    time.sleep(0.1)
+    assert service.pipeline.recorder.recording
+    command.on_finish()
+    service.pipeline.stop()
+    assert FakeRunner.instances[0].submitted == ["bonjour point"]
+    service.stop()
+
+
+def test_command_key_disabled(fakes):
+    config = Config()
+    config.hotkey.command_key = ""
+    service = loaded([], config)
+    assert service.agent is None and FakeRunner.instances == []
+    service.stop()
