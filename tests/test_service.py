@@ -72,7 +72,8 @@ class FakeRunner:
 
 
 class FakeRecorder:
-    def __init__(self, device=None, max_duration_s=300):
+    def __init__(self, device=None, max_duration_s=300, **options):
+        self.options = options
         self.recording = False
         self.starts = 0
 
@@ -89,6 +90,13 @@ class FakeRecorder:
 
     def cancel(self):
         self.recording = False
+
+    def open(self):
+        self.opened = getattr(self, "opened", 0) + 1
+
+    def close(self):
+        self.recording = False
+        self.closed = getattr(self, "closed", 0) + 1
 
 
 @pytest.fixture
@@ -139,8 +147,13 @@ def test_paused_service_ignores_the_hotkey(fakes):
     service.load()
     service.start()
     service.set_paused(True)
+    recorder = service.pipeline.recorder
+    assert recorder.closed == 1  # the microphone is closed while paused
     run_dictation(service, fakes["hotkey"])
     assert statuses == [] and fakes["injector"].typed == []
+    service.set_paused(False)
+    assert recorder.opened == 1
+    assert recorder.options == {"keep_open": True, "preroll_s": 0.5}
 
 
 def test_given_engine_is_not_reloaded(fakes):

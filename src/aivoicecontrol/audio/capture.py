@@ -1,11 +1,19 @@
 """Microphone capture (PortAudio via sounddevice).
 
-The input stream is opened only while a capture is in progress: outside a
-capture, the microphone is closed.
+Two ways of working:
+
+- ``keep_open`` (default of the service): the input stream stays open between captures, and
+  the last ``preroll_s`` seconds are kept in memory so that a capture also holds what was said
+  just before the key press. Opening a microphone wakes up its sound chip: Linux puts it to
+  sleep after a second of silence (``snd_hda_intel power_save``) and PipeWire suspends idle
+  sources; the first part of a phrase was lost on each key press. Outside a capture, the
+  audio is only kept in that small buffer, overwritten continuously, never written anywhere.
+- otherwise, the stream is opened only while a capture is in progress.
 """
 
 from __future__ import annotations
 
+import collections
 import logging
 import threading
 
@@ -22,53 +30,97 @@ class CaptureError(RuntimeError):
 
 class Recorder:
     def __init__(
-        self, device: str | int | None = None, *, sample_rate: int = SAMPLE_RATE, max_duration_s: float = 300
+        self,
+        device: str | int | None = None,
+        *,
+        sample_rate: int = SAMPLE_RATE,
+        max_duration_s: float = 300,
+        keep_open: bool = False,
+        preroll_s: float = 0.0,
     ) -> None:
         self.device = device
         self.sample_rate = sample_rate
         self.max_duration_s = max_duration_s
+        self.keep_open = keep_open
+        self.preroll_s = preroll_s if keep_open else 0.0
         self.max_samples = int(max_duration_s * sample_rate)
+        self._preroll_samples = 0
         self._stream_rate = sample_rate  # rate the microphone is opened at (resampled on stop)
         self._stream = None
+        self._capturing = False
         self._chunks: list[np.ndarray] = []
         self._count = 0
-        self._lock = threading.Lock()
+        self._preroll: collections.deque[np.ndarray] = collections.deque()
+        self._preroll_count = 0
+        self._lock = threading.Lock()  # stream opening and closing
+        self._audio_lock = threading.Lock()  # buffers, shared with the audio callback
 
     @property
     def recording(self) -> bool:
+        return self._capturing
+
+    @property
+    def is_open(self) -> bool:
         return self._stream is not None
 
-    def start(self) -> None:
+    # --- stream --------------------------------------------------------------------------
+
+    def open(self) -> None:
+        """Open the microphone (``keep_open`` only; otherwise it opens with each capture).
+        A stream that stopped by itself (microphone unplugged…) is opened again."""
+        if self.keep_open:
+            with self._lock:
+                self._ensure_open()
+
+    def close(self) -> None:
+        """Close the microphone; a capture in progress is discarded."""
+        with self._lock:
+            self._close_stream()
+        with self._audio_lock:
+            self._capturing = False
+            self._chunks, self._count = [], 0
+            self._clear_preroll()
+
+    def _ensure_open(self) -> None:
         import sounddevice as sd
 
-        with self._lock:
-            if self._stream is not None:
+        if self._stream is not None:
+            if getattr(self._stream, "active", True):
                 return
-            self._chunks, self._count = [], 0
+            log.warning("Microphone stream stopped: opening it again")
+            self._close_stream()
+        try:
+            stream = self._open(sd, self._stream_rate)
+        except Exception as exc:  # PortAudioError, invalid device…
+            native = self._native_rate(sd)
+            if native is None or native == self._stream_rate:
+                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
+            # Some sources only run at their own rate (PipeWire through JACK: 48 kHz).
+            log.info("Microphone opened at %d Hz, resampled to %d Hz", native, self.sample_rate)
+            self._stream_rate = native
             try:
-                stream = self._open(sd, self._stream_rate)
-            except Exception as exc:  # PortAudioError, invalid device…
-                native = self._native_rate(sd)
-                if native is None or native == self._stream_rate:
-                    raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
-                # Some sources only run at their own rate (PipeWire through JACK: 48 kHz).
-                log.info("Microphone opened at %d Hz, resampled to %d Hz", native, self.sample_rate)
-                self._stream_rate = native
-                try:
-                    stream = self._open(sd, native)
-                except Exception as exc2:
-                    raise CaptureError(
-                        f"Cannot open microphone {self.device or '(default)'}: {exc2}"
-                    ) from exc2
-            self._stream = stream
+                stream = self._open(sd, native)
+            except Exception as exc2:
+                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc2}") from exc2
+        self._stream = stream
 
     def _open(self, sd, rate: int):
         self.max_samples = int(self.max_duration_s * rate)
+        self._preroll_samples = int(self.preroll_s * rate)
         stream = sd.InputStream(
             samplerate=rate, channels=1, dtype="float32", device=self.device, callback=self._callback
         )
         stream.start()
         return stream
+
+    def _close_stream(self) -> None:
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception as exc:  # the device may be gone
+                log.debug("Closing the microphone: %s", exc)
 
     def _native_rate(self, sd) -> int | None:
         try:
@@ -79,20 +131,49 @@ class Recorder:
     def _callback(self, indata, frames, time_info, status) -> None:
         if status:
             log.debug("Audio status: %s", status)
-        if self._count >= self.max_samples:
-            return  # safety limit reached: further audio is dropped
         chunk = indata[:, 0].copy()
-        self._chunks.append(chunk)
-        self._count += len(chunk)
+        with self._audio_lock:
+            if self._capturing:
+                if self._count < self.max_samples:  # beyond the safety limit, audio is dropped
+                    self._chunks.append(chunk)
+                    self._count += len(chunk)
+            elif self._preroll_samples:
+                self._preroll.append(chunk)
+                self._preroll_count += len(chunk)
+                while self._preroll_count - len(self._preroll[0]) >= self._preroll_samples:
+                    self._preroll_count -= len(self._preroll.popleft())
+
+    def _clear_preroll(self) -> None:
+        self._preroll.clear()
+        self._preroll_count = 0
+
+    # --- captures ------------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Start a capture; with ``keep_open``, it begins with the audio of the last moments."""
+        with self._lock:
+            if self._capturing:
+                return
+            with self._audio_lock:  # before opening: the first audio blocks belong to the capture
+                self._chunks = list(self._preroll)
+                self._count = self._preroll_count
+                self._clear_preroll()
+                self._capturing = True
+            try:
+                self._ensure_open()
+            except Exception:
+                self._capturing = False
+                raise
 
     def stop(self) -> np.ndarray:
-        """Close the microphone and return the captured audio."""
+        """End the capture and return its audio. Without ``keep_open``, the microphone closes."""
         with self._lock:
-            stream, self._stream = self._stream, None
-            if stream is not None:
-                stream.stop()
-                stream.close()
-            chunks, self._chunks = self._chunks, []
+            with self._audio_lock:
+                self._capturing = False
+                chunks, self._chunks, self._count = self._chunks, [], 0
+                self._clear_preroll()  # the next capture must not repeat the end of this one
+            if not self.keep_open:
+                self._close_stream()
         if not chunks:
             return np.zeros(0, dtype=np.float32)
         audio = np.concatenate(chunks)[: self.max_samples]
@@ -101,15 +182,15 @@ class Recorder:
         return audio
 
     def cancel(self) -> None:
-        """Close the microphone and discard the captured audio."""
+        """End the capture and discard its audio."""
         self.stop()
 
     def warm_up(self) -> None:
-        """Open and immediately close the microphone once.
-
-        The first opening initializes PortAudio and takes ~0.3-0.4 s, during which
-        speech would be lost; later openings take a few milliseconds.
-        Also checks early that the configured microphone can be opened.
-        """
-        self.start()
-        self.cancel()
+        """Open the microphone early: checks that it can be opened, and initializes PortAudio
+        (the first opening takes ~0.3-0.4 s, during which speech would be lost). With
+        ``keep_open``, it then stays open."""
+        if self.keep_open:
+            self.open()
+        else:
+            self.start()
+            self.cancel()

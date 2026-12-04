@@ -124,6 +124,8 @@ class JournalWindow(QDialog):
                 f"\n\nDictée de {voice.get('audio_s', 0):.1f} s (parole {voice.get('speech_s', 0):.1f} s),"
                 f" transcrite en {voice.get('stt_s', 0):.2f} s"
             )
+        if context := record.get("context"):
+            tip += f"\n\nComprise avec les {context} demande(s) précédente(s)"
         item.setToolTip(REQUEST, tip)
         tip = "Modèle(s) : " + (", ".join(models) or "-")
         if turns := record.get("llm_s"):

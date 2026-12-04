@@ -102,7 +102,12 @@ class DictationService:
             engine.load()
             self.engine = engine
         vad.warm_up()
-        recorder = Recorder(config.audio.input_device, max_duration_s=config.audio.max_capture_s)
+        recorder = Recorder(
+            config.audio.input_device,
+            max_duration_s=config.audio.max_capture_s,
+            keep_open=config.audio.keep_open,
+            preroll_s=config.audio.preroll_s,
+        )
         recorder.warm_up()
         self._timings = TimingLog(self.engine.label)
         self.pipeline = DictationPipeline(
@@ -157,11 +162,21 @@ class DictationService:
         return self._paused.is_set()
 
     def set_paused(self, paused: bool) -> None:
-        """While paused, the hotkey is ignored (the microphone stays closed)."""
+        """While paused, the hotkey is ignored and the microphone is closed."""
         if paused:
             self._paused.set()
         else:
             self._paused.clear()
+        recorder = self.pipeline.recorder if self.pipeline is not None else None
+        if recorder is None:
+            return
+        if paused:
+            recorder.close()
+        else:
+            try:
+                recorder.open()
+            except Exception as exc:  # opened again at the next key press, which reports it
+                log.warning("Microphone not reopened: %s", exc)
 
     @property
     def punctuation(self) -> Punctuation:

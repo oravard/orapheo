@@ -224,7 +224,11 @@ fichiers, messagerie, éditeur de texte) lance l'application par défaut."""
         close = [a.name for a in tied if a.id != app.id]
     if close:
         names = ", ".join([app.name, *close])
-        raise ToolError(f"plusieurs applications correspondent à « {name} » : {names}. Préciser laquelle.")
+        raise ToolError(
+            f"plusieurs applications correspondent à « {name} » : {names}. Choisir d'après la demande "
+            "et les échanges récents (un fichier .doc dont on vient de parler → Writer, en proposant "
+            "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
+        )
     if shutil.which("gio"):
         _detached(["gio", "launch", str(app.path)])
     elif shutil.which("gtk-launch"):

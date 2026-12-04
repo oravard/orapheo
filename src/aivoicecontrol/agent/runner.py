@@ -98,6 +98,11 @@ class AgentRunner:
             return
         self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice))
 
+    def forget(self) -> None:
+        """Start a new conversation: the next request is understood on its own."""
+        if self.agent is not None:
+            self.agent.conversation.clear()
+
     # --- agent thread --------------------------------------------------------------------
 
     def _run_loop(self) -> None:

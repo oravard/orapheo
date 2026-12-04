@@ -96,8 +96,7 @@ class DictationPipeline:
             self._worker.start()
 
     def stop(self) -> None:
-        if self.recorder.recording:
-            self.recorder.cancel()
+        self.recorder.close()
         if self._worker is not None:
             self._queue.put(None)
             self._worker.join(timeout=30)

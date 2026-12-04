@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from aivoicecontrol.agent.agent import Action, Agent, AgentResult, ConfirmCallback
+from aivoicecontrol.agent.conversation import Conversation
 from aivoicecontrol.agent.journal import ActionJournal, account, read_journal
 from aivoicecontrol.agent.llm import LlmClient, LlmError
 from aivoicecontrol.agent.permissions import Policy
@@ -24,6 +25,7 @@ __all__ = [
     "Agent",
     "AgentResult",
     "ConfirmCallback",
+    "Conversation",
     "LlmError",
     "Policy",
     "account",
@@ -57,6 +59,7 @@ async def open_agent(config: Config, *, confirm: ConfirmCallback | None = None) 
                 confirm=confirm,
                 journal=ActionJournal(),
                 max_turns=config.llm.max_turns,
+                conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
             )
     finally:
         await llm.aclose()

@@ -40,6 +40,10 @@ class SttConfig:
 class AudioConfig:
     input_device: str | None = None  # name (or part of it) of the microphone; None = system default
     max_capture_s: float = 300.0  # safety limit for a single capture
+    # Microphone open while dictation is active: the sound chip does not fall asleep between
+    # captures (the start of phrases was lost while it woke up).
+    keep_open: bool = True
+    preroll_s: float = 0.5  # with keep_open: audio from just before the key press, kept in memory
 
 
 @dataclass
@@ -78,6 +82,8 @@ class LlmConfig:
     api_key_file: str | None = None
     timeout_s: float = 30.0  # per request
     max_turns: int = 6  # model calls per command (each may call tools)
+    context_exchanges: int = 5  # recent exchanges given to the model (0: each request on its own)
+    context_minutes: float = 10.0  # the conversation is forgotten after this long without requests
 
 
 @dataclass

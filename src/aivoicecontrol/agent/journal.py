@@ -77,6 +77,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         "duration_s": round(result.duration_s, 2),
         "actions": actions,
         **({"voice": result.voice} if result.voice else {}),
+        **({"context": result.context} if result.context else {}),
     }
 
 

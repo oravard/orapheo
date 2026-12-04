@@ -241,6 +241,13 @@ class SettingsDialog(QDialog):
         for name in self._microphones:
             self.microphone.addItem(name, name)
         form.addRow("Micro :", self.microphone)
+        self.keep_mic_open = QCheckBox("Garder le micro ouvert tant que la dictée est active")
+        self.keep_mic_open.setToolTip(
+            "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-"
+            "seconde précédant l'appui sur la touche. Ce son reste en mémoire, écrasé en continu ; "
+            "rien n'est enregistré hors dictée. En pause, le micro est fermé."
+        )
+        form.addRow("", self.keep_mic_open)
 
         self.hotkey = _combo(list(HOTKEYS))
         detect = QPushButton("Détecter…")
@@ -298,6 +305,18 @@ class SettingsDialog(QDialog):
         self.max_turns = QSpinBox()
         self.max_turns.setRange(2, 20)
         form.addRow("Échanges au plus :", self.max_turns)
+        self.context_exchanges = QSpinBox()
+        self.context_exchanges.setRange(0, 20)
+        self.context_exchanges.setSpecialValueText("aucune (chaque demande seule)")
+        self.context_exchanges.setToolTip(
+            "Les dernières demandes, leurs réponses et un résumé des actions sont transmis au modèle "
+            "pour qu'il comprenne la suivante (« oui », « ouvre-le »…)."
+        )
+        form.addRow("Demandes précédentes transmises :", self.context_exchanges)
+        self.context_minutes = QSpinBox()
+        self.context_minutes.setRange(1, 240)
+        self.context_minutes.setSuffix(" min sans demande")
+        form.addRow("Oublier la conversation après :", self.context_minutes)
         hint = QLabel(
             "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
             "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
@@ -419,6 +438,7 @@ class SettingsDialog(QDialog):
         self.api_model.setText(c.stt.api_model)
 
         _select(self.microphone, c.audio.input_device)
+        self.keep_mic_open.setChecked(c.audio.keep_open)
         _select(self.hotkey, c.hotkey.dictation_key)
         _select(self.command_key, c.hotkey.command_key)
         self.min_hold.setValue(c.hotkey.min_hold_s)
@@ -426,6 +446,8 @@ class SettingsDialog(QDialog):
         self.llm_api_base_url.setText(c.llm.api_base_url)
         self.llm_models.setPlainText("\n".join(c.llm.models))
         self.max_turns.setValue(c.llm.max_turns)
+        self.context_exchanges.setValue(c.llm.context_exchanges)
+        self.context_minutes.setValue(round(c.llm.context_minutes))
         _select(self.perm_safe, c.permissions.safe)
         _select(self.perm_risky, c.permissions.risky)
         for model, profile in c.permissions.models.items():
@@ -449,6 +471,7 @@ class SettingsDialog(QDialog):
         c.stt.api_model = self.api_model.text().strip()
 
         c.audio.input_device = self.microphone.currentData()
+        c.audio.keep_open = self.keep_mic_open.isChecked()
         c.hotkey.dictation_key = self.hotkey.currentData()
         c.hotkey.command_key = self.command_key.currentData()
         c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
@@ -456,6 +479,8 @@ class SettingsDialog(QDialog):
         c.llm.api_base_url = self.llm_api_base_url.text().strip()
         c.llm.models = [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]
         c.llm.max_turns = self.max_turns.value()
+        c.llm.context_exchanges = self.context_exchanges.value()
+        c.llm.context_minutes = float(self.context_minutes.value())
         c.permissions.safe = self.perm_safe.currentData()
         c.permissions.risky = self.perm_risky.currentData()
         c.permissions.models = self._profiles_result()

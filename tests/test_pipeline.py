@@ -53,6 +53,13 @@ class FakeRecorder:
         self.recording = False
         self.cancelled += 1
 
+    def open(self):
+        self.opened = getattr(self, "opened", 0) + 1
+
+    def close(self):
+        self.recording = False
+        self.closed = getattr(self, "closed", 0) + 1
+
 
 def make(engine=None, injector=None, recorder=None, vad=lambda a: a, **kw):
     statuses = []

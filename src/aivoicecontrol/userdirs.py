@@ -23,9 +23,19 @@ ALIASES = {
 }
 
 
+# Typographic dashes and spaces, as models write them (« lettre‑mairie.doc » with U+2011)
+PLAIN_CHARS = str.maketrans(
+    {
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),
+        **dict.fromkeys("\u00a0\u2007\u202f", " "),
+    }
+)
+
+
 def normalize(text: str) -> str:
-    """Lowercase, without accents: « Téléchargements » and "telechargements" compare equal."""
-    decomposed = unicodedata.normalize("NFD", text.casefold())
+    """Lowercase, without accents, plain dashes and spaces: « Téléchargements » and
+    "telechargements" compare equal, so do « lettre‑mairie » and "lettre-mairie"."""
+    decomposed = unicodedata.normalize("NFD", text.casefold().translate(PLAIN_CHARS))
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 

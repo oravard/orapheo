@@ -110,6 +110,7 @@ class TrayApp(QObject):
 
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
         menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
+        menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
         self.restart_action = menu.addAction("Relancer")
         self.restart_action.triggered.connect(
             lambda: self.apply_config(self.config, save=False, reuse_engine=False)
@@ -211,6 +212,18 @@ class TrayApp(QObject):
             self._set_state(self._idle_state())
         else:
             self._refresh()
+
+    def new_conversation(self) -> None:
+        """Forget the recent voice commands: the next one is understood on its own."""
+        agent = self.service.agent if self.service is not None else None
+        if agent is not None:
+            agent.forget()
+        self.tray.showMessage(
+            "AIVoiceControl",
+            "Nouvelle conversation : les commandes précédentes sont oubliées.",
+            make_icon(TrayState.READY),
+            NOTIFY_MS,
+        )
 
     def set_punctuation(self, mode: str) -> None:
         if self.service is not None:

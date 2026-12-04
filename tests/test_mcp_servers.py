@@ -295,3 +295,20 @@ def test_paths_whose_separators_were_lost(home):
         == home / ".config" / "aivoicecontrol" / "config.toml"
     )
     assert resolve_user_path("Documents/rapport.final.pdf", home) == home / "Documents" / "rapport.final.pdf"
+
+
+def test_paths_with_typographic_dashes_and_spaces(home):
+    touch(home / "Documents" / "lettre-mairie.doc")
+    touch(home / "Documents" / "Facture – mars.pdf")
+    # models copy names from their own answers, written with typographic characters
+    assert (
+        resolve_user_path("~/Documents/lettre\u2011mairie.doc", home)
+        == home / "Documents" / "lettre-mairie.doc"
+    )
+    assert (
+        resolve_user_path("Documents/Facture - mars.pdf", home) == home / "Documents" / "Facture – mars.pdf"
+    )
+    assert (
+        resolve_user_path("Documents/Facture\u00a0– mars.pdf", home)
+        == home / "Documents" / "Facture – mars.pdf"
+    )

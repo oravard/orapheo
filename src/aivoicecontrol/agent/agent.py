@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.permissions import Level, Policy
 from aivoicecontrol.agent.tools import Tool, ToolHub
@@ -53,6 +54,9 @@ Utilise les outils pour agir. Si la demande ne nécessite aucun outil, réponds 
 N'affirme jamais avoir fait une action sans avoir appelé l'outil correspondant et reçu son résultat.
 Certaines actions demandent la confirmation de l'utilisateur ou ne te sont pas permises : \
 une action refusée ne doit pas être retentée ; dis-le simplement.
+Si la demande est ambiguë (plusieurs fichiers ou applications possibles) et que rien ne permet \
+de choisir, pose une seule question courte au lieu d'agir : l'utilisateur répondra par une \
+nouvelle demande.
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
 Date : {date}, {now:%H:%M}.
 Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"})."""
@@ -112,6 +116,7 @@ class AgentResult:
     duration_s: float = 0.0
     error: str = ""
     voice: dict[str, Any] | None = None  # spoken request: what was heard, audio and transcription times
+    context: int = 0  # previous exchanges given to the model
 
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
@@ -130,15 +135,18 @@ class Agent:
         confirm: ConfirmCallback | None = None,
         journal: ActionJournal | None = None,
         max_turns: int = 6,
+        conversation: Conversation | None = None,
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
-        recorded in ``journal`` when given."""
+        recorded in ``journal`` when given. Without ``conversation``, each request is
+        understood on its own."""
         self.llm = llm
         self.hub = hub
         self.policy = policy or Policy(PermissionsConfig())
         self.confirm = confirm
         self.journal = journal
         self.max_turns = max_turns
+        self.conversation = conversation or Conversation(size=0)
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
@@ -158,9 +166,20 @@ class Agent:
     ) -> AgentResult:
         start = time.perf_counter()
         result = AgentResult(request, voice=voice)
+        if is_forget_request(request):  # answered here: no model needed
+            self.conversation.clear()
+            result.answer = FORGOTTEN
+            return self._finish(result, start)
+        exchanges = self.conversation.recent()
+        result.context = len(exchanges)
+        # The exchanges go just before the request: small models overlook them at the end of
+        # the system prompt.
+        content = request
+        if exchanges:
+            content = f"{self.conversation.describe(exchanges)}\n\nNouvelle demande : {request}"
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": prompt or system_prompt()},
-            {"role": "user", "content": request},
+            {"role": "user", "content": content},
         ]
         tools = self.offered_tools
         try:
@@ -185,6 +204,10 @@ class Agent:
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
         except LlmError as exc:
             result.error = str(exc)
+        self.conversation.add(result)
+        return self._finish(result, start)
+
+    def _finish(self, result: AgentResult, start: float) -> AgentResult:
         result.duration_s = time.perf_counter() - start
         if self.journal is not None:
             self.journal.record(result)

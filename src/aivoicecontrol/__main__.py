@@ -281,6 +281,8 @@ def cmd_journal(args: argparse.Namespace) -> int:
             print("  ⏱ temps de réponse du modèle : " + ", ".join(f"{t:.1f}s" for t in turns))
         if heard := heard_differently(r):
             print(f"  🎤 entendu : {heard}")
+        if context := r.get("context"):
+            print(f"  ↩ avec les {context} demande(s) précédente(s)")
         for failure in r.get("fallbacks") or []:
             print(f"  ↺ repli, en échec : {failure}")
         for a in r.get("actions") or []:

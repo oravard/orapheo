@@ -128,16 +128,35 @@ Décisions (3 décembre 2026) :
     - `search_files` trouve aussi les dossiers (affichés en premier, type `folder`, y compris `target` ou `node_modules`, non parcourus), et retrouve un chemin collé quand rien ne correspond ;
     - rejoué : `workspace.surveo.target` ouvert en 1 appel, `WorkspaceSurveoTarget` en 2 (5,2 s) ;
   - journal : pour une commande à la voix, ce que Whisper a entendu (affiché quand il diffère de la demande transmise) et les durées audio et de transcription ; temps de réponse de chaque échange avec le modèle (un échange de 80 s observé avec le modèle gratuit, outils en 0,1 s).
-- ⬜ **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir. Déjà relevé :
-  - ✅ `search_files` ne trouvait pas les dossiers (corrigé en 3.6) ;
-  - « Lance LibreOffice » : le modèle choisit Writer lui-même au lieu de demander.
+- 🔄 **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir.
+  - ✅ **Suivi de la conversation** (`agent/conversation.py`), validé en essai réel (mieux qu'avant, pas encore parfait ; idée de l'utilisateur à spécifier plus tard : une boucle de retour) : le modèle reçoit les échanges récents pour comprendre la demande courante (« quel est le dernier .doc ouvert ? » puis « ouvre LibreOffice » → Writer) :
+    - les 5 dernières demandes (réglable, 0 pour désactiver) avec leur réponse et un résumé des actions (outil, paramètres, début du résultat), sans les résultats complets ; résumé construit sans appel au modèle (pas de délai) ;
+    - placés juste avant la nouvelle demande, dans le message de l'utilisateur : en fin de prompt système, le petit modèle les ignorait ;
+    - oubli après 10 min sans demande (réglable), entrée « Nouvelle conversation » dans le menu, commande vocale « oublie » / « oublie tout » / « nouvelle conversation » (répondue sans le modèle) ;
+    - le modèle peut poser une question courte si la demande est ambiguë ; on lui répond par une nouvelle commande (« oui »), comprise grâce à l'historique ;
+    - `launch_app` ambigu (« LibreOffice » → Writer, Calc, Impress) : le message de l'outil invite à choisir d'après les échanges récents, sinon à demander ;
+    - chemins : tirets et espaces typographiques tolérés (le modèle recopiait `lettre‑mairie.doc` avec un tiret insécable depuis sa propre réponse) ;
+    - journal : nombre de demandes précédentes transmises (`aivc journal` : « ↩ avec les N demande(s) précédente(s) », infobulle de la fenêtre) ;
+    - essai réel (dossier personnel factice, nemotron lightning) : 3 fois sur 3, « Ouvre LibreOffice » après la question sur le .doc lance Writer, puis « oui » ouvre le fichier ; sans contexte, « Lance LibreOffice » demande lequel ; une demande sans rapport (blague) n'est pas influencée.
+  - ✅ **Micro gardé ouvert** (`audio/capture.py`), validé en essai réel (plus aucune phrase perdue sans OBS) : avec le nouveau micro (entrée analogique de la carte mère), le début des phrases, parfois la phrase entière, était perdu, sauf quand OBS gardait le micro ouvert :
+    - mesuré : la puce audio s'endort après 1 s sans usage (`snd_hda_intel power_save=1`, PipeWire suspend aussi la source) ; à chaque ouverture, un décalage continu au-delà de la saturation (crête 2,0, +6 dB) qui met 3,5 à 4 s à retomber au niveau d'une pièce calme (−50 dB) ;
+    - le micro reste ouvert tant que la dictée est active (fermé en pause et à l'arrêt), rouvert de lui-même s'il s'est arrêté (débranché) ; option « Garder le micro ouvert » dans la configuration, activée par défaut (`[audio] keep_open`) ;
+    - les 0,5 s précédant l'appui sur la touche sont gardées en mémoire (`preroll_s`) et ajoutées à la capture (parole commencée en même temps que l'appui, délai de 0,2 s de la touche des commandes) ; tampon vidé à chaque fin de capture (une capture ne répète pas la fin de la précédente) ; hors dictée, rien n'est conservé ni écrit ;
+    - micro ouvert mesuré : −45 à −50 dB dès le début de la capture ;
+    - en passant (mode micro fermé) : la capture commence avant l'ouverture du flux, les premiers blocs audio ne sont plus perdus.
+  - Déjà relevé :
+    - ✅ `search_files` ne trouvait pas les dossiers (corrigé en 3.6) ;
+    - ✅ « Lance LibreOffice » : le modèle choisissait Writer lui-même au lieu de demander (corrigé avec le suivi de la conversation).
 
 ## Étape 4 — Mode mains libres ⬜
 
 - ⬜ Préfixe pour les commandes prononcées au milieu d'une dictée (idée « slash ») : choisir un mot que Whisper transcrit toujours pareil et qu'on ne dicte jamais, à tester sur le corpus
 - ⬜ Mot d'activation (« Jarvis ») et mots-clés (« allez go ! », « laisse tomber », « mets-toi en veille », « oui, vas-y »)
 - ⬜ Validation vocale des actions
-- ⬜ Retour vocal (synthèse de qualité)
+- 🔄 Retour vocal (synthèse de qualité) — comparatif du 4 décembre 2026 (licence d'usage commercial, français, à côté de Whisper sur 8 Go) :
+  - **Pocket TTS** (Kyutai, 100 M paramètres ; code MIT, poids CC BY 4.0, voix « estelle » CC0) : processeur seul (pas de mémoire GPU), premier son en ~50 ms, 8 fois plus rapide que le temps réel, chargement 0,7 s ; lit mal les chiffres (« 18 h 30 » → « APSF ») : écrits en toutes lettres, retranscription Whisper exacte ; mots anglais approximatifs (« Writer » → « waiter ») ; clonage de voix réservé (accès restreint Hugging Face), catalogue de voix intégré utilisable ; dépend de PyTorch (version processeur) ;
+  - Qwen3-TTS 0.6B (Apache 2.0) : lit bien les nombres, mais 1,8 fois plus lent que le temps réel sur la RTX 5060 (7 à 13 s par phrase) et voix non natives ;
+  - écartés : Kyutai TTS 1.6B (5 Go de mémoire GPU), XTTS-v2 et Fish Speech (non commerciaux), Piper (moteur GPL, qualité moindre), Chatterbox (filigrane imposé, 4 à 6 Go).
 - ⬜ Capture d'écran envoyée au LLM
 - ⬜ Dictée en flux (texte tapé pendant qu'on parle), utile dans un éditeur : impossible avec une touche maintenue (Ctrl enfoncé transformerait la saisie en raccourcis), naturel en mains libres. Retranscription glissante sur GPU, en ne tapant que les mots stables d'une passe à l'autre et en retenant les derniers mots pour le post-traitement (« point de départ », « efface la phrase »…) ; moteur local seulement (coût et quotas en cloud).
 
