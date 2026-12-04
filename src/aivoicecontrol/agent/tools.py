@@ -22,7 +22,7 @@ from aivoicecontrol.config import McpConfig
 
 log = logging.getLogger(__name__)
 
-MAX_RESULT_CHARS = 4000  # tool output sent back to the model
+MAX_RESULT_CHARS = 8000  # tool output sent back to the model (a window read: ~6000)
 
 
 class ToolError(RuntimeError):
@@ -68,15 +68,17 @@ def is_risky(annotations: Any) -> bool:
     return not (annotations.read_only_hint or annotations.destructive_hint is False)
 
 
-def server_specs(config: McpConfig) -> list[ServerSpec]:
+def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[ServerSpec]:
     """Built-in servers (run with this Python, so with this installation) then configured ones.
 
     Built-in servers get the whole environment: they open windows and talk to the desktop
     (WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS…). Other servers only get the SDK's minimal
-    environment (HOME, PATH…) plus what their configuration gives them.
+    environment (HOME, PATH…) plus what their configuration gives them. ``env``: added for
+    the built-in servers (their settings).
     """
+    builtin_env = {**os.environ, **(env or {})}
     specs = [
-        ServerSpec(name, sys.executable, ["-m", f"aivoicecontrol.mcp_servers.{name}"], dict(os.environ))
+        ServerSpec(name, sys.executable, ["-m", f"aivoicecontrol.mcp_servers.{name}"], dict(builtin_env))
         for name in config.builtin
     ]
     for entry in config.servers:

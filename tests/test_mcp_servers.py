@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from aivoicecontrol.desktop import applications
 from aivoicecontrol.mcp_servers import apps, files
 from aivoicecontrol.userdirs import display_path, resolve_user_path, user_dirs
 
@@ -154,7 +155,7 @@ def desktop(tmp_path, monkeypatch):
     write_desktop(system, "old.desktop", Name="Old")
     write_desktop(user, "old.desktop", Name="Old", Hidden="true")  # the user removed it
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "COSMIC")
-    monkeypatch.setattr(apps, "_application_dirs", lambda: [user, system])
+    monkeypatch.setattr(applications, "_application_dirs", lambda: [user, system])
     monkeypatch.setattr(apps, "default_app_id", lambda mime: "org.mozilla.firefox.desktop")
     launched = []
     monkeypatch.setattr(apps, "_detached", launched.append)
@@ -175,10 +176,10 @@ def test_installed_apps_respects_visibility(desktop):
 
 
 def test_launch_app(desktop):
-    assert apps.launch_app("firefox") == "Lancé : Firefox"
+    assert apps.launch_app("firefox") == "Lancé : Firefox."
     assert desktop[-1][:2] == ["gio", "launch"] and desktop[-1][2].endswith("org.mozilla.firefox.desktop")
-    assert apps.launch_app("le navigateur") == "Lancé : Firefox"  # default browser
-    assert apps.launch_app("un terminal") == "Lancé : Terminal COSMIC"  # this desktop's terminal
+    assert apps.launch_app("le navigateur") == "Lancé : Firefox."  # default browser
+    assert apps.launch_app("un terminal") == "Lancé : Terminal COSMIC."  # this desktop's terminal
     with pytest.raises(ToolError, match="Calc, LibreOffice Writer"):
         apps.launch_app("libre office")
     with pytest.raises(ToolError, match="aucune application"):
@@ -279,6 +280,9 @@ def test_builtin_tools_declare_their_risk():
         "disk_usage": False,
         "service_status": False,
         "network_status": False,
+        "list_windows": False,
+        "read_window": False,
+        "focus_window": False,
     }
 
 

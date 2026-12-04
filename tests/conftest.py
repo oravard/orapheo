@@ -6,6 +6,8 @@ import pytest
 # (COSMIC then keeps a grey ghost for each one) and send real notifications. Set before any
 # Qt import; subprocesses (MCP test servers) inherit it too.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/aivoicecontrol-tests"
+# Nor the compositor: the window list and window activation (desktop/wayland.py).
+os.environ["WAYLAND_DISPLAY"] = "/nonexistent/aivoicecontrol-tests-wayland"
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 

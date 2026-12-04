@@ -8,6 +8,8 @@ Usage::
 
 from __future__ import annotations
 
+import dataclasses
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -51,7 +53,8 @@ async def open_agent(config: Config, *, confirm: ConfirmCallback | None = None) 
     """
     llm = create_llm(config)
     try:
-        async with ToolHub(server_specs(config.mcp), call_timeout_s=config.mcp.call_timeout_s) as hub:
+        env = {"AIVC_DESKTOP": json.dumps(dataclasses.asdict(config.desktop))}
+        async with ToolHub(server_specs(config.mcp, env), call_timeout_s=config.mcp.call_timeout_s) as hub:
             yield Agent(
                 llm,
                 hub,

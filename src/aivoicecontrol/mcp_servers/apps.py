@@ -7,13 +7,12 @@ included). Projects are the folders found in the project directories: ``AIVC_PRO
 
 from __future__ import annotations
 
-import configparser
 import difflib
 import os
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass, field
+import time
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -21,7 +20,9 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from aivoicecontrol.mcp_servers._common import OPENS
+from aivoicecontrol.desktop.applications import App, current_desktops, default_app_id, installed_apps
+from aivoicecontrol.desktop.recommended import ROLES, Role, chosen_app
+from aivoicecontrol.mcp_servers._common import OPENS, desktop_settings, launch_env
 from aivoicecontrol.userdirs import display_path, normalize
 
 server = MCPServer("apps", log_level="WARNING")  # expected tool errors are not logged
@@ -44,6 +45,7 @@ MIN_SCORE = 0.75
 def _detached(cmd: list[str]) -> None:
     subprocess.Popen(
         cmd,
+        env=launch_env(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -92,72 +94,6 @@ def score(query: str, *names: str) -> float:
 # --- applications ---------------------------------------------------------------------------
 
 
-@dataclass
-class App:
-    id: str
-    path: Path
-    name: str
-    generic: str = ""
-    keywords: list[str] = field(default_factory=list)
-    categories: list[str] = field(default_factory=list)
-
-
-def _application_dirs() -> list[Path]:
-    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    return [data_home / "applications", *(Path(d) / "applications" for d in data_dirs.split(":") if d)]
-
-
-def _localized(entry: configparser.SectionProxy, key: str) -> str:
-    return entry.get(f"{key}[fr_FR]") or entry.get(f"{key}[fr]") or entry.get(key) or ""
-
-
-def current_desktops() -> set[str]:
-    return {d.lower() for d in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") if d}
-
-
-def _shown_here(entry: configparser.SectionProxy, desktops: set[str]) -> bool:
-    only = {d.lower() for d in entry.get("OnlyShowIn", "").split(";") if d}
-    never = {d.lower() for d in entry.get("NotShowIn", "").split(";") if d}
-    return (not only or bool(only & desktops)) and not (never & desktops)
-
-
-def installed_apps(dirs: list[Path] | None = None) -> list[App]:
-    """Applications visible on this desktop; a launcher in an earlier directory hides one with the same id."""
-    desktops = current_desktops()
-    apps: dict[str, App] = {}
-    for base in dirs or _application_dirs():
-        for path in sorted(base.rglob("*.desktop")) if base.is_dir() else []:
-            app_id = str(path.relative_to(base)).replace("/", "-")
-            if app_id in apps:
-                continue
-            parser = configparser.ConfigParser(interpolation=None, strict=False)
-            try:
-                parser.read(path, encoding="utf-8")
-                entry = parser["Desktop Entry"]
-            except (configparser.Error, KeyError, UnicodeDecodeError, OSError):
-                continue
-            hidden = any(entry.get(k, "").lower() == "true" for k in ("NoDisplay", "Hidden"))
-            hidden = hidden or not _shown_here(entry, desktops)
-            if hidden or entry.get("Type") != "Application" or not entry.get("Name"):
-                apps.setdefault(app_id, App(app_id, path, ""))  # still hides lower ones
-                continue
-            keywords = [k for k in _localized(entry, "Keywords").split(";") if k]
-            categories = [c for c in entry.get("Categories", "").split(";") if c]
-            name, generic = _localized(entry, "Name"), _localized(entry, "GenericName")
-            apps[app_id] = App(app_id, path, name, generic, keywords, categories)
-    return [a for a in apps.values() if a.name]
-
-
-# Generic requests: the system's default application for this kind of content.
-GENERIC_DEFAULTS = {
-    "x-scheme-handler/https": {"navigateur", "navigateur web", "navigateur internet", "internet", "browser",
-                               "web browser", "le web"},
-    "inode/directory": {"gestionnaire de fichiers", "explorateur de fichiers", "explorateur", "fichiers",
-                        "file manager", "files"},
-    "x-scheme-handler/mailto": {"messagerie", "mail", "mails", "courriel", "email", "e-mail", "client mail"},
-    "text/plain": {"editeur de texte", "editeur de textes", "text editor", "bloc-notes", "bloc notes"},
-}  # fmt: skip
 TERMINAL_WORDS = {"terminal", "console", "invite de commandes", "shell"}
 
 
@@ -166,24 +102,20 @@ def _generic_key(query: str) -> str:
     return " ".join(words)
 
 
-def default_app_id(mime: str) -> str | None:
-    try:
-        out = subprocess.run(
-            ["xdg-mime", "query", "default", mime], capture_output=True, text=True, timeout=5
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return out.stdout.strip() or None
-
-
-def generic_app(query: str, apps: list[App]) -> App | None:
-    """The application a generic request means: default browser, file manager… or this desktop's terminal."""
+def generic_role(query: str) -> Role | None:
     key = _generic_key(query)
-    for mime, words in GENERIC_DEFAULTS.items():
-        if key in {_generic_key(w) for w in words}:
-            app_id = default_app_id(mime)
-            return next((a for a in apps if a.id == app_id), None)
-    if key in TERMINAL_WORDS:
+    return next((r for r in ROLES if key in {_generic_key(w) for w in r.words}), None)
+
+
+def generic_app(query: str, apps: list[App], choices: dict[str, str] | None = None) -> App | None:
+    """The application a generic request means: the one chosen for this kind (browser, word
+    processor…), by default the recommended one when installed, else the system default; or
+    this desktop's terminal."""
+    if role := generic_role(query):
+        installed = {a.id for a in apps}
+        app_id = chosen_app(role, choices or {}, installed, lambda: default_app_id(role.mime))
+        return next((a for a in apps if a.id == app_id), None)
+    if _generic_key(query) in TERMINAL_WORDS:
         return _desktop_own([a for a in apps if "TerminalEmulator" in a.categories])
     return None
 
@@ -208,10 +140,11 @@ def find_app(query: str, apps: list[App]) -> list[tuple[float, App]]:
 
 @server.tool(annotations=OPENS)
 def launch_app(name: Annotated[str, Field(description="Nom de l'application, ex. Firefox, terminal")]) -> str:
-    """Lancer une application installée. Une demande générique (navigateur, terminal, gestionnaire de \
-fichiers, messagerie, éditeur de texte) lance l'application par défaut."""
+    """Lancer une application installée. Une demande générique (navigateur, traitement de texte, \
+tableur, présentation, messagerie, éditeur de texte, gestionnaire de fichiers, terminal) lance \
+l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."""
     apps = installed_apps()
-    app = generic_app(name, apps)
+    app = generic_app(name, apps, desktop_settings().apps)
     close: list[str] = []
     if app is None:
         matches = find_app(name, apps)
@@ -229,13 +162,52 @@ fichiers, messagerie, éditeur de texte) lance l'application par défaut."""
             "et les échanges récents (un fichier .doc dont on vient de parler → Writer, en proposant "
             "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
         )
+    before = _window_ids()
     if shutil.which("gio"):
         _detached(["gio", "launch", str(app.path)])
     elif shutil.which("gtk-launch"):
         _detached(["gtk-launch", app.id])
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
-    return f"Lancé : {app.name}"
+    return f"Lancé : {app.name}.{_observe_launch(app, before)}"
+
+
+WINDOW_WAIT_S = 8.0
+
+
+def _window_ids() -> set[str] | None:
+    """Windows open now; None when the compositor does not tell (another desktop)."""
+    from aivoicecontrol.desktop.wayland import WindowsUnavailable, list_windows
+
+    try:
+        return {w.id for w in list_windows()}
+    except (WindowsUnavailable, OSError):
+        return None
+
+
+def _observe_launch(app: App, before: set[str] | None, wait_s: float = WINDOW_WAIT_S) -> str:
+    """What happened on screen: the window that opened (the model knows the launch worked)."""
+    from aivoicecontrol.desktop.wayland import WindowsUnavailable, list_windows
+
+    if before is None:
+        return ""
+    stem = normalize(app.id.removesuffix(".desktop"))
+    start = time.monotonic()
+    while time.monotonic() - start < wait_s:
+        time.sleep(0.25)
+        try:
+            windows = list_windows()
+        except (WindowsUnavailable, OSError):
+            return ""
+        new = [w for w in windows if w.id not in before]
+        if new:
+            window = next((w for w in new if w.active), new[0])
+            where = "au premier plan" if window.active else "en arrière-plan"
+            return f" Fenêtre « {window.title} » ouverte {where}."
+        mine = [w for w in windows if w.active and w.app_id and normalize(w.app_id) in stem]
+        if mine and time.monotonic() - start > 2:  # single-instance program: its window raised
+            return f" Fenêtre déjà ouverte, au premier plan : « {mine[0].title} »."
+    return f" Aucune fenêtre apparue en {wait_s:.0f} s : le programme démarre peut-être encore."
 
 
 # --- projects ---------------------------------------------------------------------------------

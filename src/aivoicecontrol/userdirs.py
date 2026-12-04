@@ -5,6 +5,7 @@ Paths shown to the language model are written with ``~``: the user name is never
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import unicodedata
@@ -63,6 +64,30 @@ def display_path(path: Path, home: Path | None = None) -> str:
     except ValueError:
         return str(path)
     return "~" if rel == Path(".") else f"~/{rel}"
+
+
+def mask_private(text: str, home: Path | None = None) -> str:
+    """Hide the user and machine names in text taken from the screen (a terminal's title:
+    ``ravard@machine:~/projet``): the home folder becomes ``~``, the names « utilisateur »
+    and « ordinateur »."""
+    import getpass
+    import socket
+
+    home = home or Path.home()
+    text = text.replace(str(home), "~")
+    names = []
+    with contextlib.suppress(KeyError, OSError):
+        names.append((getpass.getuser(), "utilisateur"))
+    try:
+        host = socket.gethostname()
+        names += [(host, "ordinateur"), (host.split(".")[0], "ordinateur")]
+    except OSError:
+        pass
+    names.append((home.name, "utilisateur"))
+    for name, replacement in names:
+        if len(name) >= 3:  # a very short name would hide ordinary words
+            text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", replacement, text, flags=re.IGNORECASE)
+    return text
 
 
 def resolve_user_path(text: str, home: Path | None = None) -> Path:

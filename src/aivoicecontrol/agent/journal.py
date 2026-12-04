@@ -50,6 +50,9 @@ TOOL_LABELS = {
     "disk_usage": "espace disque",
     "service_status": "état des services",
     "network_status": "état du réseau",
+    "list_windows": "liste des fenêtres",
+    "read_window": "lecture de fenêtre",
+    "focus_window": "passage à la fenêtre",
 }
 
 
@@ -136,9 +139,8 @@ def action_label(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     label = TOOL_LABELS.get(a["tool"], a["tool"])
     args = a.get("arguments") or {}
-    target = next(
-        (str(args[k]) for k in ("path", "source", "project", "name", "query", "folder") if args.get(k)), ""
-    )
+    keys = ("path", "source", "project", "name", "window", "query", "folder")
+    target = next((str(args[k]) for k in keys if args.get(k)), "")
     return f"{label} « {target} »" if target else label
 
 

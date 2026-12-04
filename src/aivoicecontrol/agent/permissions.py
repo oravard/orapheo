@@ -5,8 +5,9 @@ tool, the first setting found wins:
 
 1. the model profile's ``tools`` entry for this tool;
 2. the model profile's ``categories`` entry for the tool's category (its server: files, apps…);
-3. the model profile's ``safe`` / ``risky`` level;
-4. the global ``safe`` / ``risky`` levels (default: safe allowed, risky denied).
+3. the global ``tools`` entry for this tool (reading a window: confirmed by default);
+4. the model profile's ``safe`` / ``risky`` level;
+5. the global ``safe`` / ``risky`` levels (default: safe allowed, risky denied).
 
 A model without a profile thus gets the most restrictive treatment of risky tools.
 """
@@ -46,6 +47,7 @@ class Policy:
         candidates = [
             (profile.get("tools") or {}).get(tool),
             (profile.get("categories") or {}).get(category),
+            (self.config.tools or {}).get(tool),
             profile.get(risk),
             getattr(self.config, risk),
         ]

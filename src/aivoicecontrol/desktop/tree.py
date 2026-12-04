@@ -1,0 +1,340 @@
+"""An accessibility tree written for a language model: short, numbered, without repetitions.
+
+A window holds hundreds of nodes, most of them layout (sections, panels, fillers). Kept:
+what can be used (buttons, links, fields, menus, tabs…), text (headings, paragraphs, labels)
+and named containers (toolbars, dialogs, documents), indented under each other::
+
+    [1] frame « guide_ia.odt — LibreOffice Writer »
+      [2] tool bar « Standard »
+        [3] push button « Enregistrer »
+      [4] document text « guide_ia » (modifiable)
+        [5] paragraph : Avant de créer quoi que ce soit, il faut chercher…
+
+Links inside a paragraph are written in its text, with their number:
+``paragraph : Les [12 ponts antiques] sont trois [13 ponts de bois]…``.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+
+from aivoicecontrol.desktop.atspi import (
+    CHECKED,
+    COLLAPSED,
+    EDITABLE,
+    ENABLED,
+    EXPANDABLE,
+    EXPANDED,
+    FOCUSED,
+    PRESSED,
+    SELECTED,
+    SENSITIVE,
+    Node,
+    Ref,
+)
+
+INTERACTIVE = {
+    "push button", "button", "toggle button", "check box", "radio button", "switch", "menu item",
+    "check menu item", "radio menu item", "menu", "combo box", "entry", "password text", "text",
+    "search box", "spin button", "slider", "link", "page tab", "list item", "tree item",
+    "table cell", "column header", "row header",
+}  # fmt: skip
+TEXTUAL = {
+    "heading", "label", "paragraph", "static", "caption", "status bar", "alert", "notification",
+    "tool tip", "title bar", "description term", "description value", "block quote", "article",
+}  # fmt: skip
+NAMED_CONTAINERS = {
+    "dialog", "file chooser", "window", "frame", "alert dialog", "tool bar", "menu bar", "page tab list",
+    "list", "list box", "tree", "tree table", "table", "form", "landmark", "panel", "section", "grouping",
+    "scroll pane", "split pane", "internal frame", "group",
+}  # fmt: skip
+WRAPPERS = {"list item", "table cell", "section", "panel", "grouping", "landmark", "group"}
+EMPTY_WITHOUT_TEXT = {"text", "table cell", "list item", "image"}
+INLINE_ROLES = {"link", "static", "text", "superscript", "subscript", "emphasis", "strong", "mark",
+                "content deletion", "content insertion", "code", "time"}  # fmt: skip
+
+EMBEDDED = "￼"  # object replacement character: a child object in the parent's text
+INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\ue000-\uf8ff]")  # invisible, private-use icons
+MAX_LABEL = 160
+MAX_TEXT = 300
+
+
+def clean(text: str) -> str:
+    return " ".join(INVISIBLE.sub("", text).split())
+
+
+def shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def fold(text: str) -> str:
+    """Lower case without accents, for searching."""
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+@dataclass
+class Item:
+    """One line: its parts are text, or (ref, text) for an element numbered within the line."""
+
+    depth: int
+    ref: Ref
+    parts: list[str | tuple[Ref, str]]
+    search: str  # folded text of the line, for queries
+    name: str = ""
+    role: str = ""
+    actionable: bool = False
+
+
+@dataclass
+class Rendered:
+    text: str
+    refs: dict[int, Ref] = field(default_factory=dict)  # element number -> node
+    shown: int = 0
+    total: int = 0
+    hidden_tabs: int = 0
+
+
+class _Builder:
+    def __init__(self, hide_background_tabs: bool, query: str) -> None:
+        self.hide_tabs = hide_background_tabs
+        self.query = [w for w in fold(query).split() if w]
+        self.hidden_tabs = 0
+
+    def visit(self, node: Node, depth: int, is_root: bool = False, inherited: str = "") -> list[Item]:
+        """Lines of a node and its subtree; ``inherited``: the name of a container holding only
+        this node (Writer's sidebar: a named panel around an unnamed button)."""
+        if not is_root and not node.shown:
+            return []
+        name = clean(node.name)
+        role = node.role
+        if role == "page tab" and self.hide_tabs and not node.has(SELECTED) and not self._matches(name):
+            self.hidden_tabs += 1
+            return []
+        text, inline, inlined = self._text(node)
+        if not name and not text and node.role in INTERACTIVE:
+            name = _content_name(node) or inherited
+        line_text = "" if role == "password text" else text
+        kept = is_root or self._kept(node, name, line_text)
+        child_depth = depth + 1 if kept else depth
+        children: list[Item] = []
+        visible = [c for c in node.children if c.shown and id(c) not in inlined]
+        passed = name if role in WRAPPERS and len(visible) == 1 else ""
+        for child in visible:
+            children += self.visit(child, child_depth, inherited=passed)
+        if not kept:
+            return children
+        item = self._item(node, depth, name, line_text, inline)
+        children = self._drop_echoes(item, children)
+        if not is_root and role in WRAPPERS and len(children) == 1 and children[0].depth == depth + 1:
+            only = children[0]
+            if not name or name == only.name or name == clean(" ".join(_plain(only.parts))):
+                only.depth = depth  # a list item around its link: the link alone
+                return [only]
+        return [item, *children]
+
+    def _kept(self, node: Node, name: str, text: str) -> bool:
+        role = node.role
+        if role.startswith("document"):
+            return True
+        if role in INTERACTIVE:
+            return bool(name or text)  # an element without a name cannot be designated
+        if role in TEXTUAL:
+            return bool(name or text)
+        return role in NAMED_CONTAINERS and bool(name)
+
+    def _text(self, node: Node) -> tuple[str, list[str | tuple[Ref, str]], set[int]]:
+        """The node's text, its embedded children written in place (links numbered)."""
+        raw = INVISIBLE.sub("", node.text)
+        if EMBEDDED not in raw:
+            text = clean(raw)
+            return text, [shorten(text, MAX_TEXT)] if text else [], set()
+        pieces = raw.split(EMBEDDED)
+        if len(pieces) - 1 != len(node.children):  # unknown layout: drop the markers
+            text = clean(raw.replace(EMBEDDED, " "))
+            return text, [shorten(text, MAX_TEXT)] if text else [], set()
+        parts: list[str | tuple[Ref, str]] = []
+        inlined: set[int] = set()
+        budget = MAX_TEXT
+        for piece, child in zip(pieces, [*node.children, None], strict=True):
+            if piece and budget > 0:
+                parts.append(piece[:budget])
+                budget -= len(piece)
+            if child is None or child.role not in INLINE_ROLES:
+                continue  # a block (list, image…): written on its own line
+            inlined.add(id(child))
+            child_text = _inline_text(child)
+            if child_text and budget > 0:
+                clickable = child.role == "link" or (bool(child.actions) and child.role != "static")
+                parts.append((child.ref, shorten(child_text, 60)) if clickable else child_text)
+                budget -= len(child_text)
+        merged = _merge_spaces(parts)
+        links = [p for p in merged if not isinstance(p, str)]
+        if len(links) == 1 and not clean("".join(p for p in merged if isinstance(p, str))):
+            return "", [], set()  # only a link (list item, table cell…): the link itself is written
+        text = clean("".join(_plain(merged)))
+        if budget <= 0:
+            merged.append("…")
+        return text, merged if text else [], inlined
+
+    def _item(self, node: Node, depth: int, name: str, text: str, inline: list) -> Item:
+        role = node.role
+        parts: list[str | tuple[Ref, str]] = [role]
+        if name:
+            parts.append(f" « {shorten(name, MAX_LABEL)} »")
+        if text and text != name:
+            parts += [" : ", *inline]
+        flags = []
+        if node.has(FOCUSED):
+            flags.append("focus")
+        if role == "page tab" and node.has(SELECTED):
+            flags.append("affiché")
+        elif node.has(CHECKED) or node.has(PRESSED) or (node.has(SELECTED) and role == "radio button"):
+            flags.append("coché")
+        if node.has(EXPANDABLE):
+            flags.append("ouvert" if node.has(EXPANDED) else "fermé" if node.has(COLLAPSED) else "")
+        if role in INTERACTIVE and not node.has(ENABLED) and not node.has(SENSITIVE):
+            flags.append("inactif")
+        if node.has(EDITABLE) and role != "password text":
+            flags.append("modifiable")
+        if role == "password text":
+            flags.append("contenu non lu")
+        flags = [f for f in flags if f]
+        if flags:
+            parts.append(f" ({', '.join(flags)})")
+        search = fold(f"{name} {text}")
+        return Item(depth, node.ref, parts, search, name, role, any(node.actions))
+
+    @staticmethod
+    def _drop_echoes(parent: Item, children: list[Item]) -> list[Item]:
+        """Labels repeating their parent or the element just before them (a radio button and
+        its label, a button and its text), and later copies of an element without action."""
+        kept: list[Item] = []
+        seen: set[tuple[str, str]] = set()
+        for item in children:
+            label = item.name or clean(" ".join(_plain(item.parts[1:])))
+            echo = (
+                item.role in TEXTUAL and label and (label == parent.name or (kept and label == kept[-1].name))
+            )
+            if echo:
+                continue
+            key = (item.role, label)
+            if item.depth == parent.depth + 1 and label and key in seen and not item.actionable:
+                continue  # Writer's menus, listed a second time without action
+            if item.depth == parent.depth + 1:
+                seen.add(key)
+            kept.append(item)
+        return kept
+
+    def _matches(self, text: str) -> bool:
+        return bool(self.query) and all(w in fold(text) for w in self.query)
+
+
+def _inline_text(node: Node) -> str:
+    """What a word inside a paragraph shows (« 1ᵉʳ » for an abbreviation named « 1ᵉʳ siècle »)."""
+    raw = INVISIBLE.sub("", node.text)
+    if raw.strip(EMBEDDED + " "):
+        pieces = raw.split(EMBEDDED)
+        if len(pieces) - 1 == len(node.children):
+            inner = [_inline_text(c) for c in node.children] + [""]
+            raw = "".join(p + i for p, i in zip(pieces, inner, strict=True))
+        return clean(raw.replace(EMBEDDED, " "))
+    return clean(node.name) or _content_name(node)
+
+
+def _content_name(node: Node, depth: int = 3) -> str:
+    """The name of what an unnamed button holds (an image named « Enregistrer »…)."""
+    for child in node.children:
+        if child.shown:
+            found = clean(child.name) or (_content_name(child, depth - 1) if depth > 1 else "")
+            if found:
+                return found
+    return ""
+
+
+def _has_visible_children(node: Node) -> bool:
+    return any(c.shown for c in node.children)
+
+
+def _plain(parts: list[str | tuple[Ref, str]]) -> list[str]:
+    return [p if isinstance(p, str) else p[1] for p in parts]
+
+
+def _merge_spaces(parts: list[str | tuple[Ref, str]]) -> list[str | tuple[Ref, str]]:
+    merged: list[str | tuple[Ref, str]] = []
+    for part in parts:
+        if isinstance(part, str):
+            part = re.sub(r"\s+", " ", part)
+            if merged and isinstance(merged[-1], str):
+                merged[-1] += part
+                continue
+        merged.append(part)
+    if merged and isinstance(merged[0], str):
+        merged[0] = merged[0].lstrip()
+    return merged
+
+
+def render(
+    root: Node,
+    *,
+    query: str = "",
+    max_chars: int = 6000,
+    hide_background_tabs: bool = True,
+) -> Rendered:
+    """Write the visible tree of a window; ``query`` keeps the lines containing all its words
+    (with their containers, for context)."""
+    builder = _Builder(hide_background_tabs, query)
+    items = builder.visit(root, 0, is_root=True)
+    total = len(items)
+    if builder.query:
+        items = _with_ancestors(items, [builder._matches(it.search) for it in items])
+    lines: list[str] = []
+    refs: dict[int, Ref] = {}
+    size = shown = 0
+    number = 0
+    for item in items:
+        line_parts = []
+        number += 1
+        refs[number] = item.ref
+        own = number
+        for part in item.parts:
+            if isinstance(part, str):
+                line_parts.append(part)
+            else:
+                number += 1
+                refs[number] = part[0]
+                line_parts.append(f"[{number} {part[1]}]")
+        line = "  " * min(item.depth, 12) + f"[{own}] " + "".join(line_parts)
+        if size + len(line) > max_chars and lines:
+            for n in range(own, number + 1):
+                refs.pop(n, None)
+            break
+        lines.append(line)
+        size += len(line) + 1
+        shown += 1
+    rest = len(items) - shown
+    if rest:
+        lines.append(f"… {rest} élément(s) de plus, non affichés : chercher une partie avec « query ».")
+    if builder.hidden_tabs:
+        lines.append(
+            f"({builder.hidden_tabs} autre(s) onglet(s), titres non transmis : les chercher avec « query ».)"
+        )
+    return Rendered("\n".join(lines), refs, shown, total, builder.hidden_tabs)
+
+
+def _with_ancestors(items: list[Item], matches: list[bool]) -> list[Item]:
+    keep = set()
+    for i, matched in enumerate(matches):
+        if not matched:
+            continue
+        keep.add(i)
+        depth = items[i].depth
+        for j in range(i - 1, -1, -1):  # containers above it
+            if items[j].depth < depth:
+                keep.add(j)
+                depth = items[j].depth
+                if depth == 0:
+                    break
+    return [it for i, it in enumerate(items) if i in keep]

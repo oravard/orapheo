@@ -9,6 +9,7 @@ dependencies = [
     "evdev>=2.0.0; sys_platform == 'linux'",
     "faster-whisper>=1.2.1",
     "httpx>=0.29.0",
+    "jeepney>=0.8 ; sys_platform == 'linux'",
     "mcp>=2.3",
     "numpy>=2.0",
     "platformdirs>=4.0",

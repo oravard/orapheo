@@ -18,6 +18,15 @@ def qapp():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def no_system_applications(monkeypatch):
+    """The settings window lists the installed applications: none here, unless a test gives some."""
+    from aivoicecontrol.ui import settings
+
+    monkeypatch.setattr(settings, "installed_apps", lambda: [])
+    monkeypatch.setattr(settings, "default_app_id", lambda mime: None)
+
+
 def test_every_state_has_an_icon(qapp):
     for state in TrayState:
         assert not make_icon(state).isNull()
@@ -278,6 +287,38 @@ def test_builtin_profiles_cannot_be_removed(qapp):
     assert dialog.remove_profile_button.isEnabled()
     dialog.remove_profile_button.click()
     assert "mine/*" not in dialog.result_config().permissions.models
+
+
+def test_settings_desktop(qapp):
+    from aivoicecontrol.desktop.applications import App
+
+    applications = [
+        App("org.mozilla.firefox.desktop", None, "Firefox", categories=["Network", "WebBrowser"]),
+        App("wavebox.desktop", None, "Wavebox", categories=["Network", "WebBrowser"]),
+        App("chromium.desktop", None, "Chromium", categories=["WebBrowser"]),
+    ]
+    defaults = {"x-scheme-handler/https": "wavebox.desktop"}
+    c = Config()
+    dialog = SettingsDialog(c, microphones=[], applications=applications, system_defaults=defaults)
+    assert dialog.result_config() == c
+    browser = dialog.app_choices["browser"]
+    assert [browser.itemText(i) for i in range(browser.count())] == [
+        "Firefox (recommandée)",
+        "Application par défaut du système (Wavebox)",
+        "Chromium",
+        "Wavebox",
+    ]
+    spreadsheet = dialog.app_choices["spreadsheet"].itemText(0)
+    assert spreadsheet == "aucune, par défaut — recommandée : LibreOffice Calc, non installée"
+    browser.setCurrentIndex(browser.findData("system"))
+    dialog.confirm_reading.setChecked(False)
+    dialog.never_read.setText("keepassxc, , Bitwarden ")
+    dialog.read_windows.setChecked(False)
+    assert not dialog.never_read.isEnabled()
+    r = dialog.result_config()
+    assert r.desktop.apps == {"browser": "system"} and not r.desktop.read_windows
+    assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
+    assert r.permissions.tools == {"read_window": "allow"}
 
 
 # --- theme -----------------------------------------------------------------------------------

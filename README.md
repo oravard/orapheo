@@ -88,7 +88,13 @@ models = ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:fr
 api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
 
 [mcp]
-builtin = ["web", "files", "apps"]             # serveurs d'outils fournis
+builtin = ["web", "files", "apps", "system", "desktop"]  # serveurs d'outils fournis
+
+[desktop]
+read_windows = true              # l'assistant lit le contenu des fenêtres (accessibilité)
+hide_background_tabs = true      # titres des onglets non affichés non transmis
+never_read = ["keepassxc", "bitwarden"]  # programmes jamais lus
+# apps = { browser = "system" }  # demandes génériques : application choisie, ou celle du système
 # [[mcp.servers]]                # autres serveurs MCP (stdio)
 # name = "exemple"
 # command = "npx"
@@ -112,10 +118,23 @@ typographic_apostrophe = true    # ’ au lieu de '
 | `files` | `open_path` | ouvrir un fichier ou un dossier avec l'application par défaut |
 | `files` | `move_path` ⚠ | déplacer ou renommer, sans jamais écraser |
 | `files` | `trash_path` ⚠ | mettre à la corbeille (récupérable) |
-| `apps` | `launch_app` | lancer une application ; « navigateur », « terminal », « gestionnaire de fichiers »… lancent celle par défaut |
+| `apps` | `launch_app` | lancer une application et dire quelle fenêtre s'est ouverte ; « navigateur », « tableur », « terminal »… lancent l'application choisie pour cet usage (ci-dessous) |
 | `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
 
+| `system` | `system_status`, `disk_usage`, `service_status`, `network_status` | état de l'ordinateur, des disques, des services et du réseau |
+| `desktop` | `list_windows` | fenêtres ouvertes, celle au premier plan, et si leur contenu est lisible |
+| `desktop` | `read_window` | contenu visible d'une fenêtre (boutons, champs, liens, menus, textes), numéroté ; confirmé par défaut |
+| `desktop` | `focus_window` | mettre une fenêtre au premier plan |
+
 Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `AIVC_PROJECT_DIRS` (dossiers séparés par `:`). L'éditeur par défaut est le premier installé de VS Code puis VSCodium, ou `AIVC_EDITOR` (`vscode`, `vscodium` ou une commande).
+
+### Lecture des fenêtres et applications recommandées
+
+Pour voir le résultat de ses actions et répondre aux questions sur ce qui est affiché (« dans Firefox, quel est… »), l'assistant lit les fenêtres par l'**accessibilité** (AT-SPI2, ce qu'utilisent les lecteurs d'écran) : il active l'accessibilité de la session (réglage persistant, comme un lecteur d'écran), et les programmes démarrés ensuite décrivent leurs fenêtres. La liste des fenêtres et la fenêtre au premier plan viennent du compositeur (COSMIC).
+
+Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore. Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte et Fichiers de GNOME), sinon celle du système ; le choix se règle dans la configuration (onglet « Bureau »).
+
+Le contenu lu part chez le fournisseur du modèle : chaque lecture est confirmée (« Autoriser pour la session » évite de répondre à chaque fois ; réglable dans l'onglet « Bureau »), les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe ne sont jamais lus, ni les programmes de `never_read`. Les noms de l'utilisateur et de l'ordinateur sont masqués dans les titres (« utilisateur@ordinateur » pour un terminal).
 
 ### Autorisations par modèle
 
@@ -125,10 +144,11 @@ Chaque outil se déclare sans risque ou à risque (⚠ ci-dessus ; un outil tier
 [permissions]                    # modèles sans profil (valeurs par défaut)
 safe = "allow"
 risky = "deny"
+tools = { read_window = "confirm" }  # pour tous les modèles, après leurs profils (tools, categories)
 
 [permissions.models."nvidia/nemotron-3.5-lightning:free"]   # profil fourni : risky = "confirm"
 risky = "confirm"
-categories = { web = "allow" }   # par serveur d'outils : files, apps, web…
+categories = { web = "allow" }   # par serveur d'outils : files, apps, web, system, desktop
 tools = { trash_path = "deny" }  # par outil : le plus précis l'emporte
 ```
 
@@ -140,7 +160,7 @@ Chaque commande est enregistrée dans `~/.local/state/aivoicecontrol/actions.jso
 
 ### Confidentialité
 
-Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés.
+Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés, une lecture de fenêtre son contenu visible.
 
 ## Dictée en français
 

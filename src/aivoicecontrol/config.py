@@ -96,12 +96,31 @@ class TtsConfig:
     threads: int = 4  # processor threads for the synthesis
 
 
+def _never_read() -> list[str]:
+    return ["keepassxc", "bitwarden", "1password", "seahorse", "kwalletmanager", "secrets", "enpass",
+            "proton pass"]  # fmt: skip
+
+
+@dataclass
+class DesktopConfig:
+    """The desktop seen by the assistant: windows read through accessibility, applications
+    answering generic requests."""
+
+    # Turn on the session's accessibility: programs started afterwards publish their content.
+    read_windows: bool = True
+    # Generic requests (« ouvre le navigateur ») by kind (desktop/recommended.py): an application
+    # id, or "system" for the system default; unset: the recommended application if installed.
+    apps: dict[str, str] = field(default_factory=dict)
+    never_read: list[str] = field(default_factory=_never_read)  # programs never read (name or id)
+    hide_background_tabs: bool = True  # titles of the tabs not shown are not sent to the model
+
+
 @dataclass
 class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
     builtin: list[str] = field(
-        default_factory=lambda: ["web", "files", "apps", "system"]
+        default_factory=lambda: ["web", "files", "apps", "system", "desktop"]
     )  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
     servers: list[dict[str, Any]] = field(default_factory=list)
@@ -128,6 +147,9 @@ class PermissionsConfig:
     safe: str = "allow"  # for models without a profile
     risky: str = "deny"
     models: dict[str, dict[str, Any]] = field(default_factory=_default_model_profiles)
+    # Per tool, for every model (a profile's ``tools`` and ``categories`` come first): reading a
+    # window sends its content to the model's provider.
+    tools: dict[str, str] = field(default_factory=lambda: {"read_window": "confirm"})
 
 
 @dataclass
@@ -140,6 +162,7 @@ class Config:
     dictation: DictationConfig = field(default_factory=DictationConfig)
     llm: LlmConfig = field(default_factory=LlmConfig)
     tts: TtsConfig = field(default_factory=TtsConfig)
+    desktop: DesktopConfig = field(default_factory=DesktopConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
 

@@ -230,6 +230,8 @@ def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):
     assert "jeudi 3 décembre 2026, 09:05" in prompt
     assert "Documents, Téléchargements" in prompt
     assert "jdupont" not in prompt and "secret" not in prompt
+    assert "read_window" not in prompt  # the screen rule only when windows can be read
+    assert "lis-la avec read_window" in system_prompt(home=home, screen=True)
 
 
 def test_web_search_tool(monkeypatch):

@@ -39,6 +39,8 @@ from aivoicecontrol.config import (
     resolve_api_key,
     resolve_llm_api_key,
 )
+from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
+from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
 from aivoicecontrol.tts.pocket import VOICES
 
 LANGUAGES = [
@@ -114,13 +116,21 @@ def _combo(items: list[tuple[object, str]]) -> QComboBox:
 
 class SettingsDialog(QDialog):
     def __init__(
-        self, config: Config, *, microphones: list[str] | None = None, parent: QWidget | None = None
+        self,
+        config: Config,
+        *,
+        microphones: list[str] | None = None,
+        applications: list[App] | None = None,
+        system_defaults: dict[str, str | None] | None = None,
+        parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self.setWindowTitle("AIVoiceControl — Configuration")
         self.setMinimumWidth(560)
         self._config = copy.deepcopy(config)
         self._microphones = list_microphones() if microphones is None else microphones
+        self._applications = installed_apps() if applications is None else applications
+        self._system_defaults = system_defaults
 
         tabs = QTabWidget()
         tabs.addTab(self._dictation_tab(), "Dictée")
@@ -128,6 +138,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._input_tab(), "Micro et raccourcis")
         tabs.addTab(self._llm_tab(), "Commandes vocales")
         tabs.addTab(self._permissions_tab(), "Autorisations")
+        tabs.addTab(self._desktop_tab(), "Bureau")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -386,6 +397,81 @@ class SettingsDialog(QDialog):
         self._update_profile_buttons()
         return page
 
+    def _desktop_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        self.read_windows = QCheckBox("Permettre à l'assistant de lire le contenu des fenêtres")
+        self.read_windows.setToolTip(
+            "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes "
+            "démarrés ensuite décrivent leurs fenêtres (boutons, champs, textes). L'assistant "
+            "voit ainsi le résultat de ses actions."
+        )
+        layout.addWidget(self.read_windows)
+        form = QFormLayout()
+        self.confirm_reading = QCheckBox("Demander avant de lire une fenêtre")
+        self.confirm_reading.setToolTip(
+            "Le contenu lu est envoyé au fournisseur du modèle. « Autoriser pour la session » "
+            "évite de répondre à chaque lecture."
+        )
+        form.addRow("", self.confirm_reading)
+        self.hide_tabs = QCheckBox("Ne pas transmettre les titres des onglets non affichés")
+        form.addRow("", self.hide_tabs)
+        self.never_read = QLineEdit()
+        self.never_read.setToolTip(
+            "Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)"
+        )
+        form.addRow("Programmes jamais lus :", self.never_read)
+        layout.addLayout(form)
+        self.read_windows.toggled.connect(self._update_desktop_widgets)
+
+        title = QLabel("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)")
+        layout.addWidget(title)
+        intro = QLabel(
+            "Les applications recommandées décrivent bien leurs fenêtres : l'assistant peut les "
+            "lire. Les applications de COSMIC ne le font pas encore. Pour contrôler votre bureau "
+            "à la voix, installez les applications recommandées (logithèque ou gestionnaire de paquets)."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        apps_form = QFormLayout()
+        self.app_choices: dict[str, QComboBox] = {}
+        for role in ROLES:
+            combo = self._role_combo(role)
+            self.app_choices[role.key] = combo
+            apps_form.addRow(f"{role.label} :", combo)
+        layout.addLayout(apps_form)
+        layout.addStretch()
+        return page
+
+    def _role_combo(self, role) -> QComboBox:
+        installed = {a.id: a.name for a in self._applications}
+        recommended = recommended_installed(role, set(installed))
+        system_id = self._system_default(role.mime)
+        system_name = installed.get(system_id or "", "aucune")
+        combo = QComboBox()
+        if recommended:
+            combo.addItem(f"{installed[recommended]} (recommandée)", "")
+        else:
+            combo.addItem(f"{system_name}, par défaut — recommandée : {role.install}, non installée", "")
+        combo.addItem(f"Application par défaut du système ({system_name})", SYSTEM)
+        others = sorted(
+            (a for a in self._applications if role.category in a.categories and a.id != recommended),
+            key=lambda a: a.name.casefold(),
+        )
+        for app in others:
+            combo.addItem(app.name, app.id)
+        return combo
+
+    def _system_default(self, mime: str) -> str | None:
+        if self._system_defaults is not None:
+            return self._system_defaults.get(mime)
+        return default_app_id(mime)
+
+    def _update_desktop_widgets(self) -> None:
+        on = self.read_windows.isChecked()
+        for widget in (self.confirm_reading, self.hide_tabs, self.never_read):
+            widget.setEnabled(on)
+
     def add_profile(self, model: str, profile: dict, *, edit: bool = False) -> int:
         """Add a row; the profile's other settings (categories, tools) are kept with it."""
         row = self.profiles.rowCount()
@@ -463,6 +549,13 @@ class SettingsDialog(QDialog):
         _select(self.perm_risky, c.permissions.risky)
         for model, profile in c.permissions.models.items():
             self.add_profile(model, profile)
+        self.read_windows.setChecked(c.desktop.read_windows)
+        self.confirm_reading.setChecked(c.permissions.tools.get("read_window", "allow") != "allow")
+        self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
+        self.never_read.setText(", ".join(c.desktop.never_read))
+        for key, combo in self.app_choices.items():
+            _select(combo, c.desktop.apps.get(key, ""))
+        self._update_desktop_widgets()
         self._update_engine_page()
         self._update_language_note()
 
@@ -497,6 +590,14 @@ class SettingsDialog(QDialog):
         c.permissions.safe = self.perm_safe.currentData()
         c.permissions.risky = self.perm_risky.currentData()
         c.permissions.models = self._profiles_result()
+        c.desktop.read_windows = self.read_windows.isChecked()
+        c.permissions.tools = dict(c.permissions.tools)
+        c.permissions.tools["read_window"] = "confirm" if self.confirm_reading.isChecked() else "allow"
+        c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
+        c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
+        c.desktop.apps = {
+            key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
+        }
         return c
 
     def new_api_key(self) -> str | None:

@@ -42,11 +42,21 @@ def standard_folders(home: Path | None = None) -> list[str]:
     return list(user_dirs(home).values())
 
 
-def system_prompt(now: datetime | None = None, home: Path | None = None) -> str:
-    """French system prompt. The home folder is written ``~``: the user name is never sent."""
+SCREEN_RULE = (
+    "\nSi la demande porte sur ce qui est affiché dans une fenêtre ou une application ouverte "
+    "(« dans Firefox… », « dans Writer… », « sur la page… », « dans le document… »), lis-la avec "
+    "read_window avant de répondre : ne réponds jamais de mémoire ni par une recherche web. Après une "
+    "action visible (application lancée, fenêtre changée), read_window permet de vérifier le résultat."
+)
+
+
+def system_prompt(now: datetime | None = None, home: Path | None = None, *, screen: bool = False) -> str:
+    """French system prompt. The home folder is written ``~``: the user name is never sent.
+    ``screen``: the model can read the windows."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
+    screen_rule = SCREEN_RULE if screen else ""
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
 Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
 elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
@@ -59,7 +69,7 @@ de choisir, pose une seule question courte au lieu d'agir : l'utilisateur répon
 nouvelle demande.
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
 Date : {date}, {now:%H:%M}.
-Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"})."""
+Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"}).{screen_rule}"""
 
 
 FINAL_TURN = (
@@ -178,7 +188,10 @@ class Agent:
         if exchanges:
             content = f"{self.conversation.describe(exchanges)}\n\nNouvelle demande : {request}"
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": prompt or system_prompt()},
+            {
+                "role": "system",
+                "content": prompt or system_prompt(screen=self.hub.get("read_window") is not None),
+            },
             {"role": "user", "content": content},
         ]
         tools = self.offered_tools

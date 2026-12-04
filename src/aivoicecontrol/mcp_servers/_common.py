@@ -2,16 +2,40 @@
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import os
 import subprocess
 import sys
 
 from mcp.types import ToolAnnotations
 
+from aivoicecontrol.config import DesktopConfig
+
 # Risk declared to the client (permissions): opening something changes nothing on disk.
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False)
 OPENS = ToolAnnotations(read_only_hint=False, destructive_hint=False)
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
+
+
+def desktop_settings() -> DesktopConfig:
+    """The ``[desktop]`` settings, given by the application in ``AIVC_DESKTOP`` (JSON)."""
+    try:
+        values = json.loads(os.environ.get("AIVC_DESKTOP") or "{}")
+        known = {f.name for f in dataclasses.fields(DesktopConfig)}
+        return DesktopConfig(**{k: v for k, v in values.items() if k in known})
+    except (ValueError, TypeError):
+        return DesktopConfig()
+
+
+def launch_env() -> dict[str, str]:
+    """Environment of the programs the assistant starts: with window reading on, Chromium and
+    Electron programs (Chrome, VS Code, Obsidian…) publish their content, which they otherwise
+    only do with ``--force-renderer-accessibility``."""
+    env = dict(os.environ)
+    if desktop_settings().read_windows:
+        env["ACCESSIBILITY_ENABLED"] = "1"
+    return env
 
 
 def open_with_desktop(target: str) -> None:
@@ -22,6 +46,7 @@ def open_with_desktop(target: str) -> None:
     if sys.platform.startswith("linux"):
         subprocess.Popen(
             ["xdg-open", target],
+            env=launch_env(),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
