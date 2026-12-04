@@ -2,8 +2,9 @@
 
 The service works on its own threads (hotkey, dictation worker, model loading, agent);
 everything reaches the interface through Qt signals, so widgets are only touched on the GUI
-thread. Voice command answers come as notifications; actions needing a confirmation open a
-window (:class:`ConfirmDialog`).
+thread. While the agent works, a « Je réfléchis… » notification shows the request and the
+icon's dots move; the answer replaces it. Actions needing a confirmation open a window
+(:class:`ConfirmDialog`).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -23,6 +24,7 @@ from aivoicecontrol.config import Config, load_config, save_config, store_api_ke
 from aivoicecontrol.dictation.pipeline import Stage, Status
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
 from aivoicecontrol.ui.icons import LABELS, TrayState, make_icon
+from aivoicecontrol.ui.notify import Notifier
 from aivoicecontrol.ui.settings import key_label
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,9 @@ STAGE_STATES = {
 PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
+THINKING_MS = 120000  # the « je réfléchis » notice: withdrawn at the answer, or expires
+ANIMATION_MS = 400
+ANIMATED = (TrayState.LOADING, TrayState.THINKING)
 
 
 class _Signals(QObject):
@@ -54,6 +59,7 @@ class TrayApp(QObject):
         *,
         service_factory: ServiceFactory = DictationService,
         load_in_thread: bool = True,
+        notifier: Notifier | None = None,
     ) -> None:
         super().__init__()
         self.config_path = config_path
@@ -71,6 +77,12 @@ class TrayApp(QObject):
         self._journal = None
         self._thinking = 0  # voice commands handed to the agent and not answered yet
         self.last_command = ""
+        self._notifier = notifier if notifier is not None else Notifier()
+        self._notices: dict[str, list[concurrent.futures.Future]] = {}  # request -> « je réfléchis »
+        self._phase = 0
+        self._animation = QTimer(self)
+        self._animation.setInterval(ANIMATION_MS)
+        self._animation.timeout.connect(self._animate)
         self._confirmations: dict[concurrent.futures.Future[str], object] = {}  # future -> dialog
 
         self._signals = _Signals()
@@ -143,6 +155,7 @@ class TrayApp(QObject):
         self.speech_action.blockSignals(False)
         self.last_error = ""
         self._thinking = 0  # requests in progress die with the previous service
+        self._close_notices()
         self._set_state(TrayState.LOADING)
         service = self._factory(
             config, self._signals.status.emit, engine=engine, confirm=self.request_confirmation
@@ -201,10 +214,13 @@ class TrayApp(QObject):
     def quit(self) -> None:
         for dialog in list(self._confirmations.values()):
             dialog.reject()  # pending questions: refused
+        self._close_notices()
+        self._animation.stop()
         if self.service is not None:
             self.service.stop()
             self.service = None
         self.tray.hide()
+        self._notifier.shutdown()
         app = QApplication.instance()
         if app is not None:
             app.quit()
@@ -341,13 +357,42 @@ class TrayApp(QObject):
     def _on_command_status(self, status: Status) -> None:
         if status.stage is Stage.REQUEST:
             self._thinking += 1
+            self._show_notice(status.text)
         elif status.stage is Stage.ANSWER:
             self._thinking = max(0, self._thinking - 1)
             request = status.raw
+            self._close_notice(request)
             self.last_command = f"« {request} » → {status.text or status.error}"
             icon = QSystemTrayIcon.MessageIcon.Warning if status.error else make_icon(TrayState.READY)
             title = f"« {request[:60]}{'…' if len(request) > 60 else ''} »"
             self.tray.showMessage(title, status.message, icon, ANSWER_MS)
+
+    def _show_notice(self, request: str) -> None:
+        """Tell the user the request was heard and is being worked on."""
+        body = f"« {request[:120]}{'…' if len(request) > 120 else ''} »"
+        if self._notifier.failed:  # no notification daemon reachable over D-Bus: a tray message
+            self.tray.showMessage("Je réfléchis…", body, make_icon(TrayState.THINKING), NOTIFY_MS)
+            return
+        self._notices.setdefault(request, []).append(
+            self._notifier.show("Je réfléchis…", body, timeout_ms=THINKING_MS)
+        )
+
+    def _close_notice(self, request: str) -> None:
+        notices = self._notices.get(request)
+        if notices:
+            self._notifier.close(notices.pop(0))
+            if not notices:
+                del self._notices[request]
+
+    def _close_notices(self) -> None:
+        for notices in self._notices.values():
+            for notice in notices:
+                self._notifier.close(notice)
+        self._notices.clear()
+
+    def _animate(self) -> None:
+        self._phase += 1
+        self.tray.setIcon(make_icon(self.state, self._phase))
 
     def _idle_state(self) -> TrayState:
         if self._thinking:  # a dictation ended while the agent still works
@@ -369,7 +414,14 @@ class TrayApp(QObject):
             action.setChecked(mode == punctuation)
         self.state_action.setText(f"{LABELS[self.state]} — {PUNCTUATION_LABELS[punctuation]}")
         self.restart_action.setVisible(self.state is TrayState.ERROR)
-        self.tray.setIcon(make_icon(self.state))
+        if self.state in ANIMATED:
+            if not self._animation.isActive():
+                self._phase = 0
+                self._animation.start()
+            self.tray.setIcon(make_icon(self.state, self._phase))
+        else:
+            self._animation.stop()
+            self.tray.setIcon(make_icon(self.state))
         lines = [f"AIVoiceControl — {LABELS[self.state]}"]
         if self.state is TrayState.ERROR and self.last_error:
             lines.append(self.last_error)

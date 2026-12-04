@@ -236,3 +236,35 @@ def test_nvblas_is_never_preloaded(tmp_path, monkeypatch):
     spec = types.SimpleNamespace(submodule_search_locations=[str(tmp_path / "nvidia")])
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: spec)
     assert [p.name for p in cuda_libs._nvidia_lib_files()] == ["libcublas.so.12", "libcublasLt.so.12"]
+
+
+def test_answer_follows_the_waiting_sentence(card):
+    engine = FakeEngine(chunks=40, delay=0.005)
+    speaker = Speaker(engine)
+    speaker.start()
+    assert speaker.ready.wait(2)
+    assert speaker.say("Voyons voir…", filler=True)
+    assert wait_for(lambda: engine.texts == ["Voyons voir…"])
+    assert not speaker.say("Un instant…", filler=True)  # never two at once
+    speaker.say("La réponse.")  # not cut: said after the few waiting words
+    assert wait_for(lambda: engine.texts == ["Voyons voir…", "La réponse."])
+    assert sum(int((b == 0.5).sum()) for b in card.played) >= 40 * 480  # the filler played in full
+    assert wait_for(lambda: not speaker.speaking and speaker._pending == 0)
+    speaker.say("Une longue réponse.")
+    assert wait_for(lambda: len(engine.texts) == 3)
+    assert not speaker.say("Alors…", filler=True)  # an answer is being read
+    speaker.close()
+
+
+def test_waiting_sentences_change():
+    import random
+
+    from aivoicecontrol.tts import FILLERS, filler
+
+    rng = random.Random(1)
+    previous = ""
+    for _ in range(30):
+        sentence = filler("fr", previous, rng)
+        assert sentence in FILLERS["fr"] and sentence != previous
+        previous = sentence
+    assert filler("de") in FILLERS["en"]

@@ -94,6 +94,7 @@ class TtsConfig:
     voice: str = "estelle"  # Pocket TTS catalogue; the only native French voice
     output_device: str | None = None  # name (or part of it) of the speakers; None = system default
     threads: int = 4  # processor threads for the synthesis
+    filler_delay_s: float = 3.0  # a waiting sentence (« Voyons voir… ») if no answer by then; 0: never
 
 
 def _never_read() -> list[str]:

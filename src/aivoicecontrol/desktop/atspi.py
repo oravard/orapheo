@@ -4,6 +4,9 @@ Applications describe their windows on a dedicated D-Bus bus: roles (button, lin
 names, states (focused, checked…) and text. Read here directly over D-Bus (jeepney, pure
 Python): neither libatspi nor PyGObject is needed.
 
+Most toolkits name the roles (``GetRoleName``); AccessKit, the Rust library (WordCraft, COSMIC's
+applications), only gives their number (``GetRole``), translated here with the libatspi table.
+
 Applications only publish this tree when accessibility is enabled at their start
 (``org.a11y.Status.IsEnabled``, which this module can set); Chromium and Electron programs
 also want ``ACCESSIBILITY_ENABLED=1`` in their environment or ``--force-renderer-accessibility``.
@@ -34,6 +37,29 @@ EXPANDABLE, EXPANDED, FOCUSED, MANAGES_DESCENDANTS = 9, 10, 12, 31
 PRESSED, SELECTED, SENSITIVE, SHOWING, VISIBLE = 20, 23, 24, 25, 30
 
 Ref = tuple[str, str]  # (bus name, object path)
+
+# AtspiRole numbers, named as GetRoleName names them (libatspi's table, "push button" for 43).
+ROLE_NAMES = (
+    "invalid", "accelerator label", "alert", "animation", "arrow", "calendar", "canvas", "check box",
+    "check menu item", "color chooser", "column header", "combo box", "date editor", "desktop icon",
+    "desktop frame", "dial", "dialog", "directory pane", "drawing area", "file chooser", "filler",
+    "focus traversable", "font chooser", "frame", "glass pane", "html container", "icon", "image",
+    "internal frame", "label", "layered pane", "list", "list item", "menu", "menu bar", "menu item",
+    "option pane", "page tab", "page tab list", "panel", "password text", "popup menu", "progress bar",
+    "push button", "radio button", "radio menu item", "root pane", "row header", "scroll bar",
+    "scroll pane", "separator", "slider", "spin button", "split pane", "status bar", "table",
+    "table cell", "table column header", "table row header", "tearoff menu item", "terminal", "text",
+    "toggle button", "tool bar", "tool tip", "tree", "tree table", "unknown", "viewport", "window",
+    "extended", "header", "footer", "paragraph", "ruler", "application", "autocomplete", "editbar",
+    "embedded", "entry", "chart", "caption", "document frame", "heading", "page", "section",
+    "redundant object", "form", "link", "input method window", "table row", "tree item",
+    "document spreadsheet", "document presentation", "document text", "document web",
+    "document email", "comment", "list box", "grouping", "image map", "notification", "info bar",
+    "level bar", "title bar", "block quote", "audio", "video", "definition", "article", "landmark",
+    "log", "marquee", "math", "rating", "timer", "static", "math fraction", "math root", "subscript",
+    "superscript", "description list", "description term", "description value", "footnote",
+    "content deletion", "content insertion", "mark", "suggestion", "push button menu", "switch",
+)  # fmt: skip
 
 
 class AccessibilityUnavailable(RuntimeError):
@@ -88,6 +114,7 @@ class Accessibility:
     def __init__(self) -> None:
         self._router: Any = None
         self._context: Any = None
+        self._numbered_roles: set[str] = set()  # applications without GetRoleName (AccessKit)
 
     async def __aenter__(self) -> Accessibility:
         from jeepney.io.asyncio import open_dbus_router
@@ -173,9 +200,9 @@ class Accessibility:
 
     async def _fill(self, node: Node) -> None:
         try:
-            values, (role,), (state,), (interfaces,) = await asyncio.gather(
+            values, role, (state,), (interfaces,) = await asyncio.gather(
                 self.properties(node.ref),
-                self.call(node.ref, ACCESSIBLE, "GetRoleName"),
+                self.role(node.ref),
                 self.call(node.ref, ACCESSIBLE, "GetState"),
                 self.call(node.ref, ACCESSIBLE, "GetInterfaces"),
             )
@@ -184,6 +211,17 @@ class Accessibility:
         node.name = values.get("Name", "")
         node.child_count = values.get("ChildCount", 0)
         node.role, node.states, node.interfaces = role, _bits(state), list(interfaces)
+
+    async def role(self, ref: Ref) -> str:
+        """The role's name; from its number for the applications that do not name it."""
+        if ref[0] not in self._numbered_roles:
+            try:
+                (name,) = await self.call(ref, ACCESSIBLE, "GetRoleName")
+                return name
+            except RuntimeError:  # D-Bus error: unknown method
+                self._numbered_roles.add(ref[0])
+        (number,) = await self.call(ref, ACCESSIBLE, "GetRole")
+        return ROLE_NAMES[number] if 0 < number < len(ROLE_NAMES) else "unknown"
 
     async def _read_children(self, node: Node) -> None:
         jobs = []

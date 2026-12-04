@@ -80,9 +80,23 @@ def _same_title(a: str, b: str) -> bool:
     return bool(a) and (a == b or a.startswith(b) or b.startswith(a))
 
 
-def _published(window: Window, published: list[AppWindow]) -> AppWindow | None:
-    """The accessibility tree of a compositor window (matched on the title)."""
-    return next((p for p in published if _same_title(p.title, window.title)), None)
+def _published(window: Window, published: list[AppWindow], windows: list[Window]) -> AppWindow | None:
+    """The accessibility tree of a compositor window, matched on the title. A frame without a
+    title (AccessKit: WordCraft…) is matched on the program, when it has a single window."""
+    found = next((p for p in published if _same_title(p.title, window.title)), None)
+    if found is not None:
+        return found
+    untitled = [p for p in published if not p.title.strip() and _same_app(p.app, window)]
+    alone = sum(w.app_id == window.app_id for w in windows) == 1
+    return untitled[0] if len(untitled) == 1 and alone else None
+
+
+def _same_app(app: str, window: Window) -> bool:
+    name = normalize(app)
+    return bool(name) and name in (
+        normalize(_app_label(window)),
+        normalize(window.app_id.removesuffix(".desktop")),
+    )
 
 
 def _app_label(window: Window) -> str:
@@ -167,7 +181,7 @@ contenu est lisible avec read_window."""
             flags.append("au premier plan")
         if w.minimized:
             flags.append("réduite")
-        readable = published is not None and _published(w, published) is not None
+        readable = published is not None and _published(w, published, windows) is not None
         flags.append("contenu lisible" if readable else "contenu non lisible")
         lines.append(f"- {_app_label(w)} « {w.title} » ({', '.join(flags)})")
     return "Fenêtres ouvertes :\n" + "\n".join(lines)
@@ -260,7 +274,7 @@ def _target(
         window = _pick(windows, name) if name else next((w for w in windows if w.active), None)
         if window is None:
             raise ToolError("aucune fenêtre au premier plan : préciser laquelle lire")
-        found = _published(window, published)
+        found = _published(window, published, windows)
         if found is None:
             raise ToolError(
                 f"la fenêtre « {window.title} » ({_app_label(window)}) ne publie pas son contenu : "
@@ -513,7 +527,7 @@ async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | 
         windows = _compositor_windows() or []
         opened = [w for w in windows if window_ids is not None and w.id not in window_ids]
         if opened:
-            return await _new_window(a11y, next((w for w in opened if w.active), opened[0]))
+            return await _new_window(a11y, next((w for w in opened if w.active), opened[0]), windows)
         try:
             root = await a11y.tree(before.ref)
         except Exception:
@@ -542,10 +556,10 @@ async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | 
 
 
 async def _new_window(
-    a11y: Accessibility, window: Window, head: str = "Nouvelle fenêtre au premier plan"
+    a11y: Accessibility, window: Window, windows: list[Window], head: str = "Nouvelle fenêtre au premier plan"
 ) -> str:
     head = f"{head} : « {window.title} » ({_app_label(window)})."
-    found = _published(window, await a11y.windows())
+    found = _published(window, await a11y.windows(), windows)
     if found is None or _never_read(found.app, window.title):
         return head + " Son contenu n'est pas lisible."
     rendered = _remember(found.ref, found.app, window.title, await a11y.tree(found.ref))

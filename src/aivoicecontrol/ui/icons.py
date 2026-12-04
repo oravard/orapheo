@@ -47,11 +47,12 @@ _COLORS = {
 SIZE = 64
 
 
-def make_icon(state: TrayState) -> QIcon:
-    return QIcon(make_pixmap(state))
+def make_icon(state: TrayState, phase: int | None = None) -> QIcon:
+    """``phase`` animates the three dots of the waiting states: one dot lit at a time."""
+    return QIcon(make_pixmap(state, phase=phase))
 
 
-def make_pixmap(state: TrayState, size: int = SIZE) -> QPixmap:
+def make_pixmap(state: TrayState, size: int = SIZE, *, phase: int | None = None) -> QPixmap:
     pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
@@ -72,9 +73,14 @@ def make_pixmap(state: TrayState, size: int = SIZE) -> QPixmap:
         p.drawLine(QPointF(17, 15), QPointF(47, 49))
     elif state in (TrayState.LOADING, TrayState.THINKING):  # three dots
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("white"))
-        for x in (40, 47, 54):
-            p.drawEllipse(QPointF(x, 52), 3, 3)
+        for i, x in enumerate((40, 47, 54)):
+            lit = phase is None or i == phase % 3
+            dot = QColor("white")
+            if not lit:
+                dot.setAlpha(110)
+            p.setBrush(dot)
+            radius = 4 if lit and phase is not None else 3
+            p.drawEllipse(QPointF(x, 52), radius, radius)
     elif state is TrayState.ERROR:  # exclamation badge
         p.setPen(QPen(QColor("white"), 2))
         p.setBrush(QColor("#f59f00"))

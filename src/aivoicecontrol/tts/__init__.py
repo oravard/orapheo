@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
+import random
+
 from aivoicecontrol.config import Config
 from aivoicecontrol.tts.speaker import Speaker
 
-__all__ = ["Speaker", "create_speaker", "spoken_answer"]
+__all__ = ["Speaker", "create_speaker", "filler", "spoken_answer"]
+
+# Said when the answer takes a while: the user knows the request is being worked on.
+FILLERS = {
+    "fr": (
+        "Voyons voir…",
+        "Un instant…",
+        "Je regarde ça.",
+        "Je m'en occupe.",
+        "Une petite seconde…",
+        "Alors…",
+        "Je réfléchis…",
+    ),
+    "en": ("Let me see…", "One moment…", "Looking into it.", "On it.", "Just a second…", "Hmm, let's see…"),
+}
 
 
 def create_speaker(config: Config) -> Speaker:
@@ -31,3 +47,9 @@ def spoken_answer(answer: str, error: str = "") -> str:
     if answer.strip():
         return plain_text(answer)
     return "Désolé, la commande n'a pas abouti." if error else ""
+
+
+def filler(language: str, previous: str = "", rng: random.Random | None = None) -> str:
+    """A short waiting sentence, never the same twice in a row."""
+    choices = [f for f in FILLERS.get(language, FILLERS["en"]) if f != previous]
+    return (rng or random).choice(choices)

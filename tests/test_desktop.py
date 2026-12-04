@@ -463,6 +463,20 @@ def test_read_window(screen):
         asyncio.run(screen.read_window("photoshop"))
 
 
+def test_untitled_frame_matched_on_its_program(screen):
+    """AccessKit (WordCraft): the frame has no title, the program has a single window."""
+    windows = screen._compositor_windows()
+    windows.append(wayland.Window("w5", "analyse - WordCraft", "wordcraft"))
+    ribbon = window(node("push button", "Gras"), name="")
+    FakeAccessibility.published.append(AppWindow("wordcraft", "", ribbon.ref, False))
+    FakeAccessibility.trees[ribbon.ref] = ribbon
+    assert "- wordcraft « analyse - WordCraft » (contenu lisible)" in asyncio.run(screen.list_windows())
+    out = asyncio.run(screen.read_window("wordcraft"))
+    assert out.startswith("Fenêtre « analyse - WordCraft » (wordcraft) :") and "« Gras »" in out
+    windows.append(wayland.Window("w6", "rapport - WordCraft", "wordcraft"))  # which one? unknown
+    assert "- wordcraft « analyse - WordCraft » (contenu non lisible)" in asyncio.run(screen.list_windows())
+
+
 def test_window_reading_switched_off(screen, monkeypatch):
     monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"read_windows": False}))
     with pytest.raises(ToolError, match="désactivée"):
@@ -792,3 +806,27 @@ def test_results_page_read_once_loaded(monkeypatch):
     assert "solde" not in text and len(reads) == 3
     monkeypatch.setattr(wayland, "list_windows", lambda: [])
     assert asyncio.run(page.read_search_page("météo Brest", wait_s=0.01)) is None
+
+
+def test_role_named_from_its_number_without_get_role_name():
+    """AccessKit gives no GetRoleName, only GetRole (asked once per application)."""
+    from aivoicecontrol.desktop.atspi import Accessibility
+
+    calls = []
+
+    async def call(self, ref, interface, method, signature=None, body=()):
+        calls.append((ref[0], method))
+        if method == "GetRoleName":
+            if ref[0] == ":1.5":
+                raise RuntimeError("GetRoleName: Unknown method 'GetRoleName'")
+            return ("push button",)
+        return ({"/a": 43, "/b": 73, "/c": 999}[ref[1]],)
+
+    a11y = Accessibility()
+    a11y.call = call.__get__(a11y)
+    assert asyncio.run(a11y.role((":1.5", "/a"))) == "push button"
+    assert asyncio.run(a11y.role((":1.5", "/b"))) == "paragraph"
+    assert asyncio.run(a11y.role((":1.5", "/c"))) == "unknown"
+    assert calls.count((":1.5", "GetRoleName")) == 1
+    assert asyncio.run(a11y.role((":1.6", "/a"))) == "push button"
+    assert (":1.6", "GetRole") not in calls

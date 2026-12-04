@@ -1,8 +1,10 @@
 """Reading answers aloud: synthesis on a worker thread, played as soon as the first words are ready.
 
 One answer at a time: a new answer, or a key press (the user speaks again), interrupts the
-current one at once. The audio played last is remembered: the microphone, kept open, has it
-in its buffer of the last moments, and the capture that interrupts must not begin with it.
+current one at once. A filler (« Voyons voir… », said while the agent works) is the exception:
+it is never interrupted by the answer, which follows it, and is only said when nothing else is.
+The audio played last is remembered: the microphone, kept open, has it in its buffer of the
+last moments, and the capture that interrupts must not begin with it.
 """
 
 from __future__ import annotations
@@ -48,7 +50,11 @@ class Speaker:
         self.error = ""  # why the engine could not be loaded
         self.ready = threading.Event()  # loaded (or failed: see error)
         self._clock = clock
-        self._jobs: queue.Queue[str | None] = queue.Queue()
+        self._jobs: queue.Queue[tuple[str, bool] | None] = queue.Queue()  # (text, filler)
+        self._jobs_lock = threading.Lock()
+        self._pending = 0  # jobs queued or being said
+        self._busy = False  # a job is being said
+        self._filler = False  # ... and it is a filler
         self._stop = threading.Event()
         self._buffer: collections.deque[np.ndarray] = collections.deque()
         self._lock = threading.Lock()
@@ -63,26 +69,43 @@ class Speaker:
             self._thread = threading.Thread(target=self._run, name="speaker", daemon=True)
             self._thread.start()
 
-    def say(self, text: str) -> None:
-        """Read ``text`` aloud, interrupting what is being read."""
+    def say(self, text: str, *, filler: bool = False) -> bool:
+        """Read ``text`` aloud, interrupting what is being read, except a filler: the text
+        follows it. A ``filler`` is only said when nothing is read or waiting. True if queued."""
         if not text.strip():
-            return
-        self.stop()
-        self._jobs.put(text)
+            return False
+        with self._jobs_lock:
+            if filler and (self._pending or not self.ready.is_set() or self.error):
+                return False
+            if not filler and self._busy and self._filler:
+                self._drop_jobs()  # the filler goes on: a few words, then the answer
+            elif not filler:
+                self._interrupt()
+            self._pending += 1
+            self._jobs.put((text, filler))
+        return True
 
     def stop(self) -> bool:
         """Interrupt the reading. True if audio was played just before: it may be in the
         microphone's buffer."""
         recent = self._clock() - self._last_sound < ECHO_WINDOW_S
+        with self._jobs_lock:
+            self._interrupt()
+        return recent
+
+    def _interrupt(self) -> None:
         self._stop.set()
-        try:
-            while True:
-                self._jobs.get_nowait()
-        except queue.Empty:
-            pass
+        self._drop_jobs()
         with self._lock:
             self._buffer.clear()
-        return recent
+
+    def _drop_jobs(self) -> None:
+        try:
+            while True:
+                if self._jobs.get_nowait() is not None:
+                    self._pending -= 1
+        except queue.Empty:
+            pass
 
     def close(self) -> None:
         self.stop()
@@ -107,12 +130,19 @@ class Speaker:
             self.ready.set()
             return
         self.ready.set()
-        while (text := self._jobs.get()) is not None:
-            self._stop.clear()
+        while (job := self._jobs.get()) is not None:
+            text, filler = job
+            with self._jobs_lock:
+                self._stop.clear()
+                self._busy, self._filler = True, filler
             try:
                 self._speak(text)
             except Exception:
                 log.exception("Reading aloud failed")
+            finally:
+                with self._jobs_lock:
+                    self._busy = self._filler = False
+                    self._pending -= 1
 
     def _speak(self, text: str) -> None:
         import sounddevice as sd

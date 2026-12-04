@@ -240,6 +240,61 @@ def test_answers_are_read_aloud(fakes, speakers):
     assert speaker.closed
 
 
+def late_answers(monkeypatch, delay=0.05):
+    pending = []
+    monkeypatch.setattr(FakeRunner, "submit", lambda self, request, done, voice=None: pending.append(done))
+    config = Config()
+    config.tts.filler_delay_s = delay
+    return pending, config
+
+
+def test_waiting_sentence_when_the_answer_is_late(fakes, speakers, monkeypatch):
+    pending, config = late_answers(monkeypatch)
+    service = loaded([], config)
+    (speaker,) = speakers
+    run_dictation(service, fakes["command_hotkey"])
+    time.sleep(0.2)
+    assert len(speaker.fillers) == 1 and speaker.said == []
+    pending.pop()(AgentResult("x", answer="Voilà."))
+    assert speaker.said == ["Voilà."]
+    service.stop()
+
+
+def test_no_waiting_sentence_when_answered_in_time(fakes, speakers):
+    config = Config()
+    config.tts.filler_delay_s = 0.05
+    service = loaded([], config)
+    run_dictation(service, fakes["command_hotkey"])  # FakeRunner answers at once
+    time.sleep(0.2)
+    assert speakers[0].fillers == [] and speakers[0].said == ["C'est ouvert."]
+    service.stop()
+
+
+def test_no_waiting_sentence_over_the_user(fakes, speakers, monkeypatch):
+    _pending, config = late_answers(monkeypatch)
+    service = loaded([], config)
+    run_dictation(service, fakes["command_hotkey"])
+    fakes["hotkey"].on_start()  # the user speaks again
+    time.sleep(0.2)
+    assert speakers[0].fillers == []
+    service.stop()
+
+
+def test_no_waiting_sentence_over_a_confirmation(fakes, speakers, monkeypatch):
+
+    _pending, config = late_answers(monkeypatch)
+    asked = []
+    service = DictationService(config, lambda s: None, confirm=lambda *args: asked.append(args))
+    service.load()
+    service.pipeline.vad = lambda a: a
+    service.start()
+    run_dictation(service, fakes["command_hotkey"])
+    FakeRunner.instances[0].confirm("jette a.txt", "action", "tool")
+    time.sleep(0.2)
+    assert asked == [("jette a.txt", "action", "tool")] and speakers[0].fillers == []
+    service.stop()
+
+
 def test_reading_aloud_switched_off_and_on(fakes, speakers):
     config = Config()
     config.tts.enabled = False

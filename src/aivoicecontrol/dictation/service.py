@@ -17,6 +17,7 @@ transcription settings did not change (:func:`engine_reusable`).
 
 from __future__ import annotations
 
+import itertools
 import logging
 import threading
 from typing import TYPE_CHECKING
@@ -75,6 +76,9 @@ class DictationService:
         self.agent: AgentRunner | None = None
         self.speaker: Speaker | None = None  # answers read aloud
         self._confirm = confirm
+        self._fillers: dict[int, threading.Timer] = {}  # request -> « Voyons voir… » to come
+        self._request_ids = itertools.count(1)
+        self._last_filler = ""
         self._on_agent_event = on_agent_event
         self._hotkey = None
         self._command_hotkey = None
@@ -123,7 +127,8 @@ class DictationService:
         if self._command_hotkey is not None:
             from aivoicecontrol.agent.runner import AgentRunner
 
-            self.agent = AgentRunner(config, confirm=self._confirm, on_event=self._on_agent_event)
+            confirm = self._confirming if self._confirm is not None else None
+            self.agent = AgentRunner(config, confirm=confirm, on_event=self._on_agent_event)
             self.agent.start()  # the tool servers start in the background
             self.set_speech(config.tts.enabled)
 
@@ -148,6 +153,7 @@ class DictationService:
             if self._delayed_start is not None:
                 self._delayed_start.cancel()
                 self._delayed_start = None
+        self._cancel_fillers()
         if self.pipeline is not None:
             self.pipeline.stop()
         if self.agent is not None:
@@ -218,6 +224,7 @@ class DictationService:
     # --- hotkeys (one capture at a time; the other key is ignored meanwhile) --------------
 
     def _on_start(self, command: bool) -> None:
+        self._cancel_fillers()  # the user speaks: no waiting sentence over them
         with self._lock:
             if self.paused or self.pipeline is None or self._capture is not None:
                 return
@@ -273,10 +280,48 @@ class DictationService:
             "speech_s": round(status.speech_s, 2),
             "stt_s": round(status.stt_s, 2),
         }
-        self.agent.submit(status.text, self._on_answer, voice=voice)
+        request_id = next(self._request_ids)
+        delay = self.config.tts.filler_delay_s
+        if self.speaker is not None and delay > 0:
+            timer = threading.Timer(delay, self._say_filler, args=(request_id,))
+            timer.daemon = True
+            with self._lock:
+                self._fillers[request_id] = timer
+            timer.start()
+        self.agent.submit(status.text, lambda result: self._on_answer(result, request_id), voice=voice)
 
-    def _on_answer(self, result: AgentResult) -> None:
+    def _say_filler(self, request_id: int) -> None:
+        """The answer is late: a few words, so that the user knows it is coming."""
+        from aivoicecontrol.tts import filler
+
+        with self._lock:
+            if self._fillers.pop(request_id, None) is None or self._capture is not None:
+                return
+            speaker = self.speaker
+        if speaker is None or self.paused:
+            return
+        sentence = filler(self.config.language, self._last_filler)
+        if speaker.say(sentence, filler=True):
+            self._last_filler = sentence
+
+    def _cancel_fillers(self) -> None:
+        with self._lock:
+            timers, self._fillers = list(self._fillers.values()), {}
+        for timer in timers:
+            timer.cancel()
+
+    def _confirming(self, request: str, action, tool):
+        """A question for the user: the waiting sentence would talk over it."""
+        self._cancel_fillers()
+        return self._confirm(request, action, tool)
+
+    def _on_answer(self, result: AgentResult, request_id: int = 0) -> None:
         from aivoicecontrol.agent.journal import notification
+
+        with self._lock:
+            timer = self._fillers.pop(request_id, None)
+        if timer is not None:
+            timer.cancel()
 
         self._on_status(
             Status(

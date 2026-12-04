@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -337,6 +338,17 @@ class SettingsDialog(QDialog):
         form.addRow("", self.speech)
         self.voice = _combo(list(VOICES.items()))
         form.addRow("Voix :", self.voice)
+        self.filler_delay = QSpinBox()
+        self.filler_delay.setRange(0, 30)
+        self.filler_delay.setSuffix(" s sans réponse")
+        self.filler_delay.setSpecialValueText("jamais")
+        self.filler_delay.setToolTip(
+            "Une courte phrase (« Voyons voir… », « Un instant… ») dite quand la réponse tarde, "
+            "pour savoir que la demande est en cours. Pendant ce temps, une notification "
+            "« Je réfléchis… » rappelle la demande comprise."
+        )
+        form.addRow("Phrase d'attente après :", self.filler_delay)
+        self.speech.toggled.connect(self.filler_delay.setEnabled)
         hint = QLabel(
             "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
             "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
@@ -400,6 +412,7 @@ class SettingsDialog(QDialog):
     def _desktop_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
+        layout.addWidget(self._recommended_box())
         self.read_windows = QCheckBox("Permettre à l'assistant de lire le contenu des fenêtres")
         self.read_windows.setToolTip(
             "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes "
@@ -426,13 +439,6 @@ class SettingsDialog(QDialog):
 
         title = QLabel("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)")
         layout.addWidget(title)
-        intro = QLabel(
-            "Les applications recommandées décrivent bien leurs fenêtres : l'assistant peut les "
-            "lire. Les applications de COSMIC ne le font pas encore. Pour contrôler votre bureau "
-            "à la voix, installez les applications recommandées (logithèque ou gestionnaire de paquets)."
-        )
-        intro.setWordWrap(True)
-        layout.addWidget(intro)
         apps_form = QFormLayout()
         self.app_choices: dict[str, QComboBox] = {}
         for role in ROLES:
@@ -442,6 +448,41 @@ class SettingsDialog(QDialog):
         layout.addLayout(apps_form)
         layout.addStretch()
         return page
+
+    def _recommended_box(self) -> QFrame:
+        """Says plainly which applications the desktop vision works with, and which are missing."""
+        installed = {a.id for a in self._applications}
+        lines = []
+        missing = 0
+        for role in ROLES:
+            if recommended_installed(role, installed):
+                lines.append(f"<span style='color:#2f9e44'>✔</span> {role.label} : {role.install}")
+            else:
+                missing += 1
+                lines.append(
+                    f"<span style='color:#e8590c'>✘</span> {role.label} : <b>{role.install}</b>, à installer"
+                )
+        advice = (
+            "Installez celles qui manquent depuis la logithèque ou le gestionnaire de paquets, "
+            "puis choisissez-les ci-dessous si une autre application est sélectionnée."
+            if missing
+            else "Toutes sont installées."
+        )
+        label = QLabel(
+            "<b>La vision du bureau fonctionne avec les applications recommandées.</b><br>"
+            "Ces logiciels libres décrivent leurs fenêtres (boutons, champs, textes) : l'assistant "
+            "les lit et agit dedans à votre demande. Avec les autres, il peut seulement les lancer "
+            "(applications de COSMIC, et souvent celles basées sur Chromium ou Electron)."
+            f"<p style='margin-top:6px'>{'<br>'.join(lines)}</p>{advice}"
+        )
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        self.recommended_label = label
+        box = QFrame()
+        box.setFrameShape(QFrame.Shape.StyledPanel)
+        inner = QVBoxLayout(box)
+        inner.addWidget(label)
+        return box
 
     def _role_combo(self, role) -> QComboBox:
         installed = {a.id: a.name for a in self._applications}
@@ -545,6 +586,8 @@ class SettingsDialog(QDialog):
         self.context_minutes.setValue(round(c.llm.context_minutes))
         self.speech.setChecked(c.tts.enabled)
         _select(self.voice, c.tts.voice)
+        self.filler_delay.setValue(round(c.tts.filler_delay_s))
+        self.filler_delay.setEnabled(c.tts.enabled)
         _select(self.perm_safe, c.permissions.safe)
         _select(self.perm_risky, c.permissions.risky)
         for model, profile in c.permissions.models.items():
@@ -587,6 +630,8 @@ class SettingsDialog(QDialog):
         c.llm.context_minutes = float(self.context_minutes.value())
         c.tts.enabled = self.speech.isChecked()
         c.tts.voice = self.voice.currentData()
+        if self.filler_delay.value() != round(c.tts.filler_delay_s):  # keeps a fractional value
+            c.tts.filler_delay_s = float(self.filler_delay.value())
         c.permissions.safe = self.perm_safe.currentData()
         c.permissions.risky = self.perm_risky.currentData()
         c.permissions.models = self._profiles_result()

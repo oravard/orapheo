@@ -22,13 +22,19 @@ class FakeSpeaker:
 
     def __init__(self):
         self.said, self.stops, self.closed, self.sounding = [], 0, False, False
+        self.fillers = []
 
     def start(self):
         pass
 
-    def say(self, text):
-        if text:
+    fillers: list
+
+    def say(self, text, *, filler=False):
+        if filler:
+            self.fillers.append(text)
+        elif text:
             self.said.append(text)
+        return True
 
     def stop(self):
         self.stops += 1

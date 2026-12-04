@@ -27,6 +27,35 @@ def no_system_applications(monkeypatch):
     monkeypatch.setattr(settings, "default_app_id", lambda mime: None)
 
 
+class FakeNotifier:
+    def __init__(self):
+        self.failed = False
+        self.shown: list[tuple[str, str]] = []
+        self.closed: list[int] = []
+
+    def show(self, summary, body="", *, timeout_ms=0):
+        import concurrent.futures
+
+        self.shown.append((summary, body))
+        future = concurrent.futures.Future()
+        future.set_result(len(self.shown))
+        return future
+
+    def close(self, shown):
+        self.closed.append(shown.result())
+
+    def shutdown(self):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def no_desktop_notifications(monkeypatch):
+    """The « je réfléchis » notices go over D-Bus: never to the real desktop from the tests."""
+    from aivoicecontrol.ui import tray
+
+    monkeypatch.setattr(tray, "Notifier", FakeNotifier)
+
+
 def test_every_state_has_an_icon(qapp):
     for state in TrayState:
         assert not make_icon(state).isNull()
@@ -205,6 +234,33 @@ def test_voice_command_states_and_answer(qapp, tray, monkeypatch):
     assert title == "« ouvre Documents »" and message == body
     assert "Dernière commande : « ouvre Documents » → C'est ouvert." in tray.tray.toolTip()
     assert "Commandes : Maj droite" in tray.tray.toolTip()
+    assert tray._notifier.shown == [("Je réfléchis…", "« ouvre Documents »")]
+    assert tray._notifier.closed == [1]  # withdrawn when the answer came
+
+
+def test_thinking_notices_follow_each_request(qapp, tray, monkeypatch):
+    shown = []
+    monkeypatch.setattr(tray.tray, "showMessage", lambda *args: shown.append(args))
+    send = tray.service.on_status
+    send(Status(Stage.REQUEST, text="a", command=True))
+    send(Status(Stage.REQUEST, text="b", command=True))
+    send(Status(Stage.ANSWER, text="B.", raw="b", command=True))
+    assert tray._notifier.closed == [2]
+    tray._notifier.failed = True  # no notification daemon: a short tray message instead
+    send(Status(Stage.REQUEST, text="c", command=True))
+    assert shown[-1][:2] == ("Je réfléchis…", "« c »")
+    tray.quit()
+    assert tray._notifier.closed == [2, 1]  # what was still shown is withdrawn
+
+
+def test_thinking_icon_is_animated(qapp, tray):
+    tray.service.on_status(Status(Stage.REQUEST, text="a", command=True))
+    assert tray._animation.isActive()
+    phase = tray._phase
+    tray._animate()
+    assert tray._phase == phase + 1
+    tray.service.on_status(Status(Stage.ANSWER, text="A.", raw="a", command=True))
+    assert not tray._animation.isActive() and tray.state is TrayState.READY
 
 
 def test_failed_command_does_not_put_the_tray_in_error(qapp, tray, monkeypatch):
@@ -319,6 +375,19 @@ def test_settings_desktop(qapp):
     assert r.desktop.apps == {"browser": "system"} and not r.desktop.read_windows
     assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
     assert r.permissions.tools == {"read_window": "allow"}
+    box = dialog.recommended_label.text()
+    assert "fonctionne avec les applications recommandées" in box
+    assert "Navigateur web : Firefox" in box and "<b>LibreOffice Calc</b>, à installer" in box
+
+
+def test_settings_filler_delay(qapp):
+    c = Config()
+    dialog = SettingsDialog(c, microphones=[], applications=[])
+    assert dialog.filler_delay.value() == 3 and dialog.result_config() == c
+    dialog.filler_delay.setValue(0)
+    assert dialog.result_config().tts.filler_delay_s == 0
+    dialog.speech.setChecked(False)
+    assert not dialog.filler_delay.isEnabled()
 
 
 # --- theme -----------------------------------------------------------------------------------

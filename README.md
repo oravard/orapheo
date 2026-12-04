@@ -120,7 +120,6 @@ typographic_apostrophe = true    # ’ au lieu de '
 | `files` | `trash_path` ⚠ | mettre à la corbeille (récupérable) |
 | `apps` | `launch_app` | lancer une application et dire quelle fenêtre s'est ouverte ; « navigateur », « tableur », « terminal »… lancent l'application choisie pour cet usage (ci-dessous) |
 | `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
-
 | `system` | `system_status`, `disk_usage`, `service_status`, `network_status` | état de l'ordinateur, des disques, des services et du réseau |
 | `mail` | `find_contact` | adresse e-mail d'une personne d'après son nom (carnets d'adresses de Thunderbird, nom approximatif accepté) |
 | `mail` | `compose_email` | nouveau message rempli (destinataires donnés par leur nom ou leur adresse, objet, texte) dans l'application de messagerie choisie ; jamais envoyé par cet outil |
@@ -136,9 +135,13 @@ Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `
 
 Pour voir le résultat de ses actions et répondre aux questions sur ce qui est affiché (« dans Firefox, quel est… »), l'assistant lit les fenêtres par l'**accessibilité** (AT-SPI2, ce qu'utilisent les lecteurs d'écran) : il active l'accessibilité de la session (réglage persistant, comme un lecteur d'écran), et les programmes démarrés ensuite décrivent leurs fenêtres. La liste des fenêtres et la fenêtre au premier plan viennent du compositeur (COSMIC).
 
-Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore. Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte et Fichiers de GNOME), sinon celle du système ; le choix se règle dans la configuration (onglet « Bureau »).
+Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore. Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte et Fichiers de GNOME), sinon celle du système ; le choix se règle dans la configuration (onglet « Bureau »). Cet onglet dit, en tête, quelles applications recommandées sont installées et lesquelles installer (ce sont des logiciels libres) : la vision du bureau fonctionne avec elles.
 
 Le contenu lu part chez le fournisseur du modèle : chaque lecture est confirmée (« Autoriser pour la session » évite de répondre à chaque fois ; réglable dans l'onglet « Bureau »), les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe ne sont jamais lus, ni les programmes de `never_read`. Les noms de l'utilisateur et de l'ordinateur sont masqués dans les titres (« utilisateur@ordinateur » pour un terminal).
+
+### Pendant que l'assistant réfléchit
+
+Depuis l'icône (`aivc tray`), une commande vocale comprise affiche aussitôt une notification « Je réfléchis… » avec la demande transcrite, retirée à l'arrivée de la réponse ; les points de l'icône s'animent. Si la réponse tarde (3 s par défaut), une courte phrase d'attente est dite à voix haute (« Voyons voir… », « Un instant… ») ; la réponse la suit sans la couper. Réglage : « Phrase d'attente après » (onglet Commandes vocales), `[tts] filler_delay_s` (0 : jamais).
 
 ### Autorisations par modèle
 
