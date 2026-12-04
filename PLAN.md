@@ -2,7 +2,7 @@
 
 Suivi des étapes. Les spécifications sont dans [SPEC.md](SPEC.md) et les résultats des essais techniques dans [spikes/REPORT.md](spikes/REPORT.md).
 
-Légende : ✅ fait · 🔄 en cours · ⬜ à faire
+Légende : ✅ fait · 🟡 réalisée en partie (version opérationnelle, compléments plus tard) · 🔄 en cours · ⬜ à faire
 
 ## Étape 1 — Spécifications ✅
 
@@ -58,7 +58,9 @@ Légende : ✅ fait · 🔄 en cours · ⬜ à faire
     - une seule instance à la fois (verrou dans le répertoire d'exécution) ;
     - `uv tool install` et `aivc setup` validés en usage réel ; reste à confirmer le démarrage automatique sous COSMIC.
 
-## Étape 3 — LLM et outils (MCP) 🔄
+## Étape 3 — LLM et outils (MCP) 🟡
+
+Version opérationnelle et fonctionnelle (5 décembre 2026) : commandes à la voix, outils fichiers, applications, web, mail et système, autorisations, journal, lecture et modification des fenêtres (Firefox, Writer, Gmail, Thunderbird, éditeurs de texte, VSCodium). Les points à vérifier et à ajouter sont listés en fin d'étape, à reprendre en fin de projet.
 
 Décisions (3 décembre 2026) :
 - **LLM par défaut : OpenRouter**, modèles gratuits (les modèles cloud d'Ollama ne sont plus gratuits, et un modèle local ne tient pas avec Whisper dans les 8 Go du GPU). Un seul client de type OpenAI, donc Ollama local, Groq… restent possibles.
@@ -128,7 +130,7 @@ Décisions (3 décembre 2026) :
     - `search_files` trouve aussi les dossiers (affichés en premier, type `folder`, y compris `target` ou `node_modules`, non parcourus), et retrouve un chemin collé quand rien ne correspond ;
     - rejoué : `workspace.surveo.target` ouvert en 1 appel, `WorkspaceSurveoTarget` en 2 (5,2 s) ;
   - journal : pour une commande à la voix, ce que Whisper a entendu (affiché quand il diffère de la demande transmise) et les durées audio et de transcription ; temps de réponse de chaque échange avec le modèle (un échange de 80 s observé avec le modèle gratuit, outils en 0,1 s).
-- 🔄 **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir.
+- 🟡 **3.7 Revue de toutes les commandes** avec l'utilisateur, pour les enrichir (à poursuivre avec l'usage).
   - ✅ **Suivi de la conversation** (`agent/conversation.py`), validé en essai réel (mieux qu'avant, pas encore parfait ; idée de l'utilisateur à spécifier plus tard : une boucle de retour) : le modèle reçoit les échanges récents pour comprendre la demande courante (« quel est le dernier .doc ouvert ? » puis « ouvre LibreOffice » → Writer) :
     - les 5 dernières demandes (réglable, 0 pour désactiver) avec leur réponse et un résumé des actions (outil, paramètres, début du résultat), sans les résultats complets ; résumé construit sans appel au modèle (pas de délai) ;
     - placés juste avant la nouvelle demande, dans le message de l'utilisateur : en fin de prompt système, le petit modèle les ignorait ;
@@ -144,7 +146,7 @@ Décisions (3 décembre 2026) :
     - les 0,5 s précédant l'appui sur la touche sont gardées en mémoire (`preroll_s`) et ajoutées à la capture (parole commencée en même temps que l'appui, délai de 0,2 s de la touche des commandes) ; tampon vidé à chaque fin de capture (une capture ne répète pas la fin de la précédente) ; hors dictée, rien n'est conservé ni écrit ;
     - micro ouvert mesuré : −45 à −50 dB dès le début de la capture ;
     - en passant (mode micro fermé) : la capture commence avant l'ouverture du flux, les premiers blocs audio ne sont plus perdus.
-  - 🔄 **Boucle action → observation : lire le bureau avec AT-SPI2** (idée de l'utilisateur ; la capture d'écran est trop lourde pour les petits modèles) :
+  - ✅ **Boucle action → observation : lire le bureau avec AT-SPI2** (idée de l'utilisateur ; la capture d'écran est trop lourde pour les petits modèles) :
     - constat du 4 décembre 2026 : accessibilité désactivée sur la session (seuls 4 programmes GTK d'arrière-plan exposés) ; applications COSMIC (Fichiers, Terminal, Éditeur) compilées sans accessibilité, Paramètres en partie ; Firefox, LibreOffice, GTK et Qt l'exposent si elle est active à leur démarrage ; Chromium et Electron (Wavebox, VSCodium, Obsidian) peut-être seulement avec `--force-renderer-accessibility` ;
     - pistes : fenêtre active seulement, arbre élagué (éléments visibles et interactifs, libellés, titres, numérotés, ~150 lignes) ; outils `read_window` et `act` (cliquer, saisir, choisir, sans coordonnées) ; les outils joignent eux-mêmes l'état observé à leur résultat (« Writer lancé, fenêtre « Sans nom 1 » au premier plan ») ; accès D-Bus direct en Python pur plutôt que PyGObject ;
     - confidentialité : le contenu des fenêtres partirait chez le fournisseur du modèle → catégorie « lecture de l'écran » avec confirmation par défaut, programmes jamais lus (mots de passe…) ;
@@ -223,6 +225,11 @@ Décisions (3 décembre 2026) :
   - Déjà relevé :
     - ✅ `search_files` ne trouvait pas les dossiers (corrigé en 3.6) ;
     - ✅ « Lance LibreOffice » : le modèle choisissait Writer lui-même au lieu de demander (corrigé avec le suivi de la conversation).
+- ⬜ **À vérifier et à ajouter en fin de projet** (l'utilisateur a d'autres idées à y joindre) :
+  - à vérifier : Calc et Impress, applications recommandées jamais essayées (la grille d'un tableur risque de poser problème) ;
+  - limites connues : applications COSMIC (Fichiers, Éditeur, Terminal) absentes du bus d'accessibilité ; OnlyOffice illisible ; WordCraft (AccessKit) lu pour ses boutons seulement, pas le texte du document ; VSCodium lu par pages de 500 lignes autour du curseur (« à la fin » = fin de la page) ; un programme Chromium ou Electron lancé hors de l'assistant peut demander une relance, et VSCodium son mode « lecteur d'écran » (Maj+Alt+F4) ;
+  - idées mises de côté : boucle de retour pour le suivi de la conversation (à préciser avec l'utilisateur) ; lire un document illisible par tout sélectionner, copier, lire le presse-papiers (lecture seule, alors que le but est de modifier) ;
+  - revue des commandes (3.7) : les retours d'usage s'ajoutent ici comme corrections, comme pour la dictée à l'étape 2.
 
 ## Étape 4 — Mode mains libres ⬜
 
