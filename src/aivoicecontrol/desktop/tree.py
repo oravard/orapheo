@@ -16,6 +16,7 @@ Links inside a paragraph are written in its text, with their number:
 
 from __future__ import annotations
 
+import difflib
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -95,6 +96,7 @@ class Rendered:
     shown: int = 0
     total: int = 0
     hidden_tabs: int = 0
+    parts: int = 1
 
 
 class _Builder:
@@ -122,8 +124,10 @@ class _Builder:
         children: list[Item] = []
         visible = [c for c in node.children if c.shown and id(c) not in inlined]
         passed = name if role in WRAPPERS and len(visible) == 1 else ""
+        label = ""  # a field without a name takes the label just before it (« Rechercher : »)
         for child in visible:
-            children += self.visit(child, child_depth, inherited=passed)
+            children += self.visit(child, child_depth, inherited=passed or label)
+            label = clean(child.name).rstrip(" :") if child.role == "label" else ""
         if not kept:
             return children
         item = self._item(node, depth, name, line_text, inline)
@@ -276,52 +280,85 @@ def _merge_spaces(parts: list[str | tuple[Ref, str]]) -> list[str | tuple[Ref, s
     return merged
 
 
+class Numbers:
+    """Element numbers of one window, kept from one reading to the next: after an action, the
+    elements still there keep their number, new ones get the next free numbers."""
+
+    def __init__(self) -> None:
+        self.by_ref: dict[Ref, int] = {}
+        self.refs: dict[int, Ref] = {}
+
+    def number(self, ref: Ref) -> tuple[int, bool]:
+        """(number, newly given)."""
+        if ref in self.by_ref:
+            return self.by_ref[ref], False
+        n = max(self.refs, default=0) + 1
+        self.by_ref[ref], self.refs[n] = n, ref
+        return n, True
+
+    def forget(self, ref: Ref) -> None:
+        n = self.by_ref.pop(ref)
+        del self.refs[n]
+
+
 def render(
     root: Node,
     *,
     query: str = "",
     max_chars: int = 6000,
     hide_background_tabs: bool = True,
+    numbers: Numbers | None = None,
+    part: int = 1,
 ) -> Rendered:
     """Write the visible tree of a window; ``query`` keeps the lines containing all its words
-    (with their containers, for context)."""
+    (with their containers, for context). ``numbers``: those of earlier readings of the window.
+    A long window (a whole web page) is cut in parts of about ``max_chars``: ``part`` chooses."""
+    numbers = numbers if numbers is not None else Numbers()
     builder = _Builder(hide_background_tabs, query)
     items = builder.visit(root, 0, is_root=True)
     total = len(items)
     if builder.query:
         items = _with_ancestors(items, [builder._matches(it.search) for it in items])
+    chunks = _chunks(items, max_chars)
+    part = min(max(part, 1), len(chunks))
     lines: list[str] = []
     refs: dict[int, Ref] = {}
-    size = shown = 0
-    number = 0
-    for item in items:
-        line_parts = []
-        number += 1
-        refs[number] = item.ref
-        own = number
-        for part in item.parts:
-            if isinstance(part, str):
-                line_parts.append(part)
-            else:
-                number += 1
-                refs[number] = part[0]
-                line_parts.append(f"[{number} {part[1]}]")
-        line = "  " * min(item.depth, 12) + f"[{own}] " + "".join(line_parts)
-        if size + len(line) > max_chars and lines:
-            for n in range(own, number + 1):
-                refs.pop(n, None)
-            break
-        lines.append(line)
-        size += len(line) + 1
-        shown += 1
-    rest = len(items) - shown
-    if rest:
-        lines.append(f"… {rest} élément(s) de plus, non affichés : chercher une partie avec « query ».")
+    for item in chunks[part - 1]:
+
+        def number(ref: Ref) -> int:
+            n, _ = numbers.number(ref)
+            refs[n] = ref
+            return n
+
+        own = number(item.ref)
+        line_parts = [p if isinstance(p, str) else f"[{number(p[0])} {p[1]}]" for p in item.parts]
+        lines.append("  " * min(item.depth, 12) + f"[{own}] " + "".join(line_parts))
+    if len(chunks) > 1:
+        follow = f"la suite avec part={part + 1}" if part < len(chunks) else "fin de la fenêtre"
+        lines.append(f"(partie {part}/{len(chunks)} : {follow})")
     if builder.hidden_tabs:
         lines.append(
             f"({builder.hidden_tabs} autre(s) onglet(s), titres non transmis : les chercher avec « query ».)"
         )
-    return Rendered("\n".join(lines), refs, shown, total, builder.hidden_tabs)
+    return Rendered("\n".join(lines), refs, len(chunks[part - 1]), total, builder.hidden_tabs, len(chunks))
+
+
+def _chunks(items: list[Item], max_chars: int) -> list[list[Item]]:
+    """Items cut in parts of about ``max_chars`` (numbers not known yet: their size guessed)."""
+    chunks: list[list[Item]] = [[]]
+    size = 0
+    for item in items:
+        length = (
+            2 * min(item.depth, 12)
+            + 7
+            + sum(len(p) if isinstance(p, str) else len(p[1]) + 7 for p in item.parts)
+        )
+        if size + length > max_chars and chunks[-1]:
+            chunks.append([])
+            size = 0
+        chunks[-1].append(item)
+        size += length + 1
+    return chunks
 
 
 def _with_ancestors(items: list[Item], matches: list[bool]) -> list[Item]:
@@ -338,3 +375,57 @@ def _with_ancestors(items: list[Item], matches: list[bool]) -> list[Item]:
                 if depth == 0:
                     break
     return [it for i, it in enumerate(items) if i in keep]
+
+
+ELEMENT_LINE = re.compile(r"^\s*\[\d+\] ")
+MOSTLY_NEW = 0.6  # beyond this share of changed lines, the whole window is given again
+
+
+def _unnumbered(line: str) -> str:
+    """A line compared between readings: without numbers, nor the focus (it moves with each
+    action and is not a change worth telling)."""
+    line = re.sub(r"\[\d+ ", "[", ELEMENT_LINE.sub(lambda m: m.group(0).split("[")[0], line))
+    return re.sub(r" \(focus\)$", "", line.replace("(focus, ", "("))
+
+
+def changes(before: str, after: str, max_chars: int = 3000) -> str | None:
+    """What changed between two readings of a window, the new lines with their numbers;
+    "" when nothing changed, None when most of it did (a new page: read it whole)."""
+    old = [line for line in before.splitlines() if ELEMENT_LINE.match(line)]
+    new = [line for line in after.splitlines() if ELEMENT_LINE.match(line)]
+    a, b = [_unnumbered(line) for line in old], [_unnumbered(line) for line in new]
+    added: list[str] = []
+    modified: list[str] = []
+    removed: list[str] = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "replace":
+            paired = min(i2 - i1, j2 - j1)
+            modified += new[j1 : j1 + paired]
+            removed += a[i1 + paired : i2]
+            added += new[j1 + paired : j2]
+        elif tag == "delete":
+            removed += a[i1:i2]
+        elif tag == "insert":
+            added += new[j1:j2]
+    if not (added or modified or removed):
+        return ""
+    if len(added) + len(modified) > MOSTLY_NEW * len(new):
+        return None
+    parts = []
+    budget = max_chars
+    for title, lines in (("Modifié", modified), ("Apparu", added)):
+        if not lines:
+            continue
+        shown = []
+        for line in lines:
+            if len(line) > budget:
+                shown.append(f"… et {len(lines) - len(shown)} autre(s)")
+                break
+            shown.append(line)
+            budget -= len(line) + 1
+        parts.append(f"{title} :\n" + "\n".join(shown))
+    if removed:
+        listed = "\n".join(f"  − {line.strip()}" for line in removed[:5])
+        more = f"\n  … et {len(removed) - 5} autre(s)" if len(removed) > 5 else ""
+        parts.append(f"Disparu ({len(removed)}) :\n{listed}{more}")
+    return "\n".join(parts)

@@ -268,7 +268,9 @@ def test_builtin_tools_declare_their_risk():
         async with ToolHub(server_specs(McpConfig())) as hub:
             return {t.name: t.risky for t in hub.tools}
 
-    assert asyncio.run(main()) == {
+    tools = asyncio.run(main())
+    assert tools.pop("press_keys", True) is True  # offered when wtype is installed
+    assert tools == {
         "web_search": False,
         "search_files": False,
         "open_path": False,
@@ -283,6 +285,9 @@ def test_builtin_tools_declare_their_risk():
         "list_windows": False,
         "read_window": False,
         "focus_window": False,
+        "act": True,
+        "find_contact": False,
+        "compose_email": False,
     }
 
 

@@ -315,7 +315,7 @@ class SettingsDialog(QDialog):
         self.llm_api_key_note.setWordWrap(True)
         form.addRow("", self.llm_api_key_note)
         self.max_turns = QSpinBox()
-        self.max_turns.setRange(2, 20)
+        self.max_turns.setRange(2, 40)
         form.addRow("Échanges au plus :", self.max_turns)
         self.context_exchanges = QSpinBox()
         self.context_exchanges.setRange(0, 20)

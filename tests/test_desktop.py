@@ -6,6 +6,7 @@ import json
 import socket
 import struct
 import threading
+import types
 from typing import ClassVar
 
 import pytest
@@ -20,11 +21,12 @@ from aivoicecontrol.desktop.atspi import (
     SELECTED,
     SHOWING,
     VISIBLE,
+    AccessibilityUnavailable,
     AppWindow,
     Node,
 )
 from aivoicecontrol.desktop.recommended import ROLES_BY_KEY, SYSTEM, chosen_app
-from aivoicecontrol.desktop.tree import render
+from aivoicecontrol.desktop.tree import Numbers, render
 
 # --- fake compositor -----------------------------------------------------------------------------
 
@@ -58,7 +60,7 @@ class FakeCompositor:
             threading.Thread(target=self._client, args=(conn,), daemon=True).start()
 
     def _client(self, conn):
-        objects, buffer = {1: "wl_display"}, b""
+        objects, buffer, later = {1: "wl_display"}, b"", []
         handles = {}  # cosmic handle -> window index
         lock = threading.Lock()
 
@@ -107,10 +109,10 @@ class FakeCompositor:
                     states = self.windows[index][3]
 
                     array = struct.pack(f"={len(states)}I", *states)
-                    send_later = [(cosmic, 8, struct.pack("=I", len(array)) + array)]
-                    if index == len(self.windows) - 1:
-                        send_later.append((oid, 2, b""))  # done, after the last window
-                    threading.Timer(0.05, lambda jobs=send_later: [send(*j) for j in jobs]).start()
+                    later.append((cosmic, 8, struct.pack("=I", len(array)) + array))
+                    if index == len(self.windows) - 1:  # COSMIC's next update: states, then done
+                        jobs = [*later, (oid, 2, b"")]
+                        threading.Timer(0.05, lambda jobs=jobs: [send(*j) for j in jobs]).start()
                 elif iface == "zcosmic_toplevel_manager_v1":
                     cosmic = struct.unpack_from("=I", payload)[0]
                     self.requests.append((opcode, self.windows[handles[cosmic]][0]))
@@ -214,6 +216,12 @@ def test_layout_and_repetitions_are_left_out():
     ]
 
 
+def test_a_field_without_a_name_takes_its_label():
+    field = node("combo box", "", states=1 << EDITABLE | 1 << ENABLED)
+    dialog = window(node("label", "Rechercher :", actions=()), field, name="Rechercher et remplacer")
+    assert "[3] combo box « Rechercher » (modifiable)" in render(dialog).text
+
+
 def test_states_hidden_parts_and_passwords():
     hidden = node("push button", "Invisible")
     hidden.states = 0
@@ -261,12 +269,30 @@ def test_query_keeps_matches_with_their_containers():
     ]
 
 
-def test_long_windows_are_cut_with_a_hint():
+def test_long_windows_are_read_in_parts():
     tree = window(*[node("push button", f"Bouton numéro {i}") for i in range(200)])
-    out = render(tree, max_chars=500)
-    assert len(out.text) < 700 and out.shown < 200
-    assert out.text.endswith("élément(s) de plus, non affichés : chercher une partie avec « query ».")
-    assert max(out.refs) == out.shown  # no number refers to a line not shown
+    numbers = Numbers()
+    first = render(tree, max_chars=500, numbers=numbers)
+    assert len(first.text) < 600 and first.parts > 10
+    assert first.text.endswith(f"(partie 1/{first.parts} : la suite avec part=2)")
+    second = render(tree, max_chars=500, numbers=numbers, part=2)
+    assert "Bouton numéro 0 »" not in second.text and set(first.refs).isdisjoint(second.refs)
+    last = render(tree, max_chars=500, numbers=numbers, part=99)
+    assert "Bouton numéro 199" in last.text and last.text.endswith("fin de la fenêtre)")
+
+
+def test_pages_are_read_beyond_the_screen():
+    below = node("paragraph", text="Plus bas dans la page.", actions=())
+    below.states = 1 << VISIBLE  # scrolled out of view
+    hidden = node("paragraph", text="Masqué.", actions=())
+    hidden.states = 0
+    for n in (below, hidden):
+        n.in_document = True
+    page = node("document web", "Article", children=[below, hidden], actions=())
+    out = render(window(page)).text
+    assert "Plus bas dans la page." in out and "Masqué." not in out
+    below.in_document = False  # outside a document: only what is on screen
+    assert "Plus bas" not in render(window(page)).text
 
 
 # --- recommended applications -----------------------------------------------------------------
@@ -339,6 +365,43 @@ class FakeAccessibility:
     async def tree(self, ref):
         return self.trees[ref]
 
+    # acting: ``on_action[ref]`` changes the trees as the application would
+    on_action: ClassVar[dict] = {}
+    done: ClassVar[list] = []
+
+    async def element(self, ref):
+        found = [n for root in self.trees.values() for n in _walk(root) if n.ref == ref]
+        if not found:
+            raise AccessibilityUnavailable("element gone")
+        return found[0]
+
+    async def do_action(self, ref, index):
+        self.done.append(("action", ref, index))
+        self.on_action.get(ref, lambda: None)()
+        return True
+
+    async def set_text(self, ref, text):
+        (await self.element(ref)).text = text
+        self.done.append(("text", ref, text))
+        return True
+
+    focusable: ClassVar[bool] = True
+
+    async def select_text(self, ref, length):
+        self.done.append(("select", ref, length))
+        return True
+
+    async def grab_focus(self, ref):
+        if self.focusable:
+            (await self.element(ref)).states |= 1 << FOCUSED
+        return True
+
+
+def _walk(node):
+    yield node
+    for child in node.children:
+        yield from _walk(child)
+
 
 @pytest.fixture
 def screen(monkeypatch):
@@ -360,7 +423,13 @@ def screen(monkeypatch):
     ]
     FakeAccessibility.trees = {writer.ref: writer, firefox.ref: firefox}
     FakeAccessibility.link = link
+    FakeAccessibility.on_action, FakeAccessibility.done = {}, []
+    FakeAccessibility.focusable = True
     monkeypatch.setattr(desktop, "Accessibility", FakeAccessibility)
+    monkeypatch.setattr(desktop, "SETTLE_S", 0)
+    monkeypatch.setattr(desktop, "SLOW_SETTLE_S", 0)
+    monkeypatch.setattr(desktop, "last_read", None)
+    monkeypatch.setattr(desktop, "_numbers", {})
     monkeypatch.setattr(desktop, "_compositor_windows", lambda: windows)
     monkeypatch.delenv("AIVC_DESKTOP", raising=False)
     return desktop
@@ -384,7 +453,7 @@ def test_read_window(screen):
     assert "paragraph : Bonjour." in out
     out = asyncio.run(screen.read_window("firefox", "contribuer"))
     assert "[2] link « Comment contribuer ? »" in out
-    assert screen.last_read["refs"][2] == FakeAccessibility.link.ref
+    assert screen.last_read.numbers.refs[2] == FakeAccessibility.link.ref
     assert "Rien ne contient" in asyncio.run(screen.read_window("firefox", "banque"))
     with pytest.raises(ToolError, match=r"ne publie pas son contenu.*Firefox, LibreOffice Writer"):
         asyncio.run(screen.read_window("fichiers"))
@@ -455,3 +524,271 @@ def test_reading_a_window_is_confirmed_by_default():
     assert policy.level("unknown/model", "read_window", "desktop", risky=False) == "confirm"
     custom = PermissionsConfig(models={model: {"categories": {"desktop": "allow"}}})
     assert Policy(custom).level(model, "read_window", "desktop", risky=False) == "allow"
+
+
+def test_actions_are_described_for_the_confirmation():
+    from aivoicecontrol.agent.journal import action_label
+
+    act = {"tool": "act", "arguments": {"element": 3, "label": "Nom", "action": "saisir", "text": "Jean"}}
+    assert action_label(act) == "saisir « Jean » dans « Nom »"
+    act["arguments"].update(action="cliquer", label="Envoyer")
+    assert action_label(act) == "cliquer sur « Envoyer »"
+    keys = {"tool": "press_keys", "arguments": {"keys": "ctrl+s", "window": "Writer"}}
+    assert action_label(keys) == "appuyer sur « ctrl+s » dans « Writer »"
+
+
+# --- acting -------------------------------------------------------------------------------------
+
+
+def test_changes_between_two_readings():
+    from aivoicecontrol.desktop.tree import changes
+
+    before = "\n".join(["[1] frame « F »", "  [2] entry « Nom » (focus, modifiable)",
+                        "  [3] push button « OK »", "  [4] label « vieux »"])  # fmt: skip
+    after = "\n".join(["[1] frame « F »", "  [2] entry « Nom » : Jean (modifiable)",
+                       "  [3] push button « OK » (focus)", "  [5] label « Bonjour »"])  # fmt: skip
+    assert changes(before, after) == (
+        "Modifié :\n  [2] entry « Nom » : Jean (modifiable)\n  [5] label « Bonjour »"
+    )
+    assert changes(before, before.replace("(focus, modifiable)", "(modifiable)")) == ""  # the focus moved
+    assert changes(before, "[1] frame « F »\n  [9] link « a »\n  [10] link « b »\n  [11] link « c »") is None
+    assert "Disparu (2)" in changes(before, "[1] frame « F »\n  [3] push button « OK »")
+
+
+def test_numbers_stay_from_one_reading_to_the_next():
+    ok, cancel = node("push button", "OK"), node("push button", "Annuler")
+    numbers, root = Numbers(), window(ok, cancel)
+    first = render(root, numbers=numbers).text
+    assert "[2] push button « OK »" in first and "[3] push button « Annuler »" in first
+    root.children.insert(0, node("label", "Enregistré", actions=()))
+    second = render(root, numbers=numbers).text
+    assert "[4] label « Enregistré »" in second and "[2] push button « OK »" in second
+
+
+def form(screen, monkeypatch):
+    """A form window in front: a field, a check box, a button that writes a label."""
+    name = node("text", "Nom", states=1 << EDITABLE | 1 << ENABLED, actions=())
+    name.interfaces = ["org.a11y.atspi.EditableText"]
+    accept = node("check box", "Accepter")
+    ok = node("push button", "Valider")
+    for n in (accept, ok):
+        n.interfaces = ["org.a11y.atspi.Action"]
+    root = window(name, accept, ok, name="Formulaire")
+    FakeAccessibility.trees[root.ref] = root
+    FakeAccessibility.published.append(AppWindow("form", "Formulaire", root.ref, True))
+    windows = [wayland.Window("f", "Formulaire", "form", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    asyncio.run(screen.read_window())
+    return types.SimpleNamespace(root=root, name=name, accept=accept, ok=ok, windows=windows)
+
+
+def test_act_and_see_what_changed(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    out = asyncio.run(screen.act(2, "Nom", "saisir", "Jean"))
+    assert out.splitlines() == [
+        "Saisi « Jean » dans text « Nom ».",
+        "Changements dans la fenêtre :",
+        "Modifié :",
+        "  [2] text « Nom » : Jean (modifiable)",
+    ]
+    FakeAccessibility.on_action[f.ok.ref] = lambda: f.root.children.append(
+        node("label", "Bonjour Jean", actions=())
+    )
+    out = asyncio.run(screen.act(4, "valider", "cliquer"))
+    assert out.endswith("Apparu :\n  [5] label « Bonjour Jean »")
+    f.accept.states |= 1 << CHECKED
+    assert (
+        asyncio.run(screen.act(3, "Accepter", "cocher"))
+        == "check box « Accepter » était déjà coché : rien à faire."
+    )
+
+    with pytest.raises(ToolError, match="n° 4 est push button « Valider », pas « Annuler »"):
+        asyncio.run(screen.act(4, "Annuler"))
+    with pytest.raises(ToolError, match="pas d'élément n° 42"):
+        asyncio.run(screen.act(42, "Valider"))
+    with pytest.raises(ToolError, match="pas un champ de saisie"):
+        asyncio.run(screen.act(4, "Valider", "saisir", "x"))
+
+
+def test_act_reports_a_window_it_opened(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    dialog = window(node("push button", "OK"), name="Confirmer ?")
+    FakeAccessibility.trees[dialog.ref] = dialog
+    FakeAccessibility.published.append(AppWindow("form", "Confirmer ?", dialog.ref, True))
+
+    def open_dialog():
+        f.windows[0].states = set()
+        f.windows.append(wayland.Window("d", "Confirmer ?", "form", {wayland.ACTIVATED}))
+
+    FakeAccessibility.on_action[f.ok.ref] = open_dialog
+    out = asyncio.run(screen.act(4, "Valider"))
+    assert "Nouvelle fenêtre au premier plan : « Confirmer ? » (form)." in out
+    assert "push button « OK »" in out and screen.last_read.title == "Confirmer ?"
+
+
+def test_another_window_in_front_is_not_taken_for_a_result(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    user = wayland.Window("u", "Mes courriels", "mail")
+    f.windows.append(user)
+
+    def user_switches():  # the user went to another window meanwhile
+        f.windows[0].states, user.states = set(), {wayland.ACTIVATED}
+
+    FakeAccessibility.on_action[f.ok.ref] = user_switches
+    out = asyncio.run(screen.act(4, "Valider"))
+    assert "courriels" not in out and out.endswith("Aucun changement visible dans la fenêtre.")
+
+
+def test_typing_then_enter_only_in_the_window_in_front(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    pressed = []
+    monkeypatch.setattr(screen.keyboard, "press", pressed.append)
+    monkeypatch.setattr(screen, "activate", lambda window_id: None)  # the compositor refuses
+    f.windows[0].states = set()
+    out = asyncio.run(screen.act(2, "Nom", "saisir", "Jean", submit=True))
+    assert out.startswith("Saisi « Jean » dans text « Nom », mais non validé") and pressed == []
+    f.windows[0].states = {wayland.ACTIVATED}
+    out = asyncio.run(screen.act(2, "Nom", "saisir", "Marie", submit=True))
+    assert out.startswith("Saisi « Marie » dans text « Nom » et validé.") and pressed == ["Entrée"]
+
+
+def test_act_needs_a_reading_first(screen):
+    with pytest.raises(ToolError, match="la lire d'abord"):
+        asyncio.run(screen.act(1, "OK"))
+
+
+def test_keys():
+    from aivoicecontrol.desktop.keys import KeyNameError, parse
+
+    assert parse("ctrl+s") == [(["ctrl"], "s")]
+    assert parse("Ctrl + Maj + T") == [(["ctrl", "shift"], "t")]
+    assert parse("Tab Tab Entrée") == [([], "Tab"), ([], "Tab"), ([], "Return")]
+    assert parse("échap, retour arrière, F5") == [([], "Escape"), ([], "BackSpace"), ([], "F5")]
+    with pytest.raises(KeyNameError):
+        parse("hyper+x")
+    with pytest.raises(KeyNameError):
+        parse("bonjour")
+
+
+def test_press_keys_in_the_window_named(screen, monkeypatch):
+    from aivoicecontrol.desktop import keys
+
+    class Board:
+        pressed: ClassVar[list] = []
+
+        def press(self, combos):
+            self.pressed.append(combos)
+
+    monkeypatch.setattr(keys, "_backend", Board)
+    monkeypatch.setattr(screen.asyncio, "sleep", _no_sleep)
+    f = form(screen, monkeypatch)
+    monkeypatch.setattr(screen, "activate", lambda window_id: None)
+    out = asyncio.run(screen.press_keys("ctrl+s", "Formulaire"))
+    assert out.startswith("Touches « ctrl+s » envoyées à « Formulaire ».")
+    assert Board.pressed == [[(["ctrl"], "s")]]
+    f.windows[0].states = set()  # it did not come to the front: nothing sent
+    with pytest.raises(ToolError, match="pas au premier plan"):
+        asyncio.run(screen.press_keys("Entrée", "Formulaire"))
+    assert len(Board.pressed) == 1
+
+
+def test_wtype_fallback_arguments(monkeypatch):
+    from aivoicecontrol.desktop import keys
+
+    runs = []
+    monkeypatch.setattr(keys, "_run", runs.append)
+    keys.Wtype().press(keys.parse("ctrl+s Entrée"))
+    keys.Wtype().type_text("-x")
+    assert runs == [["wtype", "-M", "ctrl", "-k", "s", "-m", "ctrl", "-k", "Return"], ["wtype", "--", "-x"]]
+
+
+async def _ignored(self, ref, text):
+    return True  # accepted, without effect
+
+
+async def _no_sleep(seconds):
+    pass
+
+
+def test_fields_that_cannot_be_written_are_typed_on_the_keyboard(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    f.name.interfaces = []  # Chromium: an editable field without EditableText
+    keys_pressed, typed = [], []
+    monkeypatch.setattr(screen.keyboard, "available", lambda: True)
+    monkeypatch.setattr(screen.keyboard, "press", keys_pressed.append)
+    monkeypatch.setattr(screen.keyboard, "type_text", typed.append)
+    f.name.text = "ancien"
+    out = asyncio.run(screen.act(2, "Nom", "saisir", "Jean"))
+    assert out.startswith("Saisi « Jean » dans text « Nom » (au clavier).")
+    assert keys_pressed == [] and typed == ["Jean"]  # the old text selected, then replaced
+    assert ("select", f.name.ref, 6) in FakeAccessibility.done
+
+    f.name.interfaces = ["org.a11y.atspi.EditableText"]  # written, but ignored by the page (Gmail)
+    monkeypatch.setattr(FakeAccessibility, "set_text", _ignored)
+    f.name.text = "aEssai"
+    out = asyncio.run(screen.act(2, "Nom", "saisir", "Essai"))
+    assert "(au clavier)" in out and typed == ["Jean", "Essai"]
+
+    FakeAccessibility.focusable = False  # the field did not take the focus: nothing typed
+    f.name.states &= ~(1 << FOCUSED)
+    monkeypatch.setattr(screen, "FOCUS_WAIT_S", 0.2)
+    with pytest.raises(ToolError, match="n'a pas pris le focus"):
+        asyncio.run(screen.act(2, "Nom", "saisir", "Marie"))
+    assert typed == ["Jean", "Essai"]
+
+
+def test_an_action_far_down_a_long_page_is_seen(screen, monkeypatch):
+    buttons = [node("push button", f"Bouton {i}") for i in range(400)]
+    for b in buttons:
+        b.interfaces = ["org.a11y.atspi.Action"]
+    root = window(*buttons, name="Longue page")
+    FakeAccessibility.trees[root.ref] = root
+    FakeAccessibility.published.append(AppWindow("web", "Longue page", root.ref, True))
+    monkeypatch.setattr(
+        screen,
+        "_compositor_windows",
+        lambda: [wayland.Window("p", "Longue page", "web", {wayland.ACTIVATED})],
+    )
+    out = asyncio.run(screen.read_window())
+    assert "Bouton 390" not in out and "la suite avec part=2" in out
+    last = screen.last_read.numbers.by_ref[buttons[390].ref]  # numbered with the whole page
+    FakeAccessibility.on_action[buttons[390].ref] = lambda: root.children.append(
+        node("label", "Envoyé", actions=())
+    )
+    out = asyncio.run(screen.act(last, "Bouton 390"))
+    assert out.endswith("Apparu :\n  [402] label « Envoyé »")
+
+
+def test_results_page_read_once_loaded(monkeypatch):
+    from aivoicecontrol.desktop import page
+
+    link = node("link", "Météo Brest - demain")
+    forecast = node("paragraph", text="Demain : 11 °C, vent fort", actions=())
+    results = node("document web", "météo brest demain at DuckDuckGo", children=[link], actions=())
+    hidden_tab = node("document web", "Ma banque", children=[node("paragraph", text="solde", actions=())])
+    hidden_tab.states = 1 << VISIBLE  # another tab: not on screen
+    frame = window(hidden_tab, results, name="météo brest demain at DuckDuckGo — Mozilla Firefox")
+    windows = [wayland.Window("f", "météo brest demain at DuckDuckGo — Mozilla Firefox", "firefox")]
+    monkeypatch.setattr(wayland, "list_windows", lambda: windows)
+    reads = []
+
+    class Reader(FakeAccessibility):
+        published: ClassVar[list] = [AppWindow("Firefox", windows[0].title, frame.ref, True)]
+
+        async def tree(self, ref):
+            reads.append(ref)
+            if len(reads) == 2:  # the results arrive after the title
+                results.children.append(forecast)
+            return frame
+
+    monkeypatch.setattr(page, "Accessibility", Reader)
+    monkeypatch.setattr(page, "POLL_S", 0)
+    text = asyncio.run(page.read_search_page("météo Brest demain"))
+    assert text.splitlines() == [
+        "document web « météo brest demain at DuckDuckGo »",
+        "  link « Météo Brest - demain »",
+        "  paragraph : Demain : 11 °C, vent fort",
+    ]
+    assert "solde" not in text and len(reads) == 3
+    monkeypatch.setattr(wayland, "list_windows", lambda: [])
+    assert asyncio.run(page.read_search_page("météo Brest", wait_s=0.01)) is None

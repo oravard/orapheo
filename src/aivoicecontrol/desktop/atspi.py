@@ -20,6 +20,8 @@ PROPERTIES = "org.freedesktop.DBus.Properties"
 REGISTRY = ("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")
 TEXT = "org.a11y.atspi.Text"
 ACTION = "org.a11y.atspi.Action"
+EDITABLE_TEXT = "org.a11y.atspi.EditableText"
+COMPONENT = "org.a11y.atspi.Component"
 
 CALL_TIMEOUT_S = 1.5  # a frozen application must not block the reading
 MAX_NODES = 5000  # nodes read in one window
@@ -49,13 +51,16 @@ class Node:
     actions: list[str] = field(default_factory=list)
     children: list[Node] = field(default_factory=list)
     child_count: int = 0
+    in_document: bool = False  # inside a web page or a document
 
     def has(self, state: int) -> bool:
         return bool(self.states >> state & 1)
 
     @property
     def shown(self) -> bool:
-        return self.has(SHOWING) and self.has(VISIBLE)
+        """On screen; in a document, also what is scrolled out of view (browsers describe the
+        whole page: it is read without scrolling)."""
+        return self.has(VISIBLE) and (self.has(SHOWING) or self.in_document)
 
 
 @dataclass
@@ -105,6 +110,18 @@ class Accessibility:
                    body: tuple = ()) -> tuple:  # fmt: skip
         return await _call(self._router, ref, interface, method, signature, body)
 
+    async def properties(self, ref: Ref) -> dict[str, Any]:
+        """Name and number of children. Qt does not implement GetAll: read one by one then."""
+        try:
+            (values,) = await self.call(ref, PROPERTIES, "GetAll", "s", (ACCESSIBLE,))
+            return {key: value[1] for key, value in values.items()}
+        except RuntimeError:
+            ((_, name),), ((_, count),) = await asyncio.gather(
+                self.call(ref, PROPERTIES, "Get", "ss", (ACCESSIBLE, "Name")),
+                self.call(ref, PROPERTIES, "Get", "ss", (ACCESSIBLE, "ChildCount")),
+            )
+            return {"Name": name, "ChildCount": count}
+
     # --- windows ---------------------------------------------------------------------------
 
     async def windows(self) -> list[AppWindow]:
@@ -116,10 +133,10 @@ class Accessibility:
     async def _app_windows(self, app: Ref) -> list[AppWindow]:
         try:
             props, (children,) = await asyncio.gather(
-                self.call(app, PROPERTIES, "GetAll", "s", (ACCESSIBLE,)),
+                self.properties(app),
                 self.call(app, ACCESSIBLE, "GetChildren"),
             )
-            app_name = props[0]["Name"][1]
+            app_name = props["Name"]
             infos = await asyncio.gather(*(self._title_and_state(tuple(c)) for c in children))
         except Exception:  # application gone, frozen, or with a broken tree
             return []
@@ -129,12 +146,12 @@ class Accessibility:
     async def _title_and_state(self, ref: Ref) -> tuple[str | None, bool]:
         try:
             props, (state,) = await asyncio.gather(
-                self.call(ref, PROPERTIES, "GetAll", "s", (ACCESSIBLE,)),
+                self.properties(ref),
                 self.call(ref, ACCESSIBLE, "GetState"),
             )
         except Exception:
             return None, False
-        return props[0]["Name"][1], bool(_bits(state) >> ACTIVE & 1)
+        return props["Name"], bool(_bits(state) >> ACTIVE & 1)
 
     # --- tree ------------------------------------------------------------------------------
 
@@ -156,17 +173,16 @@ class Accessibility:
 
     async def _fill(self, node: Node) -> None:
         try:
-            props, (role,), (state,), (interfaces,) = await asyncio.gather(
-                self.call(node.ref, PROPERTIES, "GetAll", "s", (ACCESSIBLE,)),
+            values, (role,), (state,), (interfaces,) = await asyncio.gather(
+                self.properties(node.ref),
                 self.call(node.ref, ACCESSIBLE, "GetRoleName"),
                 self.call(node.ref, ACCESSIBLE, "GetState"),
                 self.call(node.ref, ACCESSIBLE, "GetInterfaces"),
             )
         except Exception:
             return  # gone meanwhile: left empty (not shown)
-        values = props[0]
-        node.name = values.get("Name", ("s", ""))[1]
-        node.child_count = values.get("ChildCount", ("i", 0))[1]
+        node.name = values.get("Name", "")
+        node.child_count = values.get("ChildCount", 0)
         node.role, node.states, node.interfaces = role, _bits(state), list(interfaces)
 
     async def _read_children(self, node: Node) -> None:
@@ -193,7 +209,8 @@ class Accessibility:
                 ]  # fmt: skip
         except Exception:
             return
-        node.children = [Node(tuple(c)) for c in children[:MAX_CHILDREN]]
+        inside = node.in_document or node.role.startswith("document")
+        node.children = [Node(tuple(c), in_document=inside) for c in children[:MAX_CHILDREN]]
 
     async def _read_text(self, node: Node) -> None:
         try:
@@ -206,12 +223,60 @@ class Accessibility:
                 return
         node.text = text[:MAX_TEXT]
 
+    # --- one element, and acting on it ----------------------------------------------------
+
+    async def element(self, ref: Ref) -> Node:
+        """One node, without its children (read again before acting on it)."""
+        node = Node(ref)
+        await self._fill(node)
+        if not node.role:
+            raise AccessibilityUnavailable("element gone")
+        jobs = []
+        if TEXT in node.interfaces:
+            jobs.append(self._read_text(node))
+        if ACTION in node.interfaces:
+            jobs.append(self._read_actions(node))
+        await asyncio.gather(*jobs)
+        return node
+
+    async def do_action(self, ref: Ref, index: int) -> bool:
+        (done,) = await self.call(ref, ACTION, "DoAction", "i", (index,))
+        return bool(done)
+
+    async def set_text(self, ref: Ref, text: str) -> bool:
+        (done,) = await self.call(ref, EDITABLE_TEXT, "SetTextContents", "s", (text,))
+        return bool(done)
+
+    async def select_text(self, ref: Ref, length: int) -> bool:
+        """Select the first ``length`` characters of a field (typing then replaces them)."""
+        (count,) = await self.call(ref, TEXT, "GetNSelections")
+        if count:
+            (done,) = await self.call(ref, TEXT, "SetSelection", "iii", (0, 0, length))
+        else:
+            (done,) = await self.call(ref, TEXT, "AddSelection", "ii", (0, length))
+        return bool(done)
+
+    async def grab_focus(self, ref: Ref) -> bool:
+        (done,) = await self.call(ref, COMPONENT, "GrabFocus")
+        return bool(done)
+
     async def _read_actions(self, node: Node) -> None:
+        """Action names. GetActions gives the translated names, empty in LibreOffice: then
+        the names are asked one by one (« press »)."""
         try:
             (actions,) = await self.call(node.ref, ACTION, "GetActions")
         except Exception:
             return
-        node.actions = [name for name, _description, _keys in actions]
+        names = [name for name, _description, _keys in actions]
+        if names and not all(names):
+            try:
+                found = await asyncio.gather(
+                    *(self.call(node.ref, ACTION, "GetName", "i", (i,)) for i in range(len(names)))
+                )
+                names = [name or own for name, (own,) in zip(names, found, strict=True)]
+            except Exception:
+                pass
+        node.actions = names
 
 
 async def _call(router: Any, ref: Ref, interface: str, method: str, signature: str | None,

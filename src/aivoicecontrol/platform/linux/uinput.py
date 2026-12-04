@@ -89,6 +89,12 @@ class UInputInjector(TextInjector):
             if caps_lock:
                 self._press(KeyStroke(ecodes.KEY_CAPSLOCK))
 
+    def press_strokes(self, strokes: list[KeyStroke]) -> None:
+        """Key presses with their modifiers held (« ctrl+s », Entrée…)."""
+        self._wait_until_ready()
+        for stroke in strokes:
+            self._press(stroke)
+
     def caps_lock_on(self) -> bool:
         """Caps Lock state, from the LED the compositor sets on the virtual device.
 

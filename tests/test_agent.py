@@ -235,14 +235,27 @@ def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):
 
 
 def test_web_search_tool(monkeypatch):
+    import asyncio
+
+    from aivoicecontrol.desktop import page
     from aivoicecontrol.mcp_servers import web
 
     opened = []
     monkeypatch.setattr(web, "open_with_desktop", opened.append)
-    assert "météo Lyon" in web.web_search("  météo Lyon ")
+    pages = {"météo Lyon": "heading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses"}
+
+    async def read(query):
+        return pages.get(query)
+
+    monkeypatch.setattr(page, "read_search_page", read)
+    out = asyncio.run(web.web_search("  météo Lyon "))
     assert opened == ["https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"]
+    assert out.endswith("Page de résultats :\nheading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses")
+    assert "la lire avec read_window" in asyncio.run(web.web_search("introuvable"))
+    monkeypatch.setenv("AIVC_DESKTOP", '{"read_windows": false}')
+    assert asyncio.run(web.web_search("météo Lyon")) == "Recherche « météo Lyon » ouverte dans le navigateur."
     with pytest.raises(Exception, match="vide"):
-        web.web_search(" ")
+        asyncio.run(web.web_search(" "))
 
 
 # --- permissions ------------------------------------------------------------------------

@@ -53,7 +53,12 @@ TOOL_LABELS = {
     "list_windows": "liste des fenêtres",
     "read_window": "lecture de fenêtre",
     "focus_window": "passage à la fenêtre",
+    "act": "action dans une fenêtre",
+    "press_keys": "touches",
+    "find_contact": "recherche de contact",
+    "compose_email": "rédaction de message",
 }
+ACT_VERBS = {"cliquer": "cliquer sur", "saisir": "saisir", "cocher": "cocher", "decocher": "décocher"}
 
 
 def default_journal_path() -> Path:
@@ -139,8 +144,18 @@ def action_label(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     label = TOOL_LABELS.get(a["tool"], a["tool"])
     args = a.get("arguments") or {}
-    keys = ("path", "source", "project", "name", "window", "query", "folder")
-    target = next((str(args[k]) for k in keys if args.get(k)), "")
+    if a["tool"] == "act" and args.get("label"):  # « saisir « Jean » dans « Nom » »
+        verb = ACT_VERBS.get(str(args.get("action") or "cliquer"), str(args.get("action")))
+        if verb == "saisir":
+            done = " et valider" if args.get("submit") else ""
+            return f"saisir « {args.get('text') or ''} » dans « {args['label']} »{done}"
+        return f"{verb} « {args['label']} »"
+    if a["tool"] == "press_keys" and args.get("keys"):
+        where = f" dans « {args['window']} »" if args.get("window") else ""
+        return f"appuyer sur « {args['keys']} »{where}"
+    keys = ("path", "source", "project", "name", "window", "query", "folder", "to")
+    value = next((args[k] for k in keys if args.get(k)), "")
+    target = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
     return f"{label} « {target} »" if target else label
 
 

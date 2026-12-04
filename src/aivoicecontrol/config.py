@@ -81,7 +81,7 @@ class LlmConfig:
     )
     api_key_file: str | None = None
     timeout_s: float = 30.0  # per request
-    max_turns: int = 6  # model calls per command (each may call tools)
+    max_turns: int = 15  # model calls per command (each may call tools: reading, acting, checking…)
     context_exchanges: int = 5  # recent exchanges given to the model (0: each request on its own)
     context_minutes: float = 10.0  # the conversation is forgotten after this long without requests
 
@@ -120,7 +120,7 @@ class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
     builtin: list[str] = field(
-        default_factory=lambda: ["web", "files", "apps", "system", "desktop"]
+        default_factory=lambda: ["web", "files", "apps", "system", "desktop", "mail"]
     )  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
     servers: list[dict[str, Any]] = field(default_factory=list)

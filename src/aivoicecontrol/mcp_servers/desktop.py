@@ -13,18 +13,33 @@ import asyncio
 import functools
 import inspect
 import logging
-from typing import Annotated
+from dataclasses import dataclass
+from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
-from aivoicecontrol.desktop.atspi import Accessibility, AccessibilityUnavailable, AppWindow, Node, Ref, enable
+from aivoicecontrol.desktop.atspi import (
+    ACTION,
+    CHECKED,
+    EDITABLE,
+    EDITABLE_TEXT,
+    FOCUSED,
+    PRESSED,
+    Accessibility,
+    AccessibilityUnavailable,
+    AppWindow,
+    Node,
+    Ref,
+    enable,
+)
 from aivoicecontrol.desktop.recommended import ROLES
-from aivoicecontrol.desktop.tree import render
+from aivoicecontrol.desktop.tree import Numbers, changes, clean, render
 from aivoicecontrol.desktop.wayland import Window, WindowsUnavailable, activate
-from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, desktop_settings
+from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, desktop_settings
 from aivoicecontrol.mcp_servers.apps import MIN_SCORE, score
 from aivoicecontrol.userdirs import mask_private, normalize
 
@@ -35,8 +50,21 @@ server = MCPServer("desktop", log_level="WARNING")  # expected tool errors are n
 MAX_CHARS = 6000  # of a window's content, for the model
 LAZY_WAIT_S = 0.6  # Chromium builds its tree on the first reading
 
-# Numbers of the last window read: element -> node (used by the actions, next step)
-last_read: dict[str, object] = {"title": "", "refs": {}}
+
+@dataclass
+class Reading:
+    """The last window read: the actions designate its elements by their number."""
+
+    ref: Ref  # the window's node
+    app: str
+    title: str
+    text: str  # the whole window (all its parts): compared after an action
+    numbers: Numbers
+    part: int = 1
+
+
+last_read: Reading | None = None
+_numbers: dict[Ref, Numbers] = {}  # per window, kept between readings
 
 
 def _compositor_windows() -> list[Window] | None:
@@ -164,10 +192,13 @@ async def read_window(
     query: Annotated[
         str | None, Field(description="Ne garder que les éléments contenant ces mots (onglet, bouton…)")
     ] = None,
+    part: Annotated[int, Field(description="Partie à lire quand la fenêtre est longue (1, 2…)")] = 1,
 ) -> str:
-    """Lire le contenu visible d'une fenêtre : boutons, champs, liens, menus, onglets et textes, \
-numérotés et indentés. Sert à vérifier le résultat d'une action ou à trouver une information \
-affichée."""
+    """Lire le contenu d'une fenêtre : boutons, champs, liens, menus, onglets et textes, \
+numérotés et indentés. Une page web est lue en entier, même hors de l'écran (en plusieurs \
+parties si elle est longue) ; un document LibreOffice seulement pour la partie affichée : \
+faire défiler avec press_keys « page suivante » puis relire. Sert à trouver une information \
+affichée ou à vérifier le résultat d'une action."""
     settings = desktop_settings()
     if not settings.read_windows:
         raise ToolError("lecture des fenêtres désactivée dans la configuration")
@@ -184,9 +215,10 @@ affichée."""
                 root = await a11y.tree(ref)
     except AccessibilityUnavailable as exc:
         raise ToolError(f"lecture des fenêtres indisponible : {exc}") from exc
-    rendered = render(root, query=query or "", max_chars=MAX_CHARS,
-                      hide_background_tabs=settings.hide_background_tabs)  # fmt: skip
-    last_read.update(title=target_title, refs=rendered.refs)
+    rendered = _remember(ref, app, target_title, root, part=1 if query else part)
+    if query:
+        rendered = render(root, query=query, max_chars=MAX_CHARS, numbers=last_read.numbers, part=part,
+                          hide_background_tabs=settings.hide_background_tabs)  # fmt: skip
     where = " (au premier plan)" if active else ""
     if query and not rendered.shown:
         return f"Rien ne contient « {query} » dans la fenêtre « {target_title} »{where}."
@@ -196,6 +228,26 @@ affichée."""
             "Un programme Chromium ou Electron lancé hors de l'assistant doit être relancé par lui."
         )
     return f"Fenêtre « {target_title} » ({app}){where} :\n{rendered.text}"
+
+
+WHOLE = 10**9  # all the parts: the text compared after an action, never sent as such
+
+
+def _whole(root: Node, numbers: Numbers) -> str:
+    """The whole window, numbered in reading order (so are the parts then shown)."""
+    hide = desktop_settings().hide_background_tabs
+    return render(root, max_chars=WHOLE, numbers=numbers, hide_background_tabs=hide).text
+
+
+def _remember(ref: Ref, app: str, title: str, root: Node, part: int = 1):
+    """Render the window (this part of it) and keep it as the last reading."""
+    global last_read
+    numbers = _numbers.setdefault(ref, Numbers())
+    whole = _whole(root, numbers)
+    rendered = render(root, max_chars=MAX_CHARS, numbers=numbers, part=part,
+                      hide_background_tabs=desktop_settings().hide_background_tabs)  # fmt: skip
+    last_read = Reading(ref, app, title, whole, numbers, part)
+    return rendered
 
 
 def _target(
@@ -260,8 +312,287 @@ def _enable_accessibility() -> None:
         log.debug("Accessibility not turned on: %s", exc)
 
 
+# --- acting ---------------------------------------------------------------------------------
+
+SETTLE_S = 0.5  # before reading the window again after an action
+SLOW_SETTLE_S = 1.5  # a page loading: one more reading
+DEFAULT_ACTIONS = ["press", "click", "activate", "jump", "switch", "toggle", "open", "select",
+                   "cliquer", "appuyer", "activer", "ouvrir"]  # fmt: skip
+
+
+def _default_action(actions: list[str]) -> int | None:
+    folded = [normalize(a) for a in actions]
+    for name in DEFAULT_ACTIONS:
+        if name in folded:
+            return folded.index(name)
+    return next((i for i, a in enumerate(actions) if a), None)
+
+
+def _matches_label(label: str, node: Node) -> bool:
+    """The element the model names is the one behind the number (numbers can be stale)."""
+    wanted = normalize(clean(label))
+    shown = normalize(clean(f"{node.name} {node.text}"))
+    return bool(wanted) and (wanted in shown or (shown and shown in wanted))
+
+
+@_masked
+async def act(
+    element: Annotated[int, Field(description="Numéro de l'élément dans la dernière lecture")],
+    label: Annotated[str, Field(description="Nom de l'élément tel qu'il apparaît dans la lecture")],
+    action: Annotated[
+        Literal["cliquer", "saisir", "cocher", "decocher"],
+        Field(description="cliquer (bouton, lien, menu, onglet…), saisir dans un champ, cocher, decocher"),
+    ] = "cliquer",
+    text: Annotated[str | None, Field(description="Pour saisir : le texte (remplace celui du champ)")] = None,
+    submit: Annotated[bool, Field(description="Pour saisir : valider ensuite avec Entrée")] = False,
+) -> str:
+    """Agir sur un élément d'une fenêtre lue avec read_window, désigné par son numéro et son nom. \
+Le résultat dit ce qui a changé dans la fenêtre (éléments apparus avec leurs numéros, disparus) \
+ou quelle nouvelle fenêtre s'est ouverte."""
+    reading = last_read
+    if reading is None:
+        raise ToolError("aucune fenêtre lue : la lire d'abord avec read_window")
+    ref = reading.numbers.refs.get(element)
+    if ref is None:
+        raise ToolError(f"pas d'élément n° {element} dans la fenêtre « {reading.title} » : la relire")
+    if _never_read(reading.app, reading.title):
+        raise ToolError(f"action dans « {reading.title} » interdite par la configuration")
+    try:
+        async with Accessibility() as a11y:
+            try:
+                node = await a11y.element(ref)
+            except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+                raise ToolError(f"l'élément n° {element} n'existe plus : relire la fenêtre") from None
+            if not _matches_label(label, node):
+                current = clean(node.name) or clean(node.text)[:60] or "sans nom"
+                raise ToolError(
+                    f"l'élément n° {element} est {node.role} « {current} », pas « {label} » : "
+                    "relire la fenêtre (read_window) pour avoir les bons numéros"
+                )
+            before = _window_ids()
+            done, acted = await _do(a11y, node, action, text, submit, reading)
+            return f"{done}\n{await _observe(a11y, reading, before)}" if acted else done
+    except AccessibilityUnavailable as exc:
+        raise ToolError(f"action impossible : {exc}") from exc
+
+
+async def _do(
+    a11y: Accessibility, node: Node, action: str, text: str | None, submit: bool, reading: Reading
+) -> tuple[str, bool]:
+    """(what was done, whether anything was done)."""
+    what = f"{node.role} « {clean(node.name) or clean(node.text)[:60]} »"
+    if action == "saisir":
+        if text is None:
+            raise ToolError("texte à saisir manquant")
+        if not node.has(EDITABLE) and EDITABLE_TEXT not in node.interfaces:
+            raise ToolError(f"{what} n'est pas un champ de saisie")
+        shown = "le texte" if node.role == "password text" else f"« {text} »"
+        typed = f"Saisi {shown} dans {what}"
+        if not await _write(a11y, node, text):
+            await _type_with_keyboard(a11y, node, text, reading.title)
+            typed += " (au clavier)"
+        if not submit:
+            return f"{typed}.", True
+        if not await _bring_to_front(reading.title):  # the key goes to the window in front
+            return f"{typed}, mais non validé : la fenêtre n'a pas pu passer au premier plan.", True
+        await a11y.grab_focus(node.ref)
+        await asyncio.to_thread(keyboard.press, "Entrée")
+        return f"{typed} et validé.", True
+    if action in ("cocher", "decocher"):
+        want = action == "cocher"
+        if (node.has(CHECKED) or node.has(PRESSED)) == want:
+            return f"{what} était déjà {'coché' if want else 'décoché'} : rien à faire.", False
+    index = _default_action(node.actions) if ACTION in node.interfaces else None
+    if index is None:
+        raise ToolError(f"{what} ne se clique pas (essayer press_keys, ou un autre élément)")
+    if not await a11y.do_action(node.ref, index):
+        raise ToolError(f"{what} n'a pas réagi")
+    verb = {"cocher": "Coché", "decocher": "Décoché"}.get(action, "Cliqué sur")
+    return f"{verb} {what}.", True
+
+
+async def _write(a11y: Accessibility, node: Node, text: str) -> bool:
+    """Replace the field's text directly, and check it took (web applications may ignore it)."""
+    if EDITABLE_TEXT not in node.interfaces:
+        return False
+    try:
+        if not await a11y.set_text(node.ref, text):
+            return False
+        if node.role == "password text":
+            return True
+        after = await a11y.element(node.ref)
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+        return False
+    return clean(text) == clean(after.text)  # exactly: « Essai » is in the « aEssai » left before
+
+
+FOCUS_WAIT_S = 1.0
+
+
+async def _type_with_keyboard(a11y: Accessibility, node: Node, text: str, title: str) -> None:
+    """Type the text in the field: only once its window is in front and the field has the focus
+    (keys go wherever the focus is). Raises ToolError saying which step failed."""
+    what = f"{node.role} « {clean(node.name) or clean(node.text)[:60]} »"
+    if not keyboard.available():
+        raise ToolError(f"{what} n'accepte pas l'écriture directe, et aucun clavier virtuel n'existe")
+    if not await _bring_to_front(title):
+        raise ToolError(
+            f"la fenêtre « {title} » n'a pas pu passer au premier plan : rien n'a été tapé dans {what}"
+        )
+    try:
+        field = await _focus(a11y, node)
+        if field is None:
+            raise ToolError(f"{what} n'a pas pris le focus (ni en le sélectionnant, ni en cliquant dessus) : "
+                            "rien n'a été tapé")  # fmt: skip
+        if field.text and not await _select_all(a11y, field):  # typing replaces what it holds
+            await asyncio.to_thread(keyboard.press, "ctrl+a")
+        await asyncio.to_thread(keyboard.type_text, text)
+    except ToolError:
+        raise
+    except Exception as exc:
+        log.warning("Typing in %s failed", what, exc_info=True)
+        raise ToolError(f"saisie au clavier dans {what} impossible : {exc}") from exc
+
+
+async def _focus(a11y: Accessibility, node: Node) -> Node | None:
+    """Give the field the focus and wait for it; a click when asking is not enough."""
+    attempts = [lambda: a11y.grab_focus(node.ref)]
+    index = _default_action(node.actions) if ACTION in node.interfaces else None
+    if index is not None:
+        attempts.append(lambda: a11y.do_action(node.ref, index))
+    for attempt in attempts:
+        try:
+            await attempt()
+        except (RuntimeError, TimeoutError) as exc:
+            log.info("Focusing %s: %s", node.ref, exc)
+            continue
+        deadline = asyncio.get_running_loop().time() + FOCUS_WAIT_S
+        while True:
+            await asyncio.sleep(0.1)
+            field = await a11y.element(node.ref)
+            if field.has(FOCUSED):
+                return field
+            if asyncio.get_running_loop().time() > deadline:
+                break
+    return None
+
+
+async def _select_all(a11y: Accessibility, field: Node) -> bool:
+    try:
+        return await a11y.select_text(field.ref, len(field.text))
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+        return False
+
+
+async def _bring_to_front(title: str) -> bool:
+    """Put the window with this title in front, and check it is: keys go to the window in front."""
+    windows = _compositor_windows()
+    window = next((w for w in windows or [] if _same_title(w.title, title)), None)
+    if window is None:
+        return False
+    if not window.active:
+        try:
+            activate(window.id)
+        except (WindowsUnavailable, OSError):
+            return False
+        await asyncio.sleep(0.2)
+        window = next((w for w in _compositor_windows() or [] if w.id == window.id), None)
+    return window is not None and window.active
+
+
+def _window_ids() -> set[str] | None:
+    windows = _compositor_windows()
+    return None if windows is None else {w.id for w in windows}
+
+
+async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | None) -> str:
+    """What the action changed on screen: a window it opened (absent before the action: the
+    user may have switched windows meanwhile), else the changes in the window acted on."""
+    await asyncio.sleep(SETTLE_S)
+    for attempt in range(2):
+        windows = _compositor_windows() or []
+        opened = [w for w in windows if window_ids is not None and w.id not in window_ids]
+        if opened:
+            return await _new_window(a11y, next((w for w in opened if w.active), opened[0]))
+        try:
+            root = await a11y.tree(before.ref)
+        except Exception:
+            root = None
+        if root is None or not root.role or not root.children:  # gone (a dialog closed)
+            active = next((w for w in windows if w.active), None)
+            front = f" Au premier plan : « {active.title} » ({_app_label(active)})." if active else ""
+            return f"La fenêtre « {before.title} » s'est fermée.{front}"
+        title = clean(root.name)
+        whole = _whole(root, before.numbers)
+        diff = changes(before.text, whole)
+        if diff == "" and attempt == 0:
+            await asyncio.sleep(SLOW_SETTLE_S)  # a page may still be loading
+            continue
+        global last_read
+        last_read = Reading(before.ref, before.app, title or before.title, whole, before.numbers, before.part)
+        renamed = f" Nouveau titre : « {title} »." if title and title != before.title else ""
+        if diff is None:  # a new page: its first part
+            hide = desktop_settings().hide_background_tabs
+            first = render(root, max_chars=MAX_CHARS, numbers=before.numbers, hide_background_tabs=hide)
+            return f"La fenêtre a changé.{renamed}\n{first.text}"
+        if diff == "":
+            return f"Aucun changement visible dans la fenêtre.{renamed}"
+        return f"Changements dans la fenêtre :{renamed}\n{diff}"
+    return "Aucun changement visible dans la fenêtre."
+
+
+async def _new_window(
+    a11y: Accessibility, window: Window, head: str = "Nouvelle fenêtre au premier plan"
+) -> str:
+    head = f"{head} : « {window.title} » ({_app_label(window)})."
+    found = _published(window, await a11y.windows())
+    if found is None or _never_read(found.app, window.title):
+        return head + " Son contenu n'est pas lisible."
+    rendered = _remember(found.ref, found.app, window.title, await a11y.tree(found.ref))
+    return f"{head}\n{rendered.text}"
+
+
+@_masked
+async def press_keys(
+    keys: Annotated[str, Field(description="Touches, ex. « Entrée », « ctrl+s », « Tab Tab », « Échap »")],
+    window: Annotated[
+        str | None, Field(description="Fenêtre à mettre d'abord au premier plan ; si absent, celle qui y est")
+    ] = None,
+) -> str:
+    """Appuyer sur des touches du clavier dans la fenêtre au premier plan (raccourcis, validation)."""
+    target = None
+    if window:
+        focus_window(window)
+        windows = _compositor_windows() or []
+        target = _pick(windows, window)
+    await asyncio.sleep(0.3)  # the confirmation window has just closed: the focus comes back
+    windows = _compositor_windows()
+    active = next((w for w in windows or [] if w.active), None)
+    if target is not None and (active is None or active.id != target.id):
+        raise ToolError(f"la fenêtre « {target.title} » n'est pas au premier plan : touches non envoyées")
+    before = _window_ids()
+    try:
+        await asyncio.to_thread(keyboard.press, keys)
+    except keyboard.KeyNameError as exc:
+        raise ToolError(str(exc)) from exc
+    except (RuntimeError, OSError) as exc:
+        raise ToolError(f"touches non envoyées : {exc}") from exc
+    done = f"Touches « {keys} » envoyées" + (f" à « {active.title} »." if active else ".")
+    reading = last_read
+    if reading is None or not desktop_settings().read_windows:
+        return done
+    try:
+        async with Accessibility() as a11y:
+            return f"{done}\n{await _observe(a11y, reading, before)}"
+    except AccessibilityUnavailable:
+        return done
+
+
 if desktop_settings().read_windows:  # otherwise not offered to the model at all
     server.tool(annotations=READ_ONLY)(read_window)
+    server.tool(annotations=DESTRUCTIVE)(act)
+if keyboard.available():
+    server.tool(annotations=DESTRUCTIVE)(press_keys)
 
 
 if __name__ == "__main__":

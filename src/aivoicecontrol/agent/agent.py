@@ -45,8 +45,9 @@ def standard_folders(home: Path | None = None) -> list[str]:
 SCREEN_RULE = (
     "\nSi la demande porte sur ce qui est affiché dans une fenêtre ou une application ouverte "
     "(« dans Firefox… », « dans Writer… », « sur la page… », « dans le document… »), lis-la avec "
-    "read_window avant de répondre : ne réponds jamais de mémoire ni par une recherche web. Après une "
-    "action visible (application lancée, fenêtre changée), read_window permet de vérifier le résultat."
+    "read_window avant de répondre : ne réponds jamais de mémoire ni par une recherche web. Pour agir "
+    "dans une fenêtre (cliquer, remplir un champ, cocher), lis-la puis utilise act avec le numéro et "
+    "le nom de l'élément ; son résultat dit ce qui a changé."
 )
 
 

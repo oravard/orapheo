@@ -88,7 +88,7 @@ models = ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:fr
 api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
 
 [mcp]
-builtin = ["web", "files", "apps", "system", "desktop"]  # serveurs d'outils fournis
+builtin = ["web", "files", "apps", "system", "desktop", "mail"]  # serveurs d'outils fournis
 
 [desktop]
 read_windows = true              # l'assistant lit le contenu des fenêtres (accessibilité)
@@ -113,7 +113,7 @@ typographic_apostrophe = true    # ’ au lieu de '
 
 | Serveur | Outil | Effet |
 |---|---|---|
-| `web` | `web_search` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`) |
+| `web` | `web_search` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`), dont la page de résultats est lue une fois chargée |
 | `files` | `search_files` | fichiers par nom, type, date, taille ou contenu (dossiers cachés exclus) |
 | `files` | `open_path` | ouvrir un fichier ou un dossier avec l'application par défaut |
 | `files` | `move_path` ⚠ | déplacer ou renommer, sans jamais écraser |
@@ -122,9 +122,13 @@ typographic_apostrophe = true    # ’ au lieu de '
 | `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
 
 | `system` | `system_status`, `disk_usage`, `service_status`, `network_status` | état de l'ordinateur, des disques, des services et du réseau |
+| `mail` | `find_contact` | adresse e-mail d'une personne d'après son nom (carnets d'adresses de Thunderbird, nom approximatif accepté) |
+| `mail` | `compose_email` | nouveau message rempli (destinataires donnés par leur nom ou leur adresse, objet, texte) dans l'application de messagerie choisie ; jamais envoyé par cet outil |
 | `desktop` | `list_windows` | fenêtres ouvertes, celle au premier plan, et si leur contenu est lisible |
-| `desktop` | `read_window` | contenu visible d'une fenêtre (boutons, champs, liens, menus, textes), numéroté ; confirmé par défaut |
+| `desktop` | `read_window` | contenu d'une fenêtre (boutons, champs, liens, menus, textes), numéroté ; une page web en entier (par parties si elle est longue) ; confirmé par défaut |
 | `desktop` | `focus_window` | mettre une fenêtre au premier plan |
+| `desktop` | `act` ⚠ | cliquer, saisir dans un champ, cocher ou décocher un élément de la dernière fenêtre lue (désigné par son numéro et son nom, vérifié) ; le résultat dit ce qui a changé ou quelle fenêtre s'est ouverte |
+| `desktop` | `press_keys` ⚠ | touches dans la fenêtre au premier plan (« Entrée », « ctrl+s »…, par le clavier virtuel de la dictée, sinon `wtype`), après avoir vérifié que c'est la bonne |
 
 Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `AIVC_PROJECT_DIRS` (dossiers séparés par `:`). L'éditeur par défaut est le premier installé de VS Code puis VSCodium, ou `AIVC_EDITOR` (`vscode`, `vscodium` ou une commande).
 

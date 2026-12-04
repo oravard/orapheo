@@ -7,9 +7,11 @@ included). Projects are the folders found in the project directories: ``AIVC_PRO
 
 from __future__ import annotations
 
+import configparser
 import difflib
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -170,6 +172,36 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
     return f"Lancé : {app.name}.{_observe_launch(app, before)}"
+
+
+def launch_with(app: App, uri: str) -> None:
+    """Start an application on a URI (``mailto:…``), from its launcher's command.
+
+    Not through ``gio launch``: it turns the URI into a file, ``mailto:a@b.fr`` becoming
+    ``mailto:///a@b.fr`` (the mail application then shows « ///a@b.fr » as recipient).
+    """
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read(app.path, encoding="utf-8")
+        command = parser["Desktop Entry"]["Exec"]
+        args = shlex.split(command)
+    except (configparser.Error, KeyError, ValueError, OSError) as exc:
+        raise ToolError(f"lanceur de {app.name} illisible : {exc}") from exc
+    result, given = [], False
+    for arg in args:
+        if arg in ("%u", "%U", "%f", "%F"):
+            if not given:
+                result.append(uri)
+                given = True
+        elif arg in ("@@u", "@@", "@@U"):  # Flatpak file forwarding: not for a URI
+            continue
+        elif re.fullmatch(r"%[a-zA-Z]", arg):
+            continue  # %i, %c, %k…
+        else:
+            result.append(arg.replace("%%", "%"))
+    if not given:
+        result.append(uri)
+    _detached(result)
 
 
 WINDOW_WAIT_S = 8.0
