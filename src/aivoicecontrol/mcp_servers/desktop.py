@@ -13,6 +13,7 @@ import asyncio
 import functools
 import inspect
 import logging
+import re
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -61,6 +62,7 @@ class Reading:
     text: str  # the whole window (all its parts): compared after an action
     numbers: Numbers
     part: int = 1
+    window_id: str | None = None  # the compositor's window: found again when its title changes
 
 
 last_read: Reading | None = None
@@ -220,7 +222,7 @@ affichée ou à vérifier le résultat d'une action."""
     try:
         async with Accessibility() as a11y:
             published = await a11y.windows()
-            target_title, app, active, ref = _target(windows, published, window)
+            target_title, app, active, ref, window_id = _target(windows, published, window)
             if _never_read(app, target_title):
                 raise ToolError(f"lecture de « {target_title} » interdite par la configuration ({app})")
             root = await a11y.tree(ref)
@@ -229,11 +231,13 @@ affichée ou à vérifier le résultat d'une action."""
                 root = await a11y.tree(ref)
     except AccessibilityUnavailable as exc:
         raise ToolError(f"lecture des fenêtres indisponible : {exc}") from exc
-    rendered = _remember(ref, app, target_title, root, part=1 if query else part)
+    rendered = _remember(ref, app, target_title, root, part=1 if query else part, window_id=window_id)
     if query:
         rendered = render(root, query=query, max_chars=MAX_CHARS, numbers=last_read.numbers, part=part,
                           hide_background_tabs=settings.hide_background_tabs)  # fmt: skip
     where = " (au premier plan)" if active else ""
+    if _hidden_editor(root):
+        where += f" ; {EDITOR_HIDDEN}"
     if query and not rendered.shown:
         return f"Rien ne contient « {query} » dans la fenêtre « {target_title} »{where}."
     if rendered.total <= 1:
@@ -242,6 +246,22 @@ affichée ou à vérifier le résultat d'une action."""
             "Un programme Chromium ou Electron lancé hors de l'assistant doit être relancé par lui."
         )
     return f"Fenêtre « {target_title} » ({app}){where} :\n{rendered.text}"
+
+
+SCREEN_READER_KEY = re.compile(r"Alt\+F4\b")
+EDITOR_HIDDEN = (
+    "ATTENTION : le texte de l'éditeur n'est pas publié, le mode « lecteur d'écran » de VS Code / "
+    "VSCodium est désactivé. Pour lire ou modifier le fichier, l'activer avec press_keys « shift+alt+F4 » "
+    "dans cette fenêtre (réglage conservé par l'éditeur, en le disant à l'utilisateur), puis relire"
+)
+
+
+def _hidden_editor(node: Node) -> bool:
+    """VS Code, VSCodium: outside their screen reader mode, the editor holds a sentence giving the
+    shortcut that turns it on (« … use Shift+Alt+F4 ») instead of the file."""
+    if node.role in ("entry", "text") and SCREEN_READER_KEY.search(node.name):
+        return True
+    return any(_hidden_editor(child) for child in node.children)
 
 
 WHOLE = 10**9  # all the parts: the text compared after an action, never sent as such
@@ -253,21 +273,21 @@ def _whole(root: Node, numbers: Numbers) -> str:
     return render(root, max_chars=WHOLE, numbers=numbers, hide_background_tabs=hide).text
 
 
-def _remember(ref: Ref, app: str, title: str, root: Node, part: int = 1):
+def _remember(ref: Ref, app: str, title: str, root: Node, part: int = 1, window_id: str | None = None):
     """Render the window (this part of it) and keep it as the last reading."""
     global last_read
     numbers = _numbers.setdefault(ref, Numbers())
     whole = _whole(root, numbers)
     rendered = render(root, max_chars=MAX_CHARS, numbers=numbers, part=part,
                       hide_background_tabs=desktop_settings().hide_background_tabs)  # fmt: skip
-    last_read = Reading(ref, app, title, whole, numbers, part)
+    last_read = Reading(ref, app, title, whole, numbers, part, window_id)
     return rendered
 
 
 def _target(
     windows: list[Window] | None, published: list[AppWindow], name: str | None
-) -> tuple[str, str, bool, Ref]:
-    """The window to read: (title, program, in front, accessibility node)."""
+) -> tuple[str, str, bool, Ref, str | None]:
+    """The window to read: (title, program, in front, accessibility node, compositor's id)."""
     if windows is not None:  # the compositor knows the active window and every window
         if not windows:
             raise ToolError("aucune fenêtre ouverte")
@@ -282,7 +302,7 @@ def _target(
                 "lecture des fenêtres (le relancer). Applications qui se lisent bien : "
                 f"{_recommended_names()}."
             )
-        return window.title, found.app, window.active, found.ref
+        return window.title, found.app, window.active, found.ref, window.id
     if not published:
         raise ToolError("aucune fenêtre lisible")
     if name:
@@ -293,7 +313,7 @@ def _target(
         if len(active) != 1:
             raise ToolError("fenêtre au premier plan inconnue : préciser laquelle lire")
         chosen = active[0]
-    return chosen.title, chosen.app, chosen.active, chosen.ref
+    return chosen.title, chosen.app, chosen.active, chosen.ref, None
 
 
 def _size(node: Node) -> int:
@@ -356,15 +376,37 @@ async def act(
     element: Annotated[int, Field(description="Numéro de l'élément dans la dernière lecture")],
     label: Annotated[str, Field(description="Nom de l'élément tel qu'il apparaît dans la lecture")],
     action: Annotated[
-        Literal["cliquer", "saisir", "cocher", "decocher"],
-        Field(description="cliquer (bouton, lien, menu, onglet…), saisir dans un champ, cocher, decocher"),
+        Literal["cliquer", "saisir", "remplacer", "inserer", "cocher", "decocher"],
+        Field(
+            description="cliquer (bouton, lien, menu, onglet…) ; saisir dans un champ (remplace tout "
+            "son texte) ; remplacer un passage ou inserer du texte dans un champ ou un document ; "
+            "cocher, decocher"
+        ),
     ] = "cliquer",
-    text: Annotated[str | None, Field(description="Pour saisir : le texte (remplace celui du champ)")] = None,
+    text: Annotated[
+        str | None,
+        Field(
+            description="Pour saisir : le texte du champ ; remplacer : le nouveau passage ; "
+            "inserer : le texte ajouté"
+        ),
+    ] = None,
+    find: Annotated[
+        str | None,
+        Field(
+            description="Pour remplacer : le passage à changer, recopié de la lecture ; inserer : le passage "
+            "après lequel (ou avant lequel) insérer, absent pour la fin. Il doit être unique dans le texte."
+        ),
+    ] = None,
+    position: Annotated[
+        Literal["apres", "avant"], Field(description="Pour inserer : après ou avant le passage find")
+    ] = "apres",
     submit: Annotated[bool, Field(description="Pour saisir : valider ensuite avec Entrée")] = False,
 ) -> str:
     """Agir sur un élément d'une fenêtre lue avec read_window, désigné par son numéro et son nom. \
 Le résultat dit ce qui a changé dans la fenêtre (éléments apparus avec leurs numéros, disparus) \
-ou quelle nouvelle fenêtre s'est ouverte."""
+ou quelle nouvelle fenêtre s'est ouverte. Dans un document (éditeur de texte), modifier avec \
+remplacer ou inserer plutôt que saisir : seul le passage change. Une nouvelle ligne s'insère \
+après une ligne avec un texte qui commence par un saut de ligne."""
     reading = last_read
     if reading is None:
         raise ToolError("aucune fenêtre lue : la lire d'abord avec read_window")
@@ -386,7 +428,10 @@ ou quelle nouvelle fenêtre s'est ouverte."""
                     "relire la fenêtre (read_window) pour avoir les bons numéros"
                 )
             before = _window_ids()
-            done, acted = await _do(a11y, node, action, text, submit, reading)
+            if action in ("remplacer", "inserer"):
+                done, acted = await _edit(a11y, node, action, text, find, position, reading), True
+            else:
+                done, acted = await _do(a11y, node, action, text, submit, reading)
             return f"{done}\n{await _observe(a11y, reading, before)}" if acted else done
     except AccessibilityUnavailable as exc:
         raise ToolError(f"action impossible : {exc}") from exc
@@ -405,11 +450,11 @@ async def _do(
         shown = "le texte" if node.role == "password text" else f"« {text} »"
         typed = f"Saisi {shown} dans {what}"
         if not await _write(a11y, node, text):
-            await _type_with_keyboard(a11y, node, text, reading.title)
+            await _type_with_keyboard(a11y, node, text, reading)
             typed += " (au clavier)"
         if not submit:
             return f"{typed}.", True
-        if not await _bring_to_front(reading.title):  # the key goes to the window in front
+        if not await _bring_to_front(reading):  # the key goes to the window in front
             return f"{typed}, mais non validé : la fenêtre n'a pas pu passer au premier plan.", True
         await a11y.grab_focus(node.ref)
         await asyncio.to_thread(keyboard.press, "Entrée")
@@ -425,6 +470,164 @@ async def _do(
         raise ToolError(f"{what} n'a pas réagi")
     verb = {"cocher": "Coché", "decocher": "Décoché"}.get(action, "Cliqué sur")
     return f"{verb} {what}.", True
+
+
+# Characters the model may copy differently from the window (typography, spaces).
+_VARIANTS = ["'’‘ʼ", '"«»“”', "-‐‑‒–—"]
+_SPACES = "[ \\t\u00a0\u202f\u2009]"
+
+
+def _passage_pattern(find: str) -> re.Pattern[str]:
+    parts = []
+    for chunk in re.split(r"(\s+)", find):
+        if not chunk:
+            continue
+        if chunk.isspace():
+            parts.append(f"{_SPACES}*\\n\\s*" if "\n" in chunk else f"{_SPACES}+")
+            continue
+        for char in chunk:
+            group = next((v for v in _VARIANTS if char in v), None)
+            parts.append(f"[{re.escape(group)}]" if group else re.escape(char))
+    return re.compile("".join(parts))
+
+
+def _locate(content: str, find: str, what: str) -> tuple[int, int]:
+    """Where the passage is in the text: it must be there exactly once."""
+    if not find.strip():
+        raise ToolError("passage à chercher vide")
+    found = list(_passage_pattern(find).finditer(content))
+    if not found and find != find.strip():  # spaces around it the text does not have
+        found = list(_passage_pattern(find.strip()).finditer(content))
+    if not found:
+        raise ToolError(f"« {find} » introuvable dans {what} : relire la fenêtre et recopier le passage")
+    if len(found) > 1:
+        raise ToolError(f"« {find} » se trouve {len(found)} fois dans {what} : donner un passage plus long")
+    return found[0].start(), found[0].end()
+
+
+async def _edit(
+    a11y: Accessibility, node: Node, action: str, text: str | None, find: str | None, position: str,
+    reading: Reading,
+) -> str:  # fmt: skip
+    """Replace a passage or insert text, without rewriting the rest of the field."""
+    what = f"{node.role} « {clean(node.name) or UNNAMED_FIELD} »"
+    if EDITABLE_TEXT not in node.interfaces and not node.has(EDITABLE):
+        raise ToolError(f"{what} n'est pas un champ de saisie")
+    if text is None or (action == "inserer" and not text):
+        raise ToolError("texte manquant")
+    content = node.text
+    if action == "remplacer":
+        if find is None:
+            raise ToolError("passage à remplacer manquant (find)")
+        start, end = _locate(content, find, what)
+        passage = content[start:end]
+        done = (
+            f"Remplacé « {passage} » par « {text} » dans {what}"
+            if text
+            else f"Supprimé « {passage.strip()} » dans {what}"
+        )
+    # On the keyboard, the passage typed over: placing the cursor is accepted but ignored by
+    # VSCodium, and a selected line break misplaces the text; so the passage next to the
+    # insertion is selected and typed again with it.
+    typed = (start, end, text) if action == "remplacer" else None
+    if action == "inserer" and find:
+        anchor_start, anchor_end = _locate(content, find, what)
+        anchor = content[anchor_start:anchor_end]
+        after = position == "apres"
+        start = end = anchor_end if after else anchor_start
+        typed = (anchor_start, anchor_end, anchor + text if after else text + anchor)
+        done = f"Inséré « {text} » {'après' if after else 'avant'} « {find.strip()} » dans {what}"
+    elif action == "inserer":
+        start = end = len(content.rstrip("\n"))  # before the file's last line break
+        typed = (start - 1, start, content[start - 1] + text) if start else (0, 0, text)
+        done = f"Inséré « {text} » à la fin de {what}"
+    expected = content[:start] + text + content[end:]
+    if not await _edit_directly(a11y, node, start, end, text, expected):
+        await _edit_with_keyboard(a11y, node, *typed, reading)
+        if not await _edited(a11y, node, content, start, end, text):
+            raise ToolError(
+                f"{done.lower()} au clavier, mais le résultat n'est pas celui attendu : relire la fenêtre"
+            )
+        done += " (au clavier)"
+    return f"{done}."
+
+
+async def _edit_directly(
+    a11y: Accessibility, node: Node, start: int, end: int, text: str, expected: str
+) -> bool:
+    """Through the accessibility interface, checked; the text is put back if it went wrong."""
+    if EDITABLE_TEXT not in node.interfaces:
+        return False
+    try:
+        if end > start and not await a11y.delete_text(node.ref, start, end):
+            return False
+        if text and not await a11y.insert_text(node.ref, start, text):
+            return await _restore(a11y, node)
+        after = await a11y.element(node.ref)
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+        return await _restore(a11y, node)
+    return after.text == expected or await _restore(a11y, node)
+
+
+async def _restore(a11y: Accessibility, node: Node) -> bool:
+    """The direct edit failed half-way (web applications…): back to the text read before."""
+    try:
+        if (await a11y.element(node.ref)).text != node.text and not await a11y.set_text(node.ref, node.text):
+            raise ToolError(
+                "la modification a échoué et le texte n'a pas pu être rétabli : relire la fenêtre"
+            )
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError) as exc:
+        raise ToolError(f"la modification a échoué ({exc}) : relire la fenêtre") from exc
+    return False
+
+
+EDIT_CHECK_S = 1.5  # an editor may show the typed text a moment later (VSCodium)
+
+
+async def _edited(a11y: Accessibility, node: Node, content: str, start: int, end: int, text: str) -> bool:
+    """The passage was changed: the whole text as expected, or the change with the text around it
+    (VSCodium only shows a page of the file, which may move)."""
+    expected = content[:start] + text + content[end:]
+    around = content[max(0, start - 40) : start] + text + content[end : end + 40]
+    deadline = asyncio.get_running_loop().time() + EDIT_CHECK_S
+    while True:
+        try:
+            after = (await a11y.element(node.ref)).text
+        except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+            after = ""
+        if after == expected or (around.strip() and after.count(around) == 1):
+            return True
+        if asyncio.get_running_loop().time() > deadline:
+            return False
+        await asyncio.sleep(0.1)
+
+
+async def _edit_with_keyboard(
+    a11y: Accessibility, node: Node, start: int, end: int, text: str, reading: Reading
+) -> None:
+    """Select the passage and type over it, once the field has the focus."""
+    what = f"{node.role} « {clean(node.name) or UNNAMED_FIELD} »"
+    if not keyboard.available():
+        raise ToolError(f"{what} n'accepte pas la modification directe, et aucun clavier virtuel n'existe")
+    if not await _bring_to_front(reading):
+        raise ToolError(
+            f"la fenêtre « {reading.title} » n'a pas pu passer au premier plan : rien n'a été modifié"
+        )
+    field = await _focus(a11y, node)
+    if field is None:
+        raise ToolError(f"{what} n'a pas pris le focus : rien n'a été modifié")
+    try:
+        if not await a11y.select_text(node.ref, end - start, start):
+            raise ToolError(f"impossible de sélectionner le passage dans {what} : rien n'a été modifié")
+        if text:
+            await asyncio.to_thread(keyboard.type_text, text)
+        else:
+            await asyncio.to_thread(keyboard.press, "Suppr")
+    except ToolError:
+        raise
+    except Exception as exc:
+        log.warning("Editing %s failed", what, exc_info=True)
+        raise ToolError(f"modification au clavier dans {what} impossible : {exc}") from exc
 
 
 async def _write(a11y: Accessibility, node: Node, text: str) -> bool:
@@ -445,15 +648,16 @@ async def _write(a11y: Accessibility, node: Node, text: str) -> bool:
 FOCUS_WAIT_S = 1.0
 
 
-async def _type_with_keyboard(a11y: Accessibility, node: Node, text: str, title: str) -> None:
+async def _type_with_keyboard(a11y: Accessibility, node: Node, text: str, reading: Reading) -> None:
     """Type the text in the field: only once its window is in front and the field has the focus
     (keys go wherever the focus is). Raises ToolError saying which step failed."""
     what = f"{node.role} « {clean(node.name) or clean(node.text)[:60]} »"
     if not keyboard.available():
         raise ToolError(f"{what} n'accepte pas l'écriture directe, et aucun clavier virtuel n'existe")
-    if not await _bring_to_front(title):
+    if not await _bring_to_front(reading):
         raise ToolError(
-            f"la fenêtre « {title} » n'a pas pu passer au premier plan : rien n'a été tapé dans {what}"
+            f"la fenêtre « {reading.title} » n'a pas pu passer au premier plan : "
+            f"rien n'a été tapé dans {what}"
         )
     try:
         field = await _focus(a11y, node)
@@ -500,10 +704,12 @@ async def _select_all(a11y: Accessibility, field: Node) -> bool:
         return False
 
 
-async def _bring_to_front(title: str) -> bool:
-    """Put the window with this title in front, and check it is: keys go to the window in front."""
-    windows = _compositor_windows()
-    window = next((w for w in windows or [] if _same_title(w.title, title)), None)
+async def _bring_to_front(reading: Reading) -> bool:
+    """Put the window read in front, and check it is: keys go to the window in front. Found by
+    its id, its title may have changed since (« ● fichier.txt » once modified)."""
+    windows = _compositor_windows() or []
+    window = next((w for w in windows if reading.window_id and w.id == reading.window_id), None)
+    window = window or next((w for w in windows if _same_title(w.title, reading.title)), None)
     if window is None:
         return False
     if not window.active:
@@ -545,7 +751,15 @@ async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | 
             await asyncio.sleep(SLOW_SETTLE_S)  # a page may still be loading
             continue
         global last_read
-        last_read = Reading(before.ref, before.app, title or before.title, whole, before.numbers, before.part)
+        last_read = Reading(
+            before.ref,
+            before.app,
+            title or before.title,
+            whole,
+            before.numbers,
+            before.part,
+            before.window_id,
+        )
         renamed = f" Nouveau titre : « {title} »." if title and title != before.title else ""
         if diff is None:  # a new page: its first part
             hide = desktop_settings().hide_background_tabs
@@ -564,7 +778,7 @@ async def _new_window(
     found = _published(window, await a11y.windows(), windows)
     if found is None or _never_read(found.app, window.title):
         return head + " Son contenu n'est pas lisible."
-    rendered = _remember(found.ref, found.app, window.title, await a11y.tree(found.ref))
+    rendered = _remember(found.ref, found.app, window.title, await a11y.tree(found.ref), window_id=window.id)
     return f"{head}\n{rendered.text}"
 
 

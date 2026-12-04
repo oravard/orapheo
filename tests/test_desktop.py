@@ -387,8 +387,20 @@ class FakeAccessibility:
 
     focusable: ClassVar[bool] = True
 
-    async def select_text(self, ref, length):
-        self.done.append(("select", ref, length))
+    async def select_text(self, ref, length, start=0):
+        self.done.append(("select", ref, length) if start == 0 else ("select", ref, length, start))
+        return True
+
+    async def insert_text(self, ref, position, text):
+        field = await self.element(ref)
+        field.text = field.text[:position] + text + field.text[position:]
+        self.done.append(("insert", ref, position, text))
+        return True
+
+    async def delete_text(self, ref, start, end):
+        field = await self.element(ref)
+        field.text = field.text[:start] + field.text[end:]
+        self.done.append(("delete", ref, start, end))
         return True
 
     async def grab_focus(self, ref):
@@ -477,6 +489,27 @@ def test_untitled_frame_matched_on_its_program(screen):
     assert "- wordcraft « analyse - WordCraft » (contenu non lisible)" in asyncio.run(screen.list_windows())
 
 
+def test_code_editor_without_screen_reader_mode_is_reported(screen, monkeypatch):
+    """VSCodium started outside the assistant may stay out of its screen reader mode: the editor
+    holds a sentence instead of the file, and the model is told how to turn the mode on."""
+    hint = ("L'éditeur n'est pas accessible pour le moment. Pour activer le mode optimisé pour le "
+            "lecteur d'écran, utilisez Maj+Alt+F4")  # fmt: skip
+    field = node("entry", hint, states=1 << EDITABLE | 1 << ENABLED | 1 << FOCUSED, actions=())
+    root = window(node("push button", "Fermer"), node("tree item", "resolve (fonction)"), field,
+                  name="mail.py - VSCodium")  # fmt: skip
+    FakeAccessibility.trees[root.ref] = root
+    FakeAccessibility.published.append(AppWindow("codium", "mail.py - VSCodium", root.ref, True))
+    windows = [wayland.Window("c", "mail.py - VSCodium", "codium", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    out = asyncio.run(screen.read_window())
+    assert "mode « lecteur d'écran »" in out.splitlines()[0] and "shift+alt+F4" in out
+    # also when looking for a function: the query finds only the outline
+    out = asyncio.run(screen.read_window(query="resolve"))
+    assert "shift+alt+F4" in out and "resolve (fonction)" in out
+    root.children.remove(field)
+    assert "shift+alt+F4" not in asyncio.run(screen.read_window())
+
+
 def test_window_reading_switched_off(screen, monkeypatch):
     monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"read_windows": False}))
     with pytest.raises(ToolError, match="désactivée"):
@@ -547,6 +580,14 @@ def test_actions_are_described_for_the_confirmation():
     assert action_label(act) == "saisir « Jean » dans « Nom »"
     act["arguments"].update(action="cliquer", label="Envoyer")
     assert action_label(act) == "cliquer sur « Envoyer »"
+    act["arguments"].update(action="remplacer", label="texte du document", find="pain", text="riz")
+    assert action_label(act) == "remplacer « pain » par « riz » dans « texte du document »"
+    act["arguments"].update(text="")
+    assert action_label(act) == "supprimer « pain » dans « texte du document »"
+    act["arguments"].update(action="inserer", text="Note")
+    assert action_label(act) == "insérer « Note » après « pain » dans « texte du document »"
+    act["arguments"].update(find=None)
+    assert action_label(act) == "insérer « Note » à la fin de « texte du document »"
     keys = {"tool": "press_keys", "arguments": {"keys": "ctrl+s", "window": "Writer"}}
     assert action_label(keys) == "appuyer sur « ctrl+s » dans « Writer »"
 
@@ -869,3 +910,102 @@ def test_unnamed_editor_body_designated_by_its_given_name(screen):
     body.interfaces = [EDITABLE_TEXT]
     assert screen._matches_label("texte du document", body)
     assert not screen._matches_label("texte du document", node("text", "notes.txt", text="a\nb"))
+
+
+def editor(screen, monkeypatch, text):
+    """A text editor in front, its body read."""
+    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+
+    body = node("text box", text=text, states=1 << EDITABLE | 1 << ENABLED, actions=())
+    body.interfaces = [EDITABLE_TEXT]
+    root = window(body, name="liste.txt — Éditeur")
+    FakeAccessibility.trees[root.ref] = root
+    FakeAccessibility.published.append(AppWindow("editor", "liste.txt — Éditeur", root.ref, True))
+    windows = [wayland.Window("e", "liste.txt — Éditeur", "editor", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    asyncio.run(screen.read_window())
+    return body
+
+
+def test_passages_replaced_and_text_inserted(screen, monkeypatch):
+    body = editor(screen, monkeypatch, "Courses :\nDu pain et du beurre.\nL’huile d’olive.\nFin.\n")
+
+    def act(**kwargs):
+        return asyncio.run(screen.act(2, "texte du document", **kwargs))
+
+    # copied with straight apostrophes: the typographic ones of the text are found
+    out = act(action="remplacer", find="L'huile d'olive.", text="Le vinaigre.")
+    assert out.startswith(
+        "Remplacé « L’huile d’olive. » par « Le vinaigre. » dans text box « texte du document »."
+    )
+    assert "Modifié :\n    | Le vinaigre." in out  # only the changed line goes back to the model
+    act(action="inserer", find="Du pain et du beurre.", text="\nTomates.")
+    act(action="inserer", find="Courses :", position="avant", text="Samedi\n")
+    act(action="inserer", text="\nNote.")  # at the end, before the file's last line break
+    out = act(action="remplacer", find=" et du beurre", text="")  # the space given goes too
+    assert out.startswith("Supprimé « et du beurre » dans text box")
+    assert body.text == "Samedi\nCourses :\nDu pain.\nTomates.\nLe vinaigre.\nFin.\nNote.\n"
+    with pytest.raises(ToolError, match="introuvable"):
+        act(action="remplacer", find="chocolat", text="x")
+    with pytest.raises(ToolError, match="se trouve 2 fois"):
+        act(action="remplacer", find="e.", text="x")
+    with pytest.raises(ToolError, match="passage à remplacer manquant"):
+        act(action="remplacer", text="x")
+    assert body.text.startswith("Samedi")
+
+
+def test_edit_ignored_by_the_application_is_typed(screen, monkeypatch):
+    """Written directly but ignored (web page, VSCodium): typed over a selected passage. The
+    cursor is never placed alone (VSCodium ignores it): an insertion retypes its neighbour."""
+    body = editor(screen, monkeypatch, "Bonjour Jean,\nÀ demain.\n")
+
+    async def ignored(self, ref, *args):
+        return True
+
+    monkeypatch.setattr(FakeAccessibility, "delete_text", ignored)
+    monkeypatch.setattr(FakeAccessibility, "insert_text", ignored)
+    monkeypatch.setattr(screen.keyboard, "available", lambda: True)
+    typed = []
+
+    def type_text(text):  # replaces the last selection, as the application would
+        typed.append(text)
+        _, _, length, *start = FakeAccessibility.done[-1]
+        start = start[0] if start else 0
+        body.text = body.text[:start] + text + body.text[start + length :]
+
+    monkeypatch.setattr(screen.keyboard, "type_text", type_text)
+
+    def act(**kwargs):
+        return asyncio.run(screen.act(2, "texte du document", **kwargs))
+
+    out = act(action="remplacer", find="Jean", text="Marie")
+    assert "Remplacé « Jean » par « Marie »" in out and "(au clavier)" in out
+    act(action="inserer", find="À demain.", position="avant", text="Bises,\n")
+    act(action="inserer", find="Bonjour Marie,", text=" bon dimanche,")
+    act(action="inserer", text="\nPaul")
+    assert typed == ["Marie", "Bises,\nÀ demain.", "Bonjour Marie, bon dimanche,", ".\nPaul"]
+    assert body.text == "Bonjour Marie, bon dimanche,\nBises,\nÀ demain.\nPaul\n"
+    assert all(d[2] > 0 for d in FakeAccessibility.done if d[0] == "select")  # always a selection
+
+
+def test_window_found_again_after_its_title_changed(screen, monkeypatch):
+    """« ● fichier.txt » once modified (VSCodium): the window read is found by its id."""
+    editor(screen, monkeypatch, "a\nb")
+    windows = screen._compositor_windows()
+    windows[0] = wayland.Window("e", "● liste.txt — Éditeur", "editor", set())
+    activated = []
+    monkeypatch.setattr(screen, "activate", activated.append)
+    assert not asyncio.run(screen._bring_to_front(screen.last_read))  # asked, not in front yet
+    assert activated == ["e"]
+
+
+def test_editor_under_a_static_is_not_flattened():
+    """VSCodium: Monaco's field sits under a « static » of the tab; it must not be written as
+    text inside the line above (its content was lost)."""
+    from aivoicecontrol.desktop.atspi import EDITABLE
+
+    body = node("entry", "app.py", text="import os\nprint(os.name)", states=1 << EDITABLE | 1 << ENABLED)
+    holder = node("static", text="￼", children=[node("section", text="￼", children=[body])], actions=())
+    tab = node("section", "app.py", text="￼", children=[holder], actions=())
+    out = render(window(tab)).text
+    assert "    [3] entry « app.py » (modifiable)\n      | import os\n      | print(os.name)" in out

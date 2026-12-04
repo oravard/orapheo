@@ -136,6 +136,8 @@ class _Builder:
         child_depth = depth + 1 if kept else depth
         children: list[Item] = []
         visible = [c for c in node.children if c.shown and id(c) not in inlined]
+        if lines is not None:  # the field's text, repeated by a child (Chromium)
+            visible = [c for c in visible if c.role not in INLINE_ROLES]
         passed = name if role in WRAPPERS and len(visible) == 1 else ""
         label = ""  # a field without a name takes the label just before it (« Rechercher : »)
         for child in visible:
@@ -182,8 +184,8 @@ class _Builder:
             if piece and budget > 0:
                 parts.append(piece[:budget])
                 budget -= len(piece)
-            if child is None or child.role not in INLINE_ROLES:
-                continue  # a block (list, image…): written on its own line
+            if child is None or not _inline(child):
+                continue  # a block (list, image, a field…): written on its own line
             inlined.add(id(child))
             child_text = _inline_text(child)
             if child_text and budget > 0:
@@ -272,6 +274,20 @@ def _content_name(node: Node, depth: int = 3) -> str:
             if found:
                 return found
     return ""
+
+
+def _inline(node: Node) -> bool:
+    """Written inside its parent's text: an inline role holding no field nor button (VSCodium's
+    editor sits under a « static »)."""
+    if node.role not in INLINE_ROLES:
+        return False
+    return not any(c.shown and _holds_controls(c) for c in node.children)
+
+
+def _holds_controls(node: Node) -> bool:
+    if node.role in INTERACTIVE and node.role not in INLINE_ROLES:
+        return True
+    return any(c.shown and _holds_controls(c) for c in node.children)
 
 
 def _field_lines(node: Node) -> list[str] | None:

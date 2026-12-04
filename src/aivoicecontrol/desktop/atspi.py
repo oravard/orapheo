@@ -252,7 +252,8 @@ class Accessibility:
         node.children = [Node(tuple(c), in_document=inside) for c in children[:MAX_CHILDREN]]
 
     async def _read_text(self, node: Node) -> None:
-        limit = MAX_EDITABLE_TEXT if EDITABLE_TEXT in node.interfaces else MAX_TEXT
+        editable = EDITABLE_TEXT in node.interfaces or node.has(EDITABLE)  # Chromium: the state only
+        limit = MAX_EDITABLE_TEXT if editable else MAX_TEXT
         try:
             (text,) = await self.call(node.ref, TEXT, "GetText", "ii", (0, -1))
         except Exception:
@@ -287,13 +288,29 @@ class Accessibility:
         (done,) = await self.call(ref, EDITABLE_TEXT, "SetTextContents", "s", (text,))
         return bool(done)
 
-    async def select_text(self, ref: Ref, length: int) -> bool:
-        """Select the first ``length`` characters of a field (typing then replaces them)."""
+    async def select_text(self, ref: Ref, length: int, start: int = 0) -> bool:
+        """Select ``length`` characters of a field from ``start`` (typing then replaces them);
+        an empty selection puts the cursor there."""
+        if length == 0:
+            (done,) = await self.call(ref, TEXT, "SetCaretOffset", "i", (start,))
+            return bool(done)
         (count,) = await self.call(ref, TEXT, "GetNSelections")
         if count:
-            (done,) = await self.call(ref, TEXT, "SetSelection", "iii", (0, 0, length))
+            (done,) = await self.call(ref, TEXT, "SetSelection", "iii", (0, start, start + length))
         else:
-            (done,) = await self.call(ref, TEXT, "AddSelection", "ii", (0, length))
+            (done,) = await self.call(ref, TEXT, "AddSelection", "ii", (start, start + length))
+        return bool(done)
+
+    async def insert_text(self, ref: Ref, position: int, text: str) -> bool:
+        """Insert at a character offset. The length is in bytes for GTK and Firefox (UTF-8);
+        Qt takes that many characters at most: the whole text either way."""
+        (done,) = await self.call(
+            ref, EDITABLE_TEXT, "InsertText", "isi", (position, text, len(text.encode()))
+        )
+        return bool(done)
+
+    async def delete_text(self, ref: Ref, start: int, end: int) -> bool:
+        (done,) = await self.call(ref, EDITABLE_TEXT, "DeleteText", "ii", (start, end))
         return bool(done)
 
     async def grab_focus(self, ref: Ref) -> bool:

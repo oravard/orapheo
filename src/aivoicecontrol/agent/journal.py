@@ -58,7 +58,10 @@ TOOL_LABELS = {
     "find_contact": "recherche de contact",
     "compose_email": "rédaction de message",
 }
-ACT_VERBS = {"cliquer": "cliquer sur", "saisir": "saisir", "cocher": "cocher", "decocher": "décocher"}
+ACT_VERBS = {
+    "cliquer": "cliquer sur", "saisir": "saisir", "remplacer": "remplacer", "inserer": "insérer",
+    "cocher": "cocher", "decocher": "décocher",
+}  # fmt: skip
 
 
 def default_journal_path() -> Path:
@@ -146,9 +149,19 @@ def action_label(action: Action | dict[str, Any]) -> str:
     args = a.get("arguments") or {}
     if a["tool"] == "act" and args.get("label"):  # « saisir « Jean » dans « Nom » »
         verb = ACT_VERBS.get(str(args.get("action") or "cliquer"), str(args.get("action")))
+        text, field = args.get("text") or "", args["label"]
         if verb == "saisir":
             done = " et valider" if args.get("submit") else ""
-            return f"saisir « {args.get('text') or ''} » dans « {args['label']} »{done}"
+            return f"saisir « {text} » dans « {field} »{done}"
+        if verb == "remplacer" and not text:
+            return f"supprimer « {(args.get('find') or '').strip()} » dans « {field} »"
+        if verb == "remplacer":
+            return f"remplacer « {args.get('find') or ''} » par « {text} » dans « {field} »"
+        if verb == "insérer":
+            if not args.get("find"):
+                return f"insérer « {text} » à la fin de « {field} »"
+            where = "avant" if args.get("position") == "avant" else "après"
+            return f"insérer « {text} » {where} « {args['find']} » dans « {field} »"
         return f"{verb} « {args['label']} »"
     if a["tool"] == "press_keys" and args.get("keys"):
         where = f" dans « {args['window']} »" if args.get("window") else ""
