@@ -37,7 +37,7 @@ from aivoicecontrol.desktop.atspi import (
     enable,
 )
 from aivoicecontrol.desktop.recommended import ROLES
-from aivoicecontrol.desktop.tree import Numbers, changes, clean, render
+from aivoicecontrol.desktop.tree import UNNAMED_FIELD, Numbers, changes, clean, render
 from aivoicecontrol.desktop.wayland import Window, WindowsUnavailable, activate
 from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, desktop_settings
 from aivoicecontrol.mcp_servers.apps import MIN_SCORE, score
@@ -346,6 +346,8 @@ def _matches_label(label: str, node: Node) -> bool:
     """The element the model names is the one behind the number (numbers can be stale)."""
     wanted = normalize(clean(label))
     shown = normalize(clean(f"{node.name} {node.text}"))
+    if not clean(node.name) and wanted == normalize(UNNAMED_FIELD):  # an editor's unnamed body
+        return EDITABLE_TEXT in node.interfaces
     return bool(wanted) and (wanted in shown or (shown and shown in wanted))
 
 

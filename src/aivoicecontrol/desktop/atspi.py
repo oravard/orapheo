@@ -30,6 +30,7 @@ CALL_TIMEOUT_S = 1.5  # a frozen application must not block the reading
 MAX_NODES = 5000  # nodes read in one window
 MAX_CHILDREN = 300  # children read under one node (huge tables, spreadsheets)
 MAX_TEXT = 2000  # characters of text read per node
+MAX_EDITABLE_TEXT = 20000  # ... in an editable field: the whole document of a text editor
 
 # AT-SPI states (bit numbers of the state set)
 ACTIVE, CHECKED, COLLAPSED, EDITABLE, ENABLED = 1, 4, 5, 7, 8
@@ -251,15 +252,16 @@ class Accessibility:
         node.children = [Node(tuple(c), in_document=inside) for c in children[:MAX_CHILDREN]]
 
     async def _read_text(self, node: Node) -> None:
+        limit = MAX_EDITABLE_TEXT if EDITABLE_TEXT in node.interfaces else MAX_TEXT
         try:
             (text,) = await self.call(node.ref, TEXT, "GetText", "ii", (0, -1))
         except Exception:
             try:
                 ((_, count),) = await self.call(node.ref, PROPERTIES, "Get", "ss", (TEXT, "CharacterCount"))
-                (text,) = await self.call(node.ref, TEXT, "GetText", "ii", (0, min(count, MAX_TEXT)))
+                (text,) = await self.call(node.ref, TEXT, "GetText", "ii", (0, min(count, limit)))
             except Exception:
                 return
-        node.text = text[:MAX_TEXT]
+        node.text = text[:limit]
 
     # --- one element, and acting on it ----------------------------------------------------
 

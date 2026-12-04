@@ -25,6 +25,7 @@ from aivoicecontrol.desktop.atspi import (
     CHECKED,
     COLLAPSED,
     EDITABLE,
+    EDITABLE_TEXT,
     ENABLED,
     EXPANDABLE,
     EXPANDED,
@@ -39,7 +40,7 @@ from aivoicecontrol.desktop.atspi import (
 INTERACTIVE = {
     "push button", "button", "toggle button", "check box", "radio button", "switch", "menu item",
     "check menu item", "radio menu item", "menu", "combo box", "entry", "password text", "text",
-    "search box", "spin button", "slider", "link", "page tab", "list item", "tree item",
+    "text box", "search box", "spin button", "slider", "link", "page tab", "list item", "tree item",
     "table cell", "column header", "row header",
 }  # fmt: skip
 TEXTUAL = {
@@ -52,7 +53,11 @@ NAMED_CONTAINERS = {
     "scroll pane", "split pane", "internal frame", "group",
 }  # fmt: skip
 WRAPPERS = {"list item", "table cell", "section", "panel", "grouping", "landmark", "group"}
-EMPTY_WITHOUT_TEXT = {"text", "table cell", "list item", "image"}
+EMPTY_WITHOUT_TEXT = {"text", "text box", "table cell", "list item", "image"}
+# Multi-line editable fields (the body of a text editor): their content is written line by line.
+FIELD_ROLES = {"text", "text box", "entry", "document text"}
+UNNAMED_FIELD = "texte du document"  # name given to such a field without one, to designate it
+MAX_FIELD_LINE = 1000
 INLINE_ROLES = {"link", "static", "text", "superscript", "subscript", "emphasis", "strong", "mark",
                 "content deletion", "content insertion", "code", "time"}  # fmt: skip
 
@@ -87,6 +92,7 @@ class Item:
     name: str = ""
     role: str = ""
     actionable: bool = False
+    content: bool = False  # a line of a multi-line field's text: written without a number
 
 
 @dataclass
@@ -104,6 +110,7 @@ class _Builder:
         self.hide_tabs = hide_background_tabs
         self.query = [w for w in fold(query).split() if w]
         self.hidden_tabs = 0
+        self.fields: set[str] = set()  # multi-line texts already written (an editor's minimap)
 
     def visit(self, node: Node, depth: int, is_root: bool = False, inherited: str = "") -> list[Item]:
         """Lines of a node and its subtree; ``inherited``: the name of a container holding only
@@ -115,7 +122,13 @@ class _Builder:
         if role == "page tab" and self.hide_tabs and not node.has(SELECTED) and not self._matches(name):
             self.hidden_tabs += 1
             return []
-        text, inline, inlined = self._text(node)
+        lines = _field_lines(node)
+        if lines is not None:
+            if node.text in self.fields:  # the same text again: an overview of the editor
+                return []
+            self.fields.add(node.text)
+            name = name or UNNAMED_FIELD
+        text, inline, inlined = ("", [], set()) if lines is not None else self._text(node)
         if not name and not text and node.role in INTERACTIVE:
             name = _content_name(node) or inherited
         line_text = "" if role == "password text" else text
@@ -132,6 +145,9 @@ class _Builder:
             return children
         item = self._item(node, depth, name, line_text, inline)
         children = self._drop_echoes(item, children)
+        if lines:
+            content = [Item(depth + 1, node.ref, [line], fold(line), content=True) for line in lines]
+            return [item, *content, *children]
         if not is_root and role in WRAPPERS and len(children) == 1 and children[0].depth == depth + 1:
             only = children[0]
             if not name or name == only.name or name == clean(" ".join(_plain(only.parts))):
@@ -258,6 +274,15 @@ def _content_name(node: Node, depth: int = 3) -> str:
     return ""
 
 
+def _field_lines(node: Node) -> list[str] | None:
+    """The lines of a multi-line editable field, None for any other node."""
+    raw = INVISIBLE.sub("", node.text)
+    editable = EDITABLE_TEXT in node.interfaces or node.has(EDITABLE)
+    if node.role not in FIELD_ROLES or not editable or "\n" not in raw.strip() or EMBEDDED in raw:
+        return None
+    return [shorten(line.rstrip(), MAX_FIELD_LINE) for line in raw.strip("\n").split("\n")]
+
+
 def _has_visible_children(node: Node) -> bool:
     return any(c.shown for c in node.children)
 
@@ -330,6 +355,9 @@ def render(
             refs[n] = ref
             return n
 
+        if item.content:
+            lines.append("  " * min(item.depth, 12) + "| " + item.parts[0])
+            continue
         own = number(item.ref)
         line_parts = [p if isinstance(p, str) else f"[{number(p[0])} {p[1]}]" for p in item.parts]
         lines.append("  " * min(item.depth, 12) + f"[{own}] " + "".join(line_parts))
@@ -378,6 +406,7 @@ def _with_ancestors(items: list[Item], matches: list[bool]) -> list[Item]:
 
 
 ELEMENT_LINE = re.compile(r"^\s*\[\d+\] ")
+CONTENT_LINE = re.compile(r"^\s*\| ")  # a line of a multi-line field's text
 MOSTLY_NEW = 0.6  # beyond this share of changed lines, the whole window is given again
 
 
@@ -391,8 +420,8 @@ def _unnumbered(line: str) -> str:
 def changes(before: str, after: str, max_chars: int = 3000) -> str | None:
     """What changed between two readings of a window, the new lines with their numbers;
     "" when nothing changed, None when most of it did (a new page: read it whole)."""
-    old = [line for line in before.splitlines() if ELEMENT_LINE.match(line)]
-    new = [line for line in after.splitlines() if ELEMENT_LINE.match(line)]
+    old = [line for line in before.splitlines() if ELEMENT_LINE.match(line) or CONTENT_LINE.match(line)]
+    new = [line for line in after.splitlines() if ELEMENT_LINE.match(line) or CONTENT_LINE.match(line)]
     a, b = [_unnumbered(line) for line in old], [_unnumbered(line) for line in new]
     added: list[str] = []
     modified: list[str] = []

@@ -62,7 +62,7 @@ ROLES = (
         "text_editor", "Éditeur de texte",
         frozenset({"editeur de texte", "editeur de textes", "text editor", "bloc-notes", "bloc notes"}),
         "text/plain", "TextEditor",
-        ("org.gnome.TextEditor.desktop",), "Éditeur de texte de GNOME",
+        ("org.gnome.TextEditor.desktop", "org.kde.kwrite.desktop"), "Éditeur de texte de GNOME",
     ),
     Role(
         "file_manager", "Gestionnaire de fichiers",

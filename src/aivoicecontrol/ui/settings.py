@@ -451,12 +451,12 @@ class SettingsDialog(QDialog):
 
     def _recommended_box(self) -> QFrame:
         """Says plainly which applications the desktop vision works with, and which are missing."""
-        installed = {a.id for a in self._applications}
+        installed = {a.id: a.name for a in self._applications}
         lines = []
         missing = 0
         for role in ROLES:
-            if recommended_installed(role, installed):
-                lines.append(f"<span style='color:#2f9e44'>✔</span> {role.label} : {role.install}")
+            if app_id := recommended_installed(role, set(installed)):
+                lines.append(f"<span style='color:#2f9e44'>✔</span> {role.label} : {installed[app_id]}")
             else:
                 missing += 1
                 lines.append(

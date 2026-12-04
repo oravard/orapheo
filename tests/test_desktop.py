@@ -26,7 +26,7 @@ from aivoicecontrol.desktop.atspi import (
     Node,
 )
 from aivoicecontrol.desktop.recommended import ROLES_BY_KEY, SYSTEM, chosen_app
-from aivoicecontrol.desktop.tree import Numbers, render
+from aivoicecontrol.desktop.tree import Numbers, changes, render
 
 # --- fake compositor -----------------------------------------------------------------------------
 
@@ -830,3 +830,42 @@ def test_role_named_from_its_number_without_get_role_name():
     assert calls.count((":1.5", "GetRoleName")) == 1
     assert asyncio.run(a11y.role((":1.6", "/a"))) == "push button"
     assert (":1.6", "GetRole") not in calls
+
+
+def test_multi_line_field_written_line_by_line():
+    """A text editor's body (GTK 4 « text box »): its lines, not 300 characters on one line;
+    the editor's minimap, repeating the same text, is not written twice."""
+    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+
+    body = node("text box", text="Première ligne.\n\nTroisième : 10 €.\n", actions=())
+    body.interfaces = [EDITABLE_TEXT]
+    minimap = node("text box", text=body.text, actions=())
+    minimap.interfaces = [EDITABLE_TEXT]
+    single = node("entry", "Rechercher", text="une ligne")
+    single.interfaces = [EDITABLE_TEXT]
+    out = render(window(body, minimap, single, name="notes.txt — Éditeur de texte")).text
+    assert out.splitlines() == [
+        "[1] frame « notes.txt — Éditeur de texte »",
+        "  [2] text box « texte du document »",
+        "    | Première ligne.",
+        "    | ",
+        "    | Troisième : 10 €.",
+        "  [3] entry « Rechercher » : une ligne",
+    ]
+    assert render(window(body), query="troisieme").text.splitlines()[-1] == "    | Troisième : 10 €."
+
+
+def test_changes_in_a_field_s_lines():
+    before = "[1] frame « a »\n  [2] text « a.txt »\n    | un\n    | deux"
+    after = "[1] frame « a »\n  [2] text « a.txt »\n    | un\n    | DEUX\n    | trois"
+    assert changes(before, after) == "Modifié :\n    | DEUX\nApparu :\n    | trois"
+
+
+def test_unnamed_editor_body_designated_by_its_given_name(screen):
+    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+
+    body = node("text box", text="a\nb")
+    assert not screen._matches_label("texte du document", body)  # not an editable field
+    body.interfaces = [EDITABLE_TEXT]
+    assert screen._matches_label("texte du document", body)
+    assert not screen._matches_label("texte du document", node("text", "notes.txt", text="a\nb"))
