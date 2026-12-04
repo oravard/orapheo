@@ -1,0 +1,238 @@
+"""Answers read aloud: French text made speakable, and the speaker with a fake sound card."""
+
+import sys
+import threading
+import time
+import types
+from typing import ClassVar
+
+import numpy as np
+import pytest
+
+from aivoicecontrol.tts import spoken_answer
+from aivoicecontrol.tts.fr import number_words, ordinal_words, speakable
+from aivoicecontrol.tts.speaker import Speaker
+
+# --- numbers ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("n", "words"),
+    [
+        (0, "zéro"),
+        (17, "dix-sept"),
+        (21, "vingt et un"),
+        (71, "soixante et onze"),
+        (72, "soixante-douze"),
+        (80, "quatre-vingts"),
+        (81, "quatre-vingt-un"),
+        (91, "quatre-vingt-onze"),
+        (200, "deux cents"),
+        (201, "deux cent un"),
+        (1001, "mille un"),
+        (2026, "deux mille vingt-six"),
+        (80000, "quatre-vingt mille"),
+        (2500000, "deux millions cinq cent mille"),
+        (-3, "moins trois"),
+    ],
+)
+def test_number_words(n, words):
+    assert number_words(n) == words
+
+
+def test_feminine_and_ordinals():
+    assert number_words(21, feminine=True) == "vingt et une"
+    assert number_words(1, feminine=True) == "une"
+    assert [ordinal_words(n) for n in (1, 2, 5, 9, 21, 80)] == [
+        "premier",
+        "deuxième",
+        "cinquième",
+        "neuvième",
+        "vingt et unième",
+        "quatre-vingtième",
+    ]
+
+
+# --- answers made speakable ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [
+        (
+            "Il te reste 52 Go libres ; le dossier occupe 12,4 Go.",
+            "Il te reste cinquante-deux gigaoctets libres; "
+            "le dossier occupe douze virgule quatre gigaoctets.",
+        ),
+        ("1,5 Go et 1 min 30 s", "un virgule cinq gigaoctet et une minute trente secondes"),
+        (
+            "à 18 h 30, 14h05, 9:15 ou 21 h",
+            "à dix-huit heures trente, quatorze heures cinq, neuf heures quinze ou vingt et une heures",
+        ),
+        ("il fait -3 °C, CPU à 23 %", "il fait moins trois degrés, cé pé u à vingt-trois pour cent"),
+        (
+            "le 2026-12-01, le 1er et le 2e",
+            "le premier décembre deux mille vingt-six, le premier et le deuxième",
+        ),
+        (
+            "3 600 000 fichiers, entre 10-12 min",
+            "trois millions six cent mille fichiers, entre dix et douze minutes",
+        ),
+        ("192.168.1.20.", "cent quatre-vingt-douze point cent soixante-huit point un point vingt."),
+        ("Version 3.5, port 8080", "Version trois point cinq, port huit mille quatre-vingts"),
+        ("~/Documents/lettre-mairie.doc", "lettre-mairie point doc, dans Documents"),
+        ("rapport.pdf et notes.txt.", "rapport point pé dé èf et notes point té ixe té."),
+        ("le service sshd ✓", "le service èss èss ache dé"),
+        ("voir https://www.meteo.fr/lyon/demain", "voir meteo point èf èr"),
+        ("C'est fait.", "C'est fait."),
+        (  # typographic hyphen copied by the model, lone extension, abbreviated month
+            "le fichier .doc ~/Documents/lettre\u2011mairie.doc du 2 déc. à 9 h",
+            "le fichier point doc lettre-mairie point doc, dans Documents du deux décembre à neuf heures",
+        ),
+        (
+            "52 Go libres sur / (95 %) ; ok",
+            "cinquante-deux gigaoctets libres sur la racine, quatre-vingt-quinze pour cent, ok",
+        ),
+        ("sshd.service, Livebox-5G", "èss èss ache dé point service, Livebox-cinq gé"),
+    ],
+)
+def test_speakable(text, spoken):
+    assert speakable(text) == spoken
+
+
+def test_spoken_answer():
+    assert spoken_answer("C'est **fait** : `~/a.txt`") == "C'est fait : ~/a.txt"
+    assert spoken_answer("", "HTTP 429") == "Désolé, la commande n'a pas abouti."
+    assert spoken_answer("", "") == ""
+
+
+# --- speaker -------------------------------------------------------------------------------------
+
+
+class FakeOutput:
+    """Sound card pulling 10 ms blocks every 2 ms; records what it played."""
+
+    played: ClassVar[list] = []
+
+    def __init__(self, samplerate, callback, **kw):
+        self.callback, self.running = callback, False
+
+    def start(self):
+        self.running = True
+        threading.Thread(target=self._pull, daemon=True).start()
+
+    def _pull(self):
+        while self.running:
+            out = np.zeros((240, 1), dtype=np.float32)
+            self.callback(out, 240, None, None)
+            FakeOutput.played.append(out[:, 0].copy())
+            time.sleep(0.002)
+
+    def stop(self):
+        self.running = False
+
+    abort = stop
+
+    def close(self):
+        self.running = False
+
+
+class FakeEngine:
+    label = "fake"
+    sample_rate = 24000
+
+    def __init__(self, chunks=5, delay=0.0):
+        self.chunks, self.delay = chunks, delay
+        self.texts = []
+
+    def load(self):
+        pass
+
+    def stream(self, text, stop):
+        self.texts.append(text)
+        for _ in range(self.chunks):
+            if stop.is_set():
+                return
+            time.sleep(self.delay)
+            yield np.full(480, 0.5, dtype=np.float32)
+
+
+@pytest.fixture
+def card(monkeypatch):
+    FakeOutput.played = []
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=FakeOutput))
+    return FakeOutput
+
+
+def wait_for(condition, timeout=3):
+    deadline = time.monotonic() + timeout
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.005)
+    return condition()
+
+
+def test_answer_is_played_after_a_short_silence(card):
+    engine = FakeEngine()
+    speaker = Speaker(engine, prepare=str.upper)
+    speaker.start()
+    speaker.say("bonjour")
+    assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
+    audio = np.concatenate(card.played)
+    first = int(np.argmax(audio == 0.5))
+    assert first >= 2400  # 0.1 s of silence first
+    assert engine.texts == ["BONJOUR"]
+    speaker.close()
+
+
+def test_key_press_interrupts_and_reports_the_echo(card):
+    engine = FakeEngine(chunks=200, delay=0.005)  # about a second of synthesis
+    speaker = Speaker(engine)
+    speaker.start()
+    speaker.say("une longue réponse")
+    assert wait_for(lambda: speaker.speaking)
+    assert speaker.stop() is True  # was sounding: the microphone heard it
+    assert wait_for(lambda: not speaker.speaking)
+    time.sleep(0.05)
+    count = len(card.played)
+    time.sleep(0.05)
+    assert len(card.played) == count  # the sound card was released
+    assert speaker.stop() is False or not speaker.speaking
+    speaker.close()
+
+
+def test_new_answer_replaces_the_current_one(card):
+    engine = FakeEngine(chunks=100, delay=0.005)
+    speaker = Speaker(engine)
+    speaker.start()
+    speaker.say("première")
+    assert wait_for(lambda: engine.texts == ["première"])
+    speaker.say("seconde")
+    assert wait_for(lambda: engine.texts == ["première", "seconde"])
+    speaker.close()
+
+
+def test_engine_failure_is_kept():
+    class Broken(FakeEngine):
+        def load(self):
+            raise RuntimeError("lecture à voix haute non installée")
+
+    speaker = Speaker(Broken())
+    speaker.start()
+    assert speaker.ready.wait(2) and "non installée" in speaker.error
+    speaker.say("rien")  # ignored without error
+    speaker.close()
+
+
+def test_nvblas_is_never_preloaded(tmp_path, monkeypatch):
+    """NVBLAS loaded globally takes over PyTorch's BLAS: the voice then fails after Whisper."""
+    import importlib.util
+
+    from aivoicecontrol.stt import cuda_libs
+
+    lib = tmp_path / "nvidia" / "cublas" / "lib"
+    lib.mkdir(parents=True)
+    for name in ("libcublas.so.12", "libcublasLt.so.12", "libnvblas.so.12"):
+        (lib / name).touch()
+    spec = types.SimpleNamespace(submodule_search_locations=[str(tmp_path / "nvidia")])
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: spec)
+    assert [p.name for p in cuda_libs._nvidia_lib_files()] == ["libcublas.so.12", "libcublasLt.so.12"]

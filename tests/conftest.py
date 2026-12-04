@@ -13,3 +13,41 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def isolated_state_dir(tmp_path, monkeypatch):
     """Keep the latency log (and any other state file) out of the user's real state directory."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+
+
+class FakeSpeaker:
+    """Records what would be read aloud; ``sounding``: audio was just played."""
+
+    def __init__(self):
+        self.said, self.stops, self.closed, self.sounding = [], 0, False, False
+
+    def start(self):
+        pass
+
+    def say(self, text):
+        if text:
+            self.said.append(text)
+
+    def stop(self):
+        self.stops += 1
+        return self.sounding
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def speakers(monkeypatch):
+    """Never load the real voice (PyTorch, a download the first time): the speakers created."""
+    import aivoicecontrol.tts as tts
+    from aivoicecontrol.tts import pocket
+
+    made = []
+
+    def create(config):
+        made.append(FakeSpeaker())
+        return made[-1]
+
+    monkeypatch.setattr(tts, "create_speaker", create)
+    monkeypatch.setattr(pocket, "available", lambda: True)
+    return made

@@ -30,6 +30,7 @@ from aivoicecontrol.stt.base import SttEngine
 if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
+    from aivoicecontrol.tts import Speaker
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class DictationService:
         self.formatter = make_formatter(config)
         self.pipeline: DictationPipeline | None = None
         self.agent: AgentRunner | None = None
+        self.speaker: Speaker | None = None  # answers read aloud
         self._confirm = confirm
         self._on_agent_event = on_agent_event
         self._hotkey = None
@@ -123,6 +125,7 @@ class DictationService:
 
             self.agent = AgentRunner(config, confirm=self._confirm, on_event=self._on_agent_event)
             self.agent.start()  # the tool servers start in the background
+            self.set_speech(config.tts.enabled)
 
     def start(self) -> None:
         if self.pipeline is None or self._hotkey is None:
@@ -150,6 +153,9 @@ class DictationService:
         if self.agent is not None:
             self.agent.stop()
             self.agent = None
+        if self.speaker is not None:
+            self.speaker.close()
+            self.speaker = None
         close = getattr(self._injector, "close", None)
         if close is not None:
             close()
@@ -164,6 +170,8 @@ class DictationService:
     def set_paused(self, paused: bool) -> None:
         """While paused, the hotkey is ignored and the microphone is closed."""
         if paused:
+            if self.speaker is not None:
+                self.speaker.stop()
             self._paused.set()
         else:
             self._paused.clear()
@@ -177,6 +185,23 @@ class DictationService:
                 recorder.open()
             except Exception as exc:  # opened again at the next key press, which reports it
                 log.warning("Microphone not reopened: %s", exc)
+
+    def set_speech(self, enabled: bool) -> str:
+        """Read the answers aloud or not. Returns why it is impossible ("" when done)."""
+        if not enabled or self.agent is None:
+            if self.speaker is not None:
+                self.speaker.close()
+                self.speaker = None
+            return ""
+        if self.speaker is None:
+            from aivoicecontrol.tts import create_speaker
+            from aivoicecontrol.tts.pocket import available
+
+            if not available():
+                return "Lecture à voix haute non installée (option « tts »)."
+            self.speaker = create_speaker(self.config)
+            self.speaker.start()  # the voice loads in the background
+        return ""
 
     @property
     def punctuation(self) -> Punctuation:
@@ -197,6 +222,9 @@ class DictationService:
             if self.paused or self.pipeline is None or self._capture is not None:
                 return
             self._capture = command
+            # The user speaks over the answer: stop reading it, and keep it out of the capture.
+            if self.speaker is not None and self.speaker.stop():
+                self.pipeline.recorder.drop_preroll()
             if command and COMMAND_START_DELAY_S > 0:
                 self._delayed_start = threading.Timer(COMMAND_START_DELAY_S, self._start_delayed)
                 self._delayed_start.daemon = True
@@ -261,3 +289,7 @@ class DictationService:
                 command=True,
             )
         )
+        if self.speaker is not None:
+            from aivoicecontrol.tts import spoken_answer
+
+            self.speaker.say(spoken_answer(result.answer, result.error))

@@ -111,6 +111,10 @@ class TrayApp(QObject):
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
         menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
         menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
+        self.speech_action = menu.addAction("Réponses à voix haute")
+        self.speech_action.setCheckable(True)
+        self.speech_action.setChecked(self.config.tts.enabled)
+        self.speech_action.toggled.connect(self.set_speech)
         self.restart_action = menu.addAction("Relancer")
         self.restart_action.triggered.connect(
             lambda: self.apply_config(self.config, save=False, reuse_engine=False)
@@ -134,6 +138,9 @@ class TrayApp(QObject):
             self._pending = config
             return
         self.config = config
+        self.speech_action.blockSignals(True)  # follows the settings, without acting twice
+        self.speech_action.setChecked(config.tts.enabled)
+        self.speech_action.blockSignals(False)
         self.last_error = ""
         self._thinking = 0  # requests in progress die with the previous service
         self._set_state(TrayState.LOADING)
@@ -212,6 +219,15 @@ class TrayApp(QObject):
             self._set_state(self._idle_state())
         else:
             self._refresh()
+
+    def set_speech(self, enabled: bool) -> None:
+        """Read the answers aloud or not; kept in the configuration, without restarting."""
+        if self.config.tts.enabled != enabled:
+            self.config.tts.enabled = enabled
+            save_config(self.config, self.config_path)
+        problem = self.service.set_speech(enabled) if self.service is not None else ""
+        if problem:
+            self.tray.showMessage("AIVoiceControl", problem, QSystemTrayIcon.MessageIcon.Warning, NOTIFY_MS)
 
     def new_conversation(self) -> None:
         """Forget the recent voice commands: the next one is understood on its own."""

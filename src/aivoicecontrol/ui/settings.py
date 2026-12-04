@@ -39,6 +39,7 @@ from aivoicecontrol.config import (
     resolve_api_key,
     resolve_llm_api_key,
 )
+from aivoicecontrol.tts.pocket import VOICES
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -317,6 +318,14 @@ class SettingsDialog(QDialog):
         self.context_minutes.setRange(1, 240)
         self.context_minutes.setSuffix(" min sans demande")
         form.addRow("Oublier la conversation après :", self.context_minutes)
+        self.speech = QCheckBox("Lire les réponses à voix haute")
+        self.speech.setToolTip(
+            "Synthèse vocale Pocket TTS (Kyutai), sur le processeur de cet ordinateur. "
+            "La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
+        )
+        form.addRow("", self.speech)
+        self.voice = _combo(list(VOICES.items()))
+        form.addRow("Voix :", self.voice)
         hint = QLabel(
             "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
             "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
@@ -448,6 +457,8 @@ class SettingsDialog(QDialog):
         self.max_turns.setValue(c.llm.max_turns)
         self.context_exchanges.setValue(c.llm.context_exchanges)
         self.context_minutes.setValue(round(c.llm.context_minutes))
+        self.speech.setChecked(c.tts.enabled)
+        _select(self.voice, c.tts.voice)
         _select(self.perm_safe, c.permissions.safe)
         _select(self.perm_risky, c.permissions.risky)
         for model, profile in c.permissions.models.items():
@@ -481,6 +492,8 @@ class SettingsDialog(QDialog):
         c.llm.max_turns = self.max_turns.value()
         c.llm.context_exchanges = self.context_exchanges.value()
         c.llm.context_minutes = float(self.context_minutes.value())
+        c.tts.enabled = self.speech.isChecked()
+        c.tts.voice = self.voice.currentData()
         c.permissions.safe = self.perm_safe.currentData()
         c.permissions.risky = self.perm_risky.currentData()
         c.permissions.models = self._profiles_result()

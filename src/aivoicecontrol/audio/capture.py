@@ -147,6 +147,11 @@ class Recorder:
         self._preroll.clear()
         self._preroll_count = 0
 
+    def drop_preroll(self) -> None:
+        """Forget the last moments: they hold the answer the speakers were reading."""
+        with self._audio_lock:
+            self._clear_preroll()
+
     # --- captures ------------------------------------------------------------------------
 
     def start(self) -> None:

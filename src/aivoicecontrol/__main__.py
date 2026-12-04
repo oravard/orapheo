@@ -299,6 +299,31 @@ def cmd_journal(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_say(args: argparse.Namespace) -> int:
+    from aivoicecontrol.tts import create_speaker
+    from aivoicecontrol.tts.fr import speakable
+
+    config = load_config(args.config)
+    if args.voice:
+        config.tts.voice = args.voice
+    spoken = speakable(args.text) if config.language == "fr" else args.text
+    print(f"Lu : {spoken}")
+    speaker = create_speaker(config)
+    speaker.start()
+    speaker.ready.wait()
+    if speaker.error:
+        print(f"Erreur : {speaker.error}", file=sys.stderr)
+        return 1
+    speaker.say(args.text)
+    deadline = time.monotonic() + 5
+    while not speaker.speaking and time.monotonic() < deadline:  # synthesis starting
+        time.sleep(0.02)
+    while speaker.speaking:
+        time.sleep(0.1)
+    speaker.close()
+    return 0
+
+
 def cmd_type(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_text_injector
 
@@ -390,6 +415,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("stats", help="latency statistics of past dictations")
     p.add_argument("file", nargs="?", type=Path, help="latency log (default: user state dir)")
     p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("say", help="read text aloud, as the answers to voice commands")
+    p.add_argument("text", help='e.g. "Il te reste 52 Go libres."')
+    p.add_argument("--voice", help="voice of the catalogue (default: configuration)")
+    p.set_defaults(func=cmd_say)
 
     p = sub.add_parser("type", help="type text into the focused window")
     p.add_argument("text")

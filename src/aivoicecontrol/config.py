@@ -87,6 +87,16 @@ class LlmConfig:
 
 
 @dataclass
+class TtsConfig:
+    """Answers to voice commands read aloud (the ``tts`` extra must be installed)."""
+
+    enabled: bool = True
+    voice: str = "estelle"  # Pocket TTS catalogue; the only native French voice
+    output_device: str | None = None  # name (or part of it) of the speakers; None = system default
+    threads: int = 4  # processor threads for the synthesis
+
+
+@dataclass
 class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
@@ -129,6 +139,7 @@ class Config:
     injection: InjectionConfig = field(default_factory=InjectionConfig)
     dictation: DictationConfig = field(default_factory=DictationConfig)
     llm: LlmConfig = field(default_factory=LlmConfig)
+    tts: TtsConfig = field(default_factory=TtsConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
 

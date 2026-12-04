@@ -15,6 +15,11 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
+# Not needed by CTranslate2, and harmful when loaded globally: NVBLAS takes over the standard
+# BLAS functions of the whole process (PyTorch's matrix products, for the speech synthesis,
+# then fail with « [NVBLAS] CPU Blas library need to be provided »).
+SKIPPED = ("libnvblas",)
+
 
 def _nvidia_lib_files() -> list[Path]:
     spec = importlib.util.find_spec("nvidia")
@@ -23,7 +28,7 @@ def _nvidia_lib_files() -> list[Path]:
     files: list[Path] = []
     for base in spec.submodule_search_locations:
         for lib_dir in sorted(Path(base).glob("*/lib")):
-            files += sorted(lib_dir.glob("lib*.so*"))
+            files += sorted(p for p in lib_dir.glob("lib*.so*") if not p.name.startswith(SKIPPED))
     return files
 
 

@@ -153,10 +153,18 @@ Décisions (3 décembre 2026) :
 - ⬜ Préfixe pour les commandes prononcées au milieu d'une dictée (idée « slash ») : choisir un mot que Whisper transcrit toujours pareil et qu'on ne dicte jamais, à tester sur le corpus
 - ⬜ Mot d'activation (« Jarvis ») et mots-clés (« allez go ! », « laisse tomber », « mets-toi en veille », « oui, vas-y »)
 - ⬜ Validation vocale des actions
-- 🔄 Retour vocal (synthèse de qualité) — comparatif du 4 décembre 2026 (licence d'usage commercial, français, à côté de Whisper sur 8 Go) :
+- ✅ Retour vocal (synthèse de qualité) — comparatif du 4 décembre 2026 (licence d'usage commercial, français, à côté de Whisper sur 8 Go) :
   - **Pocket TTS** (Kyutai, 100 M paramètres ; code MIT, poids CC BY 4.0, voix « estelle » CC0) : processeur seul (pas de mémoire GPU), premier son en ~50 ms, 8 fois plus rapide que le temps réel, chargement 0,7 s ; lit mal les chiffres (« 18 h 30 » → « APSF ») : écrits en toutes lettres, retranscription Whisper exacte ; mots anglais approximatifs (« Writer » → « waiter ») ; clonage de voix réservé (accès restreint Hugging Face), catalogue de voix intégré utilisable ; dépend de PyTorch (version processeur) ;
   - Qwen3-TTS 0.6B (Apache 2.0) : lit bien les nombres, mais 1,8 fois plus lent que le temps réel sur la RTX 5060 (7 à 13 s par phrase) et voix non natives ;
   - écartés : Kyutai TTS 1.6B (5 Go de mémoire GPU), XTTS-v2 et Fish Speech (non commerciaux), Piper (moteur GPL, qualité moindre), Chatterbox (filigrane imposé, 4 à 6 Go).
+  - ✅ **implémenté et validé par un essai réel**, Pocket TTS avec la voix « estelle » (choix de l'utilisateur : naturelle, sans accent ; les autres voix du catalogue ont un accent anglais) :
+    - `tts/` : moteur Pocket TTS (option d'installation `tts`, PyTorch version processeur), lecteur sur son propre fil (son diffusé dès les premiers mots, 0,1 s de silence avant pour la sortie audio qui se réveille) ;
+    - mise en forme pour la voix (`tts/fr.py`, écrite à la main : num2words est sous LGPL) : nombres, décimales, heures, dates, mois abrégés, unités (Go, %, °C, km/h…), ordinaux, adresses IP et versions, chemins (« rapport point pdf, dans Documents »), extensions et sigles épelés, liens réduits au domaine ; vérifié par retranscription Whisper de réponses types ;
+    - seule la réponse du modèle est lue (sans Markdown), « Désolé, la commande n'a pas abouti. » en cas d'échec ;
+    - interruption à tout appui sur une touche de dictée ou de commande, à une nouvelle réponse et en pause ; la mémoire tampon du micro est vidée quand une réponse vient d'être jouée (sinon la capture commencerait par la voix de l'assistant) ;
+    - configuration : « Lire les réponses à voix haute » et choix de la voix (onglet Commandes vocales), entrée « Réponses à voix haute » dans le menu de l'icône (sans redémarrage) ; `aivc say "texte"` pour essayer ;
+    - mesuré : chargement 2,2 s (préchauffage compris), premier son en 55 à 65 ms, ~1 Go de mémoire vive ;
+    - corrigé en passant : `libnvblas` n'est plus préchargée avec les bibliothèques NVIDIA de Whisper (elle détournait le calcul matriciel de PyTorch : la voix échouait au lancement de `aivc tray`).
 - ⬜ Capture d'écran envoyée au LLM
 - ⬜ Dictée en flux (texte tapé pendant qu'on parle), utile dans un éditeur : impossible avec une touche maintenue (Ctrl enfoncé transformerait la saisie en raccourcis), naturel en mains libres. Retranscription glissante sur GPU, en ne tapant que les mots stables d'une passe à l'autre et en retenant les derniers mots pour le post-traitement (« point de départ », « efface la phrase »…) ; moteur local seulement (coût et quotas en cloud).
 

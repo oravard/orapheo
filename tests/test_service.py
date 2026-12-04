@@ -91,6 +91,9 @@ class FakeRecorder:
     def cancel(self):
         self.recording = False
 
+    def drop_preroll(self):
+        self.preroll_dropped = getattr(self, "preroll_dropped", 0) + 1
+
     def open(self):
         self.opened = getattr(self, "opened", 0) + 1
 
@@ -212,6 +215,50 @@ def test_voice_command_goes_to_the_agent(fakes):
     assert read_log() == []  # commands are not in the dictation latency log
     service.stop()
     assert agent.stopped
+
+
+def test_answers_are_read_aloud(fakes, speakers):
+    service = loaded([])
+    (speaker,) = speakers
+    run_dictation(service, fakes["command_hotkey"])
+    assert speaker.said == ["C'est ouvert."]
+    recorder = service.pipeline.recorder
+    stops = speaker.stops  # each key press stops the reading
+    speaker.sounding = True  # the user speaks over the answer
+    fakes["hotkey"].on_start()
+    assert speaker.stops == stops + 1 and recorder.preroll_dropped == 1
+    fakes["hotkey"].on_finish()
+    service.pipeline.stop()
+    speaker.sounding = False
+    fakes["hotkey"].on_start()  # silence: the last moments are kept
+    assert speaker.stops == stops + 2 and recorder.preroll_dropped == 1
+    fakes["hotkey"].on_finish()
+    service.pipeline.stop()
+    service.set_paused(True)
+    assert speaker.stops == stops + 3
+    service.stop()
+    assert speaker.closed
+
+
+def test_reading_aloud_switched_off_and_on(fakes, speakers):
+    config = Config()
+    config.tts.enabled = False
+    service = loaded([], config)
+    assert service.speaker is None and speakers == []
+    assert service.set_speech(True) == "" and service.speaker is speakers[0]
+    service.set_speech(False)
+    assert service.speaker is None and speakers[0].closed
+    service.stop()
+
+
+def test_reading_aloud_not_installed(fakes, speakers, monkeypatch):
+    from aivoicecontrol.tts import pocket
+
+    monkeypatch.setattr(pocket, "available", lambda: False)
+    service = loaded([])
+    assert service.speaker is None
+    assert "non installée" in service.set_speech(True)
+    service.stop()
 
 
 def test_one_capture_at_a_time(fakes):

@@ -9,13 +9,15 @@ Assistant vocal pour l'ordinateur : dictée dans n'importe quelle application et
 Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input` (raccourci clavier et clavier virtuel `/dev/uinput`, qui sert à taper le texte). Depuis le dossier du projet :
 
 ```bash
-uv tool install '.[cuda]'      # sans GPU NVIDIA : uv tool install .
+uv tool install '.[cuda,tts]'  # sans GPU NVIDIA : uv tool install '.[tts]'
 aivc setup                     # menu des applications, démarrage avec la session, vérification du système
 ```
 
+L'option `tts` lit à voix haute les réponses aux commandes vocales : [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) de Kyutai (code MIT, modèle CC BY 4.0, voix « estelle » CC0), sur le processeur. Elle ajoute PyTorch (version processeur, environ 1 Go) ; le modèle se télécharge au premier lancement. Sans elle, les réponses restent affichées en notification.
+
 `aivc setup` vérifie l'accès au clavier, à `/dev/uinput`, au micro et au GPU, et indique les commandes à lancer s'il manque quelque chose (par exemple la règle udev pour `/dev/uinput`). Options : `--no-autostart` (pas de démarrage avec la session), `--check-only` (vérification seule), `--remove` (retirer le lanceur et le démarrage automatique).
 
-Mise à jour après une modification du code : `uv tool install --reinstall '.[cuda]'`. Désinstallation : `aivc setup --remove`, puis `uv tool uninstall aivoicecontrol`.
+Mise à jour après une modification du code : `uv tool install --reinstall '.[cuda,tts]'`. Désinstallation : `aivc setup --remove`, puis `uv tool uninstall aivoicecontrol`.
 
 Une seule instance tourne à la fois (sinon chaque dictée serait tapée deux fois) : arrêter la version installée avant de lancer `uv run aivc tray`.
 
@@ -24,10 +26,10 @@ Une seule instance tourne à la fois (sinon chaque dictée serait tapée deux fo
 Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input`. Ce groupe donne accès au raccourci clavier et au clavier virtuel `/dev/uinput`, qui sert à taper le texte. `wtype` est facultatif : il sert de secours.
 
 ```bash
-uv sync --extra cuda   # sans GPU NVIDIA : uv sync
+uv sync --extra cuda --extra tts   # sans GPU NVIDIA : uv sync --extra tts
 ```
 
-Attention : `uv add` resynchronise l'environnement sans l'option `cuda`. Relancer ensuite `uv sync --extra cuda`, sinon la transcription sur GPU échoue (`libcublas.so.12` introuvable).
+Attention : `uv add` resynchronise l'environnement sans les options. Relancer ensuite `uv sync --extra cuda --extra tts`, sinon la transcription sur GPU échoue (`libcublas.so.12` introuvable).
 
 ## Commandes de développement
 
@@ -42,6 +44,7 @@ uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre ac
 uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
 uv run aivc ask "cherche la météo à Lyon"    # commande interprétée par le LLM, qui appelle les outils (MCP)
 uv run aivc journal                         # dernières commandes et actions effectuées (-n 50 : davantage)
+uv run aivc say "Il te reste 52 Go libres."  # lire un texte à voix haute, comme les réponses (--voice javert)
 uv run aivc setup --check-only              # vérifier droits, micro, GPU
 
 uv run pytest                 # tests unitaires

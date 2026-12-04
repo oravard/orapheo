@@ -23,6 +23,11 @@ cuda = [
     "nvidia-cublas-cu12>=12.9.3.13",
     "nvidia-cudnn-cu12>=9,<10",
 ]
+# Answers read aloud: Pocket TTS (Kyutai) on the processor
+tts = [
+    "pocket-tts>=4.0.1",
+    "torch>=2.5",
+]
 
 [project.scripts]
 aivc = "aivoicecontrol.__main__:main"
@@ -57,3 +62,12 @@ markers = [
     "cloud: calls a real cloud API and needs an API key (run with: pytest -m cloud)",
 ]
 addopts = "-m 'not gpu and not cloud'"
+
+# PyTorch for Pocket TTS: the processor build (the CUDA one adds ~3 GB of libraries for nothing)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
