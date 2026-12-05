@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Interactive recorder for the French dictation test corpus.
+"""Interactive recorder for the French test corpora.
 
-Reads tests/corpus/sentences.json, shows each sentence, and records it with
+Reads tests/corpus/sentences.json (dictation; --corpus for another file, such as
+tests/corpus/wake.json for the assistant's name), shows each sentence, and records it with
 pw-record (PipeWire) as 16 kHz mono WAV into tests/corpus/audio/.
 
 Usage:
@@ -9,6 +10,7 @@ Usage:
     python3 scripts/record_corpus.py --takes 1
     python3 scripts/record_corpus.py dict-01 amb-01   # only these items
     python3 scripts/record_corpus.py --redo dict-01   # overwrite existing takes
+    python3 scripts/record_corpus.py --corpus tests/corpus/wake.json
 
 Existing recordings are skipped, so the script can be stopped and resumed.
 Standard library only: runs with the system python3.
@@ -70,9 +72,10 @@ def main() -> int:
     parser.add_argument("ids", nargs="*", help="only record these item ids")
     parser.add_argument("--takes", type=int, default=2, help="takes per item (default: 2)")
     parser.add_argument("--redo", action="store_true", help="overwrite existing takes")
+    parser.add_argument("--corpus", type=Path, default=CORPUS, help="sentences file (JSON)")
     args = parser.parse_args()
 
-    items = json.loads(CORPUS.read_text(encoding="utf-8"))["items"]
+    items = json.loads(args.corpus.read_text(encoding="utf-8"))["items"]
     if args.ids:
         unknown = set(args.ids) - {it["id"] for it in items}
         if unknown:
@@ -82,7 +85,7 @@ def main() -> int:
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     total = len(items)
-    print(f"{BOLD}Corpus de dictée — {total} phrases{RESET}")
+    print(f"{BOLD}Corpus {args.corpus.name} — {total} phrases{RESET}")
     print(f"{DIM}Les passages entre [crochets] sont des consignes : ne pas les lire.")
     print(f"Après chaque prise : [Entrée] suivant, r refaire, e écouter, q quitter.{RESET}")
 

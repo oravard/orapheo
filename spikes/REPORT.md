@@ -212,3 +212,46 @@ Modèles : les 12 modèles gratuits (`:free`) d'OpenRouter annoncés comme géra
 2. **Secours : `nvidia/nemotron-3.5-super-vl:free`**, qui lit aussi les images (utile pour la capture d'écran de l'étape 4).
 3. Le client LLM accepte une **liste ordonnée de modèles** et passe au suivant en cas de saturation ou de panne.
 4. Le jeu de commandes et le banc d'essai restent dans le dépôt : ils serviront à évaluer un nouveau modèle avant de lui accorder des autorisations, et à vérifier les descriptions d'outils des vrais serveurs MCP.
+
+## 4.1 Prénom de l'assistant comme mot d'activation — 5 décembre 2026
+
+`spikes/bench_wake.py` rejoue les enregistrements de `tests/corpus/wake.json` (61 prises, voix de l'utilisateur, micro analogique) comme en veille : le détecteur Silero découpe le son en phrases (un blanc de 700 ms sépare deux phrases), Whisper transcrit les 3 premières secondes de chacune, et l'on cherche le prénom au début du texte (comparaison sans accents ni casse, plus une comparaison approchée). Un prénom trouvé au début d'une phrase qui n'est pas la première correspond au cas « au milieu d'une dictée, après une pause ». Jeux : Jason prononcé à la française et à l'anglaise (prénom seul, en tête de commande, après une pause, avec une hésitation, au milieu d'une dictée), Poséidon et Orphéus, de vrais Jason dans une dictée, des sons proches (« J'ai son numéro », « la saison des pluies »), des réponses à une confirmation, 15 s de silence, 25 s de bruits de la pièce et 5 min 28 s de radio (discours politique).
+
+### Amorce de Whisper (large-v3-turbo, GPU)
+
+| Amorce | Jason en tête (22) | Jason après une pause, dans une dictée (4) | Poséidon / Orphéus (8 + 4) | Faux réveils |
+|---|---|---|---|---|
+| aucune | 19 | 3 | 7 + 4 | 0 |
+| « Jason. » | 21 | 4 | 8 + 4 | 0 |
+| **« Jason, ouvre le dossier Documents. »** | **22** | **4** | **8 + 4** | **0** |
+
+- **Sans amorce**, Whisper écrit parfois le prénom isolé « Jésus », « Jézonne », « jazon » ou « j'ai besoin ».
+- **L'amorce « Jason. » fait parfois disparaître le prénom** en tête de commande (« Quelle est la météo… ») : Whisper le croit déjà dit.
+- **L'amorce en forme de commande** n'a aucun de ces défauts. Les deux prononciations de Jason passent.
+
+### Modèle de la veille (amorce en forme de commande, recherche gloutonne, beam 1)
+
+| Modèle | Réveils (22 + 4 + 12) | Faux réveils | Calcul par vérification | Radio : calcul / durée |
+|---|---|---|---|---|
+| large-v3-turbo, GPU (déjà chargé pour la dictée) | 38/38 | 0 | ~0,5 s | 38 s / 328 s (12 %) |
+| small, GPU | 38/38 | 0 | ~0,25 s | 20 s / 328 s (6 %) |
+| small, processeur | 38/38 | 0 | ~0,8 s | 63 s / 328 s (19 %) |
+| base, processeur | 34/38 | 0 | ~0,4 s | 30 s / 328 s |
+
+- Le coût d'une vérification ne dépend presque pas de la longueur de l'extrait : Whisper complète toujours l'audio à 30 s. Réduire la fenêtre à 1,5 s n'économise rien et fait perdre un réveil ; la recherche large (beam 5) coûte 20 % de plus sans gain.
+- Sur la radio, 79 phrases et **aucun faux réveil**, quel que soit le réglage. Mais le discours ne contenait ni le prénom ni de son proche : à confirmer à l'usage, avec la télévision et des conversations.
+
+### Constats
+
+- **Le détecteur Silero est indispensable.** Sur le silence et les bruits de la pièce, il ne transmet rien à Whisper, donc rien n'est inventé. Sans lui, Whisper produit « Sous-titrage ST' 501 », « C'est parti, c'est parti » (absent de notre liste d'hallucinations) et, avec le prénom en amorce, **« Jason. Jason. Jason. Jason. »**.
+- **La pause est une bonne parade au milieu d'une dictée** : « J'ai croisé Jason hier soir », « Tu peux dire à Jason que… » ne placent jamais le prénom en début de phrase, alors que « …demain matin, point. [pause] Jason, efface la phrase » le place 4 fois sur 4. « J'ai son numéro » et « la saison » ne réveillent jamais, même avec la comparaison approchée.
+- **Les morceaux coupés par une pause ne doivent pas être transcrits séparément pour la commande** : « Documents » seul devient « Voici le dossier Documents. ». La commande finale se transcrit sur l'ensemble de la capture, ce qui donne chaque fois le bon texte.
+- **Indice pour la fin de phrase** : sur une phrase en suspens, Whisper écrit souvent des points de suspension (« pour lui dire que… », « cherche-moi… », « la météo de… »).
+- Réponses à une confirmation : toutes justes avec l'amorce en forme de commande ; sans amorce, une fois « Vas-y » → « La vie ! ». Prévoir une amorce propre à la validation (« Oui. Non. Vas-y. Laisse tomber. »). Pas de « Merci. » inventé dans cet essai.
+
+### Décisions (validées le 5 décembre 2026)
+
+1. **Veille = Silero + Whisper avec une amorce en forme de commande** contenant le prénom ; la commande finale est transcrite sur toute la capture.
+2. **Par défaut, large-v3-turbo déjà chargé** : pas de mémoire en plus, 0,5 s par vérification. **small** en option (deux fois moins de calcul, +0,5 Go de mémoire graphique) et pour les machines sans carte graphique (processeur, 0,8 s) : la veille reste locale même quand la dictée passe par un moteur en ligne.
+3. Ajouter « C'est parti » aux hallucinations connues, en phrase entière seulement.
+4. Le court réglage du prénom reste utile pour **vérifier** la reconnaissance (prénom rare, accent), mais aucune liste de variantes n'a été nécessaire avec la bonne amorce.

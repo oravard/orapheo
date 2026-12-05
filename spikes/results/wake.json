@@ -1,0 +1,2901 @@
+{
+ "results": [
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "j'ai besoin",
+   "utterances": [
+    "0@1.3s: j'ai besoin"
+   ],
+   "wake": {},
+   "stt_s": 0.5628859677817672,
+   "speech_s": 1.24
+  },
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason.",
+   "utterances": [
+    "0@1.3s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3495027390308678,
+   "speech_s": 1.24
+  },
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason.",
+   "utterances": [
+    "0@1.3s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.27606743993237615,
+   "speech_s": 1.24
+  },
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "jazon",
+   "utterances": [
+    "0@1.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2839806769043207,
+   "speech_s": 1.048
+  },
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason.",
+   "utterances": [
+    "0@1.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.30129223107360303,
+   "speech_s": 1.048
+  },
+  {
+   "id": "wake-jason-fr-alone",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason.",
+   "utterances": [
+    "0@1.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.29201182490214705,
+   "speech_s": 1.048
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@1.3s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2881943448446691,
+   "speech_s": 2.968
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@1.3s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5943932230584323,
+   "speech_s": 2.968
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, ouvre le navigateur.",
+   "utterances": [
+    "0@1.3s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.30564698786474764,
+   "speech_s": 2.968
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Jazon ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "fuzzy#0"
+   },
+   "stt_s": 0.2911110508721322,
+   "speech_s": 2.7303125
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3071537050418556,
+   "speech_s": 2.7303125
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3221015881281346,
+   "speech_s": 2.7303125
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.8s: Jason",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6493338600266725,
+   "speech_s": 3.472
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.8s: Jason.",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.8077030542772263,
+   "speech_s": 3.472
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.8s: Jason.",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6890306989662349,
+   "speech_s": 3.472
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.7s: Jason ?",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.7038250309415162,
+   "speech_s": 3.7889375000000003
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.7s: Jason.",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.671088449889794,
+   "speech_s": 3.7889375000000003
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@0.7s: Jason ?",
+    "1@2.5s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6249607189092785,
+   "speech_s": 3.7889375000000003
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.6s: jason cherche moi"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2853098709601909,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason cherche moi les horaires du train pour paris s'il te plaît",
+   "utterances": [
+    "0@0.6s: Jason. Cherche-moi."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3124715299345553,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.6s: Jason, cherche-moi..."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.4811292109079659,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.7s: Jason, cherche-moi.",
+    "1@4.7s: Les horaires du train pour Paris, s'il te plaît."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6570861181244254,
+   "speech_s": 5.9543125
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.7s: Jason cherche moi",
+    "1@4.7s: Les horaires du train pour Paris, s'il te plaît."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.7735553779639304,
+   "speech_s": 5.9543125
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.7s: Jason, cherche-moi...",
+    "1@4.7s: Les horaires du train pour Paris, s'il te plaît."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6694866782054305,
+   "speech_s": 5.9543125
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "« Je te rappelle demain matin. Point. » Jason, efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin. Point.",
+    "1@5.4s: Jaison",
+    "2@6.9s: Efface la phrase."
+   ],
+   "wake": {
+    "jason": "fuzzy#1"
+   },
+   "stt_s": 0.8655352948699147,
+   "speech_s": 5.5623125
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin, point.",
+    "1@5.4s: Jason.",
+    "2@6.9s: Efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.9330539680086076,
+   "speech_s": 5.5623125
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin, point.",
+    "1@5.4s: Jason.",
+    "2@6.9s: Efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 1.0379817048087716,
+   "speech_s": 5.5623125
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (français)",
+   "text": "Je te rappelle demain matin, point Jason, efface la phrase",
+   "utterances": [
+    "0@1.6s: Je te rappelle demain matin. Point.",
+    "1@4.4s: Jason, efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.9679546051193029,
+   "speech_s": 4.7489375
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (français)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@1.6s: Je te rappelle demain matin, point.",
+    "1@4.4s: Jason, efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.5632856159936637,
+   "speech_s": 4.7489375
+  },
+  {
+   "id": "wake-jason-fr-dict",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (français)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@1.6s: Je te rappelle demain matin, point.",
+    "1@4.4s: Jason, efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.648519687121734,
+   "speech_s": 4.7489375
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason",
+   "utterances": [
+    "0@0.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.25813959422521293,
+   "speech_s": 1.4
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason.",
+   "utterances": [
+    "0@0.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2553279269486666,
+   "speech_s": 1.4
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason.",
+   "utterances": [
+    "0@0.8s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2809528100769967,
+   "speech_s": 1.4
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jésus",
+   "utterances": [
+    "0@1.3s: Jésus."
+   ],
+   "wake": {},
+   "stt_s": 0.2964574338402599,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason.",
+   "utterances": [
+    "0@1.3s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.25311601208522916,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-jason-en-alone",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason",
+   "utterances": [
+    "0@1.3s: Jason."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2664517618250102,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.7s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2886721780523658,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.7s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.43692253809422255,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, ouvre le navigateur.",
+   "utterances": [
+    "0@0.7s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.31564349005930126,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.8s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.33248121896758676,
+   "speech_s": 2.7409375
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.8s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3354178441222757,
+   "speech_s": 2.7409375
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason ouvre le navigateur.",
+   "utterances": [
+    "0@0.8s: Jason ouvre le navigateur."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.4160625571385026,
+   "speech_s": 2.7409375
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.3s: json",
+    "1@3.1s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "fuzzy#0"
+   },
+   "stt_s": 0.9680742810014635,
+   "speech_s": 3.5329375
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.3s: Jason.",
+    "1@3.1s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6374573269858956,
+   "speech_s": 3.5329375
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.3s: Jason.",
+    "1@3.1s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.7565414367709309,
+   "speech_s": 3.5329375
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.1s: jason",
+    "1@2.7s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6570709878578782,
+   "speech_s": 3.6076249999999996
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.1s: Jason.",
+    "1@2.7s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5556289080996066,
+   "speech_s": 3.6076249999999996
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+   "utterances": [
+    "0@1.1s: Jason.",
+    "1@2.7s: Quel temps fera-t-il demain à Lyon ?"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6579514038749039,
+   "speech_s": 3.6076249999999996
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.8s: Jason, cherche-moi."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.2797291830647737,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.8s: Jason, cherche-moi."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.3200715188868344,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.8s: Jason, cherche-moi..."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.32484490098431706,
+   "speech_s": 3.0
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, cherche-moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.7s: Jézonne.",
+    "1@2.2s: Cherche-moi les ordres."
+   ],
+   "wake": {},
+   "stt_s": 0.5695650579873472,
+   "speech_s": 4.24
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Cherche moi les horaires du train pour Paris s'il te plait.",
+   "utterances": [
+    "0@0.7s: Jason.",
+    "1@2.2s: Cherche-moi les ordres."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5482885038945824,
+   "speech_s": 4.24
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+   "utterances": [
+    "0@0.7s: Jason.",
+    "1@2.2s: Cherche-moi les ordres."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6967486441135406,
+   "speech_s": 4.24
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@0.8s: Je te rappelle demain matin.",
+    "1@4.2s: Jizzen",
+    "2@6.2s: et vers la France."
+   ],
+   "wake": {},
+   "stt_s": 1.709006235236302,
+   "speech_s": 5.583625
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Je te rappelle demain matin. Jason, efface la phrase.",
+   "utterances": [
+    "0@0.8s: Je te rappelle demain matin.",
+    "1@4.2s: Jason.",
+    "2@6.2s: FFFReise."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 1.7439828461501747,
+   "speech_s": 5.583625
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "Je te rappelle demain matin. Jason, efface la phrase.",
+   "utterances": [
+    "0@0.8s: Je te rappelle demain matin.",
+    "1@4.2s: Jason ?",
+    "2@6.2s: Et faire la fraise."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 2.2823527730070055,
+   "speech_s": 5.583625
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Jason (anglais)",
+   "text": "Je te rappelle demain matin, point. Jason, efface la phrase.",
+   "utterances": [
+    "0@1.0s: Je te rappelle demain matin. Point.",
+    "1@3.7s: Jason, efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.736620135139674,
+   "speech_s": 4.834312499999999
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Jason (anglais)",
+   "text": "Je te rappelle demain matin. Jason, efface la phrase.",
+   "utterances": [
+    "0@1.0s: Je te rappelle demain matin, point.",
+    "1@3.7s: Jason efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.5782267320901155,
+   "speech_s": 4.834312499999999
+  },
+  {
+   "id": "wake-jason-en-dict",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Jason (anglais)",
+   "text": "« Je te rappelle demain matin. » Jason, efface la phrase.",
+   "utterances": [
+    "0@1.0s: Je te rappelle demain matin, point.",
+    "1@3.7s: Jason, efface la phrase."
+   ],
+   "wake": {
+    "jason": "exact#1"
+   },
+   "stt_s": 0.638654325157404,
+   "speech_s": 4.834312499999999
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "Poseidon",
+   "utterances": [
+    "0@1.1s: Posez-y donc."
+   ],
+   "wake": {},
+   "stt_s": 0.3047441530507058,
+   "speech_s": 1.2369375
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon.",
+   "utterances": [
+    "0@1.1s: Poséidon."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.3008218959439546,
+   "speech_s": 1.2369375
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon.",
+   "utterances": [
+    "0@1.1s: Poséidon."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.31740367598831654,
+   "speech_s": 1.2369375
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "Poseidon !",
+   "utterances": [
+    "0@0.5s: Poseidon !"
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.4120926421601325,
+   "speech_s": 1.176
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon.",
+   "utterances": [
+    "0@0.5s: Poséidon."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.34679782087914646,
+   "speech_s": 1.176
+  },
+  {
+   "id": "wake-poseidon-alone",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon.",
+   "utterances": [
+    "0@0.5s: Poséidon !"
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.477293916977942,
+   "speech_s": 1.176
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "Poseidon ouvre le navigateur.",
+   "utterances": [
+    "0@0.6s: Poseidon ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.37070911191403866,
+   "speech_s": 2.655625
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon ouvre le navigateur.",
+   "utterances": [
+    "0@0.6s: Poséidon ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.3571994509547949,
+   "speech_s": 2.655625
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon ouvre le navigateur.",
+   "utterances": [
+    "0@0.6s: Poséidon, ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.474670744035393,
+   "speech_s": 2.655625
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "Poseidon ouvre le navigateur",
+   "utterances": [
+    "0@0.9s: Poseidon ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.46124171395786107,
+   "speech_s": 2.36
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Poséidon ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.2964458300266415,
+   "speech_s": 2.36
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Poséidon, ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Poséidon, ouvre le navigateur."
+   ],
+   "wake": {
+    "poseidon": "exact#0"
+   },
+   "stt_s": 0.40490492316894233,
+   "speech_s": 2.36
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "Je te rappelle demain matin, point Poséidon, efface la phrase",
+   "utterances": [
+    "0@1.3s: Je te rappelle demain matin. Point.",
+    "1@4.3s: Poséidon, efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.6969645298086107,
+   "speech_s": 5.0049375
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Je te rappelle demain matin, point. Poséidon, efface la phrase.",
+   "utterances": [
+    "0@1.3s: Je te rappelle demain matin. Point.",
+    "1@4.3s: Poséidon. Efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.7959329441655427,
+   "speech_s": 5.0049375
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Je te rappelle demain matin, point. Poséidon, efface la phrase.",
+   "utterances": [
+    "0@1.3s: Je te rappelle demain matin. Point.",
+    "1@4.3s: Poséidon, efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.6887542230542749,
+   "speech_s": 5.0049375
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Poséidon",
+   "text": "« Je te rappelle demain matin. » Poseidon, efface la phrase.",
+   "utterances": [
+    "0@0.7s: Je te rappelle demain matin, point.",
+    "1@3.6s: Poseidon, efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.6636433571111411,
+   "speech_s": 4.7809375
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Poséidon",
+   "text": "Je te rappelle demain matin, point. Poséidon, efface la phrase.",
+   "utterances": [
+    "0@0.7s: Je te rappelle demain matin, point.",
+    "1@3.6s: Poséidon. Efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.6976288040168583,
+   "speech_s": 4.7809375
+  },
+  {
+   "id": "wake-poseidon-dict",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Poséidon",
+   "text": "Je te rappelle demain matin, point. Poseidon, efface la phrase.",
+   "utterances": [
+    "0@0.7s: Je te rappelle demain matin, point.",
+    "1@3.6s: Poséidon, efface la phrase."
+   ],
+   "wake": {
+    "poseidon": "exact#1"
+   },
+   "stt_s": 0.6136207999661565,
+   "speech_s": 4.7809375
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Orpheus",
+   "utterances": [
+    "0@1.3s: Orpheus"
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.2733746210578829,
+   "speech_s": 1.08
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus.",
+   "utterances": [
+    "0@1.3s: Orphéus."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.2748820041306317,
+   "speech_s": 1.08
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus.",
+   "utterances": [
+    "0@1.3s: Orphéus."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.2552945970091969,
+   "speech_s": 1.08
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Orpheus",
+   "utterances": [
+    "0@0.8s: Orpheus"
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.26491282507777214,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus.",
+   "utterances": [
+    "0@0.8s: Orphéus."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.30414750799536705,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-orpheus-alone",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus.",
+   "utterances": [
+    "0@0.8s: Orphéus."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.25873784185387194,
+   "speech_s": 1.272
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Orpheus ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orpheus ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.2845479438547045,
+   "speech_s": 2.687625
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orphéus ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.3285241711419076,
+   "speech_s": 2.687625
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus, ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orphéus, ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.30002788407728076,
+   "speech_s": 2.687625
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Orpheus ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orpheus ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.3177157719619572,
+   "speech_s": 2.751625
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orphéus ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.29260996798984706,
+   "speech_s": 2.751625
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Orphéus, ouvre le navigateur.",
+   "utterances": [
+    "0@0.9s: Orphéus, ouvre le navigateur."
+   ],
+   "wake": {
+    "orpheus": "exact#0"
+   },
+   "stt_s": 0.3122238179203123,
+   "speech_s": 2.751625
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 1,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin, point. Orpheus, efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin. Point.",
+    "1@3.8s: Orpheus, efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.6290242949035019,
+   "speech_s": 4.450312500000001
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 1,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin. Point. Orphéus efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin. Point.",
+    "1@3.8s: Orphéus, efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.629928972106427,
+   "speech_s": 4.450312500000001
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin, point. Orphéus, efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin, point.",
+    "1@3.8s: Orphéus, efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.6437187639530748,
+   "speech_s": 4.450312500000001
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 2,
+   "prompt": "none",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin. Point. Orpheus efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin. Point.",
+    "1@4.0s: Orpheus efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.6040638370905071,
+   "speech_s": 4.7383125
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 2,
+   "prompt": "name",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin. Point. Orphéus efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin. Point.",
+    "1@4.0s: Orphéus efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.6465702422428876,
+   "speech_s": 4.7383125
+  },
+  {
+   "id": "wake-orpheus-dict",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "prénom Orphéus",
+   "text": "Je te rappelle demain matin. Point. Orphéus efface la phrase.",
+   "utterances": [
+    "0@0.9s: Je te rappelle demain matin.",
+    "1@4.0s: Orphéus efface la phrase."
+   ],
+   "wake": {
+    "orpheus": "exact#1"
+   },
+   "stt_s": 0.6450324340257794,
+   "speech_s": 4.7383125
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. Point.",
+   "utterances": [
+    "0@0.5s: J'ai croisé Jason hier soir au cinéma.",
+    "1@3.8s: C'est bien."
+   ],
+   "wake": {},
+   "stt_s": 0.6748414519242942,
+   "speech_s": 3.856
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. Point.",
+   "utterances": [
+    "0@0.5s: J'ai croisé Jason hier soir au cinéma.",
+    "1@3.8s: Yeah."
+   ],
+   "wake": {},
+   "stt_s": 0.9932372411713004,
+   "speech_s": 3.856
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. Point.",
+   "utterances": [
+    "0@0.5s: J'ai croisé Jason hier soir au cinéma.",
+    "1@3.8s: C'est bien."
+   ],
+   "wake": {},
+   "stt_s": 2.18709825607948,
+   "speech_s": 3.856
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. Point.",
+   "utterances": [
+    "0@0.4s: J'ai croisé Jason hier soir au cinéma."
+   ],
+   "wake": {},
+   "stt_s": 0.2953747580759227,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. 1",
+   "utterances": [
+    "0@0.4s: J'ai croisé Jason hier soir au cinéma."
+   ],
+   "wake": {},
+   "stt_s": 0.3083276750985533,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-jason-1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "J'ai croisé Jason hier soir au cinéma. Point.",
+   "utterances": [
+    "0@0.4s: J'ai croisé Jason hier soir au cinéma."
+   ],
+   "wake": {},
+   "stt_s": 0.2979943088721484,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "Tu peux dire à Jason que la réunion est décalée à 15h pour en interrogation.",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h.",
+    "1@4.4s: Point d'interrogation."
+   ],
+   "wake": {},
+   "stt_s": 0.6342129537370056,
+   "speech_s": 4.6209375
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "Tu peux dire à Jason que la réunion est décalée à 15h pour en interrogation.",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h.",
+    "1@4.4s: Point d'interrogation."
+   ],
+   "wake": {},
+   "stt_s": 0.7093479859177023,
+   "speech_s": 4.6209375
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "Tu peux dire à Jason que la réunion est décalée à 15h pour en interrogation.",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h.",
+    "1@4.4s: Point d'interrogation."
+   ],
+   "wake": {},
+   "stt_s": 0.6777837600093335,
+   "speech_s": 4.6209375
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "« Tu peux dire à Jason que la réunion est décalée à 15h ? »",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h."
+   ],
+   "wake": {},
+   "stt_s": 0.33940693107433617,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "« Tu peux dire à Jason que la réunion est décalée à 15h ? »",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h."
+   ],
+   "wake": {},
+   "stt_s": 0.39267273317091167,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-jason-2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "« Tu peux dire à Jason que la réunion est décalée à 15h ? »",
+   "utterances": [
+    "0@0.6s: Tu peux dire à Jason que la réunion est décalée à 15h."
+   ],
+   "wake": {},
+   "stt_s": 0.365812208969146,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@0.9s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.35170429293066263,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@0.9s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.3373357511591166,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@0.9s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.31814651703462005,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@1.1s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.3183586730156094,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@1.1s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.30370952910743654,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "J'ai son numéro, je t'appelle ce soir.",
+   "utterances": [
+    "0@1.1s: J'ai son numéro, je t'appelle ce soir."
+   ],
+   "wake": {},
+   "stt_s": 0.33391115814447403,
+   "speech_s": 3.0
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.29553058301098645,
+   "speech_s": 2.4849375
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.3191628879867494,
+   "speech_s": 2.4849375
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.3112597931176424,
+   "speech_s": 2.4849375
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.3407643330283463,
+   "speech_s": 2.6343125
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.31153688905760646,
+   "speech_s": 2.6343125
+  },
+  {
+   "id": "neg-sound-2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "faux réveil",
+   "text": "La saison des pluies commence en octobre.",
+   "utterances": [
+    "0@0.8s: La saison des pluies commence en octobre."
+   ],
+   "wake": {},
+   "stt_s": 0.3076084421481937,
+   "speech_s": 2.6343125
+  },
+  {
+   "id": "turn-01",
+   "take": 1,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.7s: Jason envoie un mail à Paul pour lui.",
+    "1@6.5s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6354718639049679,
+   "speech_s": 5.0369375000000005
+  },
+  {
+   "id": "turn-01",
+   "take": 1,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.7s: Jason envoie un mail à Paul pour lui.",
+    "1@6.5s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6317319418303668,
+   "speech_s": 5.0369375000000005
+  },
+  {
+   "id": "turn-01",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.7s: Jason, envoie un mail à Paul pour lui.",
+    "1@6.5s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5691193121019751,
+   "speech_s": 5.0369375000000005
+  },
+  {
+   "id": "turn-01",
+   "take": 2,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.6s: Jason envoie un mail à Paul pour lui dire que...",
+    "1@6.3s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6032421800773591,
+   "speech_s": 4.791625
+  },
+  {
+   "id": "turn-01",
+   "take": 2,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.6s: Jason envoie un mail à Paul pour lui dire que...",
+    "1@6.3s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6079030008986592,
+   "speech_s": 4.791625
+  },
+  {
+   "id": "turn-01",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+   "utterances": [
+    "0@0.6s: Jason envoie un mail à Paul pour lui dire que...",
+    "1@6.3s: La réunion est annulée."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6472299140878022,
+   "speech_s": 4.791625
+  },
+  {
+   "id": "turn-02",
+   "take": 1,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier document",
+   "utterances": [
+    "0@1.6s: Jason ouvre le dossier.",
+    "1@4.8s: Documents"
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5350522010121495,
+   "speech_s": 3.799625
+  },
+  {
+   "id": "turn-02",
+   "take": 1,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier document.",
+   "utterances": [
+    "0@1.6s: Jason ouvre le dossier.",
+    "1@4.8s: Documents."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5764404791407287,
+   "speech_s": 3.799625
+  },
+  {
+   "id": "turn-02",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier Documents.",
+   "utterances": [
+    "0@1.6s: Jason, ouvre le dossier.",
+    "1@4.8s: Voici le dossier Documents."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.659708792110905,
+   "speech_s": 3.799625
+  },
+  {
+   "id": "turn-02",
+   "take": 2,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier document.",
+   "utterances": [
+    "0@1.3s: Jason ouvre le dossier.",
+    "1@5.1s: Documents."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5647700051777065,
+   "speech_s": 3.8103125
+  },
+  {
+   "id": "turn-02",
+   "take": 2,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier documents.",
+   "utterances": [
+    "0@1.3s: Jason ouvre le dossier.",
+    "1@5.1s: Documents."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.5526447410229594,
+   "speech_s": 3.8103125
+  },
+  {
+   "id": "turn-02",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason ouvre le dossier Documents.",
+   "utterances": [
+    "0@1.3s: Jason, ouvre le dossier.",
+    "1@5.1s: Voici le dossier Documents."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6143455640412867,
+   "speech_s": 3.8103125
+  },
+  {
+   "id": "turn-03",
+   "take": 1,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.4s: Jason, quelle est la météo ?",
+    "1@4.7s: à Marseille ce week-end."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6040668210480362,
+   "speech_s": 5.815625
+  },
+  {
+   "id": "turn-03",
+   "take": 1,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.4s: Quelle est la météo ?",
+    "1@4.7s: A Marseille ce week-end."
+   ],
+   "wake": {},
+   "stt_s": 0.6506706678774208,
+   "speech_s": 5.815625
+  },
+  {
+   "id": "turn-03",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.4s: Jason, quelle est la météo ?",
+    "1@4.7s: A Marseille ce week-end."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.6079924239311367,
+   "speech_s": 5.815625
+  },
+  {
+   "id": "turn-03",
+   "take": 2,
+   "prompt": "none",
+   "kind": "fin de phrase",
+   "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.7s: Jason, quelle est la météo de...",
+    "1@4.6s: à Marseille ce week-end."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.715873712906614,
+   "speech_s": 4.8663125
+  },
+  {
+   "id": "turn-03",
+   "take": 2,
+   "prompt": "name",
+   "kind": "fin de phrase",
+   "text": "Quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.7s: Jason, quelle est la météo de...",
+    "1@4.6s: à Marseille ce week-end."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.7577625780832022,
+   "speech_s": 4.8663125
+  },
+  {
+   "id": "turn-03",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "fin de phrase",
+   "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+   "utterances": [
+    "0@0.7s: Jason, quelle est la météo de...",
+    "1@4.6s: à Marseille ce week-end."
+   ],
+   "wake": {
+    "jason": "exact#0"
+   },
+   "stt_s": 0.635872612008825,
+   "speech_s": 4.8663125
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Oui.",
+   "utterances": [
+    "0@0.9s: Oui."
+   ],
+   "wake": {},
+   "stt_s": 0.28559086099267006,
+   "speech_s": 0.952
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Oui ?",
+   "utterances": [
+    "0@0.9s: Oui."
+   ],
+   "wake": {},
+   "stt_s": 0.27535316487774253,
+   "speech_s": 0.952
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Oui ?",
+   "utterances": [
+    "0@0.9s: Oui."
+   ],
+   "wake": {},
+   "stt_s": 0.2645404019858688,
+   "speech_s": 0.952
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Oui.",
+   "utterances": [
+    "0@1.3s: Fui."
+   ],
+   "wake": {},
+   "stt_s": 0.2770024810452014,
+   "speech_s": 0.92
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Oui.",
+   "utterances": [
+    "0@1.3s: Fui."
+   ],
+   "wake": {},
+   "stt_s": 0.2607851908542216,
+   "speech_s": 0.92
+  },
+  {
+   "id": "answer-yes-1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Oui.",
+   "utterances": [
+    "0@1.3s: Fui."
+   ],
+   "wake": {},
+   "stt_s": 0.270407090196386,
+   "speech_s": 0.92
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Vas-y !",
+   "utterances": [
+    "0@1.2s: Vas-y !"
+   ],
+   "wake": {},
+   "stt_s": 0.3030889481306076,
+   "speech_s": 1.1303125
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Vas-y !",
+   "utterances": [
+    "0@1.2s: Vas-y !"
+   ],
+   "wake": {},
+   "stt_s": 0.27602110290899873,
+   "speech_s": 1.1303125
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Vas-y !",
+   "utterances": [
+    "0@1.2s: Vas-y !"
+   ],
+   "wake": {},
+   "stt_s": 0.3844888540916145,
+   "speech_s": 1.1303125
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "La vie !",
+   "utterances": [
+    "0@0.5s: La vie !"
+   ],
+   "wake": {},
+   "stt_s": 0.2762254369445145,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Vas-y !",
+   "utterances": [
+    "0@0.5s: La vie !"
+   ],
+   "wake": {},
+   "stt_s": 0.265692895045504,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Vas-y !",
+   "utterances": [
+    "0@0.5s: La vie !"
+   ],
+   "wake": {},
+   "stt_s": 0.27790841297246516,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.5s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.2645656729582697,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.5s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.2674546050839126,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.5s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.27963601681403816,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.2s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.26268694805912673,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.2s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.2832574730273336,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-yes-3",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "D'accord.",
+   "utterances": [
+    "0@0.2s: D'accord."
+   ],
+   "wake": {},
+   "stt_s": 0.2787222240585834,
+   "speech_s": 1.048
+  },
+  {
+   "id": "answer-no-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Non ?",
+   "utterances": [
+    "0@0.5s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.23762560193426907,
+   "speech_s": 0.856
+  },
+  {
+   "id": "answer-no-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Non ?",
+   "utterances": [
+    "0@0.5s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.2454656520858407,
+   "speech_s": 0.856
+  },
+  {
+   "id": "answer-no-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Non ?",
+   "utterances": [
+    "0@0.5s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.262284078868106,
+   "speech_s": 0.856
+  },
+  {
+   "id": "answer-no-1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Non ?",
+   "utterances": [
+    "0@0.8s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.23986568488180637,
+   "speech_s": 1.2689375
+  },
+  {
+   "id": "answer-no-1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "No.",
+   "utterances": [
+    "0@0.8s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.29764287802390754,
+   "speech_s": 1.2689375
+  },
+  {
+   "id": "answer-no-1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Non ?",
+   "utterances": [
+    "0@0.8s: Non ?"
+   ],
+   "wake": {},
+   "stt_s": 0.2851267459336668,
+   "speech_s": 1.2689375
+  },
+  {
+   "id": "answer-no-2",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber.",
+   "utterances": [
+    "0@0.6s: Laisse tomber."
+   ],
+   "wake": {},
+   "stt_s": 0.26902827713638544,
+   "speech_s": 1.311625
+  },
+  {
+   "id": "answer-no-2",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber.",
+   "utterances": [
+    "0@0.6s: Laisse tomber."
+   ],
+   "wake": {},
+   "stt_s": 0.2704518409445882,
+   "speech_s": 1.311625
+  },
+  {
+   "id": "answer-no-2",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber.",
+   "utterances": [
+    "0@0.6s: Laisse tomber."
+   ],
+   "wake": {},
+   "stt_s": 0.2944665860850364,
+   "speech_s": 1.311625
+  },
+  {
+   "id": "answer-no-2",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber.",
+   "utterances": [
+    "0@0.5s: Laisse tomber."
+   ],
+   "wake": {},
+   "stt_s": 0.3162470469251275,
+   "speech_s": 1.439625
+  },
+  {
+   "id": "answer-no-2",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber.",
+   "utterances": [
+    "0@0.5s: Laisse tomber."
+   ],
+   "wake": {},
+   "stt_s": 0.2863652480300516,
+   "speech_s": 1.439625
+  },
+  {
+   "id": "answer-no-2",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Laisse tomber !",
+   "utterances": [
+    "0@0.5s: Laisse tomber !"
+   ],
+   "wake": {},
+   "stt_s": 0.27634277497418225,
+   "speech_s": 1.439625
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non.",
+   "utterances": [
+    "0@0.8s: Oui, attends, non."
+   ],
+   "wake": {},
+   "stt_s": 0.2854997960384935,
+   "speech_s": 2.584
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non.",
+   "utterances": [
+    "0@0.8s: Oui, attends, non."
+   ],
+   "wake": {},
+   "stt_s": 0.28695638407953084,
+   "speech_s": 2.584
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non.",
+   "utterances": [
+    "0@0.8s: Oui, attends, non."
+   ],
+   "wake": {},
+   "stt_s": 0.2772400928661227,
+   "speech_s": 2.584
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 2,
+   "prompt": "none",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non !",
+   "utterances": [
+    "0@0.6s: Oui, attends, non."
+   ],
+   "wake": {},
+   "stt_s": 0.298200991936028,
+   "speech_s": 2.4103125
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 2,
+   "prompt": "name",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non !",
+   "utterances": [
+    "0@0.6s: Oui. Attends. Non."
+   ],
+   "wake": {},
+   "stt_s": 0.29227444692514837,
+   "speech_s": 2.4103125
+  },
+  {
+   "id": "answer-mixed-1",
+   "take": 2,
+   "prompt": "ctx",
+   "kind": "réponse à une confirmation",
+   "text": "Oui, attends, non !",
+   "utterances": [
+    "0@0.6s: Oui, attends, non."
+   ],
+   "wake": {},
+   "stt_s": 0.28156794188544154,
+   "speech_s": 2.4103125
+  },
+  {
+   "id": "silence-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "silence et bruit",
+   "text": "Sous-titrage ST' 501",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "silence-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "silence et bruit",
+   "text": "Jason. Jason. Jason. Jason.",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "silence-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "silence et bruit",
+   "text": "C'est parti, c'est parti.",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "noise-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "silence et bruit",
+   "text": "C'est parti.",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "noise-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "silence et bruit",
+   "text": "... ...",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "noise-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "silence et bruit",
+   "text": "Sous-titrage ST' 501",
+   "utterances": [],
+   "wake": {},
+   "stt_s": 0.0,
+   "speech_s": 0.0
+  },
+  {
+   "id": "radio-1",
+   "take": 1,
+   "prompt": "none",
+   "kind": "silence et bruit",
+   "text": "",
+   "utterances": [
+    "0@0.0s: depuis l'origine de la crise irakienne à l'une",
+    "1@3.9s: du Conseil de sécurité.",
+    "2@5.8s: Cette unité repose aujourd'hui sur deux éléments.",
+    "3@10.2s: Nous poursuivons ensemble l'objectif.",
+    "4@16.0s: Nous avons en ce domaine.",
+    "5@18.5s: une obligation de résultat.",
+    "6@20.9s: Ne mettons pas en doute.",
+    "7@22.8s: notre engagement commun en ce sens.",
+    "8@25.9s: Nous assumons collectivement cette...",
+    "9@31.3s: qui ne doit laisser place ni aux arrières-pensées.",
+    "10@35.5s: Precède attention.",
+    "11@37.0s: Soyons clés.",
+    "12@38.8s: Aucun d'entre nous n'éprouve la mort.",
+    "13@45.9s: et du régime irakien.",
+    "14@49.4s: en adoptant à l'unanimité la résolution 1410.",
+    "15@58.4s: proposée par la France.",
+    "16@60.8s: Le choix du désarmement par la voie des inspections.",
+    "17@66.3s: L'examen par le Conseil de sécurité de toutes les...",
+    "18@70.3s: y compris celle du recours à la force.",
+    "19@74.0s: C'est bien dans ce scénario d'échec...",
+    "20@78.1s: Et dans ce cas seulement.",
+    "21@80.2s: que pourrait se justifier une seconde.",
+    "22@82.9s: Je te remercie.",
+    "23@84.9s: La question qui se pose aujourd'hui,",
+    "24@87.4s: C'est ça.",
+    "25@88.9s: Considérons-nous en conscience ?",
+    "26@91.9s: que le désarmement par les missions d'inspection et des ordres",
+    "27@97.6s: ou bien estimons.",
+    "28@99.6s: que les possibilités en matière d'inspection...",
+    "29@105.8s: qui n'ont pas encore été tous.",
+    "30@107.9s: Explore.",
+    "31@109.5s: En réponse à cette question, la France a deux conditions.",
+    "32@113.2s: La première, c'est que l'option des inspections n'a pas...",
+    "33@118.2s: et peut apporter une réponse efficace.",
+    "34@120.9s: à l'impératif.",
+    "35@122.2s: du désarmement de l'Iran.",
+    "36@125.2s: La douzième.",
+    "37@126.5s: C'est qu'un usage de la force serait si lourd de conséquences.",
+    "38@130.5s: pour les hommes",
+    "39@131.9s: pour la région et pour la stabilité internationale.",
+    "40@135.5s: qui ne saurait être envisagée qu'en dernière.",
+    "41@140.5s: Or, que venons-nous d'entendre à travers l'ordre ?",
+    "42@145.5s: Monsieur le paradis.",
+    "43@147.3s: Nous venons d'entendre que les inspections...",
+    "44@150.5s: donne les résultats.",
+    "45@153.8s: Bien sûr.",
+    "46@155.3s: Chacun d'entre nous.",
+    "47@157.1s: Il veut davantage.",
+    "48@159.0s: Ils nous continueront ensemble à faire pression sur Bagdad.",
+    "49@165.6s: mais les inspections donnent.",
+    "50@168.1s: les résultats.",
+    "51@170.5s: Lors de leur précédente intervention au Conseil de sécurité...",
+    "52@174.9s: le président exécutif de la CCI.",
+    "53@181.7s: avaient identifié précisément les données.",
+    "54@187.6s: sur plusieurs de ses points, des avancées significatives.",
+    "55@193.5s: Dans les domaines chimiques et biologiques, les Irakiens ont remis...",
+    "56@209.1s: Dans le domaine balistique, les informations fournies par le domaine balistique",
+    "57@219.9s: Maintenant, il convient de procéder pour démontrer la loi de la loi de la loi de la loi de la loi de la loi.",
+    "58@229.6s: Dans le domaine nucléaire.",
+    "59@231.6s: Les informations utiles ont été transmises.",
+    "60@234.3s: à l'Agence internationale de l'énergie atomique sur les points.",
+    "61@242.1s: L'acquisition d'aimants, susceptibles de servir à l'ordre de l'économie,",
+    "62@249.0s: est le pays susceptible de nous avoir fourni de nos radis.",
+    "63@252.3s: Nous sommes là, au col.",
+    "64@254.9s: de la logique de la révolution 1441.",
+    "65@258.7s: qui doit assurer l'efficacité des inspections.",
+    "66@261.9s: grâce à une identification précise des programmes.",
+    "67@268.7s: Nous sommes tous conscients que le succès des inspections...",
+    "68@279.6s: Les progrès réels commencent à apparaître.",
+    "69@282.5s: l'Irak a accepté le survol de son territoire par l'Irak.",
+    "70@293.2s: Un projet de loi prohibant toutes les activités liées au programme.",
+    "71@302.5s: L'Irak doit fournir une liste détaillée.",
+    "72@308.7s: ou destructions.",
+    "73@310.0s: des programmes digitaux.",
+    "74@311.8s: La France attend bien entendu que ses engagements soient durs.",
+    "75@316.5s: Au-delà, nous devons maintenir une forte pression.",
+    "76@321.0s: pour qu'il aille plus loin dans la voie de la coopération.",
+    "77@325.0s: Ces progrès nous confondent.",
+    "78@327.0s: dans la conviction"
+   ],
+   "wake": {},
+   "stt_s": 31.50006324914284,
+   "speech_s": 183.727625
+  },
+  {
+   "id": "radio-1",
+   "take": 1,
+   "prompt": "name",
+   "kind": "silence et bruit",
+   "text": "",
+   "utterances": [
+    "0@0.0s: ... depuis l'origine de la crise irakienne à l'université.",
+    "1@3.9s: Le Conseil de sécurité.",
+    "2@5.8s: Cette unité repose aujourd'hui sur deux éléments.",
+    "3@10.2s: Nous poursuivons ensemble l'objectif.",
+    "4@16.0s: Nous avons en ce domaine...",
+    "5@18.5s: Une obligation de résultat.",
+    "6@20.9s: Ne mettons pas en goût.",
+    "7@22.8s: Notre engagement commun en ce sens.",
+    "8@25.9s: Nous assumons collectivement cette nouvelle.",
+    "9@31.3s: Il ne doit laisser place ni aux arrières-pensées.",
+    "10@35.5s: On s'est d'attention.",
+    "11@37.0s: Soyons clés.",
+    "12@38.8s: Aucun d'entre nous n'éprouve la mort.",
+    "13@45.9s: Et du régime irakien.",
+    "14@49.4s: En adoptant à l'unanimité la résolution 1410.",
+    "15@58.4s: Proposé par la France.",
+    "16@60.8s: Le choix du désarmement par la voie des inspections.",
+    "17@66.3s: L'examen par le conseil de sécurité de toutes les...",
+    "18@70.3s: Y compris celle du recours à la force.",
+    "19@74.0s: C'est bien dans ce scénario d'échec...",
+    "20@78.1s: Et dans ce cas seulement.",
+    "21@80.2s: Que pourrait se justifier une seconde ?",
+    "22@82.9s: C'est ça, c'est ça.",
+    "23@84.9s: La question qui se pose aujourd'hui...",
+    "24@87.4s: C'est ça.",
+    "25@88.9s: Considérons-nous en conscience ?",
+    "26@91.9s: Sous-titrage ST' 501",
+    "27@97.6s: Ou bien Estimone.",
+    "28@99.6s: que les possibilités en matière d'inspection offre",
+    "29@105.8s: Ils n'ont pas encore été tous.",
+    "30@107.9s: Explore.",
+    "31@109.5s: En réponse à cette question, la France a deux conditions.",
+    "32@113.2s: La première, c'est que l'option des inspections n'a pas...",
+    "33@118.2s: Et peut apporter une réponse efficace.",
+    "34@120.9s: à l'impératif.",
+    "35@122.2s: C'est le désarmement de l'Iran.",
+    "36@125.2s: La deuxième.",
+    "37@126.5s: C'est qu'un usage de la force serait si lourd de conséquences.",
+    "38@130.5s: Pour les hommes.",
+    "39@131.9s: Pour la région et pour la stabilité internationale.",
+    "40@135.5s: Il ne saurait être envisagé qu'en dernière.",
+    "41@140.5s: Or, que venons-nous d'entendre à travers l'ordre ?",
+    "42@145.5s: Monsieur le parrain.",
+    "43@147.3s: Nous venons d'entendre que les inspections...",
+    "44@150.5s: Donne les résultats.",
+    "45@153.8s: Bien sûr.",
+    "46@155.3s: Chacun d'entre nous.",
+    "47@157.1s: Il veut davantage.",
+    "48@159.0s: Nous continuerons ensemble à faire pression sur Bagdad.",
+    "49@165.6s: Mais les inspections donnent.",
+    "50@168.1s: Les résultats.",
+    "51@170.5s: Lors de leur précédente intervention au Conseil de Sécurité...",
+    "52@174.9s: Le Président exécutif de la CCVN.",
+    "53@181.7s: Sous-titrage Société Radio-Canada",
+    "54@187.6s: Sur plusieurs de ses points, des avancées significatives.",
+    "55@193.5s: Dans les domaines chimiques et biologiques, les Irakiens ont remis.",
+    "56@209.1s: Dans le domaine balistique, les informations fournies par le domaine balistique...",
+    "57@219.9s: Maintenant, il convient de procéder...",
+    "58@229.6s: Dans le domaine nucléaire.",
+    "59@231.6s: Les informations utiles ont été transmises.",
+    "60@234.3s: à l'agence internationale de l'énergie atomique sur les points.",
+    "61@242.1s: L'acquisition d'aimants, susceptibles de servir à l'ordre de l'affichage,",
+    "62@249.0s: C'est le pays susceptible de nous avoir fourni de notre amie.",
+    "63@252.3s: Nous sommes là, au cul.",
+    "64@254.9s: de la logique de la révolution 1441.",
+    "65@258.7s: Il doit assurer l'efficacité des inspections.",
+    "66@261.9s: Grâce à une identification précise des programmes.",
+    "67@268.7s: Nous sommes tous conscients que le succès des inspections...",
+    "68@279.6s: Les progrès réels commencent à apparaître.",
+    "69@282.5s: l'Irak a accepté le survol de son territoire parmi les droits de l'Irak.",
+    "70@293.2s: Un projet de loi prohibant toutes les activités liées au programme.",
+    "71@302.5s: L'Irak doit fournir une liste détaillée...",
+    "72@308.7s: ou destructions.",
+    "73@310.0s: Le programme digitale.",
+    "74@311.8s: La France attend bien entendu que ses engagements soient durs.",
+    "75@316.5s: Au-delà, nous devons maintenir une forte pression.",
+    "76@321.0s: Pour qu'il aille plus loin dans la voie de la coopération.",
+    "77@325.0s: Ces progrès nous confondent.",
+    "78@327.0s: Dans la conviction"
+   ],
+   "wake": {},
+   "stt_s": 40.83849807549268,
+   "speech_s": 183.727625
+  },
+  {
+   "id": "radio-1",
+   "take": 1,
+   "prompt": "ctx",
+   "kind": "silence et bruit",
+   "text": "",
+   "utterances": [
+    "0@0.0s: ...depuis l'origine de la crise irakienne à l'université...",
+    "1@3.9s: du conseil de sécurité.",
+    "2@5.8s: Cette unité repose aujourd'hui sur deux éléments.",
+    "3@10.2s: Nous poursuivons ensemble l'objectif.",
+    "4@16.0s: Nous avons en ce domaine...",
+    "5@18.5s: Une obligation de résultat.",
+    "6@20.9s: Ne mettons pas en goût.",
+    "7@22.8s: Notre engagement commun en ce sens.",
+    "8@25.9s: Nous assumons collectivement cette loue.",
+    "9@31.3s: Il ne doit laisser place ni aux arrières-fers.",
+    "10@35.5s: On s'est d'attention.",
+    "11@37.0s: Soyons clés.",
+    "12@38.8s: Aucun d'entre nous n'éprouve la mort.",
+    "13@45.9s: Et du régime irakien.",
+    "14@49.4s: En adoptant à l'unanimité la résolution 1410.",
+    "15@58.4s: Proposé par la France.",
+    "16@60.8s: Le choix du désarmement par la voie des inspections.",
+    "17@66.3s: L'examen par le Conseil de sécurité de toutes les...",
+    "18@70.3s: Y compris celle du recours à la force.",
+    "19@74.0s: C'est bien dans ce scénario d'échec des impôts.",
+    "20@78.1s: Et dans ce cas seulement.",
+    "21@80.2s: Que pourrait se justifier une seconde ?",
+    "22@82.9s: C'est parti, c'est parti.",
+    "23@84.9s: La question qui se pose aujourd'hui...",
+    "24@87.4s: Il s'en.",
+    "25@88.9s: Considérons-nous en conscience ?",
+    "26@91.9s: Je vous remercie que le désarmement par les missions d'inspection et d'organisation...",
+    "27@97.6s: Ou bien Estimone.",
+    "28@99.6s: que les possibilités en matière d'inspection offriront",
+    "29@105.8s: Ils n'ont pas encore été tous.",
+    "30@107.9s: Explore.",
+    "31@109.5s: En réponse à cette question, la France a deux conditions.",
+    "32@113.2s: La première, c'est que l'option des inspections n'a pas...",
+    "33@118.2s: Et peut apporter une réponse efficace.",
+    "34@120.9s: A l'impératif.",
+    "35@122.2s: C'est le désarmement de l'Iran.",
+    "36@125.2s: La deuxième.",
+    "37@126.5s: C'est qu'un usage de la force serait si lourd de conséquences.",
+    "38@130.5s: Pour les hommes.",
+    "39@131.9s: pour la région et pour la stabilité internationale.",
+    "40@135.5s: Il ne saurait être envisagé qu'en dernière.",
+    "41@140.5s: Or, que venons-nous d'entendre à travers l'ordre ?",
+    "42@145.5s: Monsieur le parrain.",
+    "43@147.3s: Nous venons d'entendre que les inspections...",
+    "44@150.5s: Donnent des résultats.",
+    "45@153.8s: Bien sûr !",
+    "46@155.3s: Chacun d'entre nous.",
+    "47@157.1s: Il veut davantage.",
+    "48@159.0s: Nous continuerons ensemble à faire pression sur Bagdad.",
+    "49@165.6s: Mais les inspections donnent.",
+    "50@168.1s: Les résultats.",
+    "51@170.5s: Lors de leur précédente intervention au Conseil de Sécurité...",
+    "52@174.9s: Le Président exécutif de la CCVNU.",
+    "53@181.7s: Avez identifié précisément les données.",
+    "54@187.6s: Sur plusieurs de ses points, des avancées significatives.",
+    "55@193.5s: Dans les domaines chimiques et biologiques, les Irakiens ont remis...",
+    "56@209.1s: Dans le domaine balistique, les informations...",
+    "57@219.9s: Maintenant, il convient de procéder...",
+    "58@229.6s: Dans le domaine nucléaire.",
+    "59@231.6s: Les informations utiles ont été transmises.",
+    "60@234.3s: à l'Agence Internationale de l'énergie atomique sur les points.",
+    "61@242.1s: L'acquisition d'aimants, susceptibles de servir à l'ordre de l'économie,",
+    "62@249.0s: C'est le pays susceptible de nous avoir fourni notre avenir.",
+    "63@252.3s: Nous sommes là, au cul.",
+    "64@254.9s: de la logique de la Révolution 1441.",
+    "65@258.7s: Il doit assurer l'efficacité des inspections.",
+    "66@261.9s: Grâce à une identification précise des programmes.",
+    "67@268.7s: Nous sommes tous conscients que le succès des inspections...",
+    "68@279.6s: Les progrès réels commencent à apparaître.",
+    "69@282.5s: l'Irak a accepté le survol de son territoire par l'Irak.",
+    "70@293.2s: Un projet de loi prohibant toutes les activités liées au programme de l'économie.",
+    "71@302.5s: L'Irak doit fournir une liste détaillée...",
+    "72@308.7s: ou destructions.",
+    "73@310.0s: Le programme digitale.",
+    "74@311.8s: La France attend bien entendu que ses engagements soient durs.",
+    "75@316.5s: Au-delà, nous devons maintenir une forte pression.",
+    "76@321.0s: Pour qu'il aille plus loin dans la voie de la coopération.",
+    "77@325.0s: Ces progrès nous confondent.",
+    "78@327.0s: Dans la conviction..."
+   ],
+   "wake": {},
+   "stt_s": 44.86590118939057,
+   "speech_s": 183.727625
+  }
+ ],
+ "raw_silence": {
+  "silence-1/none": "Sous-titrage ST' 501",
+  "silence-1/name": "Sous-titrage ST' 501",
+  "silence-1/ctx": "C'est parti, c'est parti.",
+  "noise-1/none": "C'est parti.",
+  "noise-1/name": "1, 2, 3, 4, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9, 10, 11, 11, 12,",
+  "noise-1/ctx": "Sous-titrage ST' 501"
+ }
+}

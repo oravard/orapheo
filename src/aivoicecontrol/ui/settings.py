@@ -127,7 +127,7 @@ class SettingsDialog(QDialog):
     ):
         super().__init__(parent)
         self.setWindowTitle("AIVoiceControl — Configuration")
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
         self._microphones = list_microphones() if microphones is None else microphones
         self._applications = installed_apps() if applications is None else applications

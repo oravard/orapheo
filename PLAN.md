@@ -2,7 +2,7 @@
 
 Suivi des étapes. Les spécifications sont dans [SPEC.md](SPEC.md) et les résultats des essais techniques dans [spikes/REPORT.md](spikes/REPORT.md).
 
-Légende : ✅ fait · 🟡 réalisée en partie (version opérationnelle, compléments plus tard) · 🔄 en cours · ⬜ à faire
+Légende : ✅ fait · 🟡 réalisée en partie (version opérationnelle, compléments plus tard) · 🔄 en cours · ⬜ à faire · ⏸ mis de côté
 
 ## Étape 1 — Spécifications ✅
 
@@ -233,9 +233,27 @@ Décisions (3 décembre 2026) :
 
 ## Étape 4 — Mode mains libres ⬜
 
-- ⬜ Préfixe pour les commandes prononcées au milieu d'une dictée (idée « slash ») : choisir un mot que Whisper transcrit toujours pareil et qu'on ne dicte jamais, à tester sur le corpus
-- ⬜ Mot d'activation (« Jarvis ») et mots-clés (« allez go ! », « laisse tomber », « mets-toi en veille », « oui, vas-y »)
-- ⬜ Validation vocale des actions
+- ⬜ **Prénom de l'assistant** (décidé le 5 décembre 2026) : **« Jason » par défaut** (clin d'œil à GTA 6, ce qui devrait limiter les mauvaises prononciations), « Poséidon » et « Orphéus » en choix secondaires. Il sert à la fois de mot d'activation et de préfixe pour les commandes prononcées au milieu d'une dictée (idée « slash » : « …et voilà. Jason, efface la phrase. ») :
+  - réglage « Nom de l'assistant » (n'existe pas encore ; « Jarvis » n'était qu'un exemple provisoire) ;
+  - détection par reconnaissance vocale générale, sans entraînement : le détecteur Silero repère la parole, puis Whisper (déjà chargé sur la carte graphique) vérifie que la transcription commence par le prénom, avec une comparaison tolérante sur la prononciation ; la commande peut suivre d'une traite (« Jason, ouvre le navigateur ») ; Vosk, limité à quelques mots, est une piste de premier filtre sur le processeur ; écartés : openWakeWord (entraînement par voix de synthèse, modèles déjà entraînés non commerciaux), Porcupine (propriétaire) ;
+  - court réglage au choix du prénom (le prononcer 4 ou 5 fois) au lieu d'un apprentissage : relever les façons dont Whisper l'écrit, ajuster le seuil, prévenir si le prénom est mal reconnu ou se déclenche à tort ;
+  - au milieu d'une dictée, parade contre un texte qui parle d'une vraie personne portant ce prénom (par exemple, une courte pause avant) ;
+  - ✅ essai technique du 5 décembre 2026 (`spikes/bench_wake.py`, `tests/corpus/wake.json`, détail dans spikes/REPORT.md §4.1) : avec Silero puis Whisper et une **amorce en forme de commande** (« Jason, ouvre le dossier Documents. »), 38 réveils sur 38 (Jason à la française et à l'anglaise, Poséidon, Orphéus, en tête et après une pause dans une dictée), aucun faux réveil (vrais Jason dans une dictée, « J'ai son numéro », « saison », 5 min de radio, silence, bruits) ; sans amorce : « Jésus », « Jézonne » ; l'amorce « Jason. » fait parfois disparaître le prénom ; sans Silero, Whisper invente « Jason. Jason. Jason. » sur du silence ; large-v3-turbo déjà chargé (0,5 s par vérification, 12 % du temps sous la radio) ou small (GPU 0,25 s, processeur 0,8 s, pour les machines sans carte graphique)
+- ⬜ **Fin d'une commande en mains libres** (décidé le 5 décembre 2026 ; détail dans SPEC.md §4.4) : un blanc seul n'envoie jamais la demande, il faut aussi que la phrase soit finie ; le mot de fin obligatoire « allez go ! » est abandonné (trop pesant à chaque commande). Étages :
+  - intonation : petit modèle local de fin de tour de parole (piste : Smart Turn de Pipecat, français, processeur ; licence à vérifier) ;
+  - texte : fin en « euh », « et », « de », « pour », « le »… = phrase inachevée ;
+  - silence adapté : ~1 s si la phrase a l'air finie, jusqu'à 5 ou 6 s si elle est en suspens ;
+  - fins naturelles facultatives qui envoient aussitôt : « s'il te plaît », « merci », « vas-y » ;
+  - petit son avant l'envoi ; reprendre la parole dans la seconde annule l'envoi et complète la demande (pas d'envoi anticipé au LLM) ;
+  - dictée : terminée par « Jason, c'est fini » ou une commande préfixée ;
+  - ⬜ essai technique : envois trop tôt et délai moyen avant l'envoi, avec et sans Smart Turn, sur le corpus et des demandes avec hésitations volontaires.
+- ⬜ **« Laisse tomber »** (aussi « annule », « oublie ») : arrêt universel (capture en cours, demande en attente de réponse, lecture de la réponse) ; précédé du prénom pendant une dictée.
+- ⬜ **Retour en veille et micro** (décidé le 5 décembre 2026) :
+  - retour en veille automatique après chaque commande, avec une fenêtre de suite de 5 à 8 s (réglable) pour enchaîner sans redire le prénom ;
+  - « Jason, arrête d'écouter » remplace « mets-toi en veille » (ambigu) : ferme le micro (état Désactivé, la pause actuelle de l'icône) ; réouverture par le raccourci ou l'icône seulement.
+  - le raccourci clavier l'emporte toujours (interrompt la veille, la fenêtre de suite, la lecture d'une réponse).
+- ⬜ **Validation vocale des actions** (décidé le 5 décembre 2026 ; détail dans SPEC.md §6.2) : question lue à voix haute, fenêtre de confirmation ouverte en même temps (la première réponse l'emporte) ; écoute sans prénom après la fin de la question ; « oui / vas-y / d'accord / confirme » contre « non / laisse tomber / annule », une réponse mêlée n'est jamais un oui ; silence = refus après 10 à 15 s ; « Autoriser pour la session » au clic seulement.
+  - ⬜ à vérifier dans l'essai : « Merci. » ou « Oui. » inventés par Whisper sur du silence ou du bruit (ne compter qu'une parole détectée par Silero ; retirer « merci » des fins naturelles si besoin).
 - ✅ Retour vocal (synthèse de qualité) — comparatif du 4 décembre 2026 (licence d'usage commercial, français, à côté de Whisper sur 8 Go) :
   - **Pocket TTS** (Kyutai, 100 M paramètres ; code MIT, poids CC BY 4.0, voix « estelle » CC0) : processeur seul (pas de mémoire GPU), premier son en ~50 ms, 8 fois plus rapide que le temps réel, chargement 0,7 s ; lit mal les chiffres (« 18 h 30 » → « APSF ») : écrits en toutes lettres, retranscription Whisper exacte ; mots anglais approximatifs (« Writer » → « waiter ») ; clonage de voix réservé (accès restreint Hugging Face), catalogue de voix intégré utilisable ; dépend de PyTorch (version processeur) ;
   - Qwen3-TTS 0.6B (Apache 2.0) : lit bien les nombres, mais 1,8 fois plus lent que le temps réel sur la RTX 5060 (7 à 13 s par phrase) et voix non natives ;
@@ -252,8 +270,11 @@ Décisions (3 décembre 2026) :
     - notification « Je réfléchis… » avec la demande transcrite, dès qu'elle est comprise (envoyée directement par D-Bus, `ui/notify.py` : les messages de Qt ne peuvent pas être retirés), retirée à l'arrivée de la réponse ; message de l'icône en secours sans démon de notifications ; un message juste sous l'icône n'est pas possible sous Wayland (une application ne place pas ses fenêtres ; il faudrait le protocole layer-shell) ;
     - points de l'icône animés pendant la réflexion et le chargement ;
     - phrase d'attente dite si la réponse tarde (`[tts] filler_delay_s`, 3 s par défaut, 0 : jamais ; « Phrase d'attente après » dans l'onglet Commandes vocales) : courte, tirée au hasard, jamais deux fois la même de suite ; la réponse attend la fin de la phrase au lieu de la couper ; rien pendant une confirmation, quand l'utilisateur reparle ou si une réponse est déjà lue.
-- ⬜ Capture d'écran envoyée au LLM
+- ⏸ Capture d'écran envoyée au LLM : mise de côté le 5 décembre 2026 (la lecture du contenu des fenêtres par l'accessibilité suffit pour l'instant)
 - ⬜ Dictée en flux (texte tapé pendant qu'on parle), utile dans un éditeur : impossible avec une touche maintenue (Ctrl enfoncé transformerait la saisie en raccourcis), naturel en mains libres. Retranscription glissante sur GPU, en ne tapant que les mots stables d'une passe à l'autre et en retenant les derniers mots pour le post-traitement (« point de départ », « efface la phrase »…) ; moteur local seulement (coût et quotas en cloud).
+  - piste : whisper_streaming (MIT) ;
+  - prénom en cours de dictée : saisie suspendue jusqu'à savoir si une commande suit (sinon c'est un vrai Jason, il est tapé) ;
+  - aussi au clavier (décidé le 5 décembre 2026) : mode « appui pour commencer, appui pour finir » (par exemple double appui sur Ctrl droite, puis appui simple), la touche maintenue restant la dictée d'un bloc.
 
 ## Étape 5 — Portage Windows ⬜
 

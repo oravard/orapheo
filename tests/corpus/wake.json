@@ -1,0 +1,232 @@
+{
+  "description": "Corpus de l'essai sur le prénom de l'assistant (étape 4). 'read' est le texte à lire à voix haute (les crochets sont des consignes, à ne pas lire). 'wake' : le prénom doit réveiller l'assistant ; 'command' : la commande attendue après le prénom. Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/wake.json",
+  "items": [
+    {
+      "id": "wake-jason-fr-alone",
+      "category": "prénom Jason (français)",
+      "read": "Jason [prononcé à la française : « ja-zon »] [seul, puis silence]",
+      "wake": true
+    },
+    {
+      "id": "wake-jason-fr-cmd1",
+      "category": "prénom Jason (français)",
+      "read": "Jason [prononcé à la française : « ja-zon »], ouvre le navigateur [d'une traite]",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "wake-jason-fr-cmd2",
+      "category": "prénom Jason (français)",
+      "read": "Jason [prononcé à la française : « ja-zon »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+      "wake": true,
+      "command": "quel temps fera-t-il demain à Lyon ?"
+    },
+    {
+      "id": "wake-jason-fr-cmd3",
+      "category": "prénom Jason (français)",
+      "read": "Jason [prononcé à la française : « ja-zon »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+      "wake": true,
+      "command": "cherche-moi les horaires du train pour Paris s'il te plaît",
+      "notes": "Hésitation au milieu, fin naturelle."
+    },
+    {
+      "id": "wake-jason-fr-dict",
+      "category": "prénom Jason (français)",
+      "read": "Je te rappelle demain matin point [pause d'une seconde] Jason [prononcé à la française : « ja-zon »], efface la phrase",
+      "wake": true,
+      "command": "efface la phrase",
+      "notes": "Prénom au milieu d'une dictée (préfixe de commande)."
+    },
+    {
+      "id": "wake-jason-en-alone",
+      "category": "prénom Jason (anglais)",
+      "read": "Jason [prononcé à l'anglaise : « djé-sonne »] [seul, puis silence]",
+      "wake": true
+    },
+    {
+      "id": "wake-jason-en-cmd1",
+      "category": "prénom Jason (anglais)",
+      "read": "Jason [prononcé à l'anglaise : « djé-sonne »], ouvre le navigateur [d'une traite]",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "wake-jason-en-cmd2",
+      "category": "prénom Jason (anglais)",
+      "read": "Jason [prononcé à l'anglaise : « djé-sonne »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+      "wake": true,
+      "command": "quel temps fera-t-il demain à Lyon ?"
+    },
+    {
+      "id": "wake-jason-en-cmd3",
+      "category": "prénom Jason (anglais)",
+      "read": "Jason [prononcé à l'anglaise : « djé-sonne »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+      "wake": true,
+      "command": "cherche-moi les horaires du train pour Paris s'il te plaît",
+      "notes": "Hésitation au milieu, fin naturelle."
+    },
+    {
+      "id": "wake-jason-en-dict",
+      "category": "prénom Jason (anglais)",
+      "read": "Je te rappelle demain matin point [pause d'une seconde] Jason [prononcé à l'anglaise : « djé-sonne »], efface la phrase",
+      "wake": true,
+      "command": "efface la phrase",
+      "notes": "Prénom au milieu d'une dictée (préfixe de commande)."
+    },
+    {
+      "id": "wake-poseidon-alone",
+      "category": "prénom Poséidon",
+      "read": "Poséidon [seul, puis silence]",
+      "wake": true
+    },
+    {
+      "id": "wake-poseidon-cmd1",
+      "category": "prénom Poséidon",
+      "read": "Poséidon, ouvre le navigateur [d'une traite]",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "wake-poseidon-dict",
+      "category": "prénom Poséidon",
+      "read": "Je te rappelle demain matin point [pause d'une seconde] Poséidon, efface la phrase",
+      "wake": true,
+      "command": "efface la phrase",
+      "notes": "Prénom au milieu d'une dictée (préfixe de commande)."
+    },
+    {
+      "id": "wake-orpheus-alone",
+      "category": "prénom Orphéus",
+      "read": "Orphéus [seul, puis silence]",
+      "wake": true
+    },
+    {
+      "id": "wake-orpheus-cmd1",
+      "category": "prénom Orphéus",
+      "read": "Orphéus, ouvre le navigateur [d'une traite]",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "wake-orpheus-dict",
+      "category": "prénom Orphéus",
+      "read": "Je te rappelle demain matin point [pause d'une seconde] Orphéus, efface la phrase",
+      "wake": true,
+      "command": "efface la phrase",
+      "notes": "Prénom au milieu d'une dictée (préfixe de commande)."
+    },
+    {
+      "id": "neg-jason-1",
+      "category": "faux réveil",
+      "read": "J'ai croisé Jason hier soir au cinéma point",
+      "wake": false,
+      "notes": "Un vrai Jason dans une dictée : pas une commande."
+    },
+    {
+      "id": "neg-jason-2",
+      "category": "faux réveil",
+      "read": "Tu peux dire à Jason que la réunion est décalée à 15 heures point d'interrogation",
+      "wake": false,
+      "notes": "Un vrai Jason dans une dictée : pas une commande."
+    },
+    {
+      "id": "neg-sound-1",
+      "category": "faux réveil",
+      "read": "J'ai son numéro, je t'appelle ce soir",
+      "wake": false,
+      "notes": "« J'ai son » ressemble à « Jason »."
+    },
+    {
+      "id": "neg-sound-2",
+      "category": "faux réveil",
+      "read": "La saison des pluies commence en octobre",
+      "wake": false,
+      "notes": "« saison » proche de « Jason »."
+    },
+    {
+      "id": "turn-01",
+      "category": "fin de phrase",
+      "read": "Jason, envoie un mail à Paul pour lui dire que [pause de 3 secondes] la réunion est annulée",
+      "wake": true,
+      "command": "envoie un mail à Paul pour lui dire que la réunion est annulée",
+      "notes": "Pause après « que » : phrase inachevée, ne pas envoyer."
+    },
+    {
+      "id": "turn-02",
+      "category": "fin de phrase",
+      "read": "Jason, ouvre le dossier [pause de 2 secondes] Documents",
+      "wake": true,
+      "command": "ouvre le dossier Documents",
+      "notes": "Pause après une phrase qui a l'air finie : cas difficile."
+    },
+    {
+      "id": "turn-03",
+      "category": "fin de phrase",
+      "read": "Jason, quelle est la météo [pause de 2 secondes, voix suspendue] à Marseille ce week-end ?",
+      "wake": true,
+      "command": "quelle est la météo à Marseille ce week-end ?",
+      "notes": "Intonation suspendue pendant la pause."
+    },
+    {
+      "id": "answer-yes-1",
+      "category": "réponse à une confirmation",
+      "read": "Oui",
+      "wake": false
+    },
+    {
+      "id": "answer-yes-2",
+      "category": "réponse à une confirmation",
+      "read": "Vas-y",
+      "wake": false
+    },
+    {
+      "id": "answer-yes-3",
+      "category": "réponse à une confirmation",
+      "read": "D'accord",
+      "wake": false
+    },
+    {
+      "id": "answer-no-1",
+      "category": "réponse à une confirmation",
+      "read": "Non",
+      "wake": false
+    },
+    {
+      "id": "answer-no-2",
+      "category": "réponse à une confirmation",
+      "read": "Laisse tomber",
+      "wake": false
+    },
+    {
+      "id": "answer-mixed-1",
+      "category": "réponse à une confirmation",
+      "read": "Oui… attends, non",
+      "wake": false,
+      "notes": "Réponse mêlée : jamais un oui."
+    },
+    {
+      "id": "silence-1",
+      "category": "silence et bruit",
+      "read": "[silence complet pendant 15 secondes, sans parler]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Whisper ne doit rien inventer (« Merci. », « Oui. »…)."
+    },
+    {
+      "id": "noise-1",
+      "category": "silence et bruit",
+      "read": "[bruits de la pièce pendant 15 secondes sans parler : taper au clavier, bouger la chaise, poser un objet]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Whisper ne doit rien inventer."
+    },
+    {
+      "id": "radio-1",
+      "category": "silence et bruit",
+      "read": "[radio ou podcast en français par les haut-parleurs pendant 5 minutes environ, sans parler]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Faux réveils en conditions réelles."
+    }
+  ]
+}

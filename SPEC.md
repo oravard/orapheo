@@ -34,7 +34,7 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 ## 3. Principes directeurs
 
 - **Démarche hybride** : réutiliser des **bibliothèques** existantes et éprouvées (transcription, détection de voix et de mots-clés, synthèse vocale, capture audio), et **non des applications complètes** (whisrs, Voxtype), dont on hériterait la configuration et les limites. L'effort porte sur ce qui manque : post-traitement de la dictée, couche agent, autorisations, interface.
-- **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) sans un geste explicite de fin : relâcher le raccourci ou prononcer le mot de fin.
+- **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc seul ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) avant la fin de la demande : relâcher le raccourci ou, en mains libres, une phrase reconnue comme finie (§4.4), annoncée par un son et encore rattrapable.
 - **Deux destinations, choisies sans LLM** :
   - **dictée** : la voix est transcrite et saisie dans l'application active, **sans passer par le LLM** (rapide, prévisible, utilisable hors ligne) ;
   - **commande** : la voix est transcrite puis interprétée par le LLM qui appelle des outils.
@@ -52,17 +52,21 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 | Mode | Début | Fin | Usage |
 |---|---|---|---|
 | **Raccourci clavier** (push-to-talk, par défaut) | Appui maintenu | Relâchement | Devant l'écran. Un raccourci pour la dictée (Ctrl droite), un pour les commandes (Maj droite). |
-| **Mot d'activation** (wake word) | « Jarvis » | Mot de fin : « allez go ! » | À distance de l'écran, mains occupées. |
+| **Mot d'activation** (wake word) | Le prénom de l'assistant, choisi dans la configuration | Phrase reconnue comme finie, ou fin naturelle (« s'il te plaît »…) (§4.4) | À distance de l'écran, mains occupées. |
 
 ### 4.2 États d'écoute
 
 | État | Micro | Ce qui tourne | Indicateur |
 |---|---|---|---|
 | **Désactivé** | Fermé | Rien (seul le raccourci clavier reste actif) | Icône grise |
-| **Veille** | Ouvert | Uniquement le détecteur local du mot d'activation ; rien n'est enregistré ni transcrit | Icône neutre |
+| **Veille** | Ouvert | Uniquement la détection locale du prénom : le début des phrases entendues est transcrit sur la machine pour y chercher le prénom, puis aussitôt oublié ; rien n'est conservé ni envoyé | Icône neutre |
 | **Écoute active** | Ouvert | Capture et transcription | Icône colorée + son au début et à la fin |
 
-Le passage entre états se fait par la barre système, le raccourci clavier ou la voix.
+Le passage entre états se fait par la barre système, le raccourci clavier ou la voix, avec une exception : **« [Prénom], arrête d'écouter » ferme le micro** (état Désactivé, pour un appel ou une réunion), et l'on ne peut alors le rouvrir que par le raccourci clavier ou l'icône, jamais à la voix.
+
+**Le raccourci clavier l'emporte toujours** (décidé le 5 décembre 2026) : geste volontaire et sans ambiguïté, il interrompt la veille, la fenêtre de suite et la lecture d'une réponse.
+
+**Retour en veille automatique** : après chaque commande, l'assistant repasse de lui-même en veille. Une **fenêtre de suite** de quelques secondes (5 à 8, réglable) après la réponse permet d'enchaîner sans redire le prénom (« Jason, ouvre le navigateur » → « C'est fait » → « et va sur le site de la météo ») ; sans nouvelle demande, retour en veille.
 
 ### 4.3 Dictionnaire de mots-clés vocaux
 
@@ -70,25 +74,31 @@ Les mots-clés sont regroupés dans un **dictionnaire extensible**, défini par 
 
 | Mot-clé | Effet |
 |---|---|
-| « Jarvis » | Passe en écoute active |
-| « Jarvis, dictée… » | Le texte capté sera saisi dans l'application active |
-| « Jarvis, [autre chose]… » (ex. « peux-tu… ») | Le texte capté sera envoyé au LLM comme commande |
-| « Allez go ! » | Fin de la capture : le texte est traité (et retiré du contenu dicté) |
-| « Laisse tomber » | Annule : la capture est jetée sans traitement |
-| « Mets-toi en veille » | Retour à l'état veille |
-| « Oui, vas-y » | Valide une action en attente de confirmation (§6.2) |
+| « [Prénom] » | Passe en écoute active |
+| « [Prénom], dictée… » | Le texte capté sera saisi dans l'application active |
+| « [Prénom], [autre chose]… » (ex. « peux-tu… ») | Le texte capté sera envoyé au LLM comme commande |
+| « S'il te plaît », « merci », « vas-y » (en fin de demande) | Fin naturelle, facultative : la demande part aussitôt, sans attendre de silence |
+| « Laisse tomber » (aussi « annule », « oublie ») | Arrêt universel : jette la capture en cours, abandonne la demande en attente de réponse et coupe la lecture de la réponse. Pendant une dictée, précédé du prénom (« Jason, laisse tomber »), l'expression pouvant figurer dans un texte |
+| « [Prénom], arrête d'écouter » | Ferme le micro (état Désactivé) ; réouverture par le raccourci clavier ou l'icône seulement. Remplace « mets-toi en veille », jugé ambigu : le retour en veille est automatique |
+| « Oui », « vas-y », « d'accord », « confirme » / « non », « laisse tomber », « annule » | Valide ou refuse une action en attente de confirmation (§6.2) |
 
 Les commandes d'édition de la dictée (§5.3) font partie du même dictionnaire.
 
 ### 4.4 Règles
 
-- **Le blanc n'arrête jamais la capture** en mode mot d'activation : seuls le mot de fin, le mot d'annulation ou le délai de sécurité y mettent fin.
-- **Délai de sécurité** : sans mot de fin au bout de **5 minutes** (configurable), la capture est **jetée sans être traitée** et l'assistant repasse en veille.
+- **Le blanc seul n'arrête jamais la capture** en mode mot d'activation : il faut aussi que **la phrase soit finie**. On réfléchit en parlant, et la plupart des envois trop tôt correspondent à des phrases inachevées. Un mot de fin obligatoire (l'idée de départ, « allez go ! ») a été écarté : trop pesant à chaque commande. La fin d'une commande est jugée en plusieurs étages :
+  1. **l'intonation** : un petit modèle local juge, à partir du son, si la personne a fini de parler (voix qui retombe) ou hésite (voix suspendue) ; piste : Smart Turn (Pipecat), français pris en charge, sur le processeur, licence à vérifier ; écarté : le modèle de LiveKit (licence restrictive) ;
+  2. **le texte** : une transcription qui se termine par « euh », « et », « de », « pour », « le »… n'est pas finie, quel que soit le silence ;
+  3. **une durée de silence adaptée** : environ 1 seconde si la phrase a l'air finie, jusqu'à 5 ou 6 secondes si elle a l'air en suspens (réglables) ;
+  4. **les fins naturelles** (§4.3) : « s'il te plaît », « merci », « vas-y » en fin de demande l'envoient aussitôt ; elles ne sont jamais obligatoires ;
+  5. **un filet de sécurité** : un petit son discret juste avant l'envoi ; si l'on reprend la parole dans la seconde, l'envoi est annulé et la suite est ajoutée à la demande. Pas d'envoi par anticipation au LLM (il pourrait avoir déjà agi avant l'annulation).
+- **Fin d'une dictée en mains libres** : un blanc n'y a pas de conséquence irréversible ; le texte peut être saisi au fil de la parole (§13). La dictée se termine par « [Prénom], c'est fini » ou par une commande préfixée du prénom.
+- **Annulation** : « laisse tomber » met fin à tout moment à la capture, à la demande en cours et à la lecture de la réponse.
+- **Délai de sécurité** : si l'on s'éloigne en laissant l'assistant en écoute (aucune fin de demande au bout de **5 minutes**, configurable), la capture est **jetée sans être traitée** et l'assistant repasse en veille.
 - **Détection en local uniquement** : le mot d'activation et les mots-clés sont détectés sur la machine, sans aucun envoi réseau.
 - **Pas d'auto-déclenchement** : la détection est suspendue pendant que l'assistant parle (retour vocal).
-- Pistes techniques à comparer lors d'un prototype :
-  - **openWakeWord** : robuste aux faux positifs ; modèle « hey jarvis » préexistant, un mot prononcé à la française demandera sans doute un entraînement ;
-  - **Vosk avec grammaire restreinte** : petit modèle français, aucun entraînement, mots-clés modifiables dans la configuration.
+- **Le prénom sert aussi de préfixe** pour les commandes prononcées au milieu d'une dictée (« …et voilà. [Prénom], efface la phrase. »).
+- **Détection sans entraînement** (décision du 5 décembre 2026) : le détecteur de parole repère qu'on parle, puis la reconnaissance vocale locale (Whisper) vérifie que la phrase commence par le prénom ; un court réglage (prononcer le prénom quelques fois) relève ses transcriptions et prévient s'il est mal reconnu. Écartés : openWakeWord (entraînement à partir de voix de synthèse, modèles déjà entraînés non commerciaux) et Porcupine (propriétaire).
 
 ## 5. Dictée (voice to text)
 
@@ -170,7 +180,12 @@ Règles :
 - **Un modèle sans profil** reçoit le profil le plus restrictif (outils `risky` interdits).
 - La **validation est faite par le client, au moment de l'appel de l'outil, jamais par le LLM** : même si le modèle se trompe, aucune action non autorisée n'est exécutée.
 - L'autorisation « pour la session » reste possible en plus du profil.
-- **Validation à distance** : en mode mains libres, une action *avec confirmation* est annoncée vocalement et peut être validée par « oui, vas-y » (ou refusée par « laisse tomber »).
+- **Validation à distance** : en mode mains libres, une action *avec confirmation* est annoncée vocalement (« Je vais supprimer le fichier rapport.pdf. Je continue ? ») ; la fenêtre de confirmation s'ouvre aussi et la première réponse l'emporte, voix ou clic :
+  - l'écoute de la réponse, sans prénom, commence après la fin de la question lue (la voix de l'assistant ne peut pas se valider elle-même) ;
+  - réponses courtes et sans ambiguïté : « oui », « vas-y », « d'accord », « confirme » valident ; « non », « laisse tomber », « annule » refusent ; une réponse mêlée (« oui… attends, non ») vaut un refus ou une seconde question, jamais un oui ;
+  - seule une parole réellement détectée compte : Whisper invente souvent « Merci. » ou « Oui. » sur du silence ou du bruit ;
+  - le silence vaut refus au bout de 10 à 15 secondes (la fenêtre reste ouverte pour un clic) ;
+  - **« Autoriser pour la session » se fait au clic seulement** : un « oui » mal compris ne doit pas ouvrir une autorisation durable.
 - **Limite à garder en tête** : la confiance dans un modèle ne protège pas de l'**injection d'instructions** (une page web, un fichier ou un mail lu par l'assistant peut contenir des consignes malveillantes). Il est recommandé de garder les actions irréversibles (envoi de mail, suppression définitive) sur *avec confirmation*, même pour un modèle de confiance.
 
 ### 6.3 Journal des actions
@@ -192,7 +207,7 @@ Règles :
 
 - Lors d'une commande, l'assistant peut joindre une **capture de l'écran** au LLM, pour qu'il comprenne le contexte et guide l'utilisateur (« que dois-je faire dans cette fenêtre ? »).
 - La capture est un **outil MCP soumis aux autorisations par modèle** : envoyer son écran à un LLM dans le cloud touche à la vie privée.
-- Déclenchement : à la demande explicite de l'utilisateur (« Jarvis, regarde mon écran… ») ou **à l'initiative du LLM si son profil l'autorise**.
+- Déclenchement : à la demande explicite de l'utilisateur (« [Prénom], regarde mon écran… ») ou **à l'initiative du LLM si son profil l'autorise**.
 - Portée : **écran entier ou fenêtre active**.
 - Nécessite un **modèle capable de lire les images** : cette capacité est indiquée dans la configuration de chaque modèle.
 - Mécanismes : portail XDG Screenshot sous Wayland (GNOME peut demander une autorisation), `grim` pour les compositeurs wlroots, `mss` sous X11 et Windows.
@@ -286,10 +301,10 @@ Les interfaces `HotkeyBackend`, `TextInjector` et `ScreenCapturer` sont définie
 ## 12. Questions ouvertes
 
 - **Dictionnaire de mots-clés** : à compléter (autres commandes d'écoute, d'édition, de bascule de mode…).
-- **Mots-clés définitifs** : « Jarvis » est-il assez distinctif à la française ? « Allez go ! » risque-t-il d'apparaître dans un texte dicté ?
+- **Mots-clés définitifs** : prénom par défaut « Jason » (choix secondaires : « Poséidon », « Orphéus »), à valider par un essai. Fins naturelles : la liste (« s'il te plaît », « merci », « vas-y ») est à confirmer à l'usage ; « merci » sera retiré si Whisper l'invente sur des silences.
 - **Licence** : libre et open source, sans exclure une distribution commerciale ultérieure (double licence, version payante…). En conséquence : éviter les dépendances à usage non commercial (modèles pré-entraînés d'openWakeWord, certaines voix Piper) ou sous licence copyleft chargées dans le processus (Piper récent, GPL-3.0) ; prévoir un accord de contribution (CLA) si des contributions externes sont acceptées.
-- **Raccourci pendant la veille** : un appui sur le raccourci clavier en mode veille est-il prioritaire sur le mot d'activation ?
 
 ## 13. Choix laissés à l'implémentation
 
-- **Dictée en mode mains libres** : texte saisi d'un bloc après « allez go ! » ou au fil de la parole ; on retiendra le plus efficace après essais.
+- **Dictée en mode mains libres** : texte saisi d'un bloc à la fin (« [Prénom], c'est fini ») ou au fil de la parole ; on retiendra le plus efficace après essais.
+- **Dictée en flux** : retranscription glissante en local (piste : whisper_streaming, MIT), seuls les mots stables d'une passe à l'autre sont tapés. Quand le prénom apparaît, la saisie est suspendue jusqu'à savoir si une commande suit (exécutée, rien n'est tapé) ou non (c'est un vrai prénom dans le texte, il est tapé). Aussi au clavier, devant l'écran : un mode « appui pour commencer, appui pour finir » sur la touche de dictée (par exemple double appui sur Ctrl droite pour démarrer, appui simple pour arrêter) ; la touche maintenue reste la dictée d'un bloc.
