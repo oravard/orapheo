@@ -75,3 +75,27 @@ def is_phrase(text: str, phrases: tuple[str, ...], politeness: tuple[str, ...] =
             elif c and words[: len(c)] == c:
                 words, changed = words[len(c) :], True
     return bool(words) and any(words == tokens(p) for p in phrases)
+
+
+_SEGMENTS = re.compile(r"[.,;:!?…]+")
+
+
+def is_cancel(text: str, rules) -> bool:
+    """« Laisse tomber », « annule »… as the whole request, or ending it after a comma or a
+    sentence end (« Ouvre le navigateur, non, laisse tomber. »), words such as « non »,
+    « en fait » before it ignored. Not inside a sentence: « vérifie si le vol est annulé »."""
+    segments = [s for s in _SEGMENTS.split(text) if tokens(s)]
+    courtesy = [tokens(p) for p in rules.politeness]
+    while len(segments) > 1 and tokens(segments[-1]) in courtesy:  # « …laisse tomber, merci »
+        segments.pop()
+    if not segments or not rules.cancel_phrases:
+        return False
+    words = tokens(segments[-1])
+    lead_ins = sorted((tokens(w) for w in rules.cancel_lead_ins), key=len, reverse=True)
+    changed = True
+    while changed and words:
+        changed = False
+        for lead in lead_ins:
+            if lead and words[: len(lead)] == lead and len(words) > len(lead):
+                words, changed = words[len(lead) :], True
+    return is_phrase(" ".join(words), rules.cancel_phrases, rules.politeness)

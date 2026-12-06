@@ -362,6 +362,39 @@ class DictationService:
         elif event is WakeEvent.STANDBY:
             self._on_status(Status(Stage.STANDBY, command=True, wake=True))
 
+    def _cancel_request(self, request: str, ticket=None) -> bool:
+        """« Laisse tomber », « annule »… (alone, or ending the request): stop the requests under
+        way and the reading, answer « D'accord. ». True if ``request`` was one. « Oublie » with
+        nothing under way keeps its meaning: forget the conversation (the agent does it)."""
+        from aivoicecontrol.agent.conversation import is_forget_request
+        from aivoicecontrol.wake.names import is_cancel
+
+        rules = get_rules(self.config.language)
+        if not is_cancel(request, rules):
+            return False
+        speaker = self.speaker
+        reading = speaker is not None and speaker.busy
+        if is_forget_request(request) and not self.agent.pending and not reading:
+            return False
+        if ticket is not None and not ticket.commit():
+            self._withdrawn(request)
+            return True
+        self._cancel_fillers()
+        cancelled = self.agent.cancel()
+        if speaker is not None:
+            speaker.stop()
+        log.info(
+            "« %s »: %d request(s) cancelled%s", request, cancelled, ", reading stopped" if reading else ""
+        )
+        if cancelled > 1:
+            message = f"{cancelled} demandes annulées."
+        elif cancelled or not is_phrase(request, rules.cancel_phrases, rules.politeness):
+            message = "Demande annulée."  # one under way, or this one (« ouvre…, non, laisse tomber »)
+        else:
+            message = "Lecture interrompue." if reading else "Rien n'était en cours."
+        self._answer_here(request, rules.cancelled, message)
+        return True
+
     def _listening_request(self, request: str, ticket=None) -> bool:
         """« Arrête d'écouter » / « reprends l'écoute »: handled here, not by the agent. True if
         ``request`` was one of them; it is answered like any request (the interface waits for
@@ -511,7 +544,7 @@ class DictationService:
     def _hand_over(self, status: Status) -> None:
         ticket = status.ticket
         self._wake_output()  # an answer will be read: the audio output must be awake by then
-        if self._listening_request(status.text, ticket):
+        if self._cancel_request(status.text, ticket) or self._listening_request(status.text, ticket):
             return
         voice = {  # for the journal: what Whisper heard, and the time it took
             "heard": status.raw.strip(),
@@ -537,8 +570,8 @@ class DictationService:
         )
 
     def _withdrawn(self, request: str, request_id: int = 0) -> None:
-        """A request taken back (the user went on speaking): no waiting sentence, and the
-        interface stops waiting for its answer."""
+        """A request taken back (the user went on speaking) or cancelled without any effect: no
+        waiting sentence, and the interface stops waiting for its answer."""
         with self._lock:
             timer = self._fillers.pop(request_id, None)
         if timer is not None:
@@ -585,6 +618,22 @@ class DictationService:
             timer = self._fillers.pop(request_id, None)
         if timer is not None:
             timer.cancel()
+        if result.cancelled and not result.actions:  # « laisse tomber » already answered
+            self._on_status(
+                Status(
+                    Stage.RETRACTED,
+                    text=result.request,
+                    raw=result.request,
+                    message="abandonnée",
+                    command=True,
+                )
+            )
+            return
+        if result.cancelled:  # what was done before it stopped: shown, not read
+            self._on_status(
+                Status(Stage.ANSWER, message=notification(result), raw=result.request, command=True)
+            )
+            return
 
         self._on_status(
             Status(

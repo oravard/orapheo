@@ -205,8 +205,11 @@ def plain_text(text: str) -> str:
 
 def notification(result: AgentResult) -> str:
     """Notification text: the model's answer (or the error), then what was really done."""
-    lines = [plain_text(result.answer) or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
-    if result.error and result.answer:
+    if result.cancelled:
+        lines = ["Demande annulée."]
+    else:
+        lines = [plain_text(result.answer) or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
+    if result.error and result.answer and not result.cancelled:
         lines.append(f"⚠ {result.error}")
     if not result.actions:
         lines.append("Aucune action effectuée.")

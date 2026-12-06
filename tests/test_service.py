@@ -66,10 +66,20 @@ class FakeRunner:
         self.stopped = True
 
     hold = False  # keep the requests: the test answers them (or takes them back)
+    pending = 0
+
+    def cancel(self):
+        """« Laisse tomber »: the held request is answered as cancelled."""
+        if not self.pending:
+            return 0
+        self.pending = 0
+        self.done(AgentResult(self.submitted[-1], cancelled=True, voice=self.voice))
+        return 1
 
     def submit(self, request, done, voice=None, ticket=None):
         self.submitted.append(request)
         self.voice, self.ticket, self.done = voice, ticket, done
+        self.pending += self.hold
         if not self.hold:
             done(AgentResult(request, answer="C'est ouvert.", voice=voice))
 
@@ -612,3 +622,60 @@ def test_hands_free_request_that_acted_is_not_taken_back(hands_free, fakes):
 def test_no_request_to_take_back(hands_free):
     _, wake, _ = hands_free
     assert wake.retract() is False
+
+
+# --- « laisse tomber » ---------------------------------------------------------------------------
+
+
+def test_cancel_stops_the_request_under_way(fakes, speakers):
+    FakeRunner.hold = True
+    try:
+        statuses = []
+        service = loaded(statuses)
+        fakes["engine"].text = "Ouvre le gestionnaire de fichiers."
+        run_dictation(service, fakes["command_hotkey"])
+        service.pipeline.start()
+        fakes["engine"].text = "Laisse tomber."
+        run_dictation(service, fakes["command_hotkey"])
+        (agent,) = FakeRunner.instances
+        assert agent.submitted == ["Ouvre le gestionnaire de fichiers."]  # not sent to the model
+        # the cancelled request: its notice closed without a word; the cancel: « D'accord. »
+        cancelled = next(s for s in statuses if s.stage is Stage.RETRACTED)
+        assert cancelled.raw == "Ouvre le gestionnaire de fichiers."
+        answer = statuses[-1]
+        assert (
+            answer.stage is Stage.ANSWER
+            and answer.raw == "Laisse tomber."
+            and answer.message == "Demande annulée."
+        )
+        assert speakers[0].said == ["D'accord."] and speakers[0].stops >= 1  # the reading is cut
+    finally:
+        FakeRunner.hold = False
+
+
+def test_cancel_with_nothing_under_way(fakes, speakers):
+    statuses = []
+    service = loaded(statuses)
+    fakes["engine"].text = "Annule."
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == []
+    assert statuses[-1].message == "Rien n'était en cours." and speakers[0].said == ["D'accord."]
+
+
+def test_forget_with_nothing_under_way_forgets_the_conversation(fakes):
+    service = loaded([])
+    fakes["engine"].text = "Oublie."
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == ["Oublie."]  # the agent clears the conversation
+
+
+def test_hands_free_request_ending_with_cancel_is_dropped(hands_free, fakes, speakers):
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    service, wake, statuses = hands_free
+    fakes["engine"].text = "Jason, ouvre le navigateur, non, laisse tomber."
+    wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    service.pipeline.stop()
+    assert FakeRunner.instances[0].submitted == []
+    assert statuses[-1].message == "Demande annulée." and speakers[0].said == ["D'accord."]
+    assert wake.follow_ups == 0

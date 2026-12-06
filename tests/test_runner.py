@@ -26,7 +26,7 @@ class FakeAgent:
         self.hub = SimpleNamespace(tools=[TRASH])
         self.threads = set()
 
-    async def run(self, request, *, on_event, voice=None):
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
         self.threads.add(threading.current_thread().name)
         if request == "risky":
             action = Action("trash_path", {"path": "~/a.txt"}, model="m")
@@ -178,3 +178,69 @@ def test_request_taken_back_is_never_answered():
     with pytest.raises(queue.Empty):
         results.get(timeout=0.2)
     runner.stop()
+
+
+class CancellableAgent(FakeAgent):
+    """« slow »: waits for the model until stopped; « risky »: asks a question first."""
+
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
+        from aivoicecontrol.agent.ticket import RequestWithdrawn
+
+        if request == "risky":
+            action = Action("trash_path", {"path": "~/a.txt"}, model="m")
+            await self.confirm(action, TRASH)
+        elif request == "slow":
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(withdrawn.wait(), 30)
+        if not commit():
+            raise RequestWithdrawn(AgentResult(request, voice=voice))
+        return AgentResult(request, answer=f"ok {request}")
+
+
+def test_cancel_stops_the_request_under_way_and_those_waiting():
+    opener = Opener()
+    runner = started(opener)
+    assert ask(runner, "prêt ?").answer == "ok prêt ?"
+    opener.agent.__class__ = CancellableAgent
+    results = queue.Queue()
+    runner.submit("slow", results.put)
+    runner.submit("suivante", results.put)
+    assert wait_until(lambda: runner.busy) and runner.pending == 2
+    assert runner.cancel() == 2
+    first, second = results.get(timeout=2), results.get(timeout=2)
+    assert (first.request, first.cancelled, second.request, second.cancelled) == (
+        "slow",
+        True,
+        "suivante",
+        True,
+    )
+    assert runner.pending == 0 and runner.cancel() == 0
+    assert ask(runner, "après").answer == "ok après"  # the runner goes on
+    runner.stop()
+
+
+def test_cancel_withdraws_the_question_asked():
+    futures = []
+
+    def confirm(request, action, tool):
+        futures.append(concurrent.futures.Future())
+        return futures[-1]
+
+    opener = Opener()
+    runner = started(opener, confirm=confirm)
+    assert ask(runner, "prêt ?").answer == "ok prêt ?"
+    opener.agent.__class__ = CancellableAgent
+    results = queue.Queue()
+    runner.submit("risky", results.put)
+    assert wait_until(lambda: futures)
+    runner.cancel()
+    assert futures[0].cancelled()  # the interface closes its dialog
+    assert results.get(timeout=2).cancelled
+    runner.stop()
+
+
+def wait_until(condition, timeout=3):
+    deadline = time.monotonic() + timeout
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return condition()

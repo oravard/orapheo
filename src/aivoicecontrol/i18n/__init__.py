@@ -81,6 +81,12 @@ class LanguageRules:
     # lowercase, no accents), and endings sending the request at once.
     unfinished_endings: frozenset[str] = frozenset()
     natural_endings: tuple[str, ...] = ()
+    # Universal stop (SPEC.md §4.3): the request alone, or the end of one after a pause or a
+    # comma (« …ouvre le navigateur, non, laisse tomber »), with these words before it ignored.
+    cancel_phrases: tuple[str, ...] = ()
+    cancel_lead_ins: tuple[str, ...] = ()
+    # Said when a request was cancelled
+    cancelled: str = ""
 
 
 DEFAULT_SPACING = {

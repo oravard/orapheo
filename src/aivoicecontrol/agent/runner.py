@@ -65,6 +65,9 @@ class AgentRunner:
         self._main_task: asyncio.Task[None] | None = None
         self._request = ""  # request being handled (shown with confirmations)
         self.busy = False
+        self._tickets: set[Ticket] = set()  # requests queued or being handled
+        self._tickets_lock = threading.Lock()
+        self._confirmation: concurrent.futures.Future[str] | None = None  # question being asked
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -96,11 +99,33 @@ class AgentRunner:
     ) -> None:
         """Queue a request; ``done`` is called with its result, on the agent's thread.
         ``voice``: how the request was heard (recorded in the journal). ``ticket``: the request
-        may be taken back before it has any effect; ``done`` is then never called."""
+        may be taken back before it has any effect; ``done`` is then never called. A cancelled
+        request (cancel()) is answered with ``cancelled`` set."""
         if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
             done(AgentResult(request, error="Commandes vocales arrêtées.", voice=voice))
             return
+        ticket = ticket or Ticket()
+        with self._tickets_lock:
+            self._tickets.add(ticket)
         self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice, ticket))
+
+    @property
+    def pending(self) -> int:
+        """Requests queued or being handled."""
+        with self._tickets_lock:
+            return sum(not t.stopped for t in self._tickets)
+
+    def cancel(self) -> int:
+        """« Laisse tomber »: stop every request queued or under way (any thread). The model's
+        reply is not waited for, no further tool is called, a question asked is withdrawn;
+        what is done is not undone. Returns the number of requests cancelled."""
+        with self._tickets_lock:
+            tickets = list(self._tickets)
+        cancelled = sum(t.cancel() for t in tickets)
+        confirmation = self._confirmation
+        if cancelled and confirmation is not None:
+            confirmation.cancel()  # the interface closes the question
+        return cancelled
 
     def forget(self) -> None:
         """Start a new conversation: the next request is understood on its own."""
@@ -128,16 +153,21 @@ class AgentRunner:
             await self._open(stack)
             while (job := await self._queue.get()) is not None:
                 request, done, voice, ticket = job
-                if ticket is not None and ticket.retracted:
-                    continue
                 self.busy, self._request = True, request
                 try:
-                    result = await self._handle(stack, request, voice, ticket)
+                    if ticket.stopped:  # before it started
+                        result = self._stopped(ticket, request, voice)
+                    else:
+                        result = await self._handle(stack, request, voice, ticket)
                 finally:
                     self.busy = False
+                    with self._tickets_lock:
+                        self._tickets.discard(ticket)
                 if result is None:  # taken back
                     log.info("Request taken back: « %s »", request)
                     continue
+                if result.cancelled:
+                    log.info("Request cancelled: « %s »", request)
                 try:
                     done(result)
                 except Exception:
@@ -156,29 +186,39 @@ class AgentRunner:
             self.open_error = str(exc) or type(exc).__name__
 
     async def _handle(
-        self, stack: AsyncExitStack, request: str, voice: dict | None, ticket: Ticket | None
+        self, stack: AsyncExitStack, request: str, voice: dict | None, ticket: Ticket
     ) -> AgentResult | None:
+        """The result; None if taken back; ``cancelled`` set if cancelled."""
         if self.agent is None:
             await self._open(stack)
         if self.agent is None:
-            if ticket is not None and not ticket.commit():
-                return None
+            if not ticket.commit():
+                return self._stopped(ticket, request, voice)
             error = f"Commandes vocales indisponibles : {self.open_error}"
             return AgentResult(request, error=error, voice=voice)
-        options = {}
-        if ticket is not None:
-            withdrawn = asyncio.Event()
-            ticket.on_retract(lambda: self._loop.call_soon_threadsafe(withdrawn.set))
-            options = {"commit": ticket.commit, "withdrawn": withdrawn}
+        withdrawn = asyncio.Event()
+        ticket.on_stop(lambda: self._loop.call_soon_threadsafe(withdrawn.set))
         try:
-            return await self.agent.run(request, on_event=self._event, voice=voice, **options)
-        except RequestWithdrawn:
-            return None
+            return await self.agent.run(
+                request, on_event=self._event, voice=voice, commit=ticket.commit, withdrawn=withdrawn
+            )
+        except RequestWithdrawn as exc:
+            return self._stopped(ticket, request, voice, exc.args[0] if exc.args else None)
         except Exception as exc:  # the agent itself reports model failures in the result
             log.exception("Voice command failed")
-            if ticket is not None and not ticket.commit():
-                return None
+            if not ticket.commit():
+                return self._stopped(ticket, request, voice)
             return AgentResult(request, error=repr(exc), voice=voice)
+
+    @staticmethod
+    def _stopped(
+        ticket: Ticket, request: str, voice: dict | None, partial: AgentResult | None = None
+    ) -> AgentResult | None:
+        if not ticket.cancelled:  # taken back: nothing to answer
+            return None
+        result = partial or AgentResult(request, voice=voice)
+        result.cancelled = True
+        return result
 
     def _event(self, kind: str, action: Action) -> None:
         if self._on_event is not None:
@@ -191,6 +231,7 @@ class AgentRunner:
         if self._confirm is None:
             return "no"
         future = self._confirm(self._request, action, tool)
+        self._confirmation = future
         try:
             return await asyncio.wait_for(asyncio.wrap_future(future), self.confirm_timeout_s)
         except TimeoutError:
@@ -198,4 +239,8 @@ class AgentRunner:
             return "no"
         except asyncio.CancelledError:
             future.cancel()
+            if future.cancelled() and not asyncio.current_task().cancelling():
+                return "no"  # withdrawn by cancel(): the request stops right after
             raise
+        finally:
+            self._confirmation = None

@@ -251,6 +251,10 @@ UNFINISHED_ENDINGS = frozenset(
     tu il elle on nous vous ils elles me te se""".split()  # noqa: SIM905
 )
 
+# Words said before « laisse tomber » at the end of a request (« …non, en fait, laisse tomber »)
+CANCEL_LEAD_INS = ("non", "bon", "ah", "oh", "euh", "en fait", "finalement", "ok", "alors", "mais",
+                   "attends", "c'est bon", "et puis", "bref")  # fmt: skip
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -288,4 +292,19 @@ RULES = LanguageRules(
     not_understood="Je n'ai pas compris. Pouvez-vous répéter ?",
     unfinished_endings=UNFINISHED_ENDINGS,
     natural_endings=("s'il te plaît", "s'il vous plaît", "stp", "merci", "vas-y"),
+    cancel_phrases=(
+        "laisse tomber",
+        "laisse",
+        "annule",
+        "annule ça",
+        "annule tout",
+        "oublie",
+        "oublie ça",
+        "stop",
+        "arrête",
+        "arrête-toi",
+        "tais-toi",
+    ),
+    cancel_lead_ins=CANCEL_LEAD_INS,
+    cancelled="D'accord.",
 )

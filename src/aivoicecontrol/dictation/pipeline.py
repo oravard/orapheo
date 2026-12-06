@@ -221,7 +221,7 @@ class DictationPipeline:
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
         wake = name is not None
-        if ticket is not None and ticket.retracted:
+        if ticket is not None and ticket.stopped:
             return Status(Stage.CANCELLED, command=True, wake=wake)
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s, command=True, wake=wake))
         try:
@@ -247,7 +247,7 @@ class DictationPipeline:
             log.exception("Unexpected voice command failure")
             return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake))
         request = self.formatter.clean_request(strip_name(raw, name) if wake else raw)
-        if ticket is not None and ticket.retracted:
+        if ticket is not None and ticket.stopped:
             return Status(Stage.CANCELLED, command=True, wake=wake)
         if not request:
             return self._emit(

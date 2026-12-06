@@ -402,3 +402,46 @@ def test_tones():
         data = tone(kind)
         assert data.dtype == np.float32 and len(data) == 2 * int(0.07 * RATE)
         assert np.abs(data).max() <= 0.13 and abs(data[0]) < 0.01  # soft, without a click
+
+
+# --- « laisse tomber » --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Laisse tomber.",
+        "Annule !",
+        "Oublie ça.",
+        "Stop.",
+        "Laisse tomber, s'il te plaît.",
+        "Ouvre le navigateur, non, laisse tomber.",
+        "Ouvre le navigateur. En fait, laisse tomber, merci.",
+        "Envoie un mail à Paul… Bon, annule.",
+        "non laisse tomber",
+    ],
+)
+def test_cancel_phrases(text):
+    from aivoicecontrol.i18n import get_rules
+    from aivoicecontrol.wake.names import is_cancel
+
+    assert is_cancel(text, get_rules("fr"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vérifie si le vol est annulé.",
+        "Annule la réunion de demain.",
+        "Laisse la fenêtre ouverte.",
+        "Arrête d'écouter.",
+        "Dis à Paul de laisser tomber le projet.",
+        "Merci.",
+        "",
+    ],
+)
+def test_not_cancel_phrases(text):
+    from aivoicecontrol.i18n import get_rules
+    from aivoicecontrol.wake.names import is_cancel
+
+    assert not is_cancel(text, get_rules("fr"))

@@ -159,3 +159,23 @@ def test_ticket_race_has_one_winner():
     for _ in range(200):
         results = race()
         assert results["retract"] != results["commit"]
+
+
+def test_ticket_cancelled_at_any_time():
+    stopped, retracted = [], []
+    ticket = Ticket()
+    ticket.on_stop(lambda: stopped.append(1))
+    ticket.on_retract(lambda: retracted.append(1))
+    assert ticket.commit()  # a tool was called: too late to take back...
+    assert not ticket.retract()
+    assert ticket.cancel() and ticket.cancelled and ticket.stopped  # ... not to cancel
+    assert stopped == [1] and retracted == []
+    assert not ticket.commit() and not ticket.cancel()  # once only
+    ticket.on_stop(lambda: stopped.append(2))  # registered late: called at once
+    assert stopped == [1, 2]
+
+
+def test_retracted_ticket_is_not_cancelled():
+    ticket = Ticket()
+    assert ticket.retract()
+    assert not ticket.cancel() and ticket.retracted

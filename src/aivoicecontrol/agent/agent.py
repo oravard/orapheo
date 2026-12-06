@@ -130,6 +130,7 @@ class AgentResult:
     error: str = ""
     voice: dict[str, Any] | None = None  # spoken request: what was heard, audio and transcription times
     context: int = 0  # previous exchanges given to the model
+    cancelled: bool = False  # stopped by the user (« laisse tomber »): no answer
 
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
@@ -179,10 +180,11 @@ class Agent:
         commit: Callable[[], bool] = lambda: True,
         withdrawn: asyncio.Event | None = None,
     ) -> AgentResult:
-        """``commit`` is asked before the request has any effect (a tool called, an answer
-        given): False means it was taken back (agent/ticket.py), and RequestWithdrawn is raised,
-        leaving no trace (conversation, journal). ``withdrawn`` is set when it is taken back:
-        the model's reply is then not waited for."""
+        """``commit`` is asked before each step having an effect (a tool called, an answer
+        given): False means the request was taken back or cancelled (agent/ticket.py), and
+        RequestWithdrawn is raised with the result so far. Without any action done, it leaves
+        no trace; actions already done are kept in the conversation and the journal.
+        ``withdrawn`` is set when it is stopped: the model's reply is then not waited for."""
         start = time.perf_counter()
         result = AgentResult(request, voice=voice)
         if is_forget_request(request):  # answered here: no model needed
@@ -225,15 +227,27 @@ class Agent:
                     break
                 messages.append(reply.message)
                 for call in reply.tool_calls:
-                    action = await self._execute(call, reply.model, on_event)
+                    if not commit():  # cancelled between two calls
+                        raise RequestWithdrawn
+                    action = await self._execute(call, reply.model, on_event, commit)
                     result.actions.append(action)
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
         except LlmError as exc:
             if not commit():
-                raise RequestWithdrawn from None
+                raise self._stopped(result, start) from None
             result.error = str(exc)
+        except RequestWithdrawn:
+            raise self._stopped(result, start) from None
         self.conversation.add(result)
         return self._finish(result, start)
+
+    def _stopped(self, result: AgentResult, start: float) -> RequestWithdrawn:
+        """Stopped by the user: what was already done is remembered."""
+        if result.actions:
+            result.error = "Demande annulée en cours de route."
+            self.conversation.add(result)
+            self._finish(result, start)
+        return RequestWithdrawn(result)
 
     async def _chat(self, messages, tools, tool_choice: str, withdrawn: asyncio.Event | None):
         if withdrawn is None:
@@ -256,7 +270,9 @@ class Agent:
             self.journal.record(result)
         return result
 
-    async def _execute(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+    async def _execute(
+        self, call: ToolCall, model: str, on_event: EventCallback, commit: Callable[[], bool] = lambda: True
+    ) -> Action:
         tool = self.hub.get(call.name)
         if tool is not None and call.arguments is not None:
             call.arguments = clean_arguments(call.arguments, tool.input_schema)
@@ -270,6 +286,8 @@ class Agent:
             action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
         else:
             action.decision = await self._decide(action, tool)
+            if not commit():  # cancelled while the user was asked: not called
+                raise RequestWithdrawn
             if action.decision in (DENIED, REFUSED):
                 action.result = REFUSAL_MESSAGES[action.decision]
             else:

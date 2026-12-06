@@ -111,13 +111,13 @@ def reply(content="", *calls):
     return LlmReply(content, list(calls), "m", 0.1, message)
 
 
-def run_agent(llm, request="calcule", max_turns=6, **agent_options):
+def run_agent(llm, request="calcule", max_turns=6, commit=lambda: True, **agent_options):
     async def main():
         async with ToolHub([TEST_SERVER]) as hub:
             events = []
             agent = Agent(llm, hub, max_turns=max_turns, **agent_options)
             result = await agent.run(
-                request, on_event=lambda kind, action: events.append(kind), prompt="système"
+                request, on_event=lambda kind, action: events.append(kind), prompt="système", commit=commit
             )
             return hub, result, events
 
@@ -408,3 +408,47 @@ def test_request_taken_back_stops_waiting_for_the_model():
 
     asyncio.run(main())
     assert SlowLlm.cancelled
+
+
+def test_request_cancelled_between_two_tools_keeps_what_was_done():
+    """« Laisse tomber » after a first tool call: the second is not called; the first stays in
+    the conversation and the journal."""
+    from aivoicecontrol.agent.conversation import Conversation
+    from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
+
+    llm = ScriptedLlm(
+        reply("", ToolCall("1", "add", {"a": 2, "b": 3}), ToolCall("2", "add", {"a": 1, "b": 1}))
+    )
+    conversation, recorded, ticket = Conversation(size=3), [], Ticket()
+
+    def on_event(kind, action):
+        if kind == "result":
+            ticket.cancel()  # the user speaks while the first tool runs
+
+    async def main():
+        async with ToolHub([TEST_SERVER]) as hub:
+            agent = Agent(llm, hub, conversation=conversation)
+            agent.journal = type("J", (), {"record": lambda self, r: recorded.append(r)})()
+            with pytest.raises(RequestWithdrawn) as caught:
+                await agent.run("calcule", on_event=on_event, commit=ticket.commit)
+            return caught.value.args[0]
+
+    result = asyncio.run(main())
+    assert [(a.tool, a.result) for a in result.actions] == [("add", "5")]  # only the first
+    assert recorded == [result] and "annulée" in result.error
+    assert len(conversation.recent()) == 1
+
+
+def test_request_cancelled_during_a_confirmation_calls_nothing():
+    from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
+
+    ticket = Ticket()
+
+    async def confirm(action, tool):
+        ticket.cancel()  # « laisse tomber » while the question is asked
+        return "no"
+
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    with pytest.raises(RequestWithdrawn) as caught:
+        run_agent(wipe_twice(), policy=policy, confirm=confirm, commit=ticket.commit)
+    assert caught.value.args[0].actions == []
