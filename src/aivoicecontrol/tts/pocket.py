@@ -80,5 +80,12 @@ class PocketEngine:
     def stream(self, text: str, stop: threading.Event) -> Iterator[np.ndarray]:
         if self._model is None:
             raise RuntimeError("load() must be called first")
-        for chunk in self._model.generate_audio_stream(self._voice_state, text, stop=stop):
+        for chunk in self._model.generate_audio_stream(self._voice_state, voice_text(text), stop=stop):
             yield chunk.numpy()
+
+
+def voice_text(text: str) -> str:
+    """The voice's vocabulary has no « … »: it becomes three raw bytes, rarely seen in training,
+    and the intonation of « Voyons voir… » came out at random (hanging or finished); « ... » is
+    known, and keeps the voice hanging far more often (measured with Smart Turn)."""
+    return text.replace("\u2026", "...")

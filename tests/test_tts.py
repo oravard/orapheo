@@ -376,3 +376,11 @@ def test_no_tone_by_configuration():
     assert wake_signal(config) == (40.0, -40.0)
     config.tts.wake_signal_db = 0
     assert wake_signal(config) is None
+
+
+def test_ellipsis_spoken_as_three_dots():
+    """Pocket TTS knows « ... », not « … » (spike: random intonation of « Voyons voir… »)."""
+    from aivoicecontrol.tts.pocket import voice_text
+
+    assert voice_text("Voyons voir…") == "Voyons voir..."
+    assert voice_text("Un instant") == "Un instant"
