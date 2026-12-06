@@ -268,3 +268,19 @@ def test_waiting_sentences_change():
         assert sentence in FILLERS["fr"] and sentence != previous
         previous = sentence
     assert filler("de") in FILLERS["en"]
+
+
+def test_speaker_busy_while_reading_and_its_echo():
+    from aivoicecontrol.tts.speaker import ECHO_WINDOW_S, Speaker
+
+    now = [100.0]
+    speaker = Speaker(object(), clock=lambda: now[0])
+    assert not speaker.busy
+    speaker._pending = 1  # an answer to read
+    assert speaker.busy
+    speaker._pending, speaker._last_sound = 0, now[0]
+    assert speaker.busy  # its echo may still be in the microphone
+    now[0] += ECHO_WINDOW_S + 0.1
+    assert not speaker.busy
+    speaker._pending, speaker.error = 1, "no voice"
+    assert not speaker.busy  # never loaded: nothing will be read

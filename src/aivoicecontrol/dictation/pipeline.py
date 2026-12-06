@@ -42,6 +42,10 @@ class Stage(Enum):
     REQUEST = "request"  # voice command transcribed and handed to the agent (text = request)
     ANSWER = "answer"  # agent done (text = its answer, message = what was really done)
     ERROR = "error"
+    # Hands-free mode
+    FOLLOW_UP = "follow_up"  # after an answer, a request may follow without the name
+    STANDBY = "standby"  # waiting for the name again
+    SLEEP = "sleep"  # the user asked to stop listening: microphone closed
 
 
 @dataclass
@@ -60,6 +64,7 @@ class Status:
     stt_s: float = 0.0  # every transcription pass
     type_s: float = 0.0  # erasing and typing
     command: bool = False  # a voice command for the agent, not a dictation
+    wake: bool = False  # captured in hands-free mode (after the name), not with a key
 
 
 StatusCallback = Callable[[Status], None]
@@ -85,7 +90,7 @@ class DictationPipeline:
         self.on_status = on_status
         self.on_command = on_command
         self._command = False  # the current capture is a voice command
-        self._queue: queue.Queue[tuple[np.ndarray, float, bool] | None] = queue.Queue()
+        self._queue: queue.Queue[tuple[np.ndarray, float, bool, str | None] | None] = queue.Queue()
         self._worker: threading.Thread | None = None
 
     # --- lifecycle -----------------------------------------------------------
@@ -116,7 +121,11 @@ class DictationPipeline:
     def on_finish(self) -> None:
         released_at = time.perf_counter()
         audio = self.recorder.stop()
-        self._queue.put((audio, released_at, self._command))
+        self._queue.put((audio, released_at, self._command, None))
+
+    def submit_command(self, audio: np.ndarray, name: str) -> None:
+        """A request captured in hands-free mode, starting with the assistant's ``name``."""
+        self._queue.put((audio, time.perf_counter(), True, name))
 
     def on_cancel(self) -> None:
         self.recorder.cancel()
@@ -128,10 +137,16 @@ class DictationPipeline:
         while (job := self._queue.get()) is not None:
             self.process(*job)
 
-    def process(self, audio: np.ndarray, released_at: float | None = None, command: bool = False) -> Status:
+    def process(
+        self,
+        audio: np.ndarray,
+        released_at: float | None = None,
+        command: bool = False,
+        name: str | None = None,
+    ) -> Status:
         """Turn one capture into typed text (or a request). Synchronous; returns the final status."""
         if command:
-            return self.process_command(audio, released_at)
+            return self.process_command(audio, released_at, name)
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s))
@@ -182,30 +197,44 @@ class DictationPipeline:
             )
         )
 
-    def process_command(self, audio: np.ndarray, released_at: float | None = None) -> Status:
-        """Transcribe a voice command (without dictation post-processing) and hand it over."""
+    def process_command(
+        self, audio: np.ndarray, released_at: float | None = None, name: str | None = None
+    ) -> Status:
+        """Transcribe a voice command (without dictation post-processing) and hand it over.
+        ``name``: captured in hands-free mode, the request starts with the assistant's name
+        (given to Whisper in the prompt, then removed)."""
+        from aivoicecontrol.wake.names import name_prompt, strip_name
+
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
-        self._emit(Status(Stage.PROCESSING, audio_s=audio_s, command=True))
+        wake = name is not None
+        self._emit(Status(Stage.PROCESSING, audio_s=audio_s, command=True, wake=wake))
         try:
             t = time.perf_counter()
             speech = self.vad(audio)
             vad_s = time.perf_counter() - t
             speech_s = speech.size / SAMPLE_RATE
+            if wake and speech_s < MIN_SPEECH_S:
+                # The name was heard: speech is there, too faint for the VAD (far from the
+                # microphone). Transcribed as captured; a name alone is removed below.
+                speech, speech_s = audio, audio_s
             if speech_s < MIN_SPEECH_S:
-                return self._emit(Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s, command=True))
+                return self._emit(
+                    Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s, command=True, wake=wake)
+                )
             t = time.perf_counter()
-            raw = self.engine.transcribe(speech, prompt=self.formatter.command_prompt)
+            prompt = self.formatter.command_prompt
+            raw = self.engine.transcribe(speech, prompt=name_prompt(name, prompt) if wake else prompt)
             stt_s = time.perf_counter() - t
         except SttError as exc:
-            return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s, command=True))
+            return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s, command=True, wake=wake))
         except Exception as exc:
             log.exception("Unexpected voice command failure")
-            return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True))
-        request = self.formatter.clean_request(raw)
+            return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake))
+        request = self.formatter.clean_request(strip_name(raw, name) if wake else raw)
         if not request:
             return self._emit(
-                Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s, command=True)
+                Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s, command=True, wake=wake)
             )
         status = self._emit(
             Status(
@@ -218,6 +247,7 @@ class DictationPipeline:
                 vad_s=vad_s,
                 stt_s=stt_s,
                 command=True,
+                wake=wake,
             )
         )
         if self.on_command is not None:

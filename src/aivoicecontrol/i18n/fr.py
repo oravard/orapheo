@@ -221,6 +221,7 @@ HALLUCINATIONS = frozenset(
         "merci de votre attention",
         "sous-titrage st' 501",
         "sous-titres réalisés par la communauté d'amara.org",
+        "c'est parti",  # on room noise (spike 4.1)
     }
 )
 HALLUCINATION_PATTERNS = (
@@ -254,4 +255,23 @@ RULES = LanguageRules(
     noun_adjectives=NOUN_ADJECTIVES,
     space_before_percent=True,
     capitalize_quote_after_colon=True,
+    stop_listening=(
+        "arrête d'écouter",
+        "arrête de m'écouter",
+        "arrête l'écoute",
+        "ne m'écoute plus",
+        "ferme le micro",
+        "coupe le micro",
+    ),
+    resume_listening=(
+        "reprends l'écoute",
+        "écoute-moi",
+        "tu peux écouter",
+        "tu peux m'écouter",
+        "rouvre le micro",
+        "ouvre le micro",
+    ),
+    politeness=("s'il te plaît", "s'il vous plaît", "stp", "merci", "maintenant"),
+    stopped_listening="D'accord, je n'écoute plus.",
+    not_understood="Je n'ai pas compris. Pouvez-vous répéter ?",
 )

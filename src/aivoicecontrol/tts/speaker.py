@@ -118,6 +118,14 @@ class Speaker:
     def speaking(self) -> bool:
         return self._clock() - self._last_sound < 0.2
 
+    @property
+    def busy(self) -> bool:
+        """Something is to be read, is read, or was played too recently: the microphone may
+        still hear it (hands-free listening ignores the audio meanwhile)."""
+        if self.error:  # the voice never loaded: what is queued will never be read
+            return False
+        return self._pending > 0 or self._clock() - self._last_sound < ECHO_WINDOW_S
+
     # --- worker ------------------------------------------------------------------------------
 
     def _run(self) -> None:

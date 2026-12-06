@@ -9,6 +9,9 @@ Two ways of working:
   sources; the first part of a phrase was lost on each key press. Outside a capture, the
   audio is only kept in that small buffer, overwritten continuously, never written anywhere.
 - otherwise, the stream is opened only while a capture is in progress.
+
+A *listener* (standby listening, :mod:`aivoicecontrol.wake`) may receive the audio outside the
+captures; it must return at once (it runs on the audio thread).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 import collections
 import logging
 import threading
+from collections.abc import Callable
 
 import numpy as np
 
@@ -52,6 +56,7 @@ class Recorder:
         self._count = 0
         self._preroll: collections.deque[np.ndarray] = collections.deque()
         self._preroll_count = 0
+        self._listener: Callable[[np.ndarray, int], None] | None = None
         self._lock = threading.Lock()  # stream opening and closing
         self._audio_lock = threading.Lock()  # buffers, shared with the audio callback
 
@@ -128,10 +133,17 @@ class Recorder:
         except Exception:
             return None
 
+    def set_listener(self, listener: Callable[[np.ndarray, int], None] | None) -> None:
+        """Give the audio received outside the captures to ``listener(chunk, sample_rate)``."""
+        self._listener = listener
+
     def _callback(self, indata, frames, time_info, status) -> None:
         if status:
             log.debug("Audio status: %s", status)
         chunk = indata[:, 0].copy()
+        listener = self._listener
+        if listener is not None and not self._capturing:
+            listener(chunk, self._stream_rate)
         with self._audio_lock:
             if self._capturing:
                 if self._count < self.max_samples:  # beyond the safety limit, audio is dropped

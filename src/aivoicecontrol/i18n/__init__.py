@@ -68,6 +68,15 @@ class LanguageRules:
     space_before_percent: bool = False
     # Capitalize the first word of a quotation introduced by a colon
     capitalize_quote_after_colon: bool = False
+    # Hands-free mode: requests closing the microphone / turning listening back on (whole request)
+    stop_listening: tuple[str, ...] = ()
+    resume_listening: tuple[str, ...] = ()
+    # Courtesy words around a request, ignored when recognizing the two above
+    politeness: tuple[str, ...] = ()
+    # Said when the microphone closes at the user's request
+    stopped_listening: str = ""
+    # Said when nothing was understood after the name (the user may repeat without it)
+    not_understood: str = ""
 
 
 DEFAULT_SPACING = {

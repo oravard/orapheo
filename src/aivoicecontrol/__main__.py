@@ -74,7 +74,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         if s.raw and args.verbose:
             print(f"  brut : {s.raw}", flush=True)
         if s.stage is Stage.LISTENING:
-            print("● écoute (commande)…" if s.command else "● écoute…", flush=True)
+            if s.wake:
+                print(f"● « {config.wake.name} » entendu : écoute de la demande…", flush=True)
+            else:
+                print("● écoute (commande)…" if s.command else "● écoute…", flush=True)
+        elif s.stage is Stage.FOLLOW_UP:
+            print("… une demande peut suivre sans le prénom", flush=True)
+        elif s.stage in (Stage.STANDBY, Stage.SLEEP):
+            print(f"◌ {s.message}" if s.message else "◌ veille", flush=True)
         elif s.stage is Stage.CANCELLED:
             print("✗ annulé", flush=True)
         elif s.stage is Stage.NO_SPEECH:
@@ -119,6 +126,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     keys = config.hotkey
     commands = f", {keys.command_key} pour une commande" if keys.command_key else ""
     print(f"Maintenir {keys.dictation_key} pour dicter{commands} ; Ctrl+C pour quitter.", flush=True)
+    if service.wake_active:
+        print(f"Mains libres : dites « {config.wake.name} » suivi de la demande.", flush=True)
     try:
         wait_for_exit()
     finally:

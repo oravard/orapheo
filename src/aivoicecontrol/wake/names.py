@@ -1,0 +1,77 @@
+"""The assistant's name in a transcription: found at the start, removed from the request.
+
+Whisper writes a name in several ways (« Jason », « jazon », « Poseidon » without its accent):
+the comparison ignores case and accents, and tolerates one close spelling. Spike 4.1
+(spikes/REPORT.md) showed that a Whisper prompt holding the name *inside a command*
+(« Jason, ouvre le dossier… ») makes it recognized every time, while the name alone as a
+prompt (« Jason. ») sometimes makes Whisper drop it from the start of the request.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import unicodedata
+
+FUZZY = 0.8  # similarity for a close spelling (« jazon » for « Jason »)
+_SEPARATORS = re.compile(r"[\s'’\-]+")
+_LEADING_PUNCTUATION = re.compile(r"^[\s,.;:!?…»«\"]+")
+
+
+def fold(text: str) -> str:
+    """Lowercase letters and digits only, without accents."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in text if c.isalnum())
+
+
+def tokens(text: str) -> list[str]:
+    return [t for t in (fold(w) for w in _SEPARATORS.split(text)) if t]
+
+
+def _same_word(word: str, target: str) -> bool:
+    return word == target or difflib.SequenceMatcher(None, word, target).ratio() >= FUZZY
+
+
+def starts_with_name(text: str, name: str) -> bool:
+    """True when ``text`` begins with ``name`` (several words allowed: « Jean Michel »)."""
+    wanted = tokens(name)
+    found = tokens(text)[: len(wanted)]
+    return bool(wanted) and len(found) == len(wanted) and all(map(_same_word, found, wanted))
+
+
+def strip_name(text: str, name: str) -> str:
+    """``text`` without the name at its start and the punctuation after it; unchanged if the
+    name is not there. The rest starts with a capital: « Jason, ouvre… » -> « Ouvre… »."""
+    if not starts_with_name(text, name):
+        return text
+    words = text.split()
+    rest, needed = words, len(tokens(name))
+    while needed > 0 and rest:  # whitespace-separated words holding the name's tokens
+        needed -= len(tokens(rest[0])) or 0
+        rest = rest[1:]
+    remainder = _LEADING_PUNCTUATION.sub("", " ".join(rest))
+    return remainder[:1].upper() + remainder[1:]
+
+
+def name_prompt(name: str, base: str | None) -> str:
+    """Whisper prompt for a request starting with the name: the name followed by an example
+    command (``base``, the language's command style, possibly with vocabulary)."""
+    if not base:
+        return f"{name}."
+    return f"{name}, {base[:1].lower()}{base[1:]}"
+
+
+def is_phrase(text: str, phrases: tuple[str, ...], politeness: tuple[str, ...] = ()) -> bool:
+    """True when ``text`` is one of ``phrases`` (case, accents, punctuation and courtesy words
+    such as « s'il te plaît » ignored): « Arrête d'écouter, s'il te plaît. »."""
+    words = tokens(text)
+    courtesy = sorted((tokens(p) for p in politeness), key=len, reverse=True)
+    changed = True
+    while changed and words:
+        changed = False
+        for c in courtesy:
+            if c and words[-len(c) :] == c:
+                words, changed = words[: -len(c)], True
+            elif c and words[: len(c)] == c:
+                words, changed = words[len(c) :], True
+    return bool(words) and any(words == tokens(p) for p in phrases)

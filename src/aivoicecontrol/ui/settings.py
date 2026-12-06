@@ -136,7 +136,7 @@ class SettingsDialog(QDialog):
         tabs = QTabWidget()
         tabs.addTab(self._dictation_tab(), "Dictée")
         tabs.addTab(self._engine_tab(), "Transcription")
-        tabs.addTab(self._input_tab(), "Micro et raccourcis")
+        tabs.addTab(self._input_tab(), "Écoute")
         tabs.addTab(self._llm_tab(), "Commandes vocales")
         tabs.addTab(self._permissions_tab(), "Autorisations")
         tabs.addTab(self._desktop_tab(), "Bureau")
@@ -295,6 +295,47 @@ class SettingsDialog(QDialog):
         self.min_hold.setDecimals(1)
         self.min_hold.setSuffix(" s")
         form.addRow("Appui minimal :", self.min_hold)
+
+        title = QLabel("<b>Mains libres</b>")
+        form.addRow(title)
+        self.wake_enabled = QCheckBox("Réveiller l'assistant en disant son prénom")
+        self.wake_enabled.setToolTip(
+            "Le micro reste ouvert. En veille, le début de chaque phrase entendue est transcrit sur "
+            "cet ordinateur pour y chercher le prénom, puis aussitôt oublié : rien n'est conservé ni "
+            "envoyé tant que le prénom n'a pas été dit."
+        )
+        form.addRow("", self.wake_enabled)
+        self.wake_name = QLineEdit()
+        self.wake_name.setPlaceholderText("Jason")
+        self.wake_name.setToolTip(
+            "Deux ou trois syllabes bien marquées, qui ne soient pas un mot courant. Exemples : "
+            "Jason, Poséidon, Orphéus."
+        )
+        form.addRow("Prénom de l'assistant :", self.wake_name)
+        hint = QLabel(
+            "« Jason, ouvre le navigateur » : la demande part après un court silence. "
+            "« Jason, arrête d'écouter » ferme le micro ; la touche des commandes et "
+            "« reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande "
+            "l'emporte toujours."
+        )
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        self.wake_end_silence = QDoubleSpinBox()
+        self.wake_end_silence.setRange(0.5, 5.0)
+        self.wake_end_silence.setSingleStep(0.1)
+        self.wake_end_silence.setDecimals(1)
+        self.wake_end_silence.setSuffix(" s de silence")
+        form.addRow("Fin de la demande après :", self.wake_end_silence)
+        self.wake_follow_up = QSpinBox()
+        self.wake_follow_up.setRange(0, 30)
+        self.wake_follow_up.setSuffix(" s après la réponse")
+        self.wake_follow_up.setSpecialValueText("jamais")
+        self.wake_follow_up.setToolTip(
+            "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
+        )
+        form.addRow("Suite sans le prénom :", self.wake_follow_up)
+        for widget in (self.wake_name, self.wake_end_silence, self.wake_follow_up):
+            self.wake_enabled.toggled.connect(widget.setEnabled)
         return page
 
     def _llm_tab(self) -> QWidget:
@@ -578,6 +619,12 @@ class SettingsDialog(QDialog):
         _select(self.hotkey, c.hotkey.dictation_key)
         _select(self.command_key, c.hotkey.command_key)
         self.min_hold.setValue(c.hotkey.min_hold_s)
+        self.wake_enabled.setChecked(c.wake.enabled)
+        self.wake_name.setText(c.wake.name)
+        self.wake_end_silence.setValue(c.wake.end_silence_s)
+        self.wake_follow_up.setValue(round(c.wake.follow_up_s))
+        for widget in (self.wake_name, self.wake_end_silence, self.wake_follow_up):
+            widget.setEnabled(c.wake.enabled)
 
         self.llm_api_base_url.setText(c.llm.api_base_url)
         self.llm_models.setPlainText("\n".join(c.llm.models))
@@ -622,6 +669,11 @@ class SettingsDialog(QDialog):
         c.hotkey.dictation_key = self.hotkey.currentData()
         c.hotkey.command_key = self.command_key.currentData()
         c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
+        c.wake.enabled = self.wake_enabled.isChecked()
+        c.wake.name = " ".join(self.wake_name.text().split()) or c.wake.name
+        c.wake.end_silence_s = round(self.wake_end_silence.value(), 1)
+        if self.wake_follow_up.value() != round(c.wake.follow_up_s):  # keeps a fractional value
+            c.wake.follow_up_s = float(self.wake_follow_up.value())
 
         c.llm.api_base_url = self.llm_api_base_url.text().strip()
         c.llm.models = [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]

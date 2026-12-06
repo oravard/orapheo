@@ -36,6 +36,7 @@ STAGE_STATES = {
     Stage.PROCESSING: TrayState.PROCESSING,
     Stage.REQUEST: TrayState.THINKING,
     Stage.ERROR: TrayState.ERROR,
+    Stage.FOLLOW_UP: TrayState.FOLLOW_UP,
 }
 PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
 NOTIFY_MS = 4000
@@ -123,6 +124,10 @@ class TrayApp(QObject):
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
         menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
         menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
+        self.wake_action = menu.addAction("")
+        self.wake_action.setCheckable(True)
+        self.wake_action.setChecked(self.config.wake.enabled)
+        self.wake_action.toggled.connect(self.set_wake)
         self.speech_action = menu.addAction("Réponses à voix haute")
         self.speech_action.setCheckable(True)
         self.speech_action.setChecked(self.config.tts.enabled)
@@ -153,6 +158,7 @@ class TrayApp(QObject):
         self.speech_action.blockSignals(True)  # follows the settings, without acting twice
         self.speech_action.setChecked(config.tts.enabled)
         self.speech_action.blockSignals(False)
+        self._show_wake(config.wake.enabled)
         self.last_error = ""
         self._thinking = 0  # requests in progress die with the previous service
         self._close_notices()
@@ -196,6 +202,7 @@ class TrayApp(QObject):
             return
         self.service = service
         service.set_paused(self._paused)
+        self._show_wake(service.wake_active)
         self._set_state(TrayState.PAUSED if self._paused else TrayState.READY)
 
     def apply_config(self, config: Config, *, save: bool = True, reuse_engine: bool = True) -> None:
@@ -244,6 +251,23 @@ class TrayApp(QObject):
         problem = self.service.set_speech(enabled) if self.service is not None else ""
         if problem:
             self.tray.showMessage("AIVoiceControl", problem, QSystemTrayIcon.MessageIcon.Warning, NOTIFY_MS)
+
+    def set_wake(self, enabled: bool) -> None:
+        """Hands-free mode on or off; kept in the configuration, without restarting."""
+        if self.config.wake.enabled != enabled:
+            self.config.wake.enabled = enabled
+            save_config(self.config, self.config_path)
+        problem = self.service.set_wake(enabled) if self.service is not None else ""
+        if problem:
+            self.tray.showMessage("AIVoiceControl", problem, QSystemTrayIcon.MessageIcon.Warning, NOTIFY_MS)
+            self._show_wake(False)
+        self._refresh()
+
+    def _show_wake(self, active: bool) -> None:
+        """The menu entry follows the service (« arrête d'écouter » turns it off by voice)."""
+        self.wake_action.blockSignals(True)
+        self.wake_action.setChecked(active)
+        self.wake_action.blockSignals(False)
 
     def new_conversation(self) -> None:
         """Forget the recent voice commands: the next one is understood on its own."""
@@ -335,6 +359,8 @@ class TrayApp(QObject):
     # --- status ------------------------------------------------------------------------
 
     def _on_status(self, status: Status) -> None:
+        if status.stage in (Stage.SLEEP, Stage.STANDBY):  # listening may have been switched by voice
+            self._show_wake(self.service is not None and self.service.wake_active)
         if status.command:
             self._on_command_status(status)
         else:
@@ -412,7 +438,9 @@ class TrayApp(QObject):
         punctuation = self.service.punctuation if self.service else self.config.dictation.punctuation
         for mode, action in self.punct_actions.items():
             action.setChecked(mode == punctuation)
-        self.state_action.setText(f"{LABELS[self.state]} — {PUNCTUATION_LABELS[punctuation]}")
+        self.state_action.setText(f"{self._label()} — {PUNCTUATION_LABELS[punctuation]}")
+        name = self.config.wake.name
+        self.wake_action.setText(f"Mains libres (dire « {name} »)")
         self.restart_action.setVisible(self.state is TrayState.ERROR)
         if self.state in ANIMATED:
             if not self._animation.isActive():
@@ -422,7 +450,7 @@ class TrayApp(QObject):
         else:
             self._animation.stop()
             self.tray.setIcon(make_icon(self.state))
-        lines = [f"AIVoiceControl — {LABELS[self.state]}"]
+        lines = [f"AIVoiceControl — {self._label()}"]
         if self.state is TrayState.ERROR and self.last_error:
             lines.append(self.last_error)
         else:
@@ -430,11 +458,21 @@ class TrayApp(QObject):
             command = key_label(keys.command_key) if keys.command_key else "désactivées"
             lines.append(f"Dictée : {key_label(keys.dictation_key)} · {PUNCTUATION_LABELS[punctuation]}")
             lines.append(f"Commandes : {command}")
+            if self._wake_active():
+                lines.append(f"Mains libres : dites « {self.config.wake.name} » suivi de la demande")
         if self.last_text:
             lines.append(f"Dernière dictée : {self.last_text[:80]}")
         if self.last_command:
             lines.append(f"Dernière commande : {self.last_command[:100]}")
         self.tray.setToolTip("\n".join(lines))
+
+    def _wake_active(self) -> bool:
+        return self.service is not None and self.service.wake_active and not self._paused
+
+    def _label(self) -> str:
+        if self.state is TrayState.READY and self._wake_active():
+            return f"Veille (« {self.config.wake.name} »)"
+        return LABELS[self.state]
 
 
 def run(config_path: Path | None = None) -> int:

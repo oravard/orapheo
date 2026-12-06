@@ -2,6 +2,8 @@
 
 Two keys share the microphone, one capture at a time: the dictation key types the text, the
 command key hands the request to the agent (:class:`AgentRunner`, on its own thread).
+In hands-free mode, a :class:`WakeListener` also hands requests to the agent when they start
+with the assistant's name; a key press always comes first.
 
 Shared by the command line (``aivc run``) and the tray application. Lifecycle::
 
@@ -26,12 +28,15 @@ from aivoicecontrol.config import Config
 from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status, StatusCallback
 from aivoicecontrol.dictation.postprocess import DictationFormatter, Punctuation
 from aivoicecontrol.dictation.timings import TimingLog
+from aivoicecontrol.i18n import get_rules
 from aivoicecontrol.stt.base import SttEngine
+from aivoicecontrol.wake.names import is_phrase, name_prompt
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
     from aivoicecontrol.tts import Speaker
+    from aivoicecontrol.wake.listener import WakeEvent, WakeListener
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +93,8 @@ class DictationService:
         self._lock = threading.Lock()
         self._capture: bool | None = None  # current capture: True = command, False = dictation
         self._delayed_start: threading.Timer | None = None
+        self._wake: WakeListener | None = None  # hands-free listening, while active
+        self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -111,7 +118,7 @@ class DictationService:
         recorder = Recorder(
             config.audio.input_device,
             max_duration_s=config.audio.max_capture_s,
-            keep_open=config.audio.keep_open,
+            keep_open=config.audio.keep_open or config.wake.enabled,  # standby listens all along
             preroll_s=config.audio.preroll_s,
         )
         recorder.warm_up()
@@ -124,7 +131,7 @@ class DictationService:
             on_status=self._on_status,
             on_command=self._on_request,
         )
-        if self._command_hotkey is not None:
+        if self._command_hotkey is not None or config.wake.enabled:
             from aivoicecontrol.agent.runner import AgentRunner
 
             confirm = self._confirming if self._confirm is not None else None
@@ -143,6 +150,8 @@ class DictationService:
             self._command_hotkey.start(
                 lambda: self._on_start(True), lambda: self._on_finish(True), lambda: self._on_cancel(True)
             )
+        if self.config.wake.enabled and (problem := self.set_wake(True)):
+            log.warning("Hands-free mode unavailable: %s", problem)
 
     def stop(self) -> None:
         for hotkey in (self._hotkey, self._command_hotkey):
@@ -154,6 +163,7 @@ class DictationService:
                 self._delayed_start.cancel()
                 self._delayed_start = None
         self._cancel_fillers()
+        self._stop_listener()
         if self.pipeline is not None:
             self.pipeline.stop()
         if self.agent is not None:
@@ -175,6 +185,8 @@ class DictationService:
 
     def set_paused(self, paused: bool) -> None:
         """While paused, the hotkey is ignored and the microphone is closed."""
+        if self._wake is not None:
+            self._wake.reset()
         if paused:
             if self.speaker is not None:
                 self.speaker.stop()
@@ -191,6 +203,153 @@ class DictationService:
                 recorder.open()
             except Exception as exc:  # opened again at the next key press, which reports it
                 log.warning("Microphone not reopened: %s", exc)
+
+    # --- hands-free mode ----------------------------------------------------------------
+
+    @property
+    def wake_active(self) -> bool:
+        """Listening for the assistant's name."""
+        return self._wake is not None
+
+    def set_wake(self, enabled: bool, *, close_mic: bool = False) -> str:
+        """Listen for the name or not. ``close_mic``: the microphone closes outside the
+        push-to-talk captures (« arrête d'écouter »). Returns why it is impossible ("" if done)."""
+        recorder = self.pipeline.recorder if self.pipeline is not None else None
+        if recorder is None:
+            return ""
+        if not enabled:
+            self._stop_listener()
+            if close_mic or not self.config.audio.keep_open:
+                recorder.keep_open = False
+                if not recorder.recording:
+                    recorder.close()
+            return ""
+        if self.agent is None:
+            return "Les commandes vocales ne sont pas disponibles."
+        if self._wake is None:
+            self._wake = self._make_listener()
+            self._wake.start()
+            recorder.set_listener(self._wake.push)
+        recorder.keep_open = True
+        if not self.paused:
+            try:
+                recorder.open()
+            except Exception as exc:  # reported at the next key press
+                log.warning("Microphone not opened: %s", exc)
+        return ""
+
+    def _stop_listener(self) -> None:
+        wake, self._wake = self._wake, None
+        if wake is not None:
+            if self.pipeline is not None:
+                self.pipeline.recorder.set_listener(None)
+            wake.stop()
+
+    def _make_listener(self) -> WakeListener:
+        from aivoicecontrol.wake.listener import WakeListener, WakeOptions
+
+        w = self.config.wake
+        engine = self._name_engine()
+        prompt = name_prompt(w.name, get_rules(self.config.language).command_style or None)
+
+        def detect(audio):
+            from aivoicecontrol.stt.local import FasterWhisperEngine
+
+            if isinstance(engine, FasterWhisperEngine):  # greedy search: as good, cheaper (spike 4.1)
+                return engine.transcribe(audio, prompt=prompt, beam_size=1)
+            return engine.transcribe(audio, prompt=prompt)
+
+        options = WakeOptions(
+            end_silence_s=w.end_silence_s,
+            wait_after_name_s=w.wait_after_name_s,
+            follow_up_s=w.follow_up_s,
+            max_capture_s=self.config.audio.max_capture_s,
+        )
+        return WakeListener(
+            w.name,
+            detect,
+            self._on_wake_event,
+            busy=lambda: self.speaker is not None and self.speaker.busy,
+            options=options,
+            load=engine.load,
+        )
+
+    def _name_engine(self) -> SttEngine:
+        """The model looking for the name, always on this computer: the dictation's own when it
+        is local, else (cloud dictation) a small local one."""
+        stt, model = self.config.stt, self.config.wake.model
+        if stt.engine == "local" and model in ("", stt.model) and self.engine is not None:
+            return self.engine
+        if self._standby_engine is None:
+            from aivoicecontrol.stt.local import FasterWhisperEngine
+
+            device = stt.device if stt.engine == "local" else "auto"
+            self._standby_engine = FasterWhisperEngine(
+                model or "small", language=self.config.language, device=device
+            )
+        return self._standby_engine
+
+    def _on_wake_event(self, event: WakeEvent, audio) -> None:
+        """Called on the listening thread."""
+        from aivoicecontrol.audio import tones
+        from aivoicecontrol.wake.listener import WakeEvent
+
+        sounds = self.config.wake.tones
+        device = self.config.tts.output_device
+        if event is WakeEvent.WAKE:
+            self._cancel_fillers()  # the user speaks: no waiting sentence over them
+            if sounds:
+                tones.play("wake", device)
+            self._on_status(Status(Stage.LISTENING, command=True, wake=True))
+        elif event is WakeEvent.REQUEST:
+            if sounds:
+                tones.play("end", device)
+            if self.pipeline is not None:
+                self.pipeline.submit_command(audio, self.config.wake.name)
+        elif event is WakeEvent.CANCEL:
+            self._on_status(Status(Stage.CANCELLED, command=True, wake=True))
+        elif event is WakeEvent.FOLLOW_UP:
+            self._on_status(Status(Stage.FOLLOW_UP, command=True, wake=True))
+        elif event is WakeEvent.STANDBY:
+            self._on_status(Status(Stage.STANDBY, command=True, wake=True))
+
+    def _listening_request(self, request: str) -> bool:
+        """« Arrête d'écouter » / « reprends l'écoute »: handled here, not by the agent. True if
+        ``request`` was one of them; it is answered like any request (the interface waits for
+        an answer to every request it was told about)."""
+        rules = get_rules(self.config.language)
+        if is_phrase(request, rules.stop_listening, rules.politeness):
+            self.set_wake(False, close_mic=True)
+            message = (
+                "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, "
+                "ou la touche des commandes et « reprends l'écoute »."
+            )
+            self._answer_here(request, rules.stopped_listening, message)
+            self._on_status(Status(Stage.SLEEP, command=True))
+            return True
+        if is_phrase(request, rules.resume_listening, rules.politeness):
+            problem = self.set_wake(True)
+            name = self.config.wake.name
+            if problem:
+                self._answer_here(request, "", problem, error=problem)
+            else:
+                message = f"J'écoute de nouveau : dites « {name} » suivi de votre demande."
+                self._answer_here(
+                    request, f"Je vous écoute. Dites {name} quand vous avez besoin de moi.", message
+                )
+            self._on_status(Status(Stage.STANDBY, command=True, wake=True))
+            return True
+        return False
+
+    def _answer_here(self, request: str, spoken: str, message: str, *, error: str = "") -> None:
+        """Answer a request without the agent: notification, and ``spoken`` read aloud."""
+        self._on_status(
+            Status(
+                Stage.ANSWER, text=spoken or message, message=message, error=error, raw=request, command=True
+            )
+        )
+        if self.speaker is not None and spoken:
+            self.speaker.say(spoken)
 
     def set_speech(self, enabled: bool) -> str:
         """Read the answers aloud or not. Returns why it is impossible ("" when done)."""
@@ -220,6 +379,18 @@ class DictationService:
         if self._timings is not None:
             self._timings.record(status)
         self.on_status(status)
+        if status.stage is Stage.NO_SPEECH and status.wake:
+            self._not_understood()
+
+    def _not_understood(self) -> None:
+        """The name was heard, then nothing understood: say so (the wake sound promised an
+        answer), and let the user repeat without the name."""
+        sentence = get_rules(self.config.language).not_understood
+        if self.speaker is not None and sentence:
+            self.speaker.say(sentence)
+        wake = self._wake
+        if wake is not None:
+            wake.follow_up()
 
     # --- hotkeys (one capture at a time; the other key is ignored meanwhile) --------------
 
@@ -228,6 +399,8 @@ class DictationService:
         with self._lock:
             if self.paused or self.pipeline is None or self._capture is not None:
                 return
+            if self._wake is not None:  # the key comes first: hands-free capture abandoned
+                self._wake.reset()
             self._capture = command
             # The user speaks over the answer: stop reading it, and keep it out of the capture.
             if self.speaker is not None and self.speaker.stop():
@@ -274,12 +447,23 @@ class DictationService:
     def _on_request(self, status: Status) -> None:
         if self.agent is None:
             return
+        try:
+            self._hand_over(status)
+        except Exception as exc:  # never leave the interface waiting for an answer
+            log.exception("Voice command not handed over")
+            self._answer_here(status.text, "", f"La commande n'a pas pu être traitée : {exc}", error=str(exc))
+
+    def _hand_over(self, status: Status) -> None:
+        if self._listening_request(status.text):
+            return
         voice = {  # for the journal: what Whisper heard, and the time it took
             "heard": status.raw.strip(),
             "audio_s": round(status.audio_s, 2),
             "speech_s": round(status.speech_s, 2),
             "stt_s": round(status.stt_s, 2),
         }
+        if status.wake:
+            voice["hands_free"] = True
         request_id = next(self._request_ids)
         delay = self.config.tts.filler_delay_s
         if self.speaker is not None and delay > 0:
@@ -288,7 +472,8 @@ class DictationService:
             with self._lock:
                 self._fillers[request_id] = timer
             timer.start()
-        self.agent.submit(status.text, lambda result: self._on_answer(result, request_id), voice=voice)
+        wake = status.wake
+        self.agent.submit(status.text, lambda result: self._on_answer(result, request_id, wake), voice=voice)
 
     def _say_filler(self, request_id: int) -> None:
         """The answer is late: a few words, so that the user knows it is coming."""
@@ -315,7 +500,8 @@ class DictationService:
         self._cancel_fillers()
         return self._confirm(request, action, tool)
 
-    def _on_answer(self, result: AgentResult, request_id: int = 0) -> None:
+    def _on_answer(self, result: AgentResult, request_id: int = 0, wake: bool = False) -> None:
+        """``wake``: asked in hands-free mode; a request may follow without the name."""
         from aivoicecontrol.agent.journal import notification
 
         with self._lock:
@@ -338,3 +524,6 @@ class DictationService:
             from aivoicecontrol.tts import spoken_answer
 
             self.speaker.say(spoken_answer(result.answer, result.error))
+        wake_listener = self._wake
+        if wake and wake_listener is not None:
+            wake_listener.follow_up()

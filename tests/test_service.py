@@ -74,8 +74,13 @@ class FakeRunner:
 class FakeRecorder:
     def __init__(self, device=None, max_duration_s=300, **options):
         self.options = options
+        self.keep_open = options.get("keep_open", False)
         self.recording = False
         self.starts = 0
+        self.listener = None
+
+    def set_listener(self, listener):
+        self.listener = listener
 
     def warm_up(self):
         pass
@@ -354,3 +359,197 @@ def test_command_key_disabled(fakes):
     service = loaded([], config)
     assert service.agent is None and FakeRunner.instances == []
     service.stop()
+
+
+# --- hands-free mode ----------------------------------------------------------------------------
+
+
+class FakeListener:
+    instances: ClassVar[list["FakeListener"]] = []
+
+    def __init__(self, name, detect, on_event, *, busy, options, load):
+        self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
+        self.load = load
+        self.started = self.stopped = False
+        self.resets = self.follow_ups = 0
+        FakeListener.instances.append(self)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+    def push(self, chunk, rate=16000):
+        pass
+
+    def reset(self):
+        self.resets += 1
+
+    def follow_up(self):
+        self.follow_ups += 1
+
+
+@pytest.fixture
+def hands_free(fakes, monkeypatch):
+    import aivoicecontrol.wake.listener as listener
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    config = Config()
+    config.wake.enabled = True
+    statuses = []
+    service = loaded(statuses, config)
+    (wake,) = FakeListener.instances
+    return service, wake, statuses
+
+
+def test_hands_free_listens_for_the_name(hands_free, fakes):
+    service, wake, _ = hands_free
+    recorder = service.pipeline.recorder
+    assert service.wake_active and wake.started and wake.name == "Jason"
+    assert recorder.listener == wake.push and recorder.keep_open
+    assert wake.options.end_silence_s == 1.5 and wake.options.follow_up_s == 6.0
+    # the dictation's local model looks for the name, with a prompt holding it in a command
+    fakes["engine"].text = "Jason, ouvre le dossier."
+    assert wake.detect(np.zeros(16000)) == "Jason, ouvre le dossier."
+    assert wake.load == fakes["engine"].load
+
+
+def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    service, wake, statuses = hands_free
+    wake.on_event(WakeEvent.WAKE, None)
+    assert statuses[-1].stage is Stage.LISTENING and statuses[-1].command and statuses[-1].wake
+    fakes["engine"].text = "Jason, ouvre le navigateur."
+    wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    service.pipeline.stop()  # drain the worker queue
+    (agent,) = FakeRunner.instances
+    assert agent.submitted == ["Ouvre le navigateur."]  # the name is not part of the request
+    assert agent.voice["hands_free"] is True and agent.voice["heard"] == "Jason, ouvre le navigateur."
+    assert tones == []  # off by default: they came too late to help
+    assert wake.follow_ups == 1  # a request may follow without the name
+    assert speakers[0].said == ["C'est ouvert."]
+
+
+def test_key_request_opens_no_follow_up(hands_free, fakes):
+    service, wake, _ = hands_free
+    fakes["engine"].text = "Ouvre le projet."
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == ["Ouvre le projet."]
+    assert wake.follow_ups == 0
+    assert wake.resets == 1  # the key came first: the hands-free capture was abandoned
+
+
+def test_hands_free_events_reach_the_status(hands_free):
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    _, wake, statuses = hands_free
+    for event in (WakeEvent.CANCEL, WakeEvent.FOLLOW_UP, WakeEvent.STANDBY):
+        wake.on_event(event, None)
+    assert [s.stage for s in statuses[-3:]] == [Stage.CANCELLED, Stage.FOLLOW_UP, Stage.STANDBY]
+
+
+def test_stop_and_resume_listening_by_voice(hands_free, fakes, speakers):
+    service, wake, statuses = hands_free
+    recorder = service.pipeline.recorder
+    fakes["engine"].text = "Arrête d'écouter, s'il te plaît."
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == []  # handled here, not by the model
+    assert wake.stopped and not service.wake_active
+    assert recorder.listener is None and not recorder.keep_open and recorder.closed
+    # answered like any request (the interface counts the requests waiting for an answer)
+    answer, sleep = statuses[-2:]
+    assert answer.stage is Stage.ANSWER and answer.raw == "Arrête d'écouter, s'il te plaît."
+    assert "Micro fermé" in answer.message and sleep.stage is Stage.SLEEP
+    assert speakers[0].said == ["D'accord, je n'écoute plus."]
+
+    service.pipeline.start()
+    fakes["engine"].text = "Reprends l'écoute."
+    run_dictation(service, fakes["command_hotkey"])
+    assert service.wake_active and len(FakeListener.instances) == 2
+    assert recorder.keep_open and recorder.listener == FakeListener.instances[1].push
+    answer, standby = statuses[-2:]
+    assert answer.stage is Stage.ANSWER and "Jason" in answer.message and standby.stage is Stage.STANDBY
+
+
+def test_hands_free_needs_the_agent(fakes):
+    config = Config()
+    config.hotkey.command_key = ""
+    service = loaded([], config)
+    assert service.agent is None
+    assert "pas disponibles" in service.set_wake(True)
+    assert not service.wake_active
+
+
+def test_cloud_dictation_looks_for_the_name_locally(fakes, monkeypatch):
+    import aivoicecontrol.stt.local as local
+    import aivoicecontrol.wake.listener as listener
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    made = []
+
+    class LocalEngine(FakeEngine):
+        def __init__(self, model, **options):
+            super().__init__()
+            made.append((model, options))
+
+    monkeypatch.setattr(local, "FasterWhisperEngine", LocalEngine)
+    config = Config()
+    config.stt.engine = "openai"
+    config.wake.enabled = True
+    loaded([], config)
+    assert made == [("small", {"language": "fr", "device": "auto"})]
+
+
+def test_failed_hand_over_still_answers(hands_free, fakes, monkeypatch):
+    service, _, statuses = hands_free
+    monkeypatch.setattr(service, "_hand_over", lambda status: 1 / 0)
+    fakes["engine"].text = "Ouvre le projet."
+    run_dictation(service, fakes["command_hotkey"])
+    assert (
+        statuses[-1].stage is Stage.ANSWER and statuses[-1].error and statuses[-1].raw == "Ouvre le projet."
+    )
+
+
+def test_faint_hands_free_request_is_transcribed_anyway(hands_free, fakes):
+    service, _, _ = hands_free
+    service.pipeline.vad = lambda audio: audio[:100]  # far from the microphone: hardly any speech found
+    fakes["engine"].text = "Jason, ferme le gestionnaire de fichiers."
+    status = service.pipeline.process_command(np.ones(32000, dtype=np.float32), name="Jason")
+    assert status.stage is Stage.REQUEST and status.text == "Ferme le gestionnaire de fichiers."
+
+
+def test_nothing_understood_after_the_name(hands_free, fakes, speakers):
+    service, wake, _ = hands_free
+    fakes["engine"].text = "Jason."  # the name alone: no request
+    status = service.pipeline.process_command(np.ones(16000, dtype=np.float32), name="Jason")
+    assert status.stage is Stage.NO_SPEECH and status.wake
+    assert speakers[0].said == ["Je n'ai pas compris. Pouvez-vous répéter ?"]
+    assert wake.follow_ups == 1  # repeat without the name
+    assert FakeRunner.instances[0].submitted == []
+
+
+def test_nothing_said_with_a_key_stays_silent(hands_free, fakes, speakers):
+    service, wake, _ = hands_free
+    service.pipeline.vad = lambda audio: audio[:0]
+    run_dictation(service, fakes["command_hotkey"])
+    assert speakers[0].said == [] and wake.follow_ups == 0
+
+
+def test_hands_free_sounds_when_asked(fakes, monkeypatch, tones):
+    import aivoicecontrol.wake.listener as listener
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    config = Config()
+    config.wake.enabled = config.wake.tones = True
+    service = loaded([], config)
+    (wake,) = FakeListener.instances
+    wake.on_event(WakeEvent.WAKE, None)
+    wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    service.pipeline.stop()
+    assert tones == ["wake", "end"]

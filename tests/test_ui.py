@@ -128,6 +128,14 @@ class FakeService:
     def set_punctuation(self, mode):
         self.punctuation = mode
 
+    @property
+    def wake_active(self):
+        return getattr(self, "_wake", self.config.wake.enabled)
+
+    def set_wake(self, enabled, *, close_mic=False):
+        self._wake = enabled
+        return ""
+
 
 @pytest.fixture
 def tray(qapp, tmp_path):
@@ -421,3 +429,60 @@ def test_portal_value_unwrapping():
     assert _unwrap(Variant(Variant(1))) == 1
     assert _unwrap(2) == 2
     assert _unwrap("dark") is None
+
+
+# --- hands-free mode --------------------------------------------------------------------------
+
+
+def test_settings_hands_free(qapp):
+    dialog = SettingsDialog(Config())
+    assert not dialog.wake_enabled.isChecked() and not dialog.wake_name.isEnabled()
+    dialog.wake_enabled.setChecked(True)
+    assert dialog.wake_name.isEnabled()
+    dialog.wake_name.setText("  Poséidon ")
+    dialog.wake_end_silence.setValue(2.0)
+    dialog.wake_follow_up.setValue(0)
+    c = dialog.result_config()
+    assert c.wake.enabled and c.wake.name == "Poséidon"
+    assert c.wake.end_silence_s == 2.0 and c.wake.follow_up_s == 0
+    dialog.wake_name.setText("")  # an empty name keeps the configured one
+    assert dialog.result_config().wake.name == "Jason"
+    assert SettingsDialog(c).result_config() == c
+
+
+def test_tray_hands_free_menu(qapp, tray):
+    assert not tray.wake_action.isChecked() and "Jason" in tray.wake_action.text()
+    tray.wake_action.setChecked(True)
+    assert tray.service.wake_active and load_config(tray.config_path).wake.enabled
+    assert "Veille (« Jason »)" in tray.state_action.text()
+    assert "dites « Jason »" in tray.tray.toolTip()
+
+
+def test_tray_follows_hands_free_states(qapp, tray):
+    tray.wake_action.setChecked(True)
+    tray.service.on_status(Status(Stage.LISTENING, command=True, wake=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.COMMAND
+    tray.service.on_status(Status(Stage.FOLLOW_UP, command=True, wake=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.FOLLOW_UP
+    tray.service.on_status(Status(Stage.STANDBY, command=True, wake=True))
+    qapp.processEvents()
+    assert tray.state is TrayState.READY
+
+
+def test_stop_listening_by_voice_unchecks_the_menu(qapp, tray):
+    tray.wake_action.setChecked(True)
+    tray.service.set_wake(False, close_mic=True)  # « Jason, arrête d'écouter »
+    tray.service.on_status(Status(Stage.REQUEST, text="Arrête d'écouter.", command=True))
+    tray.service.on_status(
+        Status(
+            Stage.ANSWER, text="Micro fermé…", message="Micro fermé…", raw="Arrête d'écouter.", command=True
+        )
+    )
+    tray.service.on_status(Status(Stage.SLEEP, command=True))
+    qapp.processEvents()
+    assert not tray.wake_action.isChecked()
+    assert tray._thinking == 0 and tray._notifier.closed == [1]  # « je réfléchis » withdrawn
+    assert tray.state is TrayState.READY and "Veille" not in tray.state_action.text()
+    assert load_config(tray.config_path).wake.enabled  # for this session only

@@ -1,0 +1,77 @@
+{
+  "description": "Corpus de l'essai 4.1 bis : le prénom dit à distance du micro (mode mains libres). Comme wake.json : 'read' est le texte à lire (les crochets sont des consignes), 'wake' : le prénom doit réveiller l'assistant, 'command' : la demande attendue. Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/wake_far.json (application quittée, ou « Mains libres » décoché).",
+  "items": [
+    {
+      "id": "near-cmd1",
+      "category": "près du micro",
+      "read": "[tout près du micro, voix normale] Jason, ouvre le navigateur",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "near-silence",
+      "category": "près du micro",
+      "read": "[silence complet pendant 15 secondes, sans parler, sans bouger]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Bruit de fond du micro : avec near-cmd1, l'écart entre la voix et le bruit."
+    },
+    {
+      "id": "far-cmd1",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ouvre le navigateur",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "far-cmd2",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ferme le gestionnaire de fichiers",
+      "wake": true,
+      "command": "ferme le gestionnaire de fichiers"
+    },
+    {
+      "id": "far-cmd3",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Jason [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+      "wake": true,
+      "command": "quel temps fera-t-il demain à Lyon ?",
+      "notes": "Le prénom puis une pause : la phrase ne doit pas être coupée."
+    },
+    {
+      "id": "far-cmd4",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Jason, cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris",
+      "wake": true,
+      "command": "cherche-moi les horaires du train pour Paris"
+    },
+    {
+      "id": "far-alone",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Jason [seul, puis silence]",
+      "wake": true
+    },
+    {
+      "id": "far-neg1",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] Il faudrait penser à acheter du pain ce soir",
+      "wake": false,
+      "notes": "Conversation : pas de réveil."
+    },
+    {
+      "id": "far-neg2",
+      "category": "à distance",
+      "read": "[à votre distance habituelle en mains libres, voix normale] J'ai croisé Jason hier soir au cinéma",
+      "wake": false,
+      "notes": "Un vrai Jason : pas de réveil."
+    },
+    {
+      "id": "far-silence",
+      "category": "à distance",
+      "read": "[silence complet pendant 30 secondes, sans parler, à votre place habituelle]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Bruit de la pièce à distance : aucun réveil, rien d'inventé."
+    }
+  ]
+}

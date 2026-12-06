@@ -54,6 +54,25 @@ class HotkeyConfig:
 
 
 @dataclass
+class WakeConfig:
+    """Hands-free mode: the assistant woken by its name (SPEC.md §4)."""
+
+    # Off by default: in standby, the start of every utterance heard is transcribed (on this
+    # computer, then forgotten) to look for the name.
+    enabled: bool = False
+    name: str = "Jason"
+    end_silence_s: float = 1.5  # silence ending a request
+    wait_after_name_s: float = 6.0  # the name alone: time left to start the request
+    follow_up_s: float = 6.0  # after an answer, a request without the name; 0: never
+    # Whisper model looking for the name: "" = the dictation's model when it is local
+    # (already loaded), else "small" on this computer.
+    model: str = ""
+    # A sound when the name is heard and when the request is taken: off, they come too late to
+    # help (the name is checked once the utterance ends; the request ends after a silence).
+    tones: bool = False
+
+
+@dataclass
 class InjectionConfig:
     # auto: uinput virtual keyboard if /dev/uinput is writable, else wtype
     method: Literal["auto", "uinput", "wtype"] = "auto"
@@ -163,6 +182,7 @@ class Config:
     dictation: DictationConfig = field(default_factory=DictationConfig)
     llm: LlmConfig = field(default_factory=LlmConfig)
     tts: TtsConfig = field(default_factory=TtsConfig)
+    wake: WakeConfig = field(default_factory=WakeConfig)
     desktop: DesktopConfig = field(default_factory=DesktopConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     permissions: PermissionsConfig = field(default_factory=PermissionsConfig)

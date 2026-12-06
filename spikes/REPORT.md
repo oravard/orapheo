@@ -255,3 +255,12 @@ Modèles : les 12 modèles gratuits (`:free`) d'OpenRouter annoncés comme géra
 2. **Par défaut, large-v3-turbo déjà chargé** : pas de mémoire en plus, 0,5 s par vérification. **small** en option (deux fois moins de calcul, +0,5 Go de mémoire graphique) et pour les machines sans carte graphique (processeur, 0,8 s) : la veille reste locale même quand la dictée passe par un moteur en ligne.
 3. Ajouter « C'est parti » aux hallucinations connues, en phrase entière seulement.
 4. Le court réglage du prénom reste utile pour **vérifier** la reconnaissance (prénom rare, accent), mais aucune liste de variantes n'a été nécessaire avec la bonne amorce.
+
+### Complément du 6 décembre 2026 : essai réel et prises à la place habituelle
+
+Premier essai réel du mode mains libres (micro USB OnLan-MC30, à la place habituelle de la dictée) : le prénom est souvent manqué. Corpus `tests/corpus/wake_far.json` (18 prises : près du micro, puis à la place habituelle), rejoué dans la veille par blocs de 0,1 s avec le vrai Silero et le vrai Whisper.
+
+- **Niveaux** : parole vers -41 dBFS, silence de la pièce vers -45 dBFS (près du micro : parole vers -35 dBFS). Silero ne dépend pas du volume (les prises atténuées de 30 dB sont détectées presque pareil) ; la conversion 48 → 16 kHz bloc par bloc est identique à la conversion d'un seul coup.
+- **Prénom seul suivi d'une pause** : Whisper l'écrit « Tschüss. », « J'ai zun. » ou « See you soon. » selon l'amorce et la largeur de la recherche ; un mot court isolé manque de contexte. Vérifié avec la phrase qui suit (« jason, quel temps fera-t-il demain à Lyon ? »), il est reconnu à chaque fois.
+- **Décision** : une phrase courte rejetée (1,5 s au plus) est gardée 2 s ; si l'on reparle entre-temps, les deux sont vérifiées ensemble. Résultat : 8 commandes sur 8 à la place habituelle (7 sur 8 avant), aucun faux réveil sur l'ensemble des corpus (conversation, vrais Jason, silences, bruits, radio).
+- Corrigés en passant : une demande captée après le prénom n'est plus abandonnée en silence quand le second passage de Silero la trouve trop faible ; si rien n'est compris, l'assistant le dit et l'on peut répéter sans le prénom. Les sons de réveil et de fin sont désactivés par défaut : ils arrivaient trop tard pour servir (le prénom n'est vérifié qu'à la fin de la phrase).

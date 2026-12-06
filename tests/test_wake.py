@@ -1,0 +1,289 @@
+"""Hands-free mode: the name in a transcription, streaming VAD, standby listening logic."""
+
+import numpy as np
+import pytest
+
+from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions
+from aivoicecontrol.wake.names import is_phrase, name_prompt, starts_with_name, strip_name
+from aivoicecontrol.wake.vad import FRAME
+
+# --- the name ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Jason, ouvre le navigateur.", "jason", "JASON !", "Jazon, quel temps fait-il ?", "« Jason, efface »"],
+)
+def test_name_found_at_the_start(text):
+    assert starts_with_name(text, "Jason")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "J'ai son numéro",
+        "La saison des pluies",
+        "J'ai croisé Jason hier",
+        "Jésus",
+        "",
+        "Tu peux dire à Jason",
+    ],
+)
+def test_name_not_found(text):
+    assert not starts_with_name(text, "Jason")
+
+
+def test_name_without_accents_and_with_several_words():
+    assert starts_with_name("Poseidon, ouvre le dossier", "Poséidon")
+    assert starts_with_name("Orpheus.", "Orphéus")
+    assert starts_with_name("Jean-Michel, éteins", "Jean Michel")
+    assert not starts_with_name("Jean, éteins", "Jean Michel")
+
+
+def test_strip_name():
+    assert strip_name("Jason, ouvre le navigateur.", "Jason") == "Ouvre le navigateur."
+    assert strip_name("Jason. Quel temps fera-t-il ?", "Jason") == "Quel temps fera-t-il ?"
+    assert strip_name("Jason.", "Jason") == ""
+    assert strip_name("Jean-Michel, éteins la lumière", "Jean Michel") == "Éteins la lumière"
+    assert strip_name("Ouvre le navigateur", "Jason") == "Ouvre le navigateur"
+
+
+def test_name_prompt_is_a_command():
+    """Spike 4.1: the name inside a command, never the name alone (Whisper then drops it)."""
+    assert name_prompt("Jason", "Ouvre le dossier workspace.") == "Jason, ouvre le dossier workspace."
+    assert name_prompt("Jason", None) == "Jason."
+
+
+def test_listening_phrases():
+    from aivoicecontrol.i18n import get_rules
+
+    rules = get_rules("fr")
+    stop = rules.stop_listening, rules.politeness
+    assert is_phrase("Arrête d'écouter.", *stop)
+    assert is_phrase("Arrête d'écouter, s'il te plaît !", *stop)
+    assert is_phrase("Ferme le micro, merci.", *stop)
+    assert not is_phrase("Arrête d'écouter la radio", *stop)
+    assert not is_phrase("S'il te plaît", *stop)
+    assert is_phrase("Reprends l'écoute", rules.resume_listening, rules.politeness)
+    assert is_phrase("Écoute-moi s'il te plaît", rules.resume_listening, rules.politeness)
+
+
+# --- streaming VAD ----------------------------------------------------------------------------
+
+
+def test_streaming_vad_matches_the_whole_recording():
+    from faster_whisper.vad import get_vad_model
+
+    from aivoicecontrol.wake.vad import StreamingVad
+
+    rng = np.random.default_rng(0)
+    t = np.arange(SAMPLE_RATE * 2) / SAMPLE_RATE
+    audio = (0.3 * np.sin(2 * np.pi * 220 * t) * (t > 0.5) + 0.01 * rng.standard_normal(t.size)).astype(
+        np.float32
+    )
+    audio = audio[: len(audio) // FRAME * FRAME]
+    whole = get_vad_model()(audio.copy()).reshape(-1)
+    vad = StreamingVad()
+    streamed = np.concatenate([vad(audio[i : i + 3 * FRAME]) for i in range(0, len(audio), 3 * FRAME)])
+    assert np.abs(whole - streamed).max() < 0.05
+    assert ((whole > 0.5) == (streamed > 0.5)).all()  # the same speech and silence decisions
+
+
+# --- standby listening ------------------------------------------------------------------------
+
+
+def speech(seconds):
+    return np.ones(int(seconds * SAMPLE_RATE), dtype=np.float32)
+
+
+def silence(seconds):
+    return np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
+
+
+class Harness:
+    """A listener whose « VAD » hears speech in non-zero frames, and whose « Whisper » answers
+    from a list."""
+
+    def __init__(self, *answers, busy=False, **options):
+        self.answers = list(answers)
+        self.detected = []
+        self.events = []
+        self.is_busy = busy
+        self.listener = WakeListener(
+            "Jason",
+            self._detect,
+            lambda event, audio: self.events.append((event, audio)),
+            vad=lambda frames: (np.abs(frames).max(axis=1) > 0.5).astype(np.float32),
+            busy=lambda: self.is_busy,
+            options=WakeOptions(**options),
+        )
+
+    def _detect(self, audio):
+        self.detected.append(len(audio) / SAMPLE_RATE)
+        return self.answers.pop(0) if self.answers else ""
+
+    def feed(self, *parts):
+        for part in parts:
+            self.listener.feed(part)
+
+    @property
+    def kinds(self):
+        return [event for event, _ in self.events]
+
+
+def test_name_then_request():
+    h = Harness("Jason, ouvre le navigateur.")
+    h.feed(silence(1), speech(1.5), silence(2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    audio = h.events[-1][1]
+    # the speech, the moments before it (first syllable) and the silence ending the request
+    assert 1.5 + 0.3 <= len(audio) / SAMPLE_RATE <= 1.5 + 0.3 + 1.6
+    # checked once, when the utterance ended (its 0.7 s closing silence included)
+    assert h.detected == [pytest.approx(0.3 + 1.5 + 0.7, abs=0.05)]
+
+
+def test_other_speech_is_forgotten():
+    h = Harness("Il fait beau aujourd'hui.", "Jason, quelle heure est-il ?")
+    h.feed(speech(1), silence(3))  # beyond rejoin_s: not checked again with what follows
+    assert h.events == []
+    h.feed(speech(1), silence(2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    assert len(h.events[-1][1]) / SAMPLE_RATE < 3.5  # the first utterance is not in the request
+
+
+def test_name_alone_misheard_is_checked_again_with_the_request():
+    """Spike 4.1 bis: « Jason » said alone, then a pause, heard « Tschüss »; with the request
+    after it, Whisper writes « Jason, quel temps fera-t-il demain à Lyon ? »."""
+    h = Harness("Tschüss.", "Jason, quel temps fera-t-il demain à Lyon ?")
+    h.feed(silence(1), speech(0.8), silence(1.2), speech(2), silence(2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    assert h.detected[1] > 0.3 + 0.8 + 1.2 + 2  # both utterances, with the pause between them
+    assert len(h.events[-1][1]) / SAMPLE_RATE > 4  # the request holds the name
+
+
+def test_long_rejected_utterance_is_not_held():
+    h = Harness("Il faudrait penser à acheter du pain.", "Jason, ouvre le navigateur.")
+    h.feed(speech(2.5), silence(1), speech(1.5), silence(2))
+    assert h.detected[1] < 2.6  # the second utterance alone
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_long_utterance_is_checked_after_the_window():
+    h = Harness("Jason, envoie un mail à Paul", window_s=3.0)
+    h.feed(speech(5), silence(2))
+    assert h.detected == [pytest.approx(3.0, abs=0.05)]
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    assert len(h.events[-1][1]) / SAMPLE_RATE > 5  # the whole request, beyond the window
+
+
+def test_rejected_utterance_is_not_checked_again():
+    h = Harness("La réunion de demain", window_s=1.0)
+    h.feed(speech(4), silence(1))
+    assert len(h.detected) == 1 and h.events == []
+
+
+def test_name_alone_waits_for_the_request():
+    h = Harness("Jason.", end_silence_s=1.5, wait_after_name_s=6)
+    h.feed(speech(0.6), silence(3))  # the user looks for words: longer than end_silence_s
+    assert h.kinds == [WakeEvent.WAKE]
+    h.feed(speech(1.5), silence(2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_name_alone_then_nothing_is_cancelled():
+    h = Harness("Jason.", wait_after_name_s=4)
+    h.feed(speech(0.6), silence(5))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.CANCEL]
+
+
+def test_follow_up_without_the_name():
+    h = Harness("Jason, ouvre le navigateur.", follow_up_s=5)
+    h.feed(speech(1), silence(2))
+    h.listener.follow_up()  # the answer
+    h.feed(silence(1), speech(1), silence(2))
+    assert h.kinds == [
+        WakeEvent.WAKE,
+        WakeEvent.REQUEST,
+        WakeEvent.FOLLOW_UP,
+        WakeEvent.WAKE,
+        WakeEvent.REQUEST,
+    ]
+    assert len(h.detected) == 1  # no name looked for in the follow-up
+
+
+def test_follow_up_ends():
+    h = Harness(follow_up_s=3)
+    h.listener.follow_up()
+    h.feed(silence(4))
+    assert h.kinds == [WakeEvent.FOLLOW_UP, WakeEvent.STANDBY]
+    h.feed(speech(1), silence(1))
+    assert h.kinds == [WakeEvent.FOLLOW_UP, WakeEvent.STANDBY]  # the name is needed again
+
+
+def test_nothing_heard_while_the_assistant_speaks():
+    h = Harness("Jason, ouvre le navigateur.", busy=True, follow_up_s=5)
+    h.listener.follow_up()
+    h.feed(speech(1), silence(2))
+    assert h.events == [] and h.detected == []  # its own voice: never listened to
+    h.is_busy = False  # the answer has been read: the follow-up starts only now
+    h.feed(silence(0.1))
+    assert h.kinds == [WakeEvent.FOLLOW_UP]
+
+
+def test_reset_abandons_the_capture():
+    h = Harness("Jason, ouvre", "")
+    h.feed(speech(1), silence(1))
+    assert h.kinds == [WakeEvent.WAKE]
+    h.listener.reset()  # a key was pressed
+    h.feed(speech(1), silence(3))
+    assert h.kinds == [WakeEvent.WAKE]
+
+
+def test_too_long_capture_is_dropped():
+    h = Harness("Jason, écris", max_capture_s=4)
+    h.feed(speech(6))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.CANCEL]
+
+
+def test_blocks_of_any_size():
+    h = Harness("Jason, ouvre le navigateur.")
+    audio = np.concatenate([silence(1), speech(1.5), silence(2)])
+    for i in range(0, len(audio), 700):  # not a multiple of the frame
+        h.listener.feed(audio[i : i + 700])
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_microphone_rate_is_converted():
+    h = Harness()
+    out = h.listener._to_16k(np.zeros(4800, dtype=np.float32), 48000)
+    out = np.concatenate([out, h.listener._to_16k(np.zeros(4800, dtype=np.float32), 48000)])
+    assert abs(len(out) - 3200) <= 64
+
+
+# --- microphone -------------------------------------------------------------------------------
+
+
+def test_recorder_gives_audio_outside_captures():
+    from aivoicecontrol.audio.capture import Recorder
+
+    recorder = Recorder(keep_open=True)
+    received = []
+    recorder.set_listener(lambda chunk, rate: received.append((len(chunk), rate)))
+    block = np.zeros((160, 1), dtype=np.float32)
+    recorder._callback(block, 160, None, None)
+    recorder._capturing = True  # push-to-talk: the audio is the capture's only
+    recorder._callback(block, 160, None, None)
+    recorder._capturing = False
+    recorder.set_listener(None)
+    recorder._callback(block, 160, None, None)
+    assert received == [(160, SAMPLE_RATE)]
+
+
+def test_tones():
+    from aivoicecontrol.audio.tones import RATE, tone
+
+    for kind in ("wake", "end"):
+        data = tone(kind)
+        assert data.dtype == np.float32 and len(data) == 2 * int(0.07 * RATE)
+        assert np.abs(data).max() <= 0.13 and abs(data[0]) < 0.01  # soft, without a click

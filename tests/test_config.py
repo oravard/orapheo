@@ -119,3 +119,12 @@ def test_store_api_key_is_private(tmp_path, monkeypatch):
     path = store_api_key(stt, " secret \n")
     assert path.stat().st_mode & 0o777 == 0o600
     assert resolve_api_key(stt) == "secret"
+
+
+def test_hands_free_defaults_and_loading(tmp_path):
+    c = Config()
+    assert not c.wake.enabled and c.wake.name == "Jason"  # opt-in: the microphone stays open
+    path = tmp_path / "config.toml"
+    path.write_text('[wake]\nenabled = true\nname = "Poséidon"\nfollow_up_s = 0\n', encoding="utf-8")
+    loaded = load_config(path)
+    assert loaded.wake.enabled and loaded.wake.name == "Poséidon" and loaded.wake.follow_up_s == 0

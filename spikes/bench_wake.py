@@ -140,6 +140,9 @@ def run_item(bench: Bench, item: dict, take: int, audio: np.ndarray, prompt_key:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", nargs="*", default=[], help="item id prefixes")
+    parser.add_argument(
+        "--corpus", type=Path, default=CORPUS, help="sentences file (wake.json, wake_far.json)"
+    )
     parser.add_argument("--out", type=Path, default=ROOT / "spikes" / "results" / "wake.json")
     parser.add_argument("--prompts", nargs="*", default=["none", "name"], choices=list(PROMPTS))
     parser.add_argument("--beam", type=int, default=5, help="beam size in standby")
@@ -149,7 +152,7 @@ def main() -> int:
     parser.add_argument("--device", default="auto", help="auto | cuda | cpu")
     args = parser.parse_args()
 
-    items = json.loads(CORPUS.read_text(encoding="utf-8"))["items"]
+    items = json.loads(args.corpus.read_text(encoding="utf-8"))["items"]
     if args.only:
         items = [it for it in items if any(it["id"].startswith(p) for p in args.only)]
     t0 = time.perf_counter()

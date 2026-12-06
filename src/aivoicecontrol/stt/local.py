@@ -71,14 +71,17 @@ class FasterWhisperEngine(SttEngine):
         except Exception as exc:  # model download / CUDA init errors
             raise SttError(f"Could not load model {self.model_name}: {exc}") from exc
 
-    def transcribe(self, audio: np.ndarray, *, prompt: str | None = None) -> str:
+    def transcribe(
+        self, audio: np.ndarray, *, prompt: str | None = None, beam_size: int | None = None
+    ) -> str:
+        """``beam_size`` overrides the configured one (1: greedy, for the name in standby)."""
         if audio.size == 0:
             return ""
         self.load()
         segments, _ = self._model.transcribe(
             audio,
             language=self.language,
-            beam_size=self.beam_size,
+            beam_size=beam_size or self.beam_size,
             vad_filter=False,  # done upstream by the pipeline
             condition_on_previous_text=False,
             initial_prompt=prompt,

@@ -43,6 +43,18 @@ class FakeSpeaker:
     def close(self):
         self.closed = True
 
+    busy = False
+
+
+@pytest.fixture(autouse=True)
+def tones(monkeypatch):
+    """Never play a sound on the real speakers: the sounds asked for."""
+    from aivoicecontrol.audio import tones as module
+
+    played = []
+    monkeypatch.setattr(module, "play", lambda kind, device=None: played.append(kind))
+    return played
+
 
 @pytest.fixture(autouse=True)
 def speakers(monkeypatch):
