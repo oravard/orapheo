@@ -8,8 +8,10 @@ trash.
 
 from __future__ import annotations
 
+import difflib
 import fnmatch
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -22,6 +24,10 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from aivoicecontrol.desktop import keys as keyboard
+from aivoicecontrol.desktop import wayland
+from aivoicecontrol.desktop.recommended import ROLES_BY_KEY
+from aivoicecontrol.mcp_servers import apps
 from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, human_size, open_with_desktop
 from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
 
@@ -43,6 +49,9 @@ SKIP_DIRS = {"node_modules", "__pycache__", "site-packages", "venv", "target", "
 TEXT_SUFFIXES = KINDS["code"] | {".txt", ".md", ".csv", ".tex", ".rtf", ".xml", ".log", ".ini", ".cfg"}
 MAX_TEXT_BYTES = 2_000_000
 SEARCH_BUDGET_S = 5.0  # a voice command must not wait longer
+NEAR_RATIO = 0.75  # a name the transcription may have deformed: « court » for « cours »
+MAX_NEAR = 5
+NEAR_MARGIN = 0.1  # near names kept: almost as close as the closest
 
 
 @dataclass
@@ -62,10 +71,36 @@ def _parse_date(text: str | None, field: str) -> float | None:
         raise ToolError(f"{field} : date AAAA-MM-JJ attendue, reçu {text!r}") from exc
 
 
-def _name_matcher(pattern: str | None):
+def _sound(text: str) -> str:
+    """French words without their silent ending: « court », « cours », « courts » → « cour »."""
+    words = [re.sub(r"[stxzdp]?e?s?$", "", w) for w in text.split()]
+    return " ".join(w if len(w) >= 3 else o for w, o in zip(words, text.split(), strict=True))
+
+
+def _ratio(a: str, b: str) -> float:
+    return max(
+        difflib.SequenceMatcher(None, a, b).ratio(),
+        difflib.SequenceMatcher(None, _sound(a), _sound(b)).ratio(),
+    )
+
+
+def nearness(wanted: str, name: str) -> float:
+    """How close ``name`` is to a name heard by the transcription (1 = same): the whole name
+    without its extension, or a little less, one of its words when a single word was heard."""
+    wanted, name = normalize(wanted.strip()), normalize(name)
+    stem = os.path.splitext(name)[0] or name
+    best = max(_ratio(wanted, stem), _ratio(wanted, name))
+    if len(wanted.split()) == 1:
+        best = max([best] + [0.95 * _ratio(wanted, w) for w in re.findall(r"[a-z0-9]+", stem)])
+    return best
+
+
+def _name_matcher(pattern: str | None, near: bool = False):
     if not pattern:
         return lambda name: True
     wanted = normalize(pattern.strip())
+    if near:
+        return lambda name: nearness(wanted, name) >= NEAR_RATIO
     if any(c in wanted for c in "*?["):
         return lambda name: fnmatch.fnmatchcase(normalize(name), wanted)
     return lambda name: wanted in normalize(name)
@@ -93,12 +128,14 @@ def search(
     min_size: int = 0,
     contains_text: str | None = None,
     budget_s: float = SEARCH_BUDGET_S,
+    near: bool = False,
 ) -> tuple[list[Found], bool]:
     """Matching files under ``folder``, and whether the search was cut short by the time budget.
 
     Folders match by name too (``kind`` "folder", or "any" with a name and no file criterion);
-    skipped folders (``node_modules``, ``target``…) can be found, just not searched inside."""
-    match_name = _name_matcher(name)
+    skipped folders (``node_modules``, ``target``…) can be found, just not searched inside.
+    ``near``: names close to ``name`` instead of containing it."""
+    match_name = _name_matcher(name, near)
     suffixes = KINDS.get(kind)
     folders = kind == "folder" or (
         kind == "any" and bool(name) and not (after or before or min_size or contains_text)
@@ -191,11 +228,21 @@ cachés ne sont pas parcourus."""
         if guess.exists() and guess.parent != root:
             st = guess.stat()
             found = [Found(guess, st.st_size, st.st_mtime, folder=guess.is_dir())]
+    near_head = ""
+    if not found and name and not any(c in name for c in "*?["):
+        # a name deformed by the transcription: « court » for « cours »
+        found, truncated = search(root, name=name, kind=kind, near=True)
+        scored = sorted(
+            ((nearness(name, f.path.name), f) for f in found), key=lambda sf: (-sf[0], len(sf[1].path.parts))
+        )
+        found = [f for r, f in scored if r >= scored[0][0] - NEAR_MARGIN][:MAX_NEAR] if scored else []
+        near_head = f"Aucun nom contenant « {name} » dans {where}. Noms proches (transcription déformée ?)"
     if not found:
         return f"Aucun fichier ni dossier trouvé dans {where}." + (
             " (recherche interrompue : trop longue)" if truncated else ""
         )
-    found.sort(key=lambda f: (not f.folder, -f.mtime))
+    if not near_head:  # near names stay closest first
+        found.sort(key=lambda f: (not f.folder, -f.mtime))
     shown = found[:max_results]
     lines = []
     for f in shown:
@@ -204,7 +251,7 @@ cachés ne sont pas parcourus."""
             lines.append(f"{display_path(f.path)}/  (dossier, {modified})")
         else:
             lines.append(f"{display_path(f.path)}  ({human_size(f.size)}, {modified})")
-    head = f"{len(found)} résultat(s) trouvé(s) dans {where}"
+    head = near_head or f"{len(found)} résultat(s) trouvé(s) dans {where}"
     if len(found) > len(shown):
         head += f", les {len(shown)} premiers (dossiers, puis fichiers les plus récents)"
     if truncated:
@@ -216,12 +263,58 @@ cachés ne sont pas parcourus."""
 def open_path(
     path: Annotated[str, Field(description="Chemin du fichier ou du dossier, ex. ~/Documents/a.pdf")],
 ) -> str:
-    """Ouvrir un fichier ou un dossier avec son application par défaut."""
+    """Ouvrir un fichier ou un dossier avec l'application choisie pour lui. Un dossier s'ouvre \
+dans la fenêtre du gestionnaire de fichiers si elle est au premier plan, sinon dans une nouvelle."""
     target = resolve_user_path(path)
     if not target.exists():
-        raise ToolError(f"introuvable : {display_path(target)}")
+        raise ToolError(f"introuvable : {display_path(target)}{_near_names(target)}")
+    if target.is_dir() and (title := show_in_front_file_manager(target)) is not None:
+        return f"Ouvert dans la fenêtre du gestionnaire de fichiers (« {title} ») : {display_path(target)}"
     open_with_desktop(str(target))
     return f"Ouvert : {display_path(target)}"
+
+
+def _near_names(target: Path) -> str:
+    """The names close to the missing one in its folder: « court » when « cours » exists."""
+    parent, missing = target.parent, target.name
+    while not parent.exists() and parent != parent.parent:
+        parent, missing = parent.parent, parent.name
+    try:
+        children = [c for c in parent.iterdir() if not c.name.startswith(".")]
+    except OSError:
+        return ""
+    ranked = sorted(((nearness(missing, c.name), c) for c in children), key=lambda rc: -rc[0])
+    keep = max(NEAR_RATIO, ranked[0][0] - NEAR_MARGIN) if ranked else 1.0
+    close = [f"{c.name}/" if c.is_dir() else c.name for r, c in ranked[:MAX_NEAR] if r >= keep]
+    if not close:
+        return ""
+    return f". Noms proches dans {display_path(parent)} (transcription déformée ?) : {', '.join(close)}"
+
+
+def show_in_front_file_manager(folder: Path) -> str | None:
+    """Show ``folder`` in the file manager window in front, if there is one: the user goes on
+    browsing in the window just opened (« ouvre le dossier Documents », then « ouvre le
+    dossier cours ») instead of getting a new window for each folder. The path is typed in its
+    location bar (ctrl+L, common to file managers). Returns the window's title, None when the
+    window in front is not the file manager (a new window is opened instead)."""
+    if not keyboard.available() or (app := apps.app_for(ROLES_BY_KEY["file_manager"])) is None:
+        return None
+    try:
+        windows = wayland.list_windows()
+    except (wayland.WindowsUnavailable, OSError):
+        return None
+    front = next((w for w in windows if w.active), None)
+    if front is None or normalize(front.app_id) != normalize(app.id.removesuffix(".desktop")):
+        return None
+    try:
+        keyboard.press("ctrl+l")
+        time.sleep(0.2)  # the location bar appears
+        keyboard.type_text(str(folder))
+        time.sleep(0.1)
+        keyboard.press("Return")
+    except (RuntimeError, OSError, ValueError):
+        return None
+    return front.title
 
 
 def modifiable(path: Path, home: Path | None = None) -> Path:

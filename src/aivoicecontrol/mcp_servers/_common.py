@@ -39,11 +39,16 @@ def launch_env() -> dict[str, str]:
 
 
 def open_with_desktop(target: str) -> None:
-    """Open a file, folder or URL with the user's default application, detached.
+    """Open a file, folder or URL, detached: with the application chosen in the settings for
+    its kind (file manager, browser…), else the system default.
 
     The child's output is discarded: it must not reach the server's stdout (the protocol).
     """
     if sys.platform.startswith("linux"):
+        from aivoicecontrol.mcp_servers.apps import open_chosen  # here: apps imports this module
+
+        if open_chosen(target):
+            return
         subprocess.Popen(
             ["xdg-open", target],
             env=launch_env(),

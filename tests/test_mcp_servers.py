@@ -1,5 +1,6 @@
 """Built-in tool servers, tested as plain functions on a fake home folder."""
 
+import json
 import os
 import time
 from pathlib import Path
@@ -131,6 +132,55 @@ def test_open_path(home, monkeypatch):
         files.open_path("~/Documents/b.pdf")
 
 
+def test_open_path_suggests_near_names(home, monkeypatch):
+    (home / "Documents" / "cours").mkdir(parents=True)
+    with pytest.raises(
+        ToolError, match=r"introuvable : ~/Documents/court\. Noms proches dans ~/Documents .*: cours/"
+    ):
+        files.open_path("~/Documents/court")
+    out = files.search_files(name="court", kind="folder")
+    assert out.startswith("Aucun nom contenant « court » dans ~. Noms proches")
+    assert "~/Documents/cours/" in out
+    assert files.search_files(name="photoshop").startswith("Aucun fichier ni dossier trouvé")
+
+
+class FakeKeyboard:
+    def __init__(self):
+        self.sent = []
+
+    def available(self):
+        return True
+
+    def press(self, keys):
+        self.sent.append(("press", keys))
+
+    def type_text(self, text):
+        self.sent.append(("type", text))
+
+
+def test_folder_opened_in_the_file_manager_in_front(home, monkeypatch):
+    from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+
+    folder = home / "Documents" / "cours"
+    folder.mkdir(parents=True)
+    kb = FakeKeyboard()
+    monkeypatch.setattr(files, "keyboard", kb)
+    monkeypatch.setattr(files.time, "sleep", lambda s: None)
+    monkeypatch.setattr(
+        files.apps, "app_for", lambda role: apps.App("org.gnome.Nautilus.desktop", Path("n"), "Fichiers")
+    )
+    windows = [Window("1", "Documents", "org.gnome.Nautilus", {ACTIVATED}), Window("2", "Firefox", "firefox")]
+    monkeypatch.setattr(files.wayland, "list_windows", lambda: windows)
+    opened = []
+    monkeypatch.setattr(files, "open_with_desktop", opened.append)
+    out = files.open_path("~/Documents/cours")
+    assert out == "Ouvert dans la fenêtre du gestionnaire de fichiers (« Documents ») : ~/Documents/cours"
+    assert kb.sent == [("press", "ctrl+l"), ("type", str(folder)), ("press", "Return")] and opened == []
+    windows[0].states, windows[1].states = set(), {ACTIVATED}  # another window in front: a new one
+    assert files.open_path("~/Documents/cours") == "Ouvert : ~/Documents/cours"
+    assert opened == [str(folder)] and len(kb.sent) == 3
+
+
 # --- apps ----------------------------------------------------------------------------------
 
 
@@ -184,6 +234,28 @@ def test_launch_app(desktop):
         apps.launch_app("libre office")
     with pytest.raises(ToolError, match="aucune application"):
         apps.launch_app("photoshop")
+
+
+def test_open_with_the_chosen_application(desktop, tmp_path, monkeypatch):
+    system = tmp_path / "system"
+    write_desktop(system, "org.gnome.Nautilus.desktop", Name="Fichiers")
+    write_desktop(system, "com.system76.CosmicFiles.desktop", Name="Fichiers COSMIC")
+    write_desktop(system, "brave.desktop", Name="Brave", Exec="brave %U")
+    folder = tmp_path / "dossier"
+    folder.mkdir()
+    monkeypatch.delenv("AIVC_DESKTOP", raising=False)
+    assert apps.open_chosen(str(folder))  # recommended Nautilus, not the system default
+    assert desktop[-1][:2] == ["gio", "launch"] and desktop[-1][2].endswith("org.gnome.Nautilus.desktop")
+    assert desktop[-1][3] == str(folder)
+    choice = {"apps": {"file_manager": "com.system76.CosmicFiles.desktop", "browser": "brave.desktop"}}
+    monkeypatch.setenv("AIVC_DESKTOP", json.dumps(choice))
+    assert apps.open_chosen(str(folder))
+    assert desktop[-1][2].endswith("com.system76.CosmicFiles.desktop")
+    assert apps.open_chosen("https://duckduckgo.com/?q=x")  # a URL: from the launcher's command
+    assert desktop[-1] == ["brave", "https://duckduckgo.com/?q=x"]
+    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"apps": {"file_manager": "system"}}))
+    assert not apps.open_chosen(str(folder))  # the system default: xdg-open
+    assert not apps.open_chosen(str(tmp_path / "photo.png"))  # no role for images
 
 
 def test_score():

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import configparser
 import difflib
+import mimetypes
 import os
 import re
 import shlex
@@ -202,6 +203,40 @@ def launch_with(app: App, uri: str) -> None:
     if not given:
         result.append(uri)
     _detached(result)
+
+
+def app_for(role: Role, *, system: bool = True) -> App | None:
+    """The application opening this role's content: the one chosen in the settings, by default
+    the recommended one when installed, else (``system``) the system default."""
+    apps = installed_apps()
+    default = (lambda: default_app_id(role.mime)) if system else (lambda: None)
+    app_id = chosen_app(role, desktop_settings().apps, {a.id for a in apps}, default)
+    return next((a for a in apps if a.id == app_id), None)
+
+
+def role_for(target: str) -> Role | None:
+    """The kind of application opening ``target``: a folder → file manager, a web address →
+    browser, a document → its kind (word processor…); None for any other content."""
+    if re.match(r"https?://", target):
+        mime = "x-scheme-handler/https"
+    elif os.path.isdir(target):
+        mime = "inode/directory"
+    else:
+        mime = mimetypes.guess_type(target)[0] or ""
+    return next((r for r in ROLES if r.mime == mime), None)
+
+
+def open_chosen(target: str) -> bool:
+    """Open ``target`` with the application chosen in the settings for its kind: Nautilus for a
+    folder even when COSMIC Files is the system default. False when the choice is the system
+    default, or nothing is chosen for this content: the caller then uses ``xdg-open``."""
+    if (role := role_for(target)) is None or (app := app_for(role, system=False)) is None:
+        return False
+    if "://" not in target and shutil.which("gio"):
+        _detached(["gio", "launch", str(app.path), target])  # files reach Flatpak apps too
+    else:
+        launch_with(app, target)
+    return True
 
 
 WINDOW_WAIT_S = 8.0

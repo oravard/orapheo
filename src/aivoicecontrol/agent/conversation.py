@@ -118,7 +118,10 @@ class Conversation:
             "Échanges récents avec l'utilisateur, du plus ancien au plus récent. La nouvelle demande "
             "les prolonge souvent : sers-t'en pour la compléter. « oui » répond à ta dernière question ; "
             "« ouvre LibreOffice » juste après avoir parlé d'un fichier .doc veut dire Writer, et tu peux "
-            "proposer d'ouvrir ce fichier. Une demande sans rapport avec eux se traite seule."
+            "proposer d'ouvrir ce fichier. Le dernier dossier ouvert est celui où se trouve l'utilisateur : "
+            "après ~/Documents, « ouvre le dossier cours » veut dire ~/Documents/cours (ouvre-le "
+            "directement), « reviens en arrière » le dossier parent ; ne cherche ailleurs que s'il n'y "
+            "est pas. Une demande sans rapport avec eux se traite seule."
         ]
         for ex in exchanges:
             lines.append(f"[{_ago(now - ex.time)}] Demande : « {ex.request} »")
