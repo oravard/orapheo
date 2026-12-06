@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from aivoicecontrol.agent.agent import Action
-from aivoicecontrol.agent.journal import action_label
+from aivoicecontrol.agent.journal import action_request
 from aivoicecontrol.agent.runner import CONFIRM_TIMEOUT_S
 from aivoicecontrol.agent.tools import Tool
 
@@ -39,7 +39,7 @@ class ConfirmDialog(QDialog):
             heard = QLabel(f"Commande : « {request} »")
             heard.setWordWrap(True)
             layout.addWidget(heard)
-        label = action_label(action)
+        label = action_request(action)
         what = QLabel(f"<b>{_escape(label[:1].upper() + label[1:])}</b> ?")
         what.setWordWrap(True)
         layout.addWidget(what)

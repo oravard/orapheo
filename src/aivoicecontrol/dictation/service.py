@@ -19,9 +19,12 @@ transcription settings did not change (:func:`engine_reusable`).
 
 from __future__ import annotations
 
+import concurrent.futures
+import contextlib
 import itertools
 import logging
 import threading
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from aivoicecontrol.config import Config
@@ -44,6 +47,23 @@ log = logging.getLogger(__name__)
 # The command key (Right Shift) is also pressed to type capitals: the microphone only opens
 # once it has been held this long alone, so typing never opens it. Speech starts later anyway.
 COMMAND_START_DELAY_S = 0.2
+# A spoken confirmation (SPEC.md §6.2): time to answer once the question is read; the window
+# stays open afterwards for a click.
+ANSWER_TIMEOUT_S = 15.0
+ANSWER_TRIES = 2  # not understood: asked once more, then refused
+# A spoken yes counts only if Whisper is this sure of it: on a short noise passing Silero, it
+# wrote the prompt's « D'accord. » or « Oui. » (about -0.8; real answers: -0.2 to -0.6).
+YES_MIN_CONFIDENCE = -0.7
+
+
+@dataclass
+class Question:
+    """An action awaiting the user's confirmation, asked aloud as well as in a window."""
+
+    future: concurrent.futures.Future
+    text: str
+    tries: int = 0
+    by_voice: bool = False  # answered by voice (not a click): its reading needs no stopping
 
 
 def make_formatter(config: Config) -> DictationFormatter:
@@ -97,6 +117,7 @@ class DictationService:
         self._wake: WakeListener | None = None  # hands-free listening, while active
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
+        self._question: Question | None = None  # an action awaiting the user's confirmation
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -544,6 +565,17 @@ class DictationService:
     def _hand_over(self, status: Status) -> None:
         ticket = status.ticket
         self._wake_output()  # an answer will be read: the audio output must be awake by then
+        with self._lock:
+            question = self._question
+        if question is not None and not question.future.done():  # the command key: an answer
+            if ticket is not None:
+                ticket.commit()
+            message = "réponse à la question"
+            self._on_status(
+                Status(Stage.RETRACTED, text=status.text, raw=status.text, message=message, command=True)
+            )
+            self._answer(question, status.text)
+            return
         if self._cancel_request(status.text, ticket) or self._listening_request(status.text, ticket):
             return
         voice = {  # for the journal: what Whisper heard, and the time it took
@@ -606,9 +638,86 @@ class DictationService:
             timer.cancel()
 
     def _confirming(self, request: str, action, tool):
-        """A question for the user: the waiting sentence would talk over it."""
+        """A question for the user (agent's thread): the window, and the question read aloud;
+        the first answer wins, a click or the voice (the waiting sentence would talk over it)."""
+        from aivoicecontrol.agent.journal import action_request
+
         self._cancel_fillers()
-        return self._confirm(request, action, tool)
+        future = self._confirm(request, action, tool)
+        label = action_request(action)
+        rules = get_rules(self.config.language)
+        question = Question(future, rules.confirm_question.format(action=label[:1].upper() + label[1:]))
+        with self._lock:
+            self._question = question
+        future.add_done_callback(lambda _future: self._question_closed(question))
+        if not future.done():
+            self._ask(question, question.text)
+        return future
+
+    def _ask(self, question: Question, sentence: str) -> None:
+        """Say ``sentence``, then listen for the answer (hands-free: no name needed; also the
+        command key, any time)."""
+        if self.speaker is not None:
+            self.speaker.say(sentence)  # before listening: its own voice is never the answer
+        wake = self._wake
+        if wake is not None:
+            wake.expect_answer(lambda audio: self._on_voice_answer(question, audio), ANSWER_TIMEOUT_S)
+
+    def _on_voice_answer(self, question: Question, audio) -> None:
+        """Hands-free answer heard (listening thread); None: nothing said in time."""
+        if question.future.done():
+            return
+        rules = get_rules(self.config.language)
+        if audio is None:  # the window stays open for a click
+            if self.speaker is not None:
+                self.speaker.say(rules.confirm_nothing_heard)
+            return
+        self._on_status(Status(Stage.STANDBY, command=True, wake=True))  # the agent goes on
+        engine = self._name_engine()
+        try:
+            if hasattr(engine, "transcribe_scored"):
+                text, confidence = engine.transcribe_scored(audio, prompt=rules.answer_prompt)
+            else:
+                text, confidence = engine.transcribe(audio, prompt=rules.answer_prompt), 0.0
+        except Exception:
+            log.exception("Spoken answer not transcribed")
+            text, confidence = "", float("-inf")
+        log.info("Answer heard: « %s » (confidence %.2f)", text, confidence)
+        self._answer(question, text, sure=confidence >= YES_MIN_CONFIDENCE)
+
+    def _answer(self, question: Question, text: str, *, sure: bool = True) -> None:
+        """A spoken answer: yes, no, or asked once more; never a yes by default, nor when
+        Whisper is unsure of it (``sure``: a no needs no such care)."""
+        from aivoicecontrol.wake.names import answer_kind
+
+        rules = get_rules(self.config.language)
+        kind = answer_kind(text, rules, self.config.wake.name)
+        if kind == "yes" and not sure:
+            log.info("Unsure yes: asked again")
+            kind = None
+        if kind is None:
+            question.tries += 1
+            if question.tries < ANSWER_TRIES:
+                self._ask(question, rules.confirm_again)
+                return
+            if self.speaker is not None:
+                self.speaker.say(rules.confirm_not_understood)
+        question.by_voice = True
+        with contextlib.suppress(concurrent.futures.InvalidStateError):
+            question.future.set_result("yes" if kind == "yes" else "no")
+
+    def _question_closed(self, question: Question) -> None:
+        """Answered (voice or click), abandoned or cancelled: stop listening for it, and stop
+        reading it when the answer came from the window."""
+        with self._lock:
+            if self._question is not question:
+                return
+            self._question = None
+        wake = self._wake
+        if wake is not None:
+            wake.cancel_answer()
+        if not question.by_voice and self.speaker is not None:
+            self.speaker.stop()
 
     def _on_answer(self, result: AgentResult, request_id: int = 0, wake: bool = False) -> None:
         """``wake``: asked in hands-free mode; a request may follow without the name."""

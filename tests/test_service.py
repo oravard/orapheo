@@ -1,3 +1,4 @@
+import concurrent.futures
 import time
 from typing import ClassVar
 
@@ -303,15 +304,23 @@ def test_no_waiting_sentence_over_the_user(fakes, speakers, monkeypatch):
 def test_no_waiting_sentence_over_a_confirmation(fakes, speakers, monkeypatch):
 
     _pending, config = late_answers(monkeypatch)
+    from aivoicecontrol.agent.agent import Action
+
     asked = []
-    service = DictationService(config, lambda s: None, confirm=lambda *args: asked.append(args))
+
+    def confirm(*args):
+        asked.append(args)
+        return concurrent.futures.Future()
+
+    service = DictationService(config, lambda s: None, confirm=confirm)
     service.load()
     service.pipeline.vad = lambda a: a
     service.start()
     run_dictation(service, fakes["command_hotkey"])
-    FakeRunner.instances[0].confirm("jette a.txt", "action", "tool")
+    action = Action("trash_path", {"path": "~/a.txt"})
+    FakeRunner.instances[0].confirm("jette a.txt", action, "tool")
     time.sleep(0.2)
-    assert asked == [("jette a.txt", "action", "tool")] and speakers[0].fillers == []
+    assert asked == [("jette a.txt", action, "tool")] and speakers[0].fillers == []
     service.stop()
 
 
@@ -403,6 +412,12 @@ class FakeListener:
 
     def follow_up(self):
         self.follow_ups += 1
+
+    def expect_answer(self, on_answer, timeout_s):
+        self.on_answer, self.answer_timeout = on_answer, timeout_s
+
+    def cancel_answer(self):
+        self.on_answer = None
 
 
 @pytest.fixture
@@ -679,3 +694,105 @@ def test_hands_free_request_ending_with_cancel_is_dropped(hands_free, fakes, spe
     assert FakeRunner.instances[0].submitted == []
     assert statuses[-1].message == "Demande annulée." and speakers[0].said == ["D'accord."]
     assert wake.follow_ups == 0
+
+
+# --- spoken confirmation ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def asking(fakes, monkeypatch):
+    """Hands-free service whose window (a future) is asked to confirm moving a file to the bin."""
+    import aivoicecontrol.wake.listener as listener
+    from aivoicecontrol.agent.agent import Action
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    config = Config()
+    config.wake.enabled = True
+    statuses, windows = [], []
+
+    def window(request, action, tool):
+        windows.append(concurrent.futures.Future())
+        return windows[-1]
+
+    service = DictationService(config, statuses.append, confirm=window)
+    service.load()
+    service.pipeline.vad = lambda a: a
+    service.start()
+    (wake,) = FakeListener.instances
+
+    def ask():
+        return service._confirming("jette a.txt", Action("trash_path", {"path": "~/a.txt"}), "tool")
+
+    yield service, wake, ask, statuses
+    service.stop()
+
+
+def test_confirmation_asked_aloud_and_answered_by_voice(asking, fakes, speakers):
+    _, wake, ask, statuses = asking
+    future = ask()
+    question = "Mettre à la corbeille « ~/a.txt » demande une autorisation. Je peux continuer ?"
+    assert speakers[0].said == [question]
+    assert wake.answer_timeout == 15.0
+    fakes["engine"].text = "Oui, vas-y."
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert future.result(timeout=1) == "yes"
+    assert statuses[-1].stage is Stage.STANDBY  # the icon leaves « listening »
+    assert wake.on_answer is None and speakers[0].stops == 0  # done: listening stopped
+
+
+@pytest.mark.parametrize(("heard", "answer"), [("Non.", "no"), ("Oui… attends, non.", "no")])
+def test_spoken_refusals(asking, fakes, heard, answer):
+    _, wake, ask, _ = asking
+    future = ask()
+    fakes["engine"].text = heard
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert future.result(timeout=1) == answer
+
+
+def test_answer_not_understood_is_asked_again_then_refused(asking, fakes, speakers):
+    _, wake, ask, _ = asking
+    future = ask()
+    fakes["engine"].text = "La vie !"
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert not future.done() and speakers[0].said[-1] == "Je n'ai pas compris : oui ou non ?"
+    wake.on_answer(np.ones(8000, dtype=np.float32))  # asked again: listening again
+    assert future.result(timeout=1) == "no"
+    assert speakers[0].said[-1] == "Je n'ai pas compris : je ne le fais pas."
+
+
+def test_nothing_heard_leaves_the_window_open(asking, speakers):
+    _, wake, ask, _ = asking
+    future = ask()
+    wake.on_answer(None)
+    assert not future.done()
+    assert speakers[0].said[-1].startswith("Je n'ai rien entendu")
+
+
+def test_click_stops_the_question(asking, speakers):
+    _, wake, ask, _ = asking
+    future = ask()
+    future.set_result("session")  # « Autoriser pour la session »: a click only
+    assert wake.on_answer is None and speakers[0].stops == 1
+
+
+def test_command_key_answers_the_question(asking, fakes):
+    service, _, ask, statuses = asking
+    future = ask()
+    fakes["engine"].text = "D'accord."
+    run_dictation(service, fakes["command_hotkey"])
+    assert future.result(timeout=1) == "yes"
+    assert FakeRunner.instances[0].submitted == []  # an answer, not a request
+    assert statuses[-1].stage is Stage.RETRACTED  # its « je réfléchis » notice closed
+
+
+def test_unsure_spoken_yes_is_asked_again(asking, fakes, speakers):
+    """A short noise passing Silero: Whisper writes the prompt's « D'accord. », unsure of it."""
+    _, wake, ask, _ = asking
+    future = ask()
+    fakes["engine"].transcribe_scored = lambda audio, prompt=None: ("D'accord.", -0.82)
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert not future.done() and speakers[0].said[-1] == "Je n'ai pas compris : oui ou non ?"
+    fakes["engine"].transcribe_scored = lambda audio, prompt=None: ("Non, laisse tomber.", -0.78)
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert future.result(timeout=1) == "no"  # a no needs no such care

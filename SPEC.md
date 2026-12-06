@@ -180,11 +180,13 @@ Règles :
 - **Un modèle sans profil** reçoit le profil le plus restrictif (outils `risky` interdits).
 - La **validation est faite par le client, au moment de l'appel de l'outil, jamais par le LLM** : même si le modèle se trompe, aucune action non autorisée n'est exécutée.
 - L'autorisation « pour la session » reste possible en plus du profil.
-- **Validation à distance** : en mode mains libres, une action *avec confirmation* est annoncée vocalement (« Je vais supprimer le fichier rapport.pdf. Je continue ? ») ; la fenêtre de confirmation s'ouvre aussi et la première réponse l'emporte, voix ou clic :
+- **Validation à distance** : en mode mains libres, une action *avec confirmation* est annoncée vocalement (« Mettre à la corbeille rapport.pdf demande une autorisation. Je peux continuer ? » ; un raccourci connu est dit par ce qu'il fait : « Fermer « COSMIC Files » » plutôt que « appuyer sur alt+F4 ») ; la fenêtre de confirmation s'ouvre aussi et la première réponse l'emporte, voix ou clic :
   - l'écoute de la réponse, sans prénom, commence après la fin de la question lue (la voix de l'assistant ne peut pas se valider elle-même) ;
   - réponses courtes et sans ambiguïté : « oui », « vas-y », « d'accord », « confirme » valident ; « non », « laisse tomber », « annule » refusent ; une réponse mêlée (« oui… attends, non ») vaut un refus ou une seconde question, jamais un oui ;
   - seule une parole réellement détectée compte : Whisper invente souvent « Merci. » ou « Oui. » sur du silence ou du bruit ;
-  - le silence vaut refus au bout de 10 à 15 secondes (la fenêtre reste ouverte pour un clic) ;
+  - au clavier aussi : la touche des commandes et « oui » ou « non » répondent à la question en attente ;
+  - une réponse incomprise fait reposer la question une fois, puis vaut un refus ; un « oui » dont la reconnaissance n'est pas sûre (bruit pris pour une parole) n'est jamais un oui ;
+  - sans réponse vocale au bout de 15 secondes, l'assistant dit qu'il ne fait rien ; la fenêtre reste ouverte pour un clic (jusqu'au délai habituel) ;
   - **« Autoriser pour la session » se fait au clic seulement** : un « oui » mal compris ne doit pas ouvrir une autorisation durable.
 - **Limite à garder en tête** : la confiance dans un modèle ne protège pas de l'**injection d'instructions** (une page web, un fichier ou un mail lu par l'assistant peut contenir des consignes malveillantes). Il est recommandé de garder les actions irréversibles (envoi de mail, suppression définitive) sur *avec confirmation*, même pour un modèle de confiance.
 

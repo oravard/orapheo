@@ -87,6 +87,16 @@ class LanguageRules:
     cancel_lead_ins: tuple[str, ...] = ()
     # Said when a request was cancelled
     cancelled: str = ""
+    # Spoken confirmation of an action (SPEC.md §6.2): answers accepted (only these, mixed with
+    # courtesy words), answers refusing (anywhere in the answer: a mixed answer refuses), the
+    # Whisper prompt for the answer, and what is said.
+    yes_answers: tuple[str, ...] = ()
+    no_answers: tuple[str, ...] = ()
+    answer_prompt: str = ""
+    confirm_question: str = "{action} needs your permission. May I go on?"
+    confirm_again: str = ""
+    confirm_not_understood: str = ""
+    confirm_nothing_heard: str = ""
 
 
 DEFAULT_SPACING = {

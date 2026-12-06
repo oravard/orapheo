@@ -592,6 +592,32 @@ def test_actions_are_described_for_the_confirmation():
     assert action_label(keys) == "appuyer sur « ctrl+s » dans « Writer »"
 
 
+@pytest.mark.parametrize(
+    ("tool", "arguments", "said"),
+    [
+        ("press_keys", {"keys": "alt+F4", "window": "COSMIC Files"}, "fermer « COSMIC Files »"),
+        ("press_keys", {"keys": "Alt + f4"}, "fermer la fenêtre au premier plan"),
+        ("press_keys", {"keys": "ctrl+s", "window": "Writer"}, "enregistrer dans « Writer »"),
+        ("press_keys", {"keys": "Ctrl+Maj+S"}, "enregistrer sous un autre nom"),
+        ("press_keys", {"keys": "maj+suppr"}, "supprimer définitivement la sélection"),
+        ("press_keys", {"keys": "Entrée"}, "valider"),
+        ("press_keys", {"keys": "Tab Tab Entrée"}, "appuyer sur « Tab Tab Entrée »"),  # said as such
+        ("press_keys", {"keys": "ctrl+k", "window": "Firefox"}, "appuyer sur « ctrl+k » dans « Firefox »"),
+        ("press_keys", {"keys": "hyper+x"}, "appuyer sur « hyper+x »"),  # not understood: as such
+        ("trash_path", {"path": "~/a.txt"}, "mettre à la corbeille « ~/a.txt »"),
+        ("move_path", {"source": "~/a.txt", "destination": "b.txt"}, "renommer « ~/a.txt » en « b.txt »"),
+        ("move_path", {"source": "~/a", "destination": "~/Images"}, "déplacer « ~/a » vers « ~/Images »"),
+        ("launch_app", {"name": "Firefox"}, "lancer « Firefox »"),
+        ("act", {"label": "Envoyer", "action": "cliquer"}, "cliquer sur « Envoyer »"),
+    ],
+)
+def test_actions_said_for_the_confirmation(tool, arguments, said):
+    """What the action will do, not how (« fermer », not « appuyer sur alt+F4 »)."""
+    from aivoicecontrol.agent.journal import action_request
+
+    assert action_request({"tool": tool, "arguments": arguments}) == said
+
+
 # --- acting -------------------------------------------------------------------------------------
 
 

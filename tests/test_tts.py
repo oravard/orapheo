@@ -342,12 +342,11 @@ def test_wake_up_tone_until_the_answer(card):
     assert abs(tone[0]) < 0.001  # faded in: no click
     assert not speaker.busy and not speaker.speaking  # hands-free listening goes on
     time.sleep(1.0)  # awake
-    card.played = []
     speaker.say("voilà")
     assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
     audio = np.concatenate(card.played)
     first = int(np.argmax(audio == 0.5))
-    assert np.abs(audio[: first - 240]).max() > 0.005  # the tone up to the speech, no silence
+    assert first > 240 and np.abs(audio[first - 240 : first]).max() > 0.005  # tone, then speech
     time.sleep(0.05)
     count = len(card.played)
     time.sleep(0.05)

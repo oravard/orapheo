@@ -255,6 +255,13 @@ UNFINISHED_ENDINGS = frozenset(
 CANCEL_LEAD_INS = ("non", "bon", "ah", "oh", "euh", "en fait", "finalement", "ok", "alors", "mais",
                    "attends", "c'est bon", "et puis", "bref")  # fmt: skip
 
+# Answers to a spoken confirmation: a yes must hold nothing else (courtesy words aside); a no
+# anywhere refuses (« oui… attends, non », « oui, mais pas celui-là »)
+YES_ANSWERS = ("oui", "ouais", "vas-y", "d'accord", "ok", "okay", "confirme", "je confirme", "fais-le",
+               "continue", "allez", "bien sûr", "exactement")  # fmt: skip
+NO_ANSWERS = ("non", "laisse tomber", "annule", "stop", "arrête", "attends", "pas", "surtout pas", "jamais",
+              "oublie")  # fmt: skip
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -307,4 +314,11 @@ RULES = LanguageRules(
     ),
     cancel_lead_ins=CANCEL_LEAD_INS,
     cancelled="D'accord.",
+    yes_answers=YES_ANSWERS,
+    no_answers=NO_ANSWERS,
+    answer_prompt="Oui. Non. Vas-y. D'accord. Laisse tomber.",
+    confirm_question="{action} demande une autorisation. Je peux continuer ?",
+    confirm_again="Je n'ai pas compris : oui ou non ?",
+    confirm_not_understood="Je n'ai pas compris : je ne le fais pas.",
+    confirm_nothing_heard="Je n'ai rien entendu : je ne fais rien. Vous pouvez répondre dans la fenêtre.",
 )

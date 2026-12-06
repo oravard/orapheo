@@ -99,3 +99,36 @@ def is_cancel(text: str, rules) -> bool:
             if lead and words[: len(lead)] == lead and len(words) > len(lead):
                 words, changed = words[len(lead) :], True
     return is_phrase(" ".join(words), rules.cancel_phrases, rules.politeness)
+
+
+def _contains(words: list[str], phrase: list[str]) -> bool:
+    n = len(phrase)
+    return bool(n) and any(words[i : i + n] == phrase for i in range(len(words) - n + 1))
+
+
+def answer_kind(text: str, rules, name: str = "") -> str | None:
+    """A spoken answer to a confirmation: "yes", "no", or None (not understood). A no anywhere
+    refuses, even mixed with a yes; a yes is only made of yes words (with « merci », « euh »,
+    the assistant's name): « oui, mais pas celui-là » is a no, « oui, le premier » not
+    understood. Never a yes by default."""
+    if name and starts_with_name(text, name):
+        text = strip_name(text, name)
+    words = tokens(text)
+    if any(_contains(words, tokens(p)) for p in rules.no_answers):
+        return "no"
+    yes = sorted((tokens(p) for p in rules.yes_answers), key=len, reverse=True)
+    other = sorted((tokens(p) for p in (*rules.politeness, *rules.fillers)), key=len, reverse=True)
+    found = False
+    while words:
+        for phrase in yes:
+            if phrase and words[: len(phrase)] == phrase:
+                words, found = words[len(phrase) :], True
+                break
+        else:
+            for phrase in other:
+                if phrase and words[: len(phrase)] == phrase:
+                    words = words[len(phrase) :]
+                    break
+            else:
+                return None
+    return "yes" if found else None

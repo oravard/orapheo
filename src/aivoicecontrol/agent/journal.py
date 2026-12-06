@@ -172,6 +172,75 @@ def action_label(action: Action | dict[str, Any]) -> str:
     return f"{label} « {target} »" if target else label
 
 
+# What well-known shortcuts do, for the confirmation (« fermer « COSMIC Files » » rather than
+# « appuyer sur « alt+F4 » »): only shortcuts meaning the same in every application. Key:
+# (modifiers, key) as keys.parse gives them; value: (with the window, without it).
+KEY_MEANINGS = {
+    (("alt",), "F4"): ("fermer « {window} »", "fermer la fenêtre au premier plan"),
+    (("ctrl",), "q"): ("quitter « {window} »", "quitter l'application au premier plan"),
+    (("ctrl",), "w"): ("fermer l'onglet ou le document en cours dans « {window} »",
+                       "fermer l'onglet ou le document en cours"),
+    (("ctrl",), "s"): ("enregistrer dans « {window} »", "enregistrer"),
+    (("ctrl", "shift"), "s"): ("enregistrer sous un autre nom dans « {window} »",
+                               "enregistrer sous un autre nom"),
+    (("ctrl",), "p"): ("imprimer depuis « {window} »", "imprimer"),
+    (("ctrl",), "z"): ("annuler la dernière modification dans « {window} »",
+                       "annuler la dernière modification"),
+    (("ctrl",), "a"): ("tout sélectionner dans « {window} »", "tout sélectionner"),
+    (("ctrl",), "x"): ("couper la sélection dans « {window} »", "couper la sélection"),
+    (("ctrl",), "v"): ("coller dans « {window} »", "coller"),
+    ((), "Return"): ("valider dans « {window} »", "valider"),
+    ((), "Delete"): ("supprimer la sélection dans « {window} »", "supprimer la sélection"),
+    (("shift",), "Delete"): ("supprimer définitivement la sélection dans « {window} »",
+                             "supprimer définitivement la sélection"),
+}  # fmt: skip
+TOOL_VERBS = {
+    "open_path": "ouvrir", "launch_app": "lancer", "open_project": "ouvrir le projet",
+    "focus_window": "passer à la fenêtre", "read_window": "lire la fenêtre",
+    "compose_email": "écrire un message à", "web_search": "chercher sur le web",
+    "search_files": "chercher les fichiers",
+}  # fmt: skip
+
+
+def action_request(action: Action | dict[str, Any]) -> str:
+    """What the action will do, for the confirmation (« fermer « COSMIC Files » »,
+    « mettre à la corbeille « ~/a.txt » »): built from the action, never from the model's
+    words; the arguments themselves stay in the window."""
+    a = action if isinstance(action, dict) else asdict(action)
+    args = a.get("arguments") or {}
+    tool = a["tool"]
+    if tool == "press_keys" and args.get("keys"):
+        return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
+    if tool == "trash_path" and args.get("path"):
+        return f"mettre à la corbeille « {args['path']} »"
+    if tool == "move_path" and args.get("source") and args.get("destination"):
+        source, dest = args["source"], str(args["destination"])
+        if "/" not in dest and not dest.startswith("~"):
+            return f"renommer « {source} » en « {dest.strip()} »"
+        return f"déplacer « {source} » vers « {dest} »"
+    if tool in TOOL_VERBS:
+        label = action_label(a)
+        target = label[len(TOOL_LABELS[tool]) :]
+        return TOOL_VERBS[tool] + target if target else action_label(a)
+    return action_label(a)  # « act »: already « saisir « Jean » dans « Nom » »
+
+
+def _keys_meaning(keys: str, window: str | None) -> str | None:
+    from aivoicecontrol.desktop.keys import KeyNameError, parse
+
+    try:
+        combos = parse(keys)
+    except KeyNameError:
+        return None
+    if len(combos) != 1:  # « Tab Tab Entrée »: said as such
+        return None
+    modifiers, key = combos[0]
+    meaning = KEY_MEANINGS.get((tuple(sorted(set(modifiers))), key if len(key) > 1 else key.lower()))
+    if meaning is None:
+        return None
+    return meaning[0].format(window=window) if window else meaning[1]
+
+
 def describe_action(action: Action | dict[str, Any]) -> str:
     """« mise à la corbeille « ~/Documents/a.txt » : refusé par l'utilisateur »."""
     a = action if isinstance(action, dict) else asdict(action)

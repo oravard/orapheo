@@ -303,3 +303,13 @@ La pause qui suit le prénom seul n'est pas comptée : la veille la traite déj�
   - la pause trouvée en même temps que le prénom arrive après 0,7 s de silence : jugée ainsi, « Jason, ouvre le navigateur » prononcé à la française tombait à 0,02 pour Smart Turn (0,94 avec 0,2 s de silence, comme à l'entraînement du modèle) ; le juge ne garde plus que 0,2 s de silence ;
   - Whisper termine parfois une demande finie par une virgule (« Jason ouvre le navigateur, »), sans doute à l'imitation de l'amorce « Jason, » : la virgule finale, d'abord retenue comme indice, n'en est plus un.
 - **Prénom seul mal lu en veille** : « Jason [1 s] quel temps… » était lu « Jason, ouvre le dossier. » en veille (l'exemple de l'amorce), donc pris pour une demande ; le juge, sans exemple de commande, entend « Jason, » seul et la veille attend la demande.
+
+## 4.3 Réponses à une confirmation vocale — 6 décembre 2026
+
+Les réponses enregistrées pendant l'essai 4.1 (`answer-*` : « Oui », « Vas-y », « D'accord », « Non », « Laisse tomber », « Oui… attends, non », 2 prises chacune) et les enregistrements sans réponse (bruits, radio, silences, phrases) passent par la vraie veille en mode « réponse » (Silero au fil de l'eau), puis par large-v3-turbo avec différentes amorces, puis par la classification oui / non / incompris.
+
+- **Amorce « Oui. Non. Vas-y. D'accord. Laisse tomber. »** : 12 réponses sur 12 bien classées (un « oui » mêlé d'un « non » refuse). Sans amorce ou avec une amorce plus courte, une prise de « Vas-y » devient « La vie ».
+- **Silence** : Silero ne laisse rien passer. Sans Silero (essai à part), Whisper recopie l'amorce sur le silence (« Laisse tomber. », « D'accord. ») : d'où la règle de ne transcrire qu'une parole détectée.
+- **Bruits courts** : deux passent Silero (un bruit de `noise-1`, la fin de `neg-jason-1`, ~1,1 s) et deviennent « D'accord. » et « Oui. » avec l'amorce : deux **faux oui**. Une amorce finissant par « Non, laisse tomber. » en fait des refus, mais rate un « Vas-y ».
+- **Confiance de Whisper** (log-probabilité moyenne la plus basse des segments) : -0,23 à -0,60 sur les vraies réponses, -0,81 et -0,82 sur les deux faux oui ; la probabilité « pas de parole » vaut 0 partout et ne sert à rien.
+- **Décision** : garder l'amorce, n'accepter un oui à la voix qu'avec une confiance d'au moins -0,7 (sinon la question est reposée), accepter tout non. Marge faible, sur peu d'exemples : à surveiller à l'usage (le terminal de `aivc -v` affiche la confiance de chaque réponse).

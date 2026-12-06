@@ -445,3 +445,39 @@ def test_not_cancel_phrases(text):
     from aivoicecontrol.wake.names import is_cancel
 
     assert not is_cancel(text, get_rules("fr"))
+
+
+# --- answer to a confirmation ---------------------------------------------------------------------
+
+
+def test_answer_after_the_question_without_the_name():
+    answers = []
+    h = Harness("Il fait beau.", busy=True)
+    h.listener.expect_answer(answers.append, timeout_s=15)
+    h.feed(speech(2), silence(1))  # the question read aloud: not heard, and the time not counted
+    h.is_busy = False
+    h.feed(silence(5), speech(0.5), silence(0.9))
+    assert len(answers) == 1 and len(answers[0]) / SAMPLE_RATE == pytest.approx(0.3 + 0.5 + 0.8, abs=0.1)
+    assert h.detected == [] and h.kinds == [WakeEvent.WAKE]  # no name looked for, no request
+    h.feed(speech(1), silence(1))  # back to standby: the name is needed again
+    assert h.kinds == [WakeEvent.WAKE] and len(h.detected) == 1
+
+
+def test_no_answer_in_time():
+    answers = []
+    h = Harness()
+    h.listener.expect_answer(answers.append, timeout_s=3)
+    h.feed(silence(2.9))
+    assert answers == []
+    h.feed(silence(0.2))
+    assert answers == [None]
+
+
+def test_answer_given_otherwise():
+    answers = []
+    h = Harness()
+    h.listener.expect_answer(answers.append, timeout_s=15)
+    h.feed(silence(0.1), speech(0.3))
+    h.listener.cancel_answer()  # a click in the window
+    h.feed(speech(0.2), silence(2))
+    assert answers == []

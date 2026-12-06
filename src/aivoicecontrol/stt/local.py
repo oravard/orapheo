@@ -88,6 +88,25 @@ class FasterWhisperEngine(SttEngine):
         )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
+    def transcribe_scored(self, audio: np.ndarray, *, prompt: str | None = None) -> tuple[str, float]:
+        """The text and Whisper's confidence in it: the lowest average log-probability of its
+        segments (spoken answers: about -0.2 to -0.6; an answer invented on a noise, from the
+        prompt: about -0.8)."""
+        if audio.size == 0:
+            return "", float("-inf")
+        self.load()
+        segments, _ = self._model.transcribe(
+            audio,
+            language=self.language,
+            beam_size=self.beam_size,
+            vad_filter=False,
+            condition_on_previous_text=False,
+            initial_prompt=prompt,
+        )
+        segments = list(segments)
+        text = " ".join(seg.text.strip() for seg in segments).strip()
+        return text, min((seg.avg_logprob for seg in segments), default=float("-inf"))
+
 
 def _is_missing_model(exc: Exception) -> bool:
     """True when loading failed only because the model is not in the local cache."""

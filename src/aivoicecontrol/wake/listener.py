@@ -16,6 +16,9 @@ The microphone's audio (outside push-to-talk captures) is analysed as it comes:
   request, without the name.
 - **follow-up**: for a few seconds after an answer (once it has been read aloud), speaking
   starts a capture without the name.
+- **answer**: an action awaits the user's confirmation (expect_answer()): once the question
+  has been read, the next utterance, without the name, is given as the answer; none within the
+  time allowed: None.
 
 A short utterance not recognized as the name is held for a moment: a name said alone, before a
 pause, is ambiguous for Whisper (« Jason » heard « Tschüss », « See you soon »); if speech
@@ -65,6 +68,8 @@ class WakeOptions:
     end_silence_s: float = 1.5  # silence ending a request, without ``judge``
     pause_s: float = 0.2  # silence after which a pause is judged
     recover_s: float = 1.0  # speech within this time after sending: the request is taken back
+    answer_end_s: float = 0.8  # silence ending an answer to a confirmation (« oui »)
+    answer_max_s: float = 8.0  # a longer answer ends there
     wait_after_name_s: float = 6.0  # the name alone: time left to start the request
     follow_up_s: float = 6.0  # after an answer: a request without the name
     max_capture_s: float = 300.0  # a longer capture is dropped
@@ -111,6 +116,7 @@ class WakeListener:
         self._generation = 0  # bumped by reset(), from any thread
         self._seen_generation = 0
         self._follow_up_wanted = False
+        self._commands: queue.SimpleQueue = queue.SimpleQueue()  # answers expected or cancelled
         self._clear()
 
     # --- control (any thread) ----------------------------------------------------------
@@ -140,6 +146,15 @@ class WakeListener:
         name for a few seconds."""
         if self.options.follow_up_s > 0:
             self._follow_up_wanted = True
+
+    def expect_answer(self, on_answer: Callable[[np.ndarray | None], None], timeout_s: float) -> None:
+        """A question is being read: once it has been, the next utterance (no name needed) is
+        given to ``on_answer``, on the listening thread; nothing within ``timeout_s``: None."""
+        self._commands.put((on_answer, timeout_s))
+
+    def cancel_answer(self) -> None:
+        """The question was answered otherwise (a click): stop waiting for its answer."""
+        self._commands.put(None)
 
     @property
     def capturing(self) -> bool:
@@ -212,6 +227,9 @@ class WakeListener:
         self._silence = 0.0
         self._awaiting = False  # the name alone: waiting for the request
         self._follow_until: float | None = None
+        self._answer_to: Callable[[np.ndarray | None], None] | None = None  # expecting an answer...
+        self._answer_until = 0.0  # ... until then
+        self._answering = False  # the capture is an answer
         self._time = 0.0
 
     def _frame(self, frame: np.ndarray, prob: float) -> None:
@@ -227,6 +245,10 @@ class WakeListener:
                 self._pre.clear()
             return
         if self._sent is not None and self._capture is None and self._catch_back(frame):
+            return
+        while not self._commands.empty():  # (the question has been read: the time counts now)
+            self._command(self._commands.get())
+        if self._answer_to is not None and self._capture is None and self._expecting(frame):
             return
         if self._follow_up_wanted:  # the answer has been read: the follow-up starts
             self._follow_up_wanted = False
@@ -278,6 +300,29 @@ class WakeListener:
         if self._silence >= o.gap_s:  # utterance over (not for us): forgotten
             self._utterance, self._checked = None, False
 
+    def _command(self, command) -> None:
+        if command is None:  # answered otherwise
+            self._answer_to = None
+            if self._answering:
+                self._capture, self._answering = None, False
+            return
+        self._answer_to, self._answer_until = command[0], self._time + command[1]
+
+    def _expecting(self, frame: np.ndarray) -> bool:
+        """Waiting for an answer: speech starts it. True if the frame was used."""
+        if self._speaking:
+            self._utterance, self._held, self._sent, self._follow_until = None, None, None, None
+            self._capture, self._answering, self._silence = [*self._pre, frame], True, 0.0
+            self._pre.clear()
+            self.on_event(WakeEvent.WAKE, None)
+            return True
+        if self._time >= self._answer_until:  # nothing said
+            on_answer, self._answer_to = self._answer_to, None
+            on_answer(None)
+            return False
+        self._pre.append(frame)
+        return True
+
     def _catch_back(self, frame: np.ndarray) -> bool:
         """Just after sending: speech resuming takes the request back. True if handled."""
         self._sent.append(frame)
@@ -324,6 +369,7 @@ class WakeListener:
 
     def _start_capture(self, frames: list[np.ndarray], *, awaiting: bool) -> None:
         self._capture = list(frames)
+        self._answering = False
         self._awaiting = awaiting
         self._needed = None
         self.on_event(WakeEvent.WAKE, None)
@@ -335,6 +381,14 @@ class WakeListener:
             self._silence, self._awaiting, self._needed = 0.0, False, None
         else:
             self._silence += FRAME_S
+        if self._answering:
+            if self._silence >= o.answer_end_s or len(self._capture) * FRAME_S > o.answer_max_s:
+                audio = np.concatenate(self._capture)
+                on_answer, self._answer_to = self._answer_to, None
+                self._capture, self._answering, self._silence = None, False, 0.0
+                if on_answer is not None:
+                    on_answer(audio)
+            return
         if len(self._capture) * FRAME_S > o.max_capture_s:
             self._end(WakeEvent.CANCEL)
             return

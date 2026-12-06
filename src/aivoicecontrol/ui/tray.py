@@ -353,7 +353,7 @@ class TrayApp(QObject):
 
     def _on_confirm_done(self, future: concurrent.futures.Future[str]) -> None:
         dialog = self._confirmations.get(future)
-        if dialog is not None and future.cancelled():  # no answer in time: close the question
+        if dialog is not None:  # no answer in time, or answered by voice: close the question
             dialog.reject()
 
     # --- status ------------------------------------------------------------------------

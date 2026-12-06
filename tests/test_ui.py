@@ -309,6 +309,14 @@ def test_unanswered_confirmation_window_closes(qapp, tray):
     assert not dialog.isVisible() and tray._confirmations == {}
 
 
+def test_confirmation_window_closes_when_answered_by_voice(qapp, tray):
+    future, dialog = _ask_confirmation(qapp, tray)
+    future.set_result("yes")  # « oui » heard
+    qapp.processEvents()
+    assert not dialog.isVisible() and tray._confirmations == {}
+    assert future.result() == "yes"  # the window did not change the answer
+
+
 def test_quit_refuses_pending_confirmations(qapp, tray, monkeypatch):
     monkeypatch.setattr(QtWidgets.QApplication, "quit", lambda *args: None)
     future, _dialog = _ask_confirmation(qapp, tray)
