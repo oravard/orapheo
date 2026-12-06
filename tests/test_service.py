@@ -65,10 +65,13 @@ class FakeRunner:
     def stop(self):
         self.stopped = True
 
-    def submit(self, request, done, voice=None):
+    hold = False  # keep the requests: the test answers them (or takes them back)
+
+    def submit(self, request, done, voice=None, ticket=None):
         self.submitted.append(request)
-        self.voice = voice
-        done(AgentResult(request, answer="C'est ouvert.", voice=voice))
+        self.voice, self.ticket, self.done = voice, ticket, done
+        if not self.hold:
+            done(AgentResult(request, answer="C'est ouvert.", voice=voice))
 
 
 class FakeRecorder:
@@ -247,7 +250,9 @@ def test_answers_are_read_aloud(fakes, speakers):
 
 def late_answers(monkeypatch, delay=0.05):
     pending = []
-    monkeypatch.setattr(FakeRunner, "submit", lambda self, request, done, voice=None: pending.append(done))
+    monkeypatch.setattr(
+        FakeRunner, "submit", lambda self, request, done, voice=None, ticket=None: pending.append(done)
+    )
     config = Config()
     config.tts.filler_delay_s = delay
     return pending, config
@@ -367,9 +372,9 @@ def test_command_key_disabled(fakes):
 class FakeListener:
     instances: ClassVar[list["FakeListener"]] = []
 
-    def __init__(self, name, detect, on_event, *, busy, options, load):
+    def __init__(self, name, detect, on_event, *, busy, options, load, judge, retract):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
-        self.load = load
+        self.load, self.judge, self.retract = load, judge, retract
         self.started = self.stopped = False
         self.resets = self.follow_ups = 0
         FakeListener.instances.append(self)
@@ -409,11 +414,17 @@ def test_hands_free_listens_for_the_name(hands_free, fakes):
     recorder = service.pipeline.recorder
     assert service.wake_active and wake.started and wake.name == "Jason"
     assert recorder.listener == wake.push and recorder.keep_open
-    assert wake.options.end_silence_s == 1.5 and wake.options.follow_up_s == 6.0
+    assert wake.options.recover_s == 1.0 and wake.options.follow_up_s == 6.0
+    judge = wake.judge  # the end of a request: 1 s if finished, 2.5 s if doubtful, 5 s if not
+    assert (judge.options.finished_s, judge.options.doubt_s, judge.options.unfinished_s) == (1.0, 2.5, 5.0)
     # the dictation's local model looks for the name, with a prompt holding it in a command
     fakes["engine"].text = "Jason, ouvre le dossier."
     assert wake.detect(np.zeros(16000)) == "Jason, ouvre le dossier."
-    assert wake.load == fakes["engine"].load
+    # the text of a paused request: the name alone as prompt (no example command to complete)
+    prompts = []
+    fakes["engine"].transcribe = lambda audio, prompt=None, **kw: prompts.append(prompt) or "Ouvre le…"
+    judge.intonation = lambda audio: 0.9
+    assert judge(np.zeros(16000)) == 2.5 and prompts == ["Jason,"]
 
 
 def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):
@@ -553,3 +564,50 @@ def test_hands_free_sounds_when_asked(fakes, monkeypatch, tones):
     wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
     service.pipeline.stop()
     assert tones == ["wake", "end"]
+
+
+def test_hands_free_request_taken_back_then_completed(hands_free, fakes):
+    """« Ouvre le dossier Images. » [speech resumes at once] « Non, Vidéos »: the first request is
+    withdrawn before any effect; the interface stops waiting for it."""
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    service, wake, statuses = hands_free
+    FakeRunner.hold = True
+    try:
+        fakes["engine"].text = "Jason, ouvre le dossier Images."
+        wake.on_event(WakeEvent.WAKE, None)
+        wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+        service.pipeline.stop()  # drain the worker queue: handed over, not answered yet
+        (agent,) = FakeRunner.instances
+        assert agent.submitted == ["Ouvre le dossier Images."] and agent.ticket is not None
+        assert wake.retract() is True
+        assert agent.ticket.retracted and not agent.ticket.commit()  # the agent will stop there
+        retracted = statuses[-1]
+        assert retracted.stage is Stage.RETRACTED and retracted.raw == "Ouvre le dossier Images."
+        wake.on_event(WakeEvent.RESUMED, None)
+        assert statuses[-1].stage is Stage.LISTENING and statuses[-1].wake
+        assert wake.retract() is False  # once only
+    finally:
+        FakeRunner.hold = False
+
+
+def test_hands_free_request_that_acted_is_not_taken_back(hands_free, fakes):
+    from aivoicecontrol.wake.listener import WakeEvent
+
+    service, wake, statuses = hands_free
+    FakeRunner.hold = True
+    try:
+        fakes["engine"].text = "Jason, ouvre le dossier Images."
+        wake.on_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+        service.pipeline.stop()
+        (agent,) = FakeRunner.instances
+        assert agent.ticket.commit()  # a tool is being called
+        assert wake.retract() is False
+        assert all(s.stage is not Stage.RETRACTED for s in statuses)
+    finally:
+        FakeRunner.hold = False
+
+
+def test_no_request_to_take_back(hands_free):
+    _, wake, _ = hands_free
+    assert wake.retract() is False

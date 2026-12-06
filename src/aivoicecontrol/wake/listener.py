@@ -6,8 +6,14 @@ The microphone's audio (outside push-to-talk captures) is analysed as it comes:
   this computer and compared with the name. Nothing else is kept: an utterance not starting
   with the name is forgotten at once.
 - **capture**: the utterance started with the name; the audio is kept, from the name on,
-  until the request ends (a silence; the name alone waits longer for the request), then
-  handed over as a voice command.
+  until the request ends, then handed over as a voice command. A silence alone does not end
+  it: at each pause, ``judge`` (wake/turn.py: intonation and text) tells how long a silence is
+  needed, short if the sentence looks finished, long if it is left hanging. The name alone
+  waits longer for the request.
+- **catch-back**: speech resuming within a second of sending (« …ouvre le dossier Images.
+  Non, Vidéos ») withdraws the request if it has had no effect yet (``retract``): the capture
+  goes on, and the whole request is sent once finished. Too late: what follows is a new
+  request, without the name.
 - **follow-up**: for a few seconds after an answer (once it has been read aloud), speaking
   starts a capture without the name.
 
@@ -43,6 +49,7 @@ FRAME_S = FRAME / SAMPLE_RATE
 class WakeEvent(Enum):
     WAKE = "wake"  # the name was heard (or speech during the follow-up): capturing the request
     REQUEST = "request"  # the request ended: its audio is given
+    RESUMED = "resumed"  # speech right after sending: the request was withdrawn, capture goes on
     CANCEL = "cancel"  # capture abandoned (the name alone, nothing after it; too long)
     FOLLOW_UP = "follow_up"  # a request may follow without the name
     STANDBY = "standby"  # follow-up over: back to waiting for the name
@@ -55,7 +62,9 @@ class WakeOptions:
     pad_s: float = 0.3  # audio kept before the speech start (the first syllable)
     gap_s: float = 0.7  # silence ending an utterance in standby (spike 4.1)
     window_s: float = 3.0  # seconds transcribed to look for the name
-    end_silence_s: float = 1.5  # silence ending a request
+    end_silence_s: float = 1.5  # silence ending a request, without ``judge``
+    pause_s: float = 0.2  # silence after which a pause is judged
+    recover_s: float = 1.0  # speech within this time after sending: the request is taken back
     wait_after_name_s: float = 6.0  # the name alone: time left to start the request
     follow_up_s: float = 6.0  # after an answer: a request without the name
     max_capture_s: float = 300.0  # a longer capture is dropped
@@ -77,10 +86,15 @@ class WakeListener:
         busy: Callable[[], bool] = lambda: False,
         options: WakeOptions | None = None,
         load: Callable[[], None] = lambda: None,
+        judge: Callable[[np.ndarray], float | None] | None = None,
+        retract: Callable[[], bool] = lambda: False,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
-        speaks; ``load`` prepares ``detect``'s model, on the listening thread."""
+        speaks; ``load`` prepares ``detect``'s model, on the listening thread; ``judge`` gives
+        the silence needed to end a request paused after the audio given (default:
+        ``end_silence_s``; None: the name alone, the request is still to come); ``retract``
+        withdraws the request just sent, if still possible."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -88,6 +102,8 @@ class WakeListener:
         self.options = options or WakeOptions()
         self._vad = vad
         self._load = load
+        self._judge = judge
+        self._retract = retract
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._resamplers: dict[int, object] = {}
@@ -190,6 +206,9 @@ class WakeListener:
         self._held_since = 0.0
         self._extra_s = 0.0  # held audio at the start of the utterance: a longer window
         self._capture: list[np.ndarray] | None = None  # the request being captured
+        self._needed: float | None = None  # silence ending it, once the pause is judged
+        self._sent: list[np.ndarray] | None = None  # request just sent, and the silence after
+        self._sent_at = 0.0
         self._silence = 0.0
         self._awaiting = False  # the name alone: waiting for the request
         self._follow_until: float | None = None
@@ -204,8 +223,10 @@ class WakeListener:
         self._speaking = prob >= (o.neg_threshold if self._speaking else o.threshold)
         if self.busy():  # the assistant speaks: its voice is not listened to
             if self._capture is None:
-                self._utterance, self._checked, self._held = None, False, None
+                self._utterance, self._checked, self._held, self._sent = None, False, None, None
                 self._pre.clear()
+            return
+        if self._sent is not None and self._capture is None and self._catch_back(frame):
             return
         if self._follow_up_wanted:  # the answer has been read: the follow-up starts
             self._follow_up_wanted = False
@@ -257,6 +278,25 @@ class WakeListener:
         if self._silence >= o.gap_s:  # utterance over (not for us): forgotten
             self._utterance, self._checked = None, False
 
+    def _catch_back(self, frame: np.ndarray) -> bool:
+        """Just after sending: speech resuming takes the request back. True if handled."""
+        self._sent.append(frame)
+        if not self._speaking:
+            if self._time - self._sent_at > self.options.recover_s:
+                self._sent = None
+            return False
+        sent, self._sent = self._sent, None
+        if self._retract():
+            log.info("Speech resumed: request taken back, capture goes on")
+            self._capture, self._awaiting, self._needed = sent, False, None
+            self._silence = 0.0
+            self._pre.clear()
+            self.on_event(WakeEvent.RESUMED, None)
+        else:  # it has already acted: what follows is a new request, without the name
+            self._start_capture([*self._pre, frame], awaiting=False)
+            self._pre.clear()
+        return True
+
     def _check(self) -> None:
         o = self.options
         audio = np.concatenate(self._utterance)[: int((o.window_s + self._extra_s) * SAMPLE_RATE)]
@@ -285,22 +325,55 @@ class WakeListener:
     def _start_capture(self, frames: list[np.ndarray], *, awaiting: bool) -> None:
         self._capture = list(frames)
         self._awaiting = awaiting
+        self._needed = None
         self.on_event(WakeEvent.WAKE, None)
 
     def _capturing(self, frame: np.ndarray) -> None:
         o = self.options
         self._capture.append(frame)
         if self._speaking:
-            self._silence, self._awaiting = 0.0, False
+            self._silence, self._awaiting, self._needed = 0.0, False, None
         else:
             self._silence += FRAME_S
         if len(self._capture) * FRAME_S > o.max_capture_s:
             self._end(WakeEvent.CANCEL)
-        elif self._silence >= (o.wait_after_name_s if self._awaiting else o.end_silence_s):
-            self._end(WakeEvent.CANCEL if self._awaiting else WakeEvent.REQUEST)
+            return
+        if self._awaiting:
+            if self._silence >= o.wait_after_name_s:
+                self._end(WakeEvent.CANCEL)
+            return
+        if self._needed is None and self._judge is not None and self._silence >= o.pause_s:
+            needed = self._judge_pause()
+            if self._capture is None:  # a key was pressed meanwhile
+                return
+            if needed is None:  # the name alone (Whisper had added a request in standby)
+                self._awaiting = True
+                return
+            self._needed = needed
+        if self._silence >= (self._needed if self._needed is not None else o.end_silence_s):
+            self._end(WakeEvent.REQUEST)
+
+    def _judge_pause(self) -> float | None:
+        """Judged on the speech and the first ``pause_s`` of silence, as Smart Turn was trained
+        (a pause found with the name comes after 0.7 s: with it, a finished « …ouvre le
+        navigateur » was judged hanging, and Whisper wrote a comma at its end)."""
+        generation = self._generation
+        extra = max(0, round((self._silence - self.options.pause_s) / FRAME_S))
+        frames = self._capture[: len(self._capture) - extra] if extra else self._capture
+        try:
+            needed = self._judge(np.concatenate(frames))
+        except Exception:
+            log.exception("End of request not judged: fixed silence")
+            needed = self.options.end_silence_s
+        if generation != self._generation:  # a key was pressed meanwhile: all abandoned
+            self._seen_generation = self._generation
+            self._clear()
+        return needed
 
     def _end(self, event: WakeEvent) -> None:
         audio = np.concatenate(self._capture) if event is WakeEvent.REQUEST else None
+        if event is WakeEvent.REQUEST and self.options.recover_s > 0:
+            self._sent, self._sent_at = self._capture, self._time
         self._capture, self._utterance, self._silence = None, None, 0.0
         self._pre.clear()
         self.on_event(event, audio)

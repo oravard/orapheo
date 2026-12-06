@@ -35,6 +35,7 @@ from aivoicecontrol.wake.names import is_phrase, name_prompt
 if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
+    from aivoicecontrol.agent.ticket import Ticket
     from aivoicecontrol.tts import Speaker
     from aivoicecontrol.wake.listener import WakeEvent, WakeListener
 
@@ -95,6 +96,7 @@ class DictationService:
         self._delayed_start: threading.Timer | None = None
         self._wake: WakeListener | None = None  # hands-free listening, while active
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
+        self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -259,11 +261,21 @@ class DictationService:
                 return engine.transcribe(audio, prompt=prompt, beam_size=1)
             return engine.transcribe(audio, prompt=prompt)
 
+        judge = self._make_judge(engine)
+
+        def load() -> None:
+            engine.load()
+            try:
+                judge.intonation.load()
+            except Exception as exc:  # offline at the first use: the text alone decides
+                log.warning("Smart Turn unavailable, the end of a request is judged on the text: %s", exc)
+                judge.intonation = None
+
         options = WakeOptions(
-            end_silence_s=w.end_silence_s,
             wait_after_name_s=w.wait_after_name_s,
             follow_up_s=w.follow_up_s,
             max_capture_s=self.config.audio.max_capture_s,
+            recover_s=w.catch_back_s,
         )
         return WakeListener(
             w.name,
@@ -271,8 +283,36 @@ class DictationService:
             self._on_wake_event,
             busy=lambda: self.speaker is not None and self.speaker.busy,
             options=options,
-            load=engine.load,
+            load=load,
+            judge=judge,
+            retract=self._retract_request,
         )
+
+    def _make_judge(self, engine: SttEngine):
+        """Is a paused request finished? Its intonation (Smart Turn) and its text, transcribed
+        on this computer with the name alone as prompt (spike 4.2: a whole example command
+        makes Whisper invent the end of the sentence)."""
+        from aivoicecontrol.wake.turn import SmartTurn, TurnJudge, TurnOptions
+
+        w = self.config.wake
+        prompt = f"{w.name},"
+        options = TurnOptions(
+            finished_s=w.end_finished_s, doubt_s=w.end_doubt_s, unfinished_s=w.end_unfinished_s
+        )
+        return TurnJudge(
+            lambda audio: engine.transcribe(audio, prompt=prompt),
+            get_rules(self.config.language),
+            intonation=SmartTurn(),
+            options=options,
+            name=w.name,
+        )
+
+    def _retract_request(self) -> bool:
+        """The user speaks again right after a hands-free request: take it back if it has
+        had no effect yet (listening thread)."""
+        with self._lock:
+            ticket, self._ticket = self._ticket, None
+        return ticket is not None and ticket.retract()
 
     def _name_engine(self) -> SttEngine:
         """The model looking for the name, always on this computer: the dictation's own when it
@@ -301,11 +341,19 @@ class DictationService:
             if sounds:
                 tones.play("wake", device)
             self._on_status(Status(Stage.LISTENING, command=True, wake=True))
+        elif event is WakeEvent.RESUMED:  # the request was taken back: it goes on
+            self._cancel_fillers()
+            self._on_status(Status(Stage.LISTENING, command=True, wake=True))
         elif event is WakeEvent.REQUEST:
+            from aivoicecontrol.agent.ticket import Ticket
+
             if sounds:
                 tones.play("end", device)
+            ticket = Ticket()
+            with self._lock:
+                self._ticket = ticket
             if self.pipeline is not None:
-                self.pipeline.submit_command(audio, self.config.wake.name)
+                self.pipeline.submit_command(audio, self.config.wake.name, ticket)
         elif event is WakeEvent.CANCEL:
             self._on_status(Status(Stage.CANCELLED, command=True, wake=True))
         elif event is WakeEvent.FOLLOW_UP:
@@ -313,12 +361,18 @@ class DictationService:
         elif event is WakeEvent.STANDBY:
             self._on_status(Status(Stage.STANDBY, command=True, wake=True))
 
-    def _listening_request(self, request: str) -> bool:
+    def _listening_request(self, request: str, ticket=None) -> bool:
         """« Arrête d'écouter » / « reprends l'écoute »: handled here, not by the agent. True if
         ``request`` was one of them; it is answered like any request (the interface waits for
-        an answer to every request it was told about)."""
+        an answer to every request it was told about). Taken back meanwhile: nothing done."""
         rules = get_rules(self.config.language)
-        if is_phrase(request, rules.stop_listening, rules.politeness):
+        stop = is_phrase(request, rules.stop_listening, rules.politeness)
+        if not stop and not is_phrase(request, rules.resume_listening, rules.politeness):
+            return False
+        if ticket is not None and not ticket.commit():
+            self._withdrawn(request)
+            return True
+        if stop:
             self.set_wake(False, close_mic=True)
             message = (
                 "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, "
@@ -327,19 +381,17 @@ class DictationService:
             self._answer_here(request, rules.stopped_listening, message)
             self._on_status(Status(Stage.SLEEP, command=True))
             return True
-        if is_phrase(request, rules.resume_listening, rules.politeness):
-            problem = self.set_wake(True)
-            name = self.config.wake.name
-            if problem:
-                self._answer_here(request, "", problem, error=problem)
-            else:
-                message = f"J'écoute de nouveau : dites « {name} » suivi de votre demande."
-                self._answer_here(
-                    request, f"Je vous écoute. Dites {name} quand vous avez besoin de moi.", message
-                )
-            self._on_status(Status(Stage.STANDBY, command=True, wake=True))
-            return True
-        return False
+        problem = self.set_wake(True)  # « reprends l'écoute »
+        name = self.config.wake.name
+        if problem:
+            self._answer_here(request, "", problem, error=problem)
+        else:
+            message = f"J'écoute de nouveau : dites « {name} » suivi de votre demande."
+            self._answer_here(
+                request, f"Je vous écoute. Dites {name} quand vous avez besoin de moi.", message
+            )
+        self._on_status(Status(Stage.STANDBY, command=True, wake=True))
+        return True
 
     def _answer_here(self, request: str, spoken: str, message: str, *, error: str = "") -> None:
         """Answer a request without the agent: notification, and ``spoken`` read aloud."""
@@ -454,7 +506,8 @@ class DictationService:
             self._answer_here(status.text, "", f"La commande n'a pas pu être traitée : {exc}", error=str(exc))
 
     def _hand_over(self, status: Status) -> None:
-        if self._listening_request(status.text):
+        ticket = status.ticket
+        if self._listening_request(status.text, ticket):
             return
         voice = {  # for the journal: what Whisper heard, and the time it took
             "heard": status.raw.strip(),
@@ -473,7 +526,20 @@ class DictationService:
                 self._fillers[request_id] = timer
             timer.start()
         wake = status.wake
-        self.agent.submit(status.text, lambda result: self._on_answer(result, request_id, wake), voice=voice)
+        if ticket is not None:
+            ticket.on_retract(lambda: self._withdrawn(status.text, request_id))
+        self.agent.submit(
+            status.text, lambda result: self._on_answer(result, request_id, wake), voice=voice, ticket=ticket
+        )
+
+    def _withdrawn(self, request: str, request_id: int = 0) -> None:
+        """A request taken back (the user went on speaking): no waiting sentence, and the
+        interface stops waiting for its answer."""
+        with self._lock:
+            timer = self._fillers.pop(request_id, None)
+        if timer is not None:
+            timer.cancel()
+        self._on_status(Status(Stage.RETRACTED, text=request, raw=request, command=True, wake=True))
 
     def _say_filler(self, request_id: int) -> None:
         """The answer is late: a few words, so that the user knows it is coming."""

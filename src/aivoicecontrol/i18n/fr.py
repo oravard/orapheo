@@ -239,6 +239,18 @@ ELISIONS = {
     "si": ("s'", frozenset({"il", "ils"})),
 }
 
+# A request ending with one of these words is not finished, whatever the silence (spike 4.2):
+# hesitations, conjunctions, prepositions, articles, possessives, subject pronouns. Folded
+# (« à » is « a »). Not « le », « la », « les », « y », « lui » after a hyphen: « ouvre-le »,
+# « vas-y » are finished (see wake/turn.py).
+UNFINISHED_ENDINGS = frozenset(
+    """euh euhh heu hum hmm bah ben et ou mais donc or ni car puis alors que qu qui quoi dont
+    de d du des le la l les un une au aux a pour par avec sans sur sous dans en chez vers entre
+    contre mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs ce cet cette ces quel
+    quelle quels quelles si comme quand lorsque parce puisque afin tres plus moins est c j je
+    tu il elle on nous vous ils elles me te se""".split()  # noqa: SIM905
+)
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -274,4 +286,6 @@ RULES = LanguageRules(
     politeness=("s'il te plaît", "s'il vous plaît", "stp", "merci", "maintenant"),
     stopped_listening="D'accord, je n'écoute plus.",
     not_understood="Je n'ai pas compris. Pouvez-vous répéter ?",
+    unfinished_endings=UNFINISHED_ENDINGS,
+    natural_endings=("s'il te plaît", "s'il vous plaît", "stp", "merci", "vas-y"),
 )

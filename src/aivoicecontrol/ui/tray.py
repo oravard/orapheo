@@ -359,6 +359,10 @@ class TrayApp(QObject):
     # --- status ------------------------------------------------------------------------
 
     def _on_status(self, status: Status) -> None:
+        if status.stage is Stage.RETRACTED:  # taken back: capture goes on, no answer to wait for
+            self._thinking = max(0, self._thinking - 1)
+            self._close_notice(status.raw)
+            return
         if status.stage in (Stage.SLEEP, Stage.STANDBY):  # listening may have been switched by voice
             self._show_wake(self.service is not None and self.service.wake_active)
         if status.command:

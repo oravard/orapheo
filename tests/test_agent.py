@@ -358,3 +358,53 @@ def test_null_words_in_optional_arguments_are_dropped():
     }
     assert clean_arguments({"folder": "null"}, {}) == {}
     assert clean_arguments({"folder": "~/Nones"}, {}) == {"folder": "~/Nones"}
+
+
+# --- requests taken back (hands-free catch-back) --------------------------------------------
+
+
+def test_request_taken_back_before_a_tool_leaves_no_trace():
+    from aivoicecontrol.agent.conversation import Conversation
+    from aivoicecontrol.agent.ticket import RequestWithdrawn
+
+    llm = ScriptedLlm(reply("", ToolCall("1", "add", {"a": 2, "b": 3})), reply("5"))
+    conversation = Conversation(size=3)
+
+    async def main():
+        async with ToolHub([TEST_SERVER]) as hub:
+            events = []
+            agent = Agent(llm, hub, conversation=conversation)
+            with pytest.raises(RequestWithdrawn):
+                await agent.run("calcule", on_event=lambda k, a: events.append(k), commit=lambda: False)
+            return events
+
+    assert asyncio.run(main()) == []  # no tool called
+    assert conversation.recent() == []
+
+
+def test_request_taken_back_stops_waiting_for_the_model():
+    from aivoicecontrol.agent.ticket import RequestWithdrawn
+
+    class SlowLlm:
+        cancelled = False
+
+        async def chat(self, messages, tools, tool_choice="auto"):
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                SlowLlm.cancelled = True
+                raise
+
+    async def main():
+        async with ToolHub([]) as hub:
+            agent = Agent(SlowLlm(), hub)
+            withdrawn = asyncio.Event()
+            asyncio.get_running_loop().call_later(0.05, withdrawn.set)
+            with pytest.raises(RequestWithdrawn):
+                await asyncio.wait_for(
+                    agent.run("calcule", commit=lambda: not withdrawn.is_set(), withdrawn=withdrawn), 5
+                )
+            await asyncio.sleep(0)
+
+    asyncio.run(main())
+    assert SlowLlm.cancelled

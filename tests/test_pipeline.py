@@ -257,3 +257,17 @@ def test_capture_kind_follows_the_key_through_the_queue():
     p.stop()
     assert [r.text for r in requests] == ["cherche la météo"]
     assert p.injector.typed == ["cherche la météo "]
+
+
+def test_hands_free_request_taken_back_is_not_handed_over():
+    from aivoicecontrol.agent.ticket import Ticket
+
+    requests = []
+    p, statuses = make(FakeEngine("Jason, ouvre le dossier Images."), on_command=requests.append)
+    ticket = Ticket()
+    ticket.retract()  # the user went on speaking before the transcription
+    status = p.process_command(np.ones(16000, dtype=np.float32), name="Jason", ticket=ticket)
+    assert status.stage is Stage.CANCELLED and requests == [] and statuses == []  # nothing shown
+    ticket = Ticket()
+    p.process_command(np.ones(16000, dtype=np.float32), name="Jason", ticket=ticket)
+    assert [r.text for r in requests] == ["Ouvre le dossier Images."] and requests[0].ticket is ticket

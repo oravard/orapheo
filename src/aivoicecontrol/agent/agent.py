@@ -6,6 +6,7 @@ what the model says it did: the account given to the user is built from these re
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.permissions import Level, Policy
+from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.userdirs import user_dirs
@@ -174,10 +176,18 @@ class Agent:
         on_event: EventCallback = lambda kind, action: None,
         prompt: str | None = None,
         voice: dict[str, Any] | None = None,
+        commit: Callable[[], bool] = lambda: True,
+        withdrawn: asyncio.Event | None = None,
     ) -> AgentResult:
+        """``commit`` is asked before the request has any effect (a tool called, an answer
+        given): False means it was taken back (agent/ticket.py), and RequestWithdrawn is raised,
+        leaving no trace (conversation, journal). ``withdrawn`` is set when it is taken back:
+        the model's reply is then not waited for."""
         start = time.perf_counter()
         result = AgentResult(request, voice=voice)
         if is_forget_request(request):  # answered here: no model needed
+            if not commit():
+                raise RequestWithdrawn
             self.conversation.clear()
             result.answer = FORGOTTEN
             return self._finish(result, start)
@@ -201,7 +211,9 @@ class Agent:
                 last = result.turns >= self.max_turns - 1
                 if last:  # no more tool calls: the model must conclude with what it has
                     messages.append({"role": "user", "content": FINAL_TURN})
-                reply = await self.llm.chat(messages, tools, tool_choice="none" if last else "auto")
+                reply = await self._chat(messages, tools, "none" if last else "auto", withdrawn)
+                if not commit():
+                    raise RequestWithdrawn
                 result.turns += 1
                 result.models.append(reply.model)
                 result.llm_s.append(round(reply.latency_s, 2))
@@ -217,9 +229,26 @@ class Agent:
                     result.actions.append(action)
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
         except LlmError as exc:
+            if not commit():
+                raise RequestWithdrawn from None
             result.error = str(exc)
         self.conversation.add(result)
         return self._finish(result, start)
+
+    async def _chat(self, messages, tools, tool_choice: str, withdrawn: asyncio.Event | None):
+        if withdrawn is None:
+            return await self.llm.chat(messages, tools, tool_choice=tool_choice)
+        chat = asyncio.ensure_future(self.llm.chat(messages, tools, tool_choice=tool_choice))
+        stop = asyncio.ensure_future(withdrawn.wait())
+        try:
+            await asyncio.wait({chat, stop}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            stop.cancel()
+            if not chat.done():
+                chat.cancel()
+        if not chat.done() or chat.cancelled():
+            raise RequestWithdrawn
+        return chat.result()
 
     def _finish(self, result: AgentResult, start: float) -> AgentResult:
         result.duration_s = time.perf_counter() - start

@@ -34,7 +34,7 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 ## 3. Principes directeurs
 
 - **Démarche hybride** : réutiliser des **bibliothèques** existantes et éprouvées (transcription, détection de voix et de mots-clés, synthèse vocale, capture audio), et **non des applications complètes** (whisrs, Voxtype), dont on hériterait la configuration et les limites. L'effort porte sur ce qui manque : post-traitement de la dictée, couche agent, autorisations, interface.
-- **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc seul ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) avant la fin de la demande : relâcher le raccourci ou, en mains libres, une phrase reconnue comme finie (§4.4), annoncée par un son et encore rattrapable.
+- **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc seul ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) avant la fin de la demande : relâcher le raccourci ou, en mains libres, une phrase reconnue comme finie (§4.4), encore rattrapable si l'on reprend aussitôt la parole.
 - **Deux destinations, choisies sans LLM** :
   - **dictée** : la voix est transcrite et saisie dans l'application active, **sans passer par le LLM** (rapide, prévisible, utilisable hors ligne) ;
   - **commande** : la voix est transcrite puis interprétée par le LLM qui appelle des outils.
@@ -87,11 +87,11 @@ Les commandes d'édition de la dictée (§5.3) font partie du même dictionnaire
 ### 4.4 Règles
 
 - **Le blanc seul n'arrête jamais la capture** en mode mot d'activation : il faut aussi que **la phrase soit finie**. On réfléchit en parlant, et la plupart des envois trop tôt correspondent à des phrases inachevées. Un mot de fin obligatoire (l'idée de départ, « allez go ! ») a été écarté : trop pesant à chaque commande. La fin d'une commande est jugée en plusieurs étages :
-  1. **l'intonation** : un petit modèle local juge, à partir du son, si la personne a fini de parler (voix qui retombe) ou hésite (voix suspendue) ; piste : Smart Turn (Pipecat), français pris en charge, sur le processeur, licence à vérifier ; écarté : le modèle de LiveKit (licence restrictive) ;
-  2. **le texte** : une transcription qui se termine par « euh », « et », « de », « pour », « le »… n'est pas finie, quel que soit le silence ;
-  3. **une durée de silence adaptée** : environ 1 seconde si la phrase a l'air finie, jusqu'à 5 ou 6 secondes si elle a l'air en suspens (réglables) ;
+  1. **l'intonation** : un petit modèle local juge, à partir du son, si la personne a fini de parler (voix qui retombe) ou hésite (voix suspendue) : Smart Turn v3 (Pipecat, licence BSD-2, français pris en charge, ~40 ms sur le processeur) ; écarté : le modèle de LiveKit (licence restrictive) ;
+  2. **le texte** : une transcription qui se termine par « … », « euh », « et », « de », « pour », « que »… n'est pas finie, quel que soit le silence ;
+  3. **une durée de silence adaptée** : 1 seconde si l'intonation et le texte jugent la phrase finie, 2,5 secondes si l'un des deux doute, 5 secondes si les deux (réglables) ;
   4. **les fins naturelles** (§4.3) : « s'il te plaît », « merci », « vas-y » en fin de demande l'envoient aussitôt ; elles ne sont jamais obligatoires ;
-  5. **un filet de sécurité** : un petit son discret juste avant l'envoi ; si l'on reprend la parole dans la seconde, l'envoi est annulé et la suite est ajoutée à la demande. Pas d'envoi par anticipation au LLM (il pourrait avoir déjà agi avant l'annulation).
+  5. **un filet de sécurité, le rattrapage** (décidé le 6 décembre 2026, à la place du petit son avant l'envoi qui aurait retardé chaque demande) : la demande part sans attendre ; si l'on reprend la parole dans la seconde, elle est retirée tant qu'elle n'a eu aucun effet (aucun outil appelé, aucune réponse donnée ; le modèle met au moins une seconde à répondre), et la suite lui est ajoutée (« …ouvre le dossier Images. Non, Vidéos »). Trop tard, ce qui suit devient une nouvelle demande, sans redire le prénom.
 - **Fin d'une dictée en mains libres** : un blanc n'y a pas de conséquence irréversible ; le texte peut être saisi au fil de la parole (§13). La dictée se termine par « [Prénom], c'est fini » ou par une commande préfixée du prénom.
 - **Annulation** : « laisse tomber » met fin à tout moment à la capture, à la demande en cours et à la lecture de la réponse.
 - **Délai de sécurité** : si l'on s'éloigne en laissant l'assistant en écoute (aucune fin de demande au bout de **5 minutes**, configurable), la capture est **jetée sans être traitée** et l'assistant repasse en veille.

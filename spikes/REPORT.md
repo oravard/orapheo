@@ -264,3 +264,42 @@ Premier essai réel du mode mains libres (micro USB OnLan-MC30, à la place habi
 - **Prénom seul suivi d'une pause** : Whisper l'écrit « Tschüss. », « J'ai zun. » ou « See you soon. » selon l'amorce et la largeur de la recherche ; un mot court isolé manque de contexte. Vérifié avec la phrase qui suit (« jason, quel temps fera-t-il demain à Lyon ? »), il est reconnu à chaque fois.
 - **Décision** : une phrase courte rejetée (1,5 s au plus) est gardée 2 s ; si l'on reparle entre-temps, les deux sont vérifiées ensemble. Résultat : 8 commandes sur 8 à la place habituelle (7 sur 8 avant), aucun faux réveil sur l'ensemble des corpus (conversation, vrais Jason, silences, bruits, radio).
 - Corrigés en passant : une demande captée après le prénom n'est plus abandonnée en silence quand le second passage de Silero la trouve trop faible ; si rien n'est compris, l'assistant le dit et l'on peut répéter sans le prénom. Les sons de réveil et de fin sont désactivés par défaut : ils arrivaient trop tard pour servir (le prénom n'est vérifié qu'à la fin de la phrase).
+
+## 4.2 Fin d'une demande en mains libres — 6 décembre 2026
+
+`spikes/bench_turn.py` rejoue chaque demande enregistrée (éléments avec une commande de `wake.json` et `wake_far.json`, plus `pause-01` et `hes-01` : 18 enregistrements × 2 prises, dont 7 avec une vraie hésitation au milieu) dans Silero au fil de l'eau, 32 ms à la fois. À chaque pause (0,2 s de silence après de la parole), trois indices sur l'audio entendu jusque-là :
+
+- **intonation** : Smart Turn v3.2 (Pipecat ; code et poids sous **licence BSD-2**, 23 langues dont le français, 94 % de réussite annoncée en français). Modèle ONNX de 8,7 Mo (`smart-turn-v3.2-cpu.onnx`, encodeur de Whisper Tiny), sur le processeur : **36 ms** médian, 110 ms au pire, sur les 8 dernières secondes. Aucune dépendance nouvelle : onnxruntime est déjà là (Silero), et le spectrogramme de faster-whisper donne exactement les entrées de `WhisperFeatureExtractor` de transformers (écart 5·10⁻⁶) une fois l'audio normalisé ;
+- **texte** : transcription de ce qui a été dit (large-v3-turbo, ~0,3 s par pause) ; inachevé si elle finit par « … » ou par un mot qui ne termine pas une phrase (« euh », « de », « pour », « que »…) ;
+- **fin naturelle** : « s'il te plaît », « merci », « vas-y ».
+
+La pause qui suit le prénom seul n'est pas comptée : la veille la traite déjà (6 s pour formuler la demande).
+
+| Politique (silence avant l'envoi) | Envois trop tôt | Délai moyen après la fin | Délai max |
+|---|---|---|---|
+| 1,5 s (provisoire actuel) | 5/36 | 1,50 s | 1,5 s |
+| 1,0 s | 9/36 | 1,00 s | 1,0 s |
+| 3,0 s | 0/36 | 3,00 s | 3,0 s |
+| texte seul : 1 s, ou 5 s si inachevé | 3/36 | 0,92 s | 1,0 s |
+| Smart Turn seul : 1 s, ou 5 s si inachevé | 1/36 | 1,80 s | 5,0 s |
+| texte ou Smart Turn inachevé : 5 s, sinon 1 s | 1/36 | 1,72 s | 5,0 s |
+| **gradué : 1 s si les deux jugent la phrase finie, 2,5 s si l'un doute, 5 s si les deux** | **1/36** | **1,22 s** | 2,5 s |
+| gradué 1 / 3 / 5 s | 1/36 | 1,32 s | 3,0 s |
+| gradué 0,8 / 2,5 / 5 s | 2/36 | 1,04 s | 2,5 s |
+
+### Constats
+
+- **Smart Turn est l'indice le plus sûr au milieu d'une phrase** : 0,005 à 0,04 sur toutes les vraies hésitations (« pour lui dire que… », « cherche-moi euh… », « quelle est la météo… » en voix suspendue, « Je voudrais… »), y compris là où le texte paraît fini (« Quelle est la météo ? »). Seul raté : « ouvre le dossier [2 s] Documents » (0,70 et 0,30), réellement ambigu puisque « ouvre le dossier » est une demande complète.
+- **Mais il doute parfois d'une vraie fin** : « Jason, ouvre le navigateur » prononcé à la française (0,28), une question (« …ce week-end ? », 0,03 une fois sur deux), une dictée finie par « point » (0,06 à 0,34). D'où la politique graduée : le texte, qui juge ces phrases finies, ramène l'attente à 2,5 s au lieu de 5.
+- **Le texte seul ne suffit pas** : Whisper ponctue souvent une phrase en suspens comme une phrase finie (« Quelle est la météo ? », « ouvre le dossier, ») et efface les « euh » selon l'amorce.
+- **L'amorce de la veille déborde dans le texte** : avec « Jason, ouvre le dossier Documents. », Whisper écrit « ouvre le dossier Documents. » avant que « Documents » soit dit, ou « ouvre le dossier » après le prénom seul. L'amorce « Jason, » garde les « euh » (« Cherche moi, euh… ») et n'invente rien ; sans amorce, « Jason, cherche-moi. » perd l'hésitation (6 envois trop tôt au lieu de 3 pour le texte seul). Mêmes résultats pour la politique graduée avec les trois amorces.
+- Corpus encore petit : 7 hésitations seulement, toutes lues sur consigne. À compléter par des demandes plus naturelles avant de fixer les réglages.
+
+### Complément : demandes naturelles, rattrapage et rejeu dans la vraie veille
+
+- **Corpus `tests/corpus/turn.json`** (12 demandes dites en réfléchissant, à la place habituelle) : pause après un article, « euh » de 4 s, énumération, question, correction en cours de route… Sur les 48 prises, le silence de 1,5 s coupe 12 demandes ; la règle graduée en coupe 3, toutes des phrases complètes suivies d'un ajout : « ouvre le dossier [2 s] Documents », « Ouvre Firefox. [2 s] Et va sur le site de la météo », « ouvre le dossier Images, [1 s] non, Vidéos ». Aucun indice ne peut les deviner.
+- **Rattrapage** (simulé : la parole reprend dans la seconde qui suit l'envoi) : avec une seconde, la règle graduée ne coupe plus aucune demande, pour 3 rattrapages et 1,18 s de délai moyen ; le texte seul y arriverait aussi, mais avec 5 rattrapages, chacun étant un appel au modèle abandonné.
+- **Rejeu dans la vraie veille** (Silero, Whisper, Smart Turn, blocs de 0,1 s, les 40 demandes commençant par « Jason ») : toutes envoyées en entier, dont 5 rattrapées, **1,0 s en moyenne** après la fin de la parole, 2,5 s au plus. Deux corrections en route :
+  - la pause trouvée en même temps que le prénom arrive après 0,7 s de silence : jugée ainsi, « Jason, ouvre le navigateur » prononcé à la française tombait à 0,02 pour Smart Turn (0,94 avec 0,2 s de silence, comme à l'entraînement du modèle) ; le juge ne garde plus que 0,2 s de silence ;
+  - Whisper termine parfois une demande finie par une virgule (« Jason ouvre le navigateur, »), sans doute à l'imitation de l'amorce « Jason, » : la virgule finale, d'abord retenue comme indice, n'en est plus un.
+- **Prénom seul mal lu en veille** : « Jason [1 s] quel temps… » était lu « Jason, ouvre le dossier. » en veille (l'exemple de l'amorce), donc pris pour une demande ; le juge, sans exemple de commande, entend « Jason, » seul et la veille attend la demande.

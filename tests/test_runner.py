@@ -2,11 +2,14 @@
 
 import asyncio
 import concurrent.futures
+import contextlib
 import queue
 import threading
 import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+
+import pytest
 
 from aivoicecontrol.agent.agent import Action, AgentResult
 from aivoicecontrol.agent.llm import LlmError
@@ -139,3 +142,39 @@ def test_submit_when_stopped():
     runner.start()
     runner.stop()
     assert "arrêtées" in ask(runner, "un").error
+
+
+class WithdrawableAgent(FakeAgent):
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
+        if withdrawn is not None:  # the model takes its time; the user may go on speaking
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(withdrawn.wait(), 0.3)
+        if not commit():
+            from aivoicecontrol.agent.ticket import RequestWithdrawn
+
+            raise RequestWithdrawn
+        return AgentResult(request, answer=f"ok {request}")
+
+
+def test_request_taken_back_is_never_answered():
+    from aivoicecontrol.agent.ticket import Ticket
+
+    opener = Opener()
+    runner = started(opener)
+    results = queue.Queue()
+    runner.submit("prêt ?", results.put)
+    assert results.get(timeout=5).answer == "ok prêt ?"
+    opener.agent.__class__ = WithdrawableAgent
+    early = Ticket()
+    early.retract()  # taken back while waiting in the queue: never started
+    runner.submit("ouvre Images", results.put, ticket=early)
+    running = Ticket()
+    runner.submit("ouvre le dossier Images", results.put, ticket=running)
+    time.sleep(0.1)
+    assert running.retract()  # while the model thinks
+    runner.submit("ouvre le dossier Images, non, Vidéos", results.put, ticket=Ticket())
+    late = results.get(timeout=5)
+    assert late.answer == "ok ouvre le dossier Images, non, Vidéos"
+    with pytest.raises(queue.Empty):
+        results.get(timeout=0.2)
+    runner.stop()

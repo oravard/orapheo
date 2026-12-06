@@ -101,6 +101,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"⚙ {s.text}", flush=True)
         elif s.stage is Stage.REQUEST:
             print(f"? « {s.text} »  (transcription {s.stt_s:.2f}s)", flush=True)
+        elif s.stage is Stage.RETRACTED:
+            print(f"↩ « {s.text} » repris : la demande continue", flush=True)
         elif s.stage is Stage.ANSWER:
             print(f"{s.message}\n  [{s.latency_s:.1f}s]", flush=True)
         elif s.stage is Stage.ERROR:

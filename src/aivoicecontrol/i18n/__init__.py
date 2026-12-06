@@ -77,6 +77,10 @@ class LanguageRules:
     stopped_listening: str = ""
     # Said when nothing was understood after the name (the user may repeat without it)
     not_understood: str = ""
+    # End of a hands-free request (SPEC.md §4.4): words a sentence cannot end with (folded:
+    # lowercase, no accents), and endings sending the request at once.
+    unfinished_endings: frozenset[str] = frozenset()
+    natural_endings: tuple[str, ...] = ()
 
 
 DEFAULT_SPACING = {

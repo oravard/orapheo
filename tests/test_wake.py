@@ -105,7 +105,7 @@ class Harness:
     """A listener whose « VAD » hears speech in non-zero frames, and whose « Whisper » answers
     from a list."""
 
-    def __init__(self, *answers, busy=False, **options):
+    def __init__(self, *answers, busy=False, judge=None, retract=lambda: False, **options):
         self.answers = list(answers)
         self.detected = []
         self.events = []
@@ -117,6 +117,8 @@ class Harness:
             vad=lambda frames: (np.abs(frames).max(axis=1) > 0.5).astype(np.float32),
             busy=lambda: self.is_busy,
             options=WakeOptions(**options),
+            judge=judge,
+            retract=retract,
         )
 
     def _detect(self, audio):
@@ -252,6 +254,119 @@ def test_blocks_of_any_size():
     for i in range(0, len(audio), 700):  # not a multiple of the frame
         h.listener.feed(audio[i : i + 700])
     assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+# --- end of a request: pauses judged, catch-back -----------------------------------------------
+
+
+class Judge:
+    """Silence needed at each pause, given in advance; records the audio judged."""
+
+    def __init__(self, *needed):
+        self.needed = list(needed)
+        self.heard = []
+
+    def __call__(self, audio):
+        self.heard.append(len(audio) / SAMPLE_RATE)
+        need = self.needed.pop(0)
+        if isinstance(need, Exception):
+            raise need
+        return need
+
+
+def test_hanging_pause_does_not_end_the_request():
+    """« Jason, envoie un mail à Paul pour lui dire que… » [3 s] « …la réunion est annulée »."""
+    judge = Judge(5.0, 1.0)
+    h = Harness("Jason, envoie un mail à Paul", judge=judge)
+    h.feed(speech(2), silence(3), speech(1.5), silence(1.2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    assert len(h.events[-1][1]) / SAMPLE_RATE > 2 + 3 + 1.5  # one request, the pause inside
+    # on everything heard since the name, up to 0.2 s into the pause (even when found with the
+    # name, after 0.7 s of silence)
+    assert judge.heard[0] == pytest.approx(2 + 0.2, abs=0.07)
+    assert judge.heard[1] == pytest.approx(2 + 3 + 1.5 + 0.2, abs=0.07)
+
+
+def test_finished_sentence_is_sent_after_a_short_silence():
+    h = Harness("Jason, ouvre le navigateur.", judge=Judge(1.0))
+    h.feed(speech(1.5), silence(1.1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_natural_ending_is_sent_at_once():
+    h = Harness("Jason, mets le volume à 50 %, merci.", judge=Judge(0.3, 0.3), follow_up_s=5)
+    h.feed(speech(1.5), silence(0.8))  # the name is found after 0.7 s: sent then
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+    h.feed(silence(1.5))
+    h.listener.follow_up()
+    h.feed(speech(1.5), silence(0.4))  # without the name: sent 0.3 s after
+    assert h.kinds[-2:] == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_pause_judged_once_until_speech_resumes():
+    judge = Judge(2.5, 1.0)
+    h = Harness("Jason, cherche", judge=judge)
+    h.feed(speech(1.5), silence(2), speech(0.2), silence(1.1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST] and len(judge.heard) == 2
+
+
+def test_name_alone_found_by_the_judge_waits_for_the_request():
+    """« Jason » [1 s] « quel temps… »: in standby Whisper wrote « Jason, ouvre le dossier. »
+    (the prompt's example), the judge hears the name alone."""
+    h = Harness("Jason, ouvre le dossier.", judge=Judge(None, 1.0), wait_after_name_s=6)
+    h.feed(speech(0.6), silence(3))
+    assert h.kinds == [WakeEvent.WAKE]
+    h.feed(speech(1.5), silence(1.1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_judge_failure_falls_back_on_the_fixed_silence():
+    h = Harness("Jason, ouvre", judge=Judge(RuntimeError("GPU")), end_silence_s=1.5)
+    h.feed(speech(1.5), silence(1.4))
+    assert h.kinds == [WakeEvent.WAKE]
+    h.feed(silence(0.2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_speech_right_after_sending_takes_the_request_back():
+    """« Ouvre le dossier Images. » [1.1 s] « Non, Vidéos »: one request, completed."""
+    taken = []
+    h = Harness("Jason, ouvre le dossier Images.", judge=Judge(1.0, 1.0),
+                retract=lambda: taken.append(1) or True)  # fmt: skip
+    h.feed(speech(1.5), silence(1.1), speech(1), silence(1.1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST, WakeEvent.RESUMED, WakeEvent.REQUEST]
+    assert taken == [1] and len(h.detected) == 1  # no name needed to go on
+    first, last = h.events[1][1], h.events[-1][1]
+    assert len(last) / SAMPLE_RATE == pytest.approx(1.5 + 1.1 + 1 + 1.0, abs=0.1)
+    assert np.array_equal(last[: len(first)], first)  # the same request, continued
+
+
+def test_too_late_to_take_back_starts_a_request_without_the_name():
+    h = Harness("Jason, ouvre le dossier Images.", judge=Judge(1.0, 1.0), retract=lambda: False)
+    h.feed(speech(1.5), silence(1.2), speech(1), silence(1.1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST, WakeEvent.WAKE, WakeEvent.REQUEST]
+    assert len(h.detected) == 1
+    assert len(h.events[-1][1]) / SAMPLE_RATE < 0.3 + 1 + 1.1 + 0.1  # only what followed
+
+
+def test_speech_after_the_catch_back_window_needs_the_name():
+    taken = []
+    h = Harness("Jason, ouvre le navigateur.", "Il fait beau.", judge=Judge(1.0), recover_s=1.0,
+                retract=lambda: taken.append(1) or True)  # fmt: skip
+    h.feed(speech(1.5), silence(2.2), speech(1), silence(1))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST] and taken == []
+
+
+def test_no_catch_back_while_the_assistant_speaks():
+    taken = []
+    h = Harness("Jason, quelle heure est-il ?", judge=Judge(1.0),
+                retract=lambda: taken.append(1) or True)  # fmt: skip
+    h.feed(speech(1.5), silence(1.05))
+    h.is_busy = True  # an answer already read aloud
+    h.feed(speech(0.5))
+    h.is_busy = False
+    h.feed(silence(0.1))
+    assert taken == [] and h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
 
 
 def test_microphone_rate_is_converted():

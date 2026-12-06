@@ -440,11 +440,17 @@ def test_settings_hands_free(qapp):
     dialog.wake_enabled.setChecked(True)
     assert dialog.wake_name.isEnabled()
     dialog.wake_name.setText("  Poséidon ")
-    dialog.wake_end_silence.setValue(2.0)
+    dialog.wake_end_finished.setValue(1.5)
+    dialog.wake_end_unfinished.setValue(8.0)
     dialog.wake_follow_up.setValue(0)
     c = dialog.result_config()
     assert c.wake.enabled and c.wake.name == "Poséidon"
-    assert c.wake.end_silence_s == 2.0 and c.wake.follow_up_s == 0
+    assert (c.wake.end_finished_s, c.wake.end_doubt_s, c.wake.end_unfinished_s) == (1.5, 2.5, 8.0)
+    assert c.wake.follow_up_s == 0
+    dialog.wake_end_finished.setValue(3.0)
+    dialog.wake_end_unfinished.setValue(2.0)  # never shorter than a finished sentence's
+    w = dialog.result_config().wake
+    assert (w.end_finished_s, w.end_doubt_s, w.end_unfinished_s) == (3.0, 3.0, 3.0)
     dialog.wake_name.setText("")  # an empty name keeps the configured one
     assert dialog.result_config().wake.name == "Jason"
     assert SettingsDialog(c).result_config() == c

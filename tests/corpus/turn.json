@@ -1,0 +1,90 @@
+{
+  "description": "Corpus de l'essai 4.2 : la fin d'une demande en mains libres (pauses et hésitations au milieu, vraies fins). Comme wake.json : 'read' est le texte à lire (les crochets sont des consignes, à ne pas lire), 'command' la demande attendue. Parler à la place habituelle du mode mains libres, en réfléchissant vraiment pendant les pauses (voix naturelle, pas de lecture). Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/turn.json --takes 1 (application quittée, ou « Mains libres » décoché).",
+  "items": [
+    {
+      "id": "tn-art",
+      "category": "pause après un article",
+      "read": "Jason, ouvre le [pause de 2 secondes, en cherchant le mot] gestionnaire de fichiers",
+      "wake": true,
+      "command": "ouvre le gestionnaire de fichiers"
+    },
+    {
+      "id": "tn-euh-long",
+      "category": "hésitation longue",
+      "read": "Jason, rappelle-moi euh [pause de 4 secondes] demain à neuf heures d'appeler le garage",
+      "wake": true,
+      "command": "rappelle-moi demain à neuf heures d'appeler le garage"
+    },
+    {
+      "id": "tn-complete-then-more",
+      "category": "phrase finie, puis complément",
+      "read": "Jason, ouvre Firefox. [pause de 2 secondes] Et va sur le site de la météo",
+      "wake": true,
+      "command": "ouvre Firefox et va sur le site de la météo",
+      "notes": "Cas difficile : la première partie est une demande complète. Un envoi après « ouvre Firefox » est acceptable."
+    },
+    {
+      "id": "tn-list",
+      "category": "énumération",
+      "read": "Jason, ajoute à la liste de courses du pain, [pause d'une seconde] du lait, [pause d'une seconde] et des œufs",
+      "wake": true,
+      "command": "ajoute à la liste de courses du pain, du lait et des œufs"
+    },
+    {
+      "id": "tn-question",
+      "category": "question (voix qui monte à la fin)",
+      "read": "Jason, est-ce qu'il va pleuvoir cet après-midi ?",
+      "wake": true,
+      "command": "est-ce qu'il va pleuvoir cet après-midi ?"
+    },
+    {
+      "id": "tn-short",
+      "category": "commande courte",
+      "read": "Jason, ferme la fenêtre",
+      "wake": true,
+      "command": "ferme la fenêtre"
+    },
+    {
+      "id": "tn-think-start",
+      "category": "hésitation au début",
+      "read": "Jason, euh [pause de 2 secondes] cherche le dernier mail de Paul",
+      "wake": true,
+      "command": "cherche le dernier mail de Paul"
+    },
+    {
+      "id": "tn-merci",
+      "category": "fin naturelle",
+      "read": "Jason, mets le volume à cinquante pour cent, merci",
+      "wake": true,
+      "command": "mets le volume à cinquante pour cent, merci"
+    },
+    {
+      "id": "tn-plait-mid",
+      "category": "pause en milieu, voix suspendue",
+      "read": "Jason, crée un dossier [pause de 2 secondes, voix suspendue] qui s'appelle Factures dans Documents",
+      "wake": true,
+      "command": "crée un dossier qui s'appelle Factures dans Documents"
+    },
+    {
+      "id": "tn-long",
+      "category": "demande longue",
+      "read": "Jason, écris un mail à Sophie pour lui dire que je serai en retard ce soir parce que la réunion a été déplacée à dix-sept heures",
+      "wake": true,
+      "command": "écris un mail à Sophie pour lui dire que je serai en retard ce soir parce que la réunion a été déplacée à dix-sept heures"
+    },
+    {
+      "id": "tn-correction",
+      "category": "correction en cours de route",
+      "read": "Jason, ouvre le dossier Images, [pause d'une seconde] non, Vidéos",
+      "wake": true,
+      "command": "ouvre le dossier Images, non, Vidéos"
+    },
+    {
+      "id": "tn-mais",
+      "category": "pause après une conjonction",
+      "read": "Jason, lance la musique mais [pause de 3 secondes] pas trop fort",
+      "wake": true,
+      "command": "lance la musique mais pas trop fort"
+    }
+  ]
+}

@@ -1,0 +1,1277 @@
+{
+ "items": [
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 1,
+   "read": "Jason [prononcé à la française : « ja-zon »], ouvre le navigateur [d'une traite]",
+   "duration_s": 5.27,
+   "end_s": 4.0,
+   "start_s": 1.63,
+   "pauses": [
+    {
+     "start_s": 2.14,
+     "length_s": 0.54,
+     "turn": 0.834,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.7,
+     "stt_s": 0.48
+    },
+    {
+     "start_s": 4.0,
+     "length_s": Infinity,
+     "turn": 0.28,
+     "text": "Jason, ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.0,
+     "stt_s": 0.3
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-fr-cmd1",
+   "take": 2,
+   "read": "Jason [prononcé à la française : « ja-zon »], ouvre le navigateur [d'une traite]",
+   "duration_s": 3.58,
+   "end_s": 3.01,
+   "start_s": 1.15,
+   "pauses": [
+    {
+     "start_s": 3.01,
+     "length_s": Infinity,
+     "turn": 0.288,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 45.8,
+     "stt_s": 0.31
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 1,
+   "read": "Jason [prononcé à la française : « ja-zon »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.42,
+   "end_s": 4.51,
+   "start_s": 1.12,
+   "pauses": [
+    {
+     "start_s": 1.63,
+     "length_s": 1.12,
+     "turn": 0.952,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 39.7,
+     "stt_s": 0.26
+    },
+    {
+     "start_s": 4.51,
+     "length_s": Infinity,
+     "turn": 0.805,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.1,
+     "stt_s": 0.34
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-fr-cmd2",
+   "take": 2,
+   "read": "Jason [prononcé à la française : « ja-zon »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.16,
+   "end_s": 4.48,
+   "start_s": 0.96,
+   "pauses": [
+    {
+     "start_s": 1.5,
+     "length_s": 1.31,
+     "turn": 0.949,
+     "text": "Jason ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.3,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 4.48,
+     "length_s": Infinity,
+     "turn": 0.982,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.7,
+     "stt_s": 0.36
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 1,
+   "read": "Jason [prononcé à la française : « ja-zon »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+   "duration_s": 7.46,
+   "end_s": 6.78,
+   "start_s": 0.9,
+   "pauses": [
+    {
+     "start_s": 1.54,
+     "length_s": 0.48,
+     "turn": 0.878,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.0,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 4.0,
+     "length_s": 0.35,
+     "turn": 0.005,
+     "text": "Jason, cherche-moi...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.6,
+     "stt_s": 0.31
+    },
+    {
+     "start_s": 6.78,
+     "length_s": Infinity,
+     "turn": 0.985,
+     "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+     "incomplete": false,
+     "natural": true,
+     "turn_ms": 43.4,
+     "stt_s": 0.5
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-fr-cmd3",
+   "take": 2,
+   "read": "Jason [prononcé à la française : « ja-zon »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+   "duration_s": 7.61,
+   "end_s": 7.39,
+   "start_s": 1.02,
+   "pauses": [
+    {
+     "start_s": 1.6,
+     "length_s": 0.26,
+     "turn": 0.597,
+     "text": "Jason,",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 40.6,
+     "stt_s": 0.26
+    },
+    {
+     "start_s": 3.87,
+     "length_s": 1.09,
+     "turn": 0.005,
+     "text": "Jason, cherche-moi...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 39.0,
+     "stt_s": 0.3
+    },
+    {
+     "start_s": 7.39,
+     "length_s": Infinity,
+     "turn": 0.985,
+     "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+     "incomplete": false,
+     "natural": true,
+     "turn_ms": 35.4,
+     "stt_s": 0.36
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 1,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »], ouvre le navigateur [d'une traite]",
+   "duration_s": 4.24,
+   "end_s": 3.52,
+   "start_s": 0.99,
+   "pauses": [
+    {
+     "start_s": 1.63,
+     "length_s": 0.7,
+     "turn": 0.072,
+     "text": "Jason,",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 39.0,
+     "stt_s": 0.31
+    },
+    {
+     "start_s": 3.52,
+     "length_s": Infinity,
+     "turn": 0.845,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.8,
+     "stt_s": 0.33
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd1",
+   "take": 2,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »], ouvre le navigateur [d'une traite]",
+   "duration_s": 3.5,
+   "end_s": 3.01,
+   "start_s": 1.06,
+   "pauses": [
+    {
+     "start_s": 3.01,
+     "length_s": Infinity,
+     "turn": 0.972,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.3,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 1,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.35,
+   "end_s": 4.99,
+   "start_s": 1.57,
+   "pauses": [
+    {
+     "start_s": 2.24,
+     "length_s": 1.15,
+     "turn": 0.578,
+     "text": "Jason, ouvre le dossier.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.31
+    },
+    {
+     "start_s": 4.99,
+     "length_s": Infinity,
+     "turn": 0.98,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.8,
+     "stt_s": 0.34
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd2",
+   "take": 2,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »] [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.08,
+   "end_s": 4.64,
+   "start_s": 1.44,
+   "pauses": [
+    {
+     "start_s": 2.08,
+     "length_s": 0.93,
+     "turn": 0.817,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.0,
+     "stt_s": 0.29
+    },
+    {
+     "start_s": 4.64,
+     "length_s": Infinity,
+     "turn": 0.98,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.0,
+     "stt_s": 0.3
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 1,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+   "duration_s": 7.49,
+   "end_s": 7.49,
+   "start_s": 1.12,
+   "pauses": [
+    {
+     "start_s": 1.79,
+     "length_s": 0.22,
+     "turn": 0.356,
+     "text": "Jason,",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.5,
+     "stt_s": 0.7
+    },
+    {
+     "start_s": 4.03,
+     "length_s": 0.67,
+     "turn": 0.005,
+     "text": "Jason, cherche-moi...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 38.9,
+     "stt_s": 0.29
+    },
+    {
+     "start_s": 7.49,
+     "length_s": Infinity,
+     "turn": 0.977,
+     "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+     "incomplete": false,
+     "natural": true,
+     "turn_ms": 36.0,
+     "stt_s": 0.38
+    }
+   ]
+  },
+  {
+   "id": "wake-jason-en-cmd3",
+   "take": 2,
+   "read": "Jason [prononcé à l'anglaise : « djé-sonne »], cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris s'il te plaît",
+   "duration_s": 7.38,
+   "end_s": 7.3,
+   "start_s": 1.02,
+   "pauses": [
+    {
+     "start_s": 1.66,
+     "length_s": 0.8,
+     "turn": 0.687,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.1,
+     "stt_s": 0.3
+    },
+    {
+     "start_s": 7.3,
+     "length_s": Infinity,
+     "turn": 0.966,
+     "text": "Jason, cherche moi les horaires du train pour Paris, s'il te plaît.",
+     "incomplete": false,
+     "natural": true,
+     "turn_ms": 36.5,
+     "stt_s": 0.36
+    }
+   ]
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 1,
+   "read": "Poséidon, ouvre le navigateur [d'une traite]",
+   "duration_s": 3.28,
+   "end_s": 2.82,
+   "start_s": 0.93,
+   "pauses": [
+    {
+     "start_s": 2.82,
+     "length_s": Infinity,
+     "turn": 0.988,
+     "text": "Poseidon ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.7,
+     "stt_s": 0.31
+    }
+   ]
+  },
+  {
+   "id": "wake-poseidon-cmd1",
+   "take": 2,
+   "read": "Poséidon, ouvre le navigateur [d'une traite]",
+   "duration_s": 3.82,
+   "end_s": 2.94,
+   "start_s": 1.18,
+   "pauses": [
+    {
+     "start_s": 2.94,
+     "length_s": Infinity,
+     "turn": 0.977,
+     "text": "Poseidon, ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.3,
+     "stt_s": 0.31
+    }
+   ]
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 1,
+   "read": "Orphéus, ouvre le navigateur [d'une traite]",
+   "duration_s": 3.54,
+   "end_s": 3.1,
+   "start_s": 1.15,
+   "pauses": [
+    {
+     "start_s": 1.79,
+     "length_s": 0.26,
+     "turn": 0.965,
+     "text": "Aux Féus.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 39.1,
+     "stt_s": 0.29
+    },
+    {
+     "start_s": 3.1,
+     "length_s": Infinity,
+     "turn": 0.987,
+     "text": "Orpheus ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.6,
+     "stt_s": 0.34
+    }
+   ]
+  },
+  {
+   "id": "wake-orpheus-cmd1",
+   "take": 2,
+   "read": "Orphéus, ouvre le navigateur [d'une traite]",
+   "duration_s": 3.6,
+   "end_s": 3.07,
+   "start_s": 1.15,
+   "pauses": [
+    {
+     "start_s": 3.07,
+     "length_s": Infinity,
+     "turn": 0.984,
+     "text": "Orpheus ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.33
+    }
+   ]
+  },
+  {
+   "id": "turn-01",
+   "take": 1,
+   "read": "Jason, envoie un mail à Paul pour lui dire que [pause de 3 secondes] la réunion est annulée",
+   "duration_s": 8.49,
+   "end_s": 7.87,
+   "start_s": 1.02,
+   "pauses": [
+    {
+     "start_s": 1.63,
+     "length_s": 0.32,
+     "turn": 0.901,
+     "text": "Jésus.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.7,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 3.23,
+     "length_s": 0.32,
+     "turn": 0.976,
+     "text": "Jason envoie un mail à Paul.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.2,
+     "stt_s": 0.3
+    },
+    {
+     "start_s": 4.83,
+     "length_s": 1.92,
+     "turn": 0.006,
+     "text": "Jason, envoie un mail à Paul pour lui dire que...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.33
+    },
+    {
+     "start_s": 7.87,
+     "length_s": Infinity,
+     "turn": 0.779,
+     "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.5,
+     "stt_s": 0.42
+    }
+   ]
+  },
+  {
+   "id": "turn-01",
+   "take": 2,
+   "read": "Jason, envoie un mail à Paul pour lui dire que [pause de 3 secondes] la réunion est annulée",
+   "duration_s": 8.08,
+   "end_s": 7.49,
+   "start_s": 0.93,
+   "pauses": [
+    {
+     "start_s": 1.47,
+     "length_s": 0.45,
+     "turn": 0.982,
+     "text": "Jason,",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.26
+    },
+    {
+     "start_s": 3.94,
+     "length_s": 2.66,
+     "turn": 0.012,
+     "text": "Jason, envoie un mail à Paul pour lui dire que...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.8,
+     "stt_s": 0.37
+    },
+    {
+     "start_s": 7.49,
+     "length_s": Infinity,
+     "turn": 0.942,
+     "text": "Jason envoie un mail à Paul pour lui dire que la réunion est annulée.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.8,
+     "stt_s": 0.43
+    }
+   ]
+  },
+  {
+   "id": "turn-02",
+   "take": 1,
+   "read": "Jason, ouvre le dossier [pause de 2 secondes] Documents",
+   "duration_s": 6.16,
+   "end_s": 5.63,
+   "start_s": 1.86,
+   "pauses": [
+    {
+     "start_s": 2.37,
+     "length_s": 0.22,
+     "turn": 0.89,
+     "text": "C'est bon. C'est bon.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.5,
+     "stt_s": 0.35
+    },
+    {
+     "start_s": 3.71,
+     "length_s": 1.41,
+     "turn": 0.704,
+     "text": "Jason, ouvre le dossier.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.5,
+     "stt_s": 0.31
+    },
+    {
+     "start_s": 5.63,
+     "length_s": Infinity,
+     "turn": 0.931,
+     "text": "Jason ouvre le dossier Documents.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.3,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "turn-02",
+   "take": 2,
+   "read": "Jason, ouvre le dossier [pause de 2 secondes] Documents",
+   "duration_s": 6.53,
+   "end_s": 6.02,
+   "start_s": 1.63,
+   "pauses": [
+    {
+     "start_s": 2.14,
+     "length_s": 0.22,
+     "turn": 0.926,
+     "text": "Jésus.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.2,
+     "stt_s": 0.27
+    },
+    {
+     "start_s": 3.42,
+     "length_s": 1.98,
+     "turn": 0.304,
+     "text": "Jason, ouvre le dossier Documents.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.5,
+     "stt_s": 0.34
+    },
+    {
+     "start_s": 6.02,
+     "length_s": Infinity,
+     "turn": 0.956,
+     "text": "Jason ouvre le dossier Documents.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.5,
+     "stt_s": 0.34
+    }
+   ]
+  },
+  {
+   "id": "turn-03",
+   "take": 1,
+   "read": "Jason, quelle est la météo [pause de 2 secondes, voix suspendue] à Marseille ce week-end ?",
+   "duration_s": 7.51,
+   "end_s": 6.85,
+   "start_s": 0.74,
+   "pauses": [
+    {
+     "start_s": 1.44,
+     "length_s": 0.42,
+     "turn": 0.568,
+     "text": "C'est un peu.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.3,
+     "stt_s": 0.73
+    },
+    {
+     "start_s": 3.33,
+     "length_s": 1.66,
+     "turn": 0.007,
+     "text": "Jason, quelle est la météo ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.8,
+     "stt_s": 0.3
+    },
+    {
+     "start_s": 6.85,
+     "length_s": Infinity,
+     "turn": 0.03,
+     "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.3,
+     "stt_s": 0.34
+    }
+   ]
+  },
+  {
+   "id": "turn-03",
+   "take": 2,
+   "read": "Jason, quelle est la météo [pause de 2 secondes, voix suspendue] à Marseille ce week-end ?",
+   "duration_s": 6.46,
+   "end_s": 6.46,
+   "start_s": 0.96,
+   "pauses": [
+    {
+     "start_s": 1.57,
+     "length_s": 0.51,
+     "turn": 0.96,
+     "text": "J'ai zun.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 1.44
+    },
+    {
+     "start_s": 3.68,
+     "length_s": 1.22,
+     "turn": 0.006,
+     "text": "Jason, quelle est la météo de...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.8,
+     "stt_s": 0.32
+    },
+    {
+     "start_s": 6.46,
+     "length_s": Infinity,
+     "turn": 0.893,
+     "text": "Jason, quelle est la météo à Marseille ce week-end ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.3,
+     "stt_s": 0.37
+    }
+   ]
+  },
+  {
+   "id": "near-cmd1",
+   "take": 1,
+   "read": "[tout près du micro, voix normale] Jason, ouvre le navigateur",
+   "duration_s": 5.27,
+   "end_s": 3.62,
+   "start_s": 1.63,
+   "pauses": [
+    {
+     "start_s": 2.18,
+     "length_s": 0.29,
+     "turn": 0.92,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.29
+    },
+    {
+     "start_s": 3.62,
+     "length_s": Infinity,
+     "turn": 0.986,
+     "text": "Jason, ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 39.1,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "near-cmd1",
+   "take": 2,
+   "read": "[tout près du micro, voix normale] Jason, ouvre le navigateur",
+   "duration_s": 5.29,
+   "end_s": 3.2,
+   "start_s": 1.22,
+   "pauses": [
+    {
+     "start_s": 1.76,
+     "length_s": 0.35,
+     "turn": 0.578,
+     "text": "Json, ouvre le dossier.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 5.13
+    },
+    {
+     "start_s": 3.2,
+     "length_s": Infinity,
+     "turn": 0.984,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.3
+    }
+   ]
+  },
+  {
+   "id": "far-cmd1",
+   "take": 1,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ouvre le navigateur",
+   "duration_s": 3.82,
+   "end_s": 3.26,
+   "start_s": 1.28,
+   "pauses": [
+    {
+     "start_s": 1.86,
+     "length_s": 0.29,
+     "turn": 0.979,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.25
+    },
+    {
+     "start_s": 3.26,
+     "length_s": Infinity,
+     "turn": 0.988,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.3
+    }
+   ]
+  },
+  {
+   "id": "far-cmd1",
+   "take": 2,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ouvre le navigateur",
+   "duration_s": 3.88,
+   "end_s": 3.42,
+   "start_s": 1.5,
+   "pauses": [
+    {
+     "start_s": 1.98,
+     "length_s": 0.83,
+     "turn": 0.751,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.1,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 3.42,
+     "length_s": Infinity,
+     "turn": 0.988,
+     "text": "Jason ouvre le navigateur.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.6,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "far-cmd2",
+   "take": 1,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ferme le gestionnaire de fichiers",
+   "duration_s": 3.9,
+   "end_s": 3.52,
+   "start_s": 1.06,
+   "pauses": [
+    {
+     "start_s": 1.6,
+     "length_s": 0.38,
+     "turn": 0.945,
+     "text": "Json.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.4,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 3.52,
+     "length_s": Infinity,
+     "turn": 0.988,
+     "text": "Jason ferme le gestionnaire de fichiers.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.9,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "far-cmd2",
+   "take": 2,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, ferme le gestionnaire de fichiers",
+   "duration_s": 3.88,
+   "end_s": 3.49,
+   "start_s": 1.18,
+   "pauses": [
+    {
+     "start_s": 3.49,
+     "length_s": Infinity,
+     "turn": 0.989,
+     "text": "Jason ferme le gestionnaire de fichiers.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.31
+    }
+   ]
+  },
+  {
+   "id": "far-cmd3",
+   "take": 1,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.82,
+   "end_s": 4.77,
+   "start_s": 1.38,
+   "pauses": [
+    {
+     "start_s": 1.89,
+     "length_s": 1.31,
+     "turn": 0.957,
+     "text": "C'est parti !",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.5,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 4.77,
+     "length_s": Infinity,
+     "turn": 0.985,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 36.6,
+     "stt_s": 0.37
+    }
+   ]
+  },
+  {
+   "id": "far-cmd3",
+   "take": 2,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason [pause d'une seconde] quel temps fera-t-il demain à Lyon ?",
+   "duration_s": 5.42,
+   "end_s": 4.7,
+   "start_s": 1.6,
+   "pauses": [
+    {
+     "start_s": 2.14,
+     "length_s": 1.02,
+     "turn": 0.917,
+     "text": "Jason ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.27
+    },
+    {
+     "start_s": 4.7,
+     "length_s": Infinity,
+     "turn": 0.988,
+     "text": "Jason, quel temps fera-t-il demain à Lyon ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.7,
+     "stt_s": 0.36
+    }
+   ]
+  },
+  {
+   "id": "far-cmd4",
+   "take": 1,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris",
+   "duration_s": 7.14,
+   "end_s": 7.01,
+   "start_s": 1.31,
+   "pauses": [
+    {
+     "start_s": 1.89,
+     "length_s": 0.93,
+     "turn": 0.904,
+     "text": "Jason.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.3,
+     "stt_s": 0.77
+    },
+    {
+     "start_s": 4.22,
+     "length_s": 1.18,
+     "turn": 0.005,
+     "text": "Jason, cherche moi...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.5,
+     "stt_s": 0.32
+    },
+    {
+     "start_s": 7.01,
+     "length_s": Infinity,
+     "turn": 0.967,
+     "text": "Jason, cherche moi les horaires du train pour Paris.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.8,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "far-cmd4",
+   "take": 2,
+   "read": "[à votre distance habituelle en mains libres, voix normale] Jason, cherche-moi euh [pause de 2 secondes] les horaires du train pour Paris",
+   "duration_s": 7.74,
+   "end_s": 7.26,
+   "start_s": 1.73,
+   "pauses": [
+    {
+     "start_s": 2.27,
+     "length_s": 0.32,
+     "turn": 0.928,
+     "text": "Jason ?",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.1,
+     "stt_s": 0.26
+    },
+    {
+     "start_s": 4.26,
+     "length_s": 1.54,
+     "turn": 0.005,
+     "text": "Jason, cherche-moi...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.7,
+     "stt_s": 0.3
+    },
+    {
+     "start_s": 7.26,
+     "length_s": Infinity,
+     "turn": 0.985,
+     "text": "Jason, cherche moi les horaires du train pour Paris.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.6,
+     "stt_s": 0.32
+    }
+   ]
+  },
+  {
+   "id": "pause-01",
+   "take": 1,
+   "read": "Je voudrais [pause de 5 secondes] que tu prépares le compte rendu de la réunion point",
+   "duration_s": 9.41,
+   "end_s": 8.99,
+   "start_s": 1.79,
+   "pauses": [
+    {
+     "start_s": 3.04,
+     "length_s": 3.07,
+     "turn": 0.021,
+     "text": "Je voudrais...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 37.4,
+     "stt_s": 0.27
+    },
+    {
+     "start_s": 8.58,
+     "length_s": 0.26,
+     "turn": 0.986,
+     "text": "Je voudrais que tu prépares le compte rendu de la réunion.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.6,
+     "stt_s": 0.34
+    },
+    {
+     "start_s": 8.99,
+     "length_s": Infinity,
+     "turn": 0.304,
+     "text": "Je voudrais que tu prépares le compte rendu de la réunion.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.4
+    }
+   ]
+  },
+  {
+   "id": "pause-01",
+   "take": 2,
+   "read": "Je voudrais [pause de 5 secondes] que tu prépares le compte rendu de la réunion point",
+   "duration_s": 9.49,
+   "end_s": 8.48,
+   "start_s": 1.06,
+   "pauses": [
+    {
+     "start_s": 1.98,
+     "length_s": 2.3,
+     "turn": 0.035,
+     "text": "Je voudrais...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 7.46,
+     "length_s": 0.83,
+     "turn": 0.96,
+     "text": "Je voudrais que tu prépares le compte rendu de la réunion.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 37.1,
+     "stt_s": 0.37
+    },
+    {
+     "start_s": 8.48,
+     "length_s": Infinity,
+     "turn": 0.339,
+     "text": "Je voudrais que tu prépares le compte rendu de la réunion. Point.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.45
+    }
+   ]
+  },
+  {
+   "id": "hes-01",
+   "take": 1,
+   "read": "Alors euh je pense que euh on devrait partir vers dix heures point",
+   "duration_s": 9.43,
+   "end_s": 8.67,
+   "start_s": 1.73,
+   "pauses": [
+    {
+     "start_s": 2.72,
+     "length_s": 0.74,
+     "turn": 0.011,
+     "text": "Alors...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 39.1,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 8.1,
+     "length_s": 0.42,
+     "turn": 0.974,
+     "text": "Alors, je pense qu'on devrait partir vers 10h.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.32
+    },
+    {
+     "start_s": 8.67,
+     "length_s": Infinity,
+     "turn": 0.06,
+     "text": "Alors, je pense qu'on devrait partir vers 10h, point.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 38.9,
+     "stt_s": 0.37
+    }
+   ]
+  },
+  {
+   "id": "hes-01",
+   "take": 2,
+   "read": "Alors euh je pense que euh on devrait partir vers dix heures point",
+   "duration_s": 7.68,
+   "end_s": 7.36,
+   "start_s": 1.86,
+   "pauses": [
+    {
+     "start_s": 4.86,
+     "length_s": 0.48,
+     "turn": 0.005,
+     "text": "Alors, je pense que...",
+     "incomplete": true,
+     "natural": false,
+     "turn_ms": 37.8,
+     "stt_s": 0.28
+    },
+    {
+     "start_s": 6.69,
+     "length_s": 0.48,
+     "turn": 0.99,
+     "text": "Alors, je pense qu'on devrait partir vers 10h.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 35.4,
+     "stt_s": 0.36
+    },
+    {
+     "start_s": 7.36,
+     "length_s": Infinity,
+     "turn": 0.15,
+     "text": "Alors, je pense qu'on devrait partir vers 10h. Point.",
+     "incomplete": false,
+     "natural": false,
+     "turn_ms": 40.2,
+     "stt_s": 0.4
+    }
+   ]
+  }
+ ],
+ "policies": {
+  "silence 1.5 s (actuel)": {
+   "early": [
+    "turn-01#1",
+    "turn-01#2",
+    "turn-02#2",
+    "turn-03#1",
+    "far-cmd4#2"
+   ],
+   "mean_delay_s": 1.5,
+   "max_delay_s": 1.5
+  },
+  "silence 1.0 s": {
+   "early": [
+    "wake-jason-fr-cmd3#2",
+    "turn-01#1",
+    "turn-01#2",
+    "turn-02#1",
+    "turn-02#2",
+    "turn-03#1",
+    "turn-03#2",
+    "far-cmd4#1",
+    "far-cmd4#2"
+   ],
+   "mean_delay_s": 1.0,
+   "max_delay_s": 1.0
+  },
+  "silence 3.0 s": {
+   "early": [],
+   "mean_delay_s": 3.0,
+   "max_delay_s": 3.0
+  },
+  "texte 1/5 s": {
+   "early": [
+    "turn-02#1",
+    "turn-02#2",
+    "turn-03#1"
+   ],
+   "mean_delay_s": 0.92,
+   "max_delay_s": 1.0
+  },
+  "Smart Turn 1/5 s": {
+   "early": [
+    "turn-02#1"
+   ],
+   "mean_delay_s": 1.8,
+   "max_delay_s": 5.0
+  },
+  "texte + Smart Turn 1/5 s": {
+   "early": [
+    "turn-02#1"
+   ],
+   "mean_delay_s": 1.72,
+   "max_delay_s": 5.0
+  },
+  "texte + Smart Turn 1/4 s": {
+   "early": [
+    "turn-02#1"
+   ],
+   "mean_delay_s": 1.52,
+   "max_delay_s": 4.0
+  },
+  "gradué 1/3/5 s": {
+   "early": [
+    "turn-02#1"
+   ],
+   "mean_delay_s": 1.32,
+   "max_delay_s": 3.0
+  },
+  "gradué 0.8/2.5/5 s": {
+   "early": [
+    "turn-02#1",
+    "pause-01#2"
+   ],
+   "mean_delay_s": 1.04,
+   "max_delay_s": 2.5
+  },
+  "gradué 1/2.5/5 s": {
+   "early": [
+    "turn-02#1"
+   ],
+   "mean_delay_s": 1.22,
+   "max_delay_s": 2.5
+  },
+  "gradué 1/3/5 s, seuil 0.3": {
+   "early": [
+    "turn-02#1",
+    "turn-02#2"
+   ],
+   "mean_delay_s": 1.21,
+   "max_delay_s": 3.0
+  }
+ }
+}

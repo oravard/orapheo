@@ -21,6 +21,7 @@ from contextlib import AsyncExitStack
 from typing import Any
 
 from aivoicecontrol.agent.agent import Action, Agent, AgentResult, EventCallback
+from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
 from aivoicecontrol.agent.tools import Tool
 from aivoicecontrol.config import Config
 
@@ -58,7 +59,7 @@ class AgentRunner:
         self._opener = opener
         self.confirm_timeout_s = confirm_timeout_s
         self._loop = asyncio.new_event_loop()
-        self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None] | None] | None = None
+        self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None, Ticket | None] | None] | None = None
         self._ready = threading.Event()  # the queue exists: requests can be submitted
         self._thread: threading.Thread | None = None
         self._main_task: asyncio.Task[None] | None = None
@@ -90,13 +91,16 @@ class AgentRunner:
             log.warning("Agent thread did not stop in time")
         self._thread = None
 
-    def submit(self, request: str, done: DoneCallback, *, voice: dict | None = None) -> None:
+    def submit(
+        self, request: str, done: DoneCallback, *, voice: dict | None = None, ticket: Ticket | None = None
+    ) -> None:
         """Queue a request; ``done`` is called with its result, on the agent's thread.
-        ``voice``: how the request was heard (recorded in the journal)."""
+        ``voice``: how the request was heard (recorded in the journal). ``ticket``: the request
+        may be taken back before it has any effect; ``done`` is then never called."""
         if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
             done(AgentResult(request, error="Commandes vocales arrêtées.", voice=voice))
             return
-        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice))
+        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice, ticket))
 
     def forget(self) -> None:
         """Start a new conversation: the next request is understood on its own."""
@@ -123,12 +127,17 @@ class AgentRunner:
         async with AsyncExitStack() as stack:
             await self._open(stack)
             while (job := await self._queue.get()) is not None:
-                request, done, voice = job
+                request, done, voice, ticket = job
+                if ticket is not None and ticket.retracted:
+                    continue
                 self.busy, self._request = True, request
                 try:
-                    result = await self._handle(stack, request, voice)
+                    result = await self._handle(stack, request, voice, ticket)
                 finally:
                     self.busy = False
+                if result is None:  # taken back
+                    log.info("Request taken back: « %s »", request)
+                    continue
                 try:
                     done(result)
                 except Exception:
@@ -146,16 +155,29 @@ class AgentRunner:
             log.warning("Voice commands unavailable: %s", exc)
             self.open_error = str(exc) or type(exc).__name__
 
-    async def _handle(self, stack: AsyncExitStack, request: str, voice: dict | None) -> AgentResult:
+    async def _handle(
+        self, stack: AsyncExitStack, request: str, voice: dict | None, ticket: Ticket | None
+    ) -> AgentResult | None:
         if self.agent is None:
             await self._open(stack)
         if self.agent is None:
+            if ticket is not None and not ticket.commit():
+                return None
             error = f"Commandes vocales indisponibles : {self.open_error}"
             return AgentResult(request, error=error, voice=voice)
+        options = {}
+        if ticket is not None:
+            withdrawn = asyncio.Event()
+            ticket.on_retract(lambda: self._loop.call_soon_threadsafe(withdrawn.set))
+            options = {"commit": ticket.commit, "withdrawn": withdrawn}
         try:
-            return await self.agent.run(request, on_event=self._event, voice=voice)
+            return await self.agent.run(request, on_event=self._event, voice=voice, **options)
+        except RequestWithdrawn:
+            return None
         except Exception as exc:  # the agent itself reports model failures in the result
             log.exception("Voice command failed")
+            if ticket is not None and not ticket.commit():
+                return None
             return AgentResult(request, error=repr(exc), voice=voice)
 
     def _event(self, kind: str, action: Action) -> None:

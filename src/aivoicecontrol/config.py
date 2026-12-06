@@ -61,7 +61,15 @@ class WakeConfig:
     # computer, then forgotten) to look for the name.
     enabled: bool = False
     name: str = "Jason"
-    end_silence_s: float = 1.5  # silence ending a request
+    # End of a request (SPEC.md §4.4): at each pause, the intonation (Smart Turn) and the text
+    # tell whether the sentence is finished; the silence needed before sending it is then
+    # end_finished_s (both say finished), end_doubt_s (one doubts), end_unfinished_s (both).
+    end_finished_s: float = 1.0
+    end_doubt_s: float = 2.5
+    end_unfinished_s: float = 5.0
+    # Speaking again this soon after sending takes the request back (if it has not acted yet)
+    # and completes it; 0: never.
+    catch_back_s: float = 1.0
     wait_after_name_s: float = 6.0  # the name alone: time left to start the request
     follow_up_s: float = 6.0  # after an answer, a request without the name; 0: never
     # Whisper model looking for the name: "" = the dictation's model when it is local

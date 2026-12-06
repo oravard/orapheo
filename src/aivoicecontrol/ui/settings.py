@@ -313,19 +313,32 @@ class SettingsDialog(QDialog):
         )
         form.addRow("Prénom de l'assistant :", self.wake_name)
         hint = QLabel(
-            "« Jason, ouvre le navigateur » : la demande part après un court silence. "
+            "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix "
+            "qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») "
+            "laisse le temps de réfléchir, et reprendre la parole juste après l'envoi complète "
+            "la demande. "
             "« Jason, arrête d'écouter » ferme le micro ; la touche des commandes et "
             "« reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande "
             "l'emporte toujours."
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
-        self.wake_end_silence = QDoubleSpinBox()
-        self.wake_end_silence.setRange(0.5, 5.0)
-        self.wake_end_silence.setSingleStep(0.1)
-        self.wake_end_silence.setDecimals(1)
-        self.wake_end_silence.setSuffix(" s de silence")
-        form.addRow("Fin de la demande après :", self.wake_end_silence)
+        self.wake_end_finished = QDoubleSpinBox()
+        self.wake_end_finished.setRange(0.5, 3.0)
+        self.wake_end_finished.setSingleStep(0.1)
+        self.wake_end_finished.setDecimals(1)
+        self.wake_end_finished.setSuffix(" s de silence")
+        self.wake_end_finished.setToolTip("Quand l'intonation et le dernier mot disent la phrase finie.")
+        form.addRow("Phrase finie, envoi après :", self.wake_end_finished)
+        self.wake_end_unfinished = QDoubleSpinBox()
+        self.wake_end_unfinished.setRange(2.0, 15.0)
+        self.wake_end_unfinished.setSingleStep(0.5)
+        self.wake_end_unfinished.setDecimals(1)
+        self.wake_end_unfinished.setSuffix(" s de silence")
+        self.wake_end_unfinished.setToolTip(
+            "Quand la voix reste suspendue et que la phrase s'arrête sur « euh », « de », « pour »…"
+        )
+        form.addRow("Phrase en suspens, jusqu'à :", self.wake_end_unfinished)
         self.wake_follow_up = QSpinBox()
         self.wake_follow_up.setRange(0, 30)
         self.wake_follow_up.setSuffix(" s après la réponse")
@@ -334,7 +347,7 @@ class SettingsDialog(QDialog):
             "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
         )
         form.addRow("Suite sans le prénom :", self.wake_follow_up)
-        for widget in (self.wake_name, self.wake_end_silence, self.wake_follow_up):
+        for widget in (self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up):
             self.wake_enabled.toggled.connect(widget.setEnabled)
         return page
 
@@ -621,9 +634,10 @@ class SettingsDialog(QDialog):
         self.min_hold.setValue(c.hotkey.min_hold_s)
         self.wake_enabled.setChecked(c.wake.enabled)
         self.wake_name.setText(c.wake.name)
-        self.wake_end_silence.setValue(c.wake.end_silence_s)
+        self.wake_end_finished.setValue(c.wake.end_finished_s)
+        self.wake_end_unfinished.setValue(c.wake.end_unfinished_s)
         self.wake_follow_up.setValue(round(c.wake.follow_up_s))
-        for widget in (self.wake_name, self.wake_end_silence, self.wake_follow_up):
+        for widget in (self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up):
             widget.setEnabled(c.wake.enabled)
 
         self.llm_api_base_url.setText(c.llm.api_base_url)
@@ -671,7 +685,11 @@ class SettingsDialog(QDialog):
         c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
         c.wake.enabled = self.wake_enabled.isChecked()
         c.wake.name = " ".join(self.wake_name.text().split()) or c.wake.name
-        c.wake.end_silence_s = round(self.wake_end_silence.value(), 1)
+        c.wake.end_finished_s = round(self.wake_end_finished.value(), 1)
+        c.wake.end_unfinished_s = max(c.wake.end_finished_s, round(self.wake_end_unfinished.value(), 1))
+        # One cue doubts: in between (kept when it already is)
+        if not c.wake.end_finished_s <= c.wake.end_doubt_s <= c.wake.end_unfinished_s:
+            c.wake.end_doubt_s = round((c.wake.end_finished_s + c.wake.end_unfinished_s) / 2, 1)
         if self.wake_follow_up.value() != round(c.wake.follow_up_s):  # keeps a fractional value
             c.wake.follow_up_s = float(self.wake_follow_up.value())
 

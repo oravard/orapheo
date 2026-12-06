@@ -15,8 +15,9 @@ import queue
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -26,6 +27,9 @@ from aivoicecontrol.dictation.postprocess import Formatter, PlainFormatter
 from aivoicecontrol.dictation.vad import trim_silence
 from aivoicecontrol.platform.base import PlatformError, TextInjector
 from aivoicecontrol.stt.base import SttEngine, SttError
+
+if TYPE_CHECKING:
+    from aivoicecontrol.agent.ticket import Ticket
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +44,7 @@ class Stage(Enum):
     TYPED = "typed"
     COMMAND = "command"  # dictation voice command applied (text = its description)
     REQUEST = "request"  # voice command transcribed and handed to the agent (text = request)
+    RETRACTED = "retracted"  # hands-free request taken back before any effect (text = request)
     ANSWER = "answer"  # agent done (text = its answer, message = what was really done)
     ERROR = "error"
     # Hands-free mode
@@ -65,6 +70,7 @@ class Status:
     type_s: float = 0.0  # erasing and typing
     command: bool = False  # a voice command for the agent, not a dictation
     wake: bool = False  # captured in hands-free mode (after the name), not with a key
+    ticket: Ticket | None = field(default=None, repr=False, compare=False)  # may be taken back
 
 
 StatusCallback = Callable[[Status], None]
@@ -123,9 +129,10 @@ class DictationPipeline:
         audio = self.recorder.stop()
         self._queue.put((audio, released_at, self._command, None))
 
-    def submit_command(self, audio: np.ndarray, name: str) -> None:
-        """A request captured in hands-free mode, starting with the assistant's ``name``."""
-        self._queue.put((audio, time.perf_counter(), True, name))
+    def submit_command(self, audio: np.ndarray, name: str, ticket: Ticket | None = None) -> None:
+        """A request captured in hands-free mode, starting with the assistant's ``name``;
+        ``ticket``: it may be taken back (nothing is then handed over)."""
+        self._queue.put((audio, time.perf_counter(), True, name, ticket))
 
     def on_cancel(self) -> None:
         self.recorder.cancel()
@@ -143,10 +150,11 @@ class DictationPipeline:
         released_at: float | None = None,
         command: bool = False,
         name: str | None = None,
+        ticket: Ticket | None = None,
     ) -> Status:
         """Turn one capture into typed text (or a request). Synchronous; returns the final status."""
         if command:
-            return self.process_command(audio, released_at, name)
+            return self.process_command(audio, released_at, name, ticket)
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s))
@@ -198,16 +206,23 @@ class DictationPipeline:
         )
 
     def process_command(
-        self, audio: np.ndarray, released_at: float | None = None, name: str | None = None
+        self,
+        audio: np.ndarray,
+        released_at: float | None = None,
+        name: str | None = None,
+        ticket: Ticket | None = None,
     ) -> Status:
         """Transcribe a voice command (without dictation post-processing) and hand it over.
         ``name``: captured in hands-free mode, the request starts with the assistant's name
-        (given to Whisper in the prompt, then removed)."""
+        (given to Whisper in the prompt, then removed). ``ticket``: taken back meanwhile, the
+        request is dropped without a word (its capture goes on)."""
         from aivoicecontrol.wake.names import name_prompt, strip_name
 
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
         wake = name is not None
+        if ticket is not None and ticket.retracted:
+            return Status(Stage.CANCELLED, command=True, wake=wake)
         self._emit(Status(Stage.PROCESSING, audio_s=audio_s, command=True, wake=wake))
         try:
             t = time.perf_counter()
@@ -232,6 +247,8 @@ class DictationPipeline:
             log.exception("Unexpected voice command failure")
             return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake))
         request = self.formatter.clean_request(strip_name(raw, name) if wake else raw)
+        if ticket is not None and ticket.retracted:
+            return Status(Stage.CANCELLED, command=True, wake=wake)
         if not request:
             return self._emit(
                 Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s, command=True, wake=wake)
@@ -248,6 +265,7 @@ class DictationPipeline:
                 stt_s=stt_s,
                 command=True,
                 wake=wake,
+                ticket=ticket,
             )
         )
         if self.on_command is not None:
