@@ -24,6 +24,7 @@ import contextlib
 import itertools
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -118,6 +119,8 @@ class DictationService:
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
         self._question: Question | None = None  # an action awaiting the user's confirmation
+        # Settings changed by voice (agent/settings_tools.py): the interface saves them.
+        self.on_settings_changed: Callable[[], None] | None = None
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -158,7 +161,7 @@ class DictationService:
             from aivoicecontrol.agent.runner import AgentRunner
 
             confirm = self._confirming if self._confirm is not None else None
-            self.agent = AgentRunner(config, confirm=confirm, on_event=self._on_agent_event)
+            self.agent = AgentRunner(config, confirm=confirm, on_event=self._on_agent_event, controls=self)
             self.agent.start()  # the tool servers start in the background
             self.set_speech(config.tts.enabled)
 
@@ -511,6 +514,17 @@ class DictationService:
             self.speaker = create_speaker(self.config)
             self.speaker.start()  # the voice loads in the background
         return ""
+
+    def set_voice(self, voice: str) -> str:
+        """Another voice for the answers (``config.tts.voice`` already set): loaded again."""
+        if self.speaker is None:
+            return ""
+        self.set_speech(False)
+        return self.set_speech(True)
+
+    def settings_changed(self) -> None:
+        if self.on_settings_changed is not None:
+            self.on_settings_changed()
 
     @property
     def punctuation(self) -> Punctuation:

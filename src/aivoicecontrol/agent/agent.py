@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
-from aivoicecontrol.agent.permissions import Level, Policy
+from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
@@ -311,7 +311,8 @@ class Agent:
             return AUTO
         if level == "deny":
             return DENIED
-        if (action.model, tool.name) in self.session_approvals:
+        always = tool.name in ALWAYS_CONFIRM
+        if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
         if self.confirm is None:
             return REFUSED
@@ -320,6 +321,8 @@ class Agent:
         except Exception:
             log.exception("Confirmation failed")
             return REFUSED
+        if answer == "session" and always:  # this one only
+            return CONFIRMED
         if answer == "session":
             self.session_approvals.add((action.model, tool.name))
             return SESSION

@@ -390,7 +390,7 @@ def test_settings_desktop(qapp):
     r = dialog.result_config()
     assert r.desktop.apps == {"browser": "system"} and not r.desktop.read_windows
     assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
-    assert r.permissions.tools == {"read_window": "allow"}
+    assert r.permissions.tools["read_window"] == "allow"
     box = dialog.recommended_label.text()
     assert "fonctionne avec les applications recommandées" in box
     assert "Navigateur web : Firefox" in box and "<b>LibreOffice Calc</b>, à installer" in box

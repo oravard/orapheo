@@ -50,6 +50,7 @@ class AgentRunner:
         on_event: EventCallback | None = None,
         opener: Callable[..., Any] = _default_opener,
         confirm_timeout_s: float = CONFIRM_TIMEOUT_S,
+        controls: Any = None,
     ) -> None:
         self.config = config
         self.agent: Agent | None = None
@@ -57,6 +58,7 @@ class AgentRunner:
         self._confirm = confirm
         self._on_event = on_event
         self._opener = opener
+        self._controls = controls  # the service: its settings can be changed by voice
         self.confirm_timeout_s = confirm_timeout_s
         self._loop = asyncio.new_event_loop()
         self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None, Ticket | None] | None] | None = None
@@ -177,7 +179,10 @@ class AgentRunner:
         """Open the agent within the main task (MCP connections must close in the task that
         opened them). A failure is kept and retried with the next request."""
         try:
-            self.agent = await stack.enter_async_context(self._opener(self.config, confirm=self._ask))
+            extra = {"controls": self._controls} if self._controls is not None else {}
+            self.agent = await stack.enter_async_context(
+                self._opener(self.config, confirm=self._ask, **extra)
+            )
             self.open_error = ""
             tools = ", ".join(t.name for t in self.agent.hub.tools) or "aucun"
             log.info("Voice commands ready, tools: %s", tools)

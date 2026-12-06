@@ -158,7 +158,7 @@ class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
     builtin: list[str] = field(
-        default_factory=lambda: ["web", "files", "apps", "system", "desktop", "mail"]
+        default_factory=lambda: ["web", "files", "apps", "system", "processes", "session", "desktop", "mail"]
     )  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
     servers: list[dict[str, Any]] = field(default_factory=list)
@@ -186,8 +186,15 @@ class PermissionsConfig:
     risky: str = "deny"
     models: dict[str, dict[str, Any]] = field(default_factory=_default_model_profiles)
     # Per tool, for every model (a profile's ``tools`` and ``categories`` come first): reading a
-    # window sends its content to the model's provider.
-    tools: dict[str, str] = field(default_factory=lambda: {"read_window": "confirm"})
+    # window sends its content to the model's provider; stopping programs, shutting down or
+    # logging out can lose unsaved work, even with a model allowed every risky tool.
+    tools: dict[str, str] = field(
+        default_factory=lambda: {
+            "read_window": "confirm",
+            "signal_process": "confirm",
+            "power_action": "confirm",
+        }
+    )
 
 
 @dataclass

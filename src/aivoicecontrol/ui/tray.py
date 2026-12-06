@@ -51,6 +51,7 @@ class _Signals(QObject):
     loaded = Signal(object, object)  # (service, exception or None), from the loading thread
     confirm = Signal(object, object, object, object)  # (request, action, tool, future), from the agent
     confirm_done = Signal(object)  # future answered or abandoned (timeout, stop)
+    settings = Signal()  # settings changed by voice, from the agent
 
 
 class TrayApp(QObject):
@@ -91,6 +92,7 @@ class TrayApp(QObject):
         self._signals.loaded.connect(self._on_loaded)
         self._signals.confirm.connect(self._on_confirm)
         self._signals.confirm_done.connect(self._on_confirm_done)
+        self._signals.settings.connect(self._on_settings_changed)
 
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self._build_menu())
@@ -166,6 +168,7 @@ class TrayApp(QObject):
         service = self._factory(
             config, self._signals.status.emit, engine=engine, confirm=self.request_confirmation
         )
+        service.on_settings_changed = self._signals.settings.emit
         self._loading = service
         if self._load_in_thread:
             threading.Thread(target=self._load, args=(service,), name="service-load", daemon=True).start()
@@ -261,6 +264,14 @@ class TrayApp(QObject):
         if problem:
             self.tray.showMessage("AIVoiceControl", problem, QSystemTrayIcon.MessageIcon.Warning, NOTIFY_MS)
             self._show_wake(False)
+        self._refresh()
+
+    def _on_settings_changed(self) -> None:
+        """Settings changed by voice (already applied): saved, and the menu follows."""
+        save_config(self.config, self.config_path)
+        self.speech_action.blockSignals(True)
+        self.speech_action.setChecked(self.config.tts.enabled)
+        self.speech_action.blockSignals(False)
         self._refresh()
 
     def _show_wake(self, active: bool) -> None:

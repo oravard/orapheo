@@ -19,9 +19,17 @@ DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
 
 
 def desktop_settings() -> DesktopConfig:
-    """The ``[desktop]`` settings, given by the application in ``AIVC_DESKTOP`` (JSON)."""
+    """The ``[desktop]`` settings, given by the application in the file ``AIVC_DESKTOP_FILE``
+    (JSON, rewritten when they are changed by voice), else in ``AIVC_DESKTOP``."""
+    raw = os.environ.get("AIVC_DESKTOP") or "{}"
+    if path := os.environ.get("AIVC_DESKTOP_FILE"):
+        try:
+            with open(path, encoding="utf-8") as file:
+                raw = file.read()
+        except OSError:
+            pass
     try:
-        values = json.loads(os.environ.get("AIVC_DESKTOP") or "{}")
+        values = json.loads(raw)
         known = {f.name for f in dataclasses.fields(DesktopConfig)}
         return DesktopConfig(**{k: v for k, v in values.items() if k in known})
     except (ValueError, TypeError):

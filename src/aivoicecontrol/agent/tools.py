@@ -35,6 +35,7 @@ class ServerSpec:
     command: str
     args: list[str] = field(default_factory=list)
     env: dict[str, str] | None = None
+    instance: Any = None  # an MCPServer run inside the application (no subprocess)
 
 
 @dataclass
@@ -105,9 +106,11 @@ class ToolHub:
 
         try:
             for spec in self.specs:
-                params = StdioServerParameters(command=spec.command, args=spec.args, env=spec.env)
+                target = spec.instance or StdioServerParameters(
+                    command=spec.command, args=spec.args, env=spec.env
+                )
                 try:
-                    client = await self._stack.enter_async_context(Client(params))
+                    client = await self._stack.enter_async_context(Client(target))
                     listing = await client.list_tools()
                 except Exception as exc:
                     log.warning("MCP server %s unavailable: %s", spec.name, exc)

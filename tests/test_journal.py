@@ -197,3 +197,15 @@ def test_voice_details_are_recorded(tmp_path):
     assert heard_differently(spoken) == " Ouvre workspace slash surveo."
     spoken["voice"]["heard"] = " Ouvre workspace/surveo. "
     assert heard_differently(spoken) == ""
+
+
+def test_process_and_power_actions_said_plainly():
+    from aivoicecontrol.agent.journal import action_request
+
+    def said(tool, **args):
+        return action_request({"tool": tool, "arguments": args})
+
+    assert said("signal_process", target="firefox", action="kill") == "forcer l'arrêt de « firefox »"
+    assert said("signal_process", target="4023", action="suspend") == "suspendre le processus 4023"
+    assert said("power_action", action="poweroff", delay_minutes=60) == "éteindre l'ordinateur dans 60 min"
+    assert said("power_action", action="suspend") == "mettre l'ordinateur en veille"

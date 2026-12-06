@@ -50,6 +50,21 @@ TOOL_LABELS = {
     "disk_usage": "espace disque",
     "service_status": "état des services",
     "network_status": "état du réseau",
+    "list_processes": "liste des programmes",
+    "signal_process": "signal à un programme",
+    "session_info": "état de la session",
+    "lock_screen": "verrouillage de l'écran",
+    "power_action": "veille ou extinction",
+    "cancel_power_action": "annulation de la veille ou de l'extinction",
+    "keep_awake": "maintien éveillé",
+    "volume": "volume",
+    "assistant_settings": "réglages de l'assistant",
+    "set_punctuation": "ponctuation de la dictée",
+    "set_speech": "réponses à voix haute",
+    "set_voice": "voix de l'assistant",
+    "set_model": "changement de modèle",
+    "set_model_permission": "autorisations du modèle",
+    "set_default_app": "application par défaut",
     "list_windows": "liste des fenêtres",
     "read_window": "lecture de fenêtre",
     "focus_window": "passage à la fenêtre",
@@ -201,6 +216,21 @@ TOOL_VERBS = {
     "search_files": "chercher les fichiers",
 }  # fmt: skip
 
+PROCESS_VERBS = {
+    "terminate": "arrêter",
+    "kill": "forcer l'arrêt de",
+    "suspend": "suspendre",
+    "resume": "reprendre",
+}
+POWER_VERBS = {
+    "suspend": "mettre l'ordinateur en veille", "hibernate": "mettre l'ordinateur en veille prolongée",
+    "poweroff": "éteindre l'ordinateur", "reboot": "redémarrer l'ordinateur", "logout": "fermer la session",
+}  # fmt: skip
+
+PERMISSION_VERBS = {
+    "allow": "autoriser sans confirmation", "confirm": "demander confirmation pour", "deny": "interdire",
+}  # fmt: skip
+
 
 def action_request(action: Action | dict[str, Any]) -> str:
     """What the action will do, for the confirmation (« fermer « COSMIC Files » »,
@@ -213,6 +243,20 @@ def action_request(action: Action | dict[str, Any]) -> str:
         return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
     if tool == "trash_path" and args.get("path"):
         return f"mettre à la corbeille « {args['path']} »"
+    if tool == "signal_process" and args.get("target"):
+        verb = PROCESS_VERBS.get(str(args.get("action")), "envoyer un signal à")
+        target = str(args["target"]).strip()
+        return f"{verb} le processus {target}" if target.isdigit() else f"{verb} « {target} »"
+    if tool == "power_action" and args.get("action") in POWER_VERBS:
+        try:
+            minutes = float(args.get("delay_minutes") or 0)
+        except (TypeError, ValueError):
+            minutes = 0
+        return POWER_VERBS[args["action"]] + (f" dans {minutes:g} min" if minutes > 0 else "")
+    if tool == "set_model" and args.get("number"):
+        return f"utiliser le modèle de langage n° {args['number']}"
+    if tool == "set_model_permission" and args.get("level") in PERMISSION_VERBS:
+        return PERMISSION_VERBS[args["level"]] + " les actions à risque du modèle en cours"
     if tool == "move_path" and args.get("source") and args.get("destination"):
         source, dest = args["source"], str(args["destination"])
         if "/" not in dest and not dest.startswith("~"):

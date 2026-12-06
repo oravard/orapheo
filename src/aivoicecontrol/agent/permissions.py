@@ -22,6 +22,11 @@ from aivoicecontrol.config import PermissionsConfig
 
 log = logging.getLogger(__name__)
 
+# Tools changing what the assistant may do (its model, that model's permissions): confirmed
+# every time, whatever the settings, and never approved for the session. Otherwise a model, or
+# a web page it reads, could grant itself more rights.
+ALWAYS_CONFIRM = frozenset({"set_model", "set_model_permission"})
+
 Level = Literal["deny", "confirm", "allow"]
 LEVELS: tuple[Level, ...] = ("deny", "confirm", "allow")
 LABELS = {"deny": "interdit", "confirm": "avec confirmation", "allow": "autorisé"}
@@ -55,6 +60,6 @@ class Policy:
             if value is None:
                 continue
             if value in LEVELS:
-                return value
+                return "confirm" if tool in ALWAYS_CONFIRM and value == "allow" else value
             log.warning("Invalid permission level %r for %s (expected deny, confirm or allow)", value, model)
         return "deny"
