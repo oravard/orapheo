@@ -113,9 +113,12 @@ class FakeOutput:
     """Sound card pulling 10 ms blocks every 2 ms; records what it played."""
 
     played: ClassVar[list] = []
+    opened: ClassVar[list] = []
 
     def __init__(self, samplerate, callback, **kw):
-        self.callback, self.running = callback, False
+        self.samplerate, self.callback, self.running = samplerate, callback, False
+        self.closed = False
+        FakeOutput.opened.append(self)
 
     def start(self):
         self.running = True
@@ -134,7 +137,7 @@ class FakeOutput:
     abort = stop
 
     def close(self):
-        self.running = False
+        self.running, self.closed = False, True
 
 
 class FakeEngine:
@@ -159,7 +162,7 @@ class FakeEngine:
 
 @pytest.fixture
 def card(monkeypatch):
-    FakeOutput.played = []
+    FakeOutput.played, FakeOutput.opened = [], []
     monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=FakeOutput))
     return FakeOutput
 
@@ -179,9 +182,49 @@ def test_answer_is_played_after_a_short_silence(card):
     assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
     audio = np.concatenate(card.played)
     first = int(np.argmax(audio == 0.5))
-    assert first >= 2400  # 0.1 s of silence first
+    assert first >= 12000  # 0.5 s of silence first: the sound card may be waking up
     assert engine.texts == ["BONJOUR"]
     speaker.close()
+
+
+def test_output_woken_up_before_the_answer(card):
+    """A request is being said: the output opens at once (silence), the answer then plays on
+    it, awake, after a short lead; it stays open, then closes once quiet."""
+    from aivoicecontrol.tts import speaker as module
+
+    now = [100.0]
+    engine = FakeEngine()
+    speaker = Speaker(engine, clock=lambda: now[0])
+    speaker.start()
+    speaker.wake_output()
+    assert wait_for(lambda: speaker._output is not None) and card.opened[0].running
+    now[0] += 2  # the model thinks
+    speaker.say("voilà")
+    assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
+    first = int(np.argmax(np.concatenate(card.played) == 0.5))
+    assert 2400 <= first < 12000  # 0.1 s: already awake
+    assert len(card.opened) == 1  # the same output
+    time.sleep(0.6)
+    assert not card.opened[0].closed  # kept open for a follow-up
+    now[0] += module.WAKE_HOLD_S + module.QUIET_HOLD_S
+    assert wait_for(lambda: card.opened[0].closed)
+    speaker.say("encore")  # opened again when needed
+    assert wait_for(lambda: len(card.opened) == 2)
+    speaker.close()
+    assert card.opened[1].closed
+
+
+def test_wake_output_failure_is_harmless(monkeypatch):
+    import types
+
+    def broken(**kw):
+        raise OSError("no audio device")
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=broken))
+    speaker = Speaker(FakeEngine())
+    speaker.wake_output()
+    time.sleep(0.05)
+    assert speaker._output is None
 
 
 def test_key_press_interrupts_and_reports_the_echo(card):
@@ -195,7 +238,7 @@ def test_key_press_interrupts_and_reports_the_echo(card):
     time.sleep(0.05)
     count = len(card.played)
     time.sleep(0.05)
-    assert len(card.played) == count  # the sound card was released
+    assert not any((b != 0).any() for b in card.played[count:])  # silence only
     assert speaker.stop() is False or not speaker.speaking
     speaker.close()
 
@@ -284,3 +327,52 @@ def test_speaker_busy_while_reading_and_its_echo():
     assert not speaker.busy
     speaker._pending, speaker.error = 1, "no voice"
     assert not speaker.busy  # never loaded: nothing will be read
+
+
+def test_wake_up_tone_until_the_answer(card):
+    """A faint low tone from the request on (speakers falling asleep without signal), then the
+    speech right after it; the tone is no echo for the microphone."""
+    engine = FakeEngine()
+    speaker = Speaker(engine, wake_signal=(40.0, -40.0))
+    speaker.start()
+    speaker.wake_output()
+    assert wait_for(lambda: speaker._output is not None and len(card.played) > 20)
+    tone = np.concatenate(card.played)
+    assert 0.005 < np.abs(tone).max() <= 0.0101  # -40 dBFS
+    assert abs(tone[0]) < 0.001  # faded in: no click
+    assert not speaker.busy and not speaker.speaking  # hands-free listening goes on
+    time.sleep(1.0)  # awake
+    card.played = []
+    speaker.say("voilà")
+    assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
+    audio = np.concatenate(card.played)
+    first = int(np.argmax(audio == 0.5))
+    assert np.abs(audio[: first - 240]).max() > 0.005  # the tone up to the speech, no silence
+    time.sleep(0.05)
+    count = len(card.played)
+    time.sleep(0.05)
+    assert not any((b != 0).any() for b in card.played[count:])  # the tone is over
+    speaker.close()
+
+
+def test_wake_up_tone_stops_at_a_key_press_and_after_a_while(card):
+    now = [100.0]
+    speaker = Speaker(FakeEngine(), wake_signal=(40.0, -40.0), clock=lambda: now[0])
+    speaker.wake_output()
+    assert speaker._clock() < speaker._signal_until
+    speaker.stop()  # a key: the user speaks
+    assert speaker._clock() >= speaker._signal_until
+    speaker.wake_output()
+    now[0] += 16  # no answer
+    assert speaker._clock() >= speaker._signal_until
+    speaker.close()
+
+
+def test_no_tone_by_configuration():
+    from aivoicecontrol.config import Config
+    from aivoicecontrol.tts import wake_signal
+
+    config = Config()
+    assert wake_signal(config) == (40.0, -40.0)
+    config.tts.wake_signal_db = 0
+    assert wake_signal(config) is None

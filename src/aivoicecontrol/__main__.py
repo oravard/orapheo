@@ -317,6 +317,10 @@ def cmd_say(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     if args.voice:
         config.tts.voice = args.voice
+    if args.signal_db is not None:
+        config.tts.wake_signal_db = args.signal_db
+    if args.signal_hz is not None:
+        config.tts.wake_signal_hz = args.signal_hz
     spoken = speakable(args.text) if config.language == "fr" else args.text
     print(f"Lu : {spoken}")
     speaker = create_speaker(config)
@@ -325,6 +329,9 @@ def cmd_say(args: argparse.Namespace) -> int:
     if speaker.error:
         print(f"Erreur : {speaker.error}", file=sys.stderr)
         return 1
+    if args.wake > 0:  # as for a request: the output (and the speakers) woken up beforehand
+        speaker.wake_output()
+        time.sleep(args.wake)
     speaker.say(args.text)
     deadline = time.monotonic() + 5
     while not speaker.speaking and time.monotonic() < deadline:  # synthesis starting
@@ -430,6 +437,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("say", help="read text aloud, as the answers to voice commands")
     p.add_argument("text", help='e.g. "Il te reste 52 Go libres."')
     p.add_argument("--voice", help="voice of the catalogue (default: configuration)")
+    p.add_argument(
+        "--wake", type=float, default=2.0, metavar="S",
+        help="wake the audio output up this long before speaking, as for a request (default: 2)",
+    )  # fmt: skip
+    p.add_argument("--signal-db", type=float, help="level of the wake-up tone, dBFS (0: none)")
+    p.add_argument("--signal-hz", type=float, help="frequency of the wake-up tone")
     p.set_defaults(func=cmd_say)
 
     p = sub.add_parser("type", help="type text into the focused window")

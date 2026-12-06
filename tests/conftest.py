@@ -23,6 +23,10 @@ class FakeSpeaker:
     def __init__(self):
         self.said, self.stops, self.closed, self.sounding = [], 0, False, False
         self.fillers = []
+        self.wakes = 0  # audio output woken up ahead of an answer
+
+    def wake_output(self):
+        self.wakes += 1
 
     def start(self):
         pass

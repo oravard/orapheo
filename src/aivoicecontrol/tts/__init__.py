@@ -30,7 +30,15 @@ def create_speaker(config: Config) -> Speaker:
 
     engine = PocketEngine(voice=config.tts.voice, language=config.language, threads=config.tts.threads)
     prepare = (lambda text: text) if config.language != "fr" else _french
-    return Speaker(engine, prepare=prepare, output_device=config.tts.output_device)
+    return Speaker(
+        engine, prepare=prepare, output_device=config.tts.output_device, wake_signal=wake_signal(config)
+    )
+
+
+def wake_signal(config: Config) -> tuple[float, float] | None:
+    """(Hz, dBFS) of the tone waking the speakers up before an answer; None: no tone."""
+    tts = config.tts
+    return (tts.wake_signal_hz, tts.wake_signal_db) if -90 <= tts.wake_signal_db < 0 else None
 
 
 def _french(text: str) -> str:

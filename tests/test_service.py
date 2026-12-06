@@ -440,6 +440,7 @@ def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers
     assert agent.submitted == ["Ouvre le navigateur."]  # the name is not part of the request
     assert agent.voice["hands_free"] is True and agent.voice["heard"] == "Jason, ouvre le navigateur."
     assert tones == []  # off by default: they came too late to help
+    assert speakers[0].wakes == 2  # the audio output woken up: name heard, request handed over
     assert wake.follow_ups == 1  # a request may follow without the name
     assert speakers[0].said == ["C'est ouvert."]
 

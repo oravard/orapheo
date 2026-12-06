@@ -338,6 +338,7 @@ class DictationService:
         device = self.config.tts.output_device
         if event is WakeEvent.WAKE:
             self._cancel_fillers()  # the user speaks: no waiting sentence over them
+            self._wake_output()
             if sounds:
                 tones.play("wake", device)
             self._on_status(Status(Stage.LISTENING, command=True, wake=True))
@@ -457,6 +458,8 @@ class DictationService:
             # The user speaks over the answer: stop reading it, and keep it out of the capture.
             if self.speaker is not None and self.speaker.stop():
                 self.pipeline.recorder.drop_preroll()
+            if command:  # an answer will be read: wake the audio output up (after stop())
+                self._wake_output()
             if command and COMMAND_START_DELAY_S > 0:
                 self._delayed_start = threading.Timer(COMMAND_START_DELAY_S, self._start_delayed)
                 self._delayed_start.daemon = True
@@ -507,6 +510,7 @@ class DictationService:
 
     def _hand_over(self, status: Status) -> None:
         ticket = status.ticket
+        self._wake_output()  # an answer will be read: the audio output must be awake by then
         if self._listening_request(status.text, ticket):
             return
         voice = {  # for the journal: what Whisper heard, and the time it took
@@ -540,6 +544,13 @@ class DictationService:
         if timer is not None:
             timer.cancel()
         self._on_status(Status(Stage.RETRACTED, text=request, raw=request, command=True, wake=True))
+
+    def _wake_output(self) -> None:
+        """A request is coming: wake the audio output up now (it sleeps when unused and lost
+        the first words of an answer)."""
+        speaker = self.speaker
+        if speaker is not None:
+            speaker.wake_output()
 
     def _say_filler(self, request_id: int) -> None:
         """The answer is late: a few words, so that the user knows it is coming."""

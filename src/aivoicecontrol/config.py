@@ -122,6 +122,10 @@ class TtsConfig:
     output_device: str | None = None  # name (or part of it) of the speakers; None = system default
     threads: int = 4  # processor threads for the synthesis
     filler_delay_s: float = 3.0  # a waiting sentence (« Voyons voir… ») if no answer by then; 0: never
+    # Speakers falling asleep without signal lose the first words of an answer: a faint low
+    # tone is played from the start of a request until the answer is read, to wake them up.
+    wake_signal_db: float = -40.0  # level (dBFS); 0 or below -90: none
+    wake_signal_hz: float = 40.0
 
 
 def _never_read() -> list[str]:
