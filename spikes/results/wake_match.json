@@ -1,0 +1,2359 @@
+{
+ "mfcc": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.909333333333333,
+   "pooled": {
+    "recall@0FA": 0.921875,
+    "recall@3FA": 0.9375,
+    "worst_name": 0.38417360186576843,
+    "best_negative": [
+     0.3085273504257202,
+     "wake-jason-en-cmd1_take1",
+     3.38
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9375,
+    "recall@3FA": 0.953125,
+    "worst_name": 0.42149817943573,
+    "best_negative": [
+     0.34537506103515625,
+     "t-near-alike_take2",
+     13.39
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.71875,
+    "recall@3FA": 0.859375,
+    "worst_name": 0.3919854760169983,
+    "best_negative": [
+     0.326235294342041,
+     "t-near-alike_take1",
+     13.19
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.640625,
+    "recall@3FA": 0.765625,
+    "worst_name": 0.4717673659324646,
+    "best_negative": [
+     0.3085273504257202,
+     "wake-jason-en-cmd1_take1",
+     3.38
+    ]
+   },
+   "any_class@0FA": 0.953125,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.289
+    ],
+    [
+     "t-usual-real_take1",
+     0.378
+    ],
+    [
+     "t-usual-real_take2",
+     0.24
+    ],
+    [
+     "t-usual-real_take2",
+     0.324
+    ],
+    [
+     "far-neg2_take1",
+     0.44
+    ],
+    [
+     "far-neg2_take2",
+     0.338
+    ],
+    [
+     "neg-jason-1_take1",
+     0.426
+    ],
+    [
+     "neg-jason-1_take2",
+     0.426
+    ],
+    [
+     "neg-jason-2_take1",
+     0.424
+    ],
+    [
+     "neg-jason-2_take2",
+     0.406
+    ]
+   ],
+   "match_s_per_audio_s": 0.0004580782780402976
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.909333333333333,
+   "pooled": {
+    "recall@0FA": 0.7846153846153846,
+    "recall@3FA": 0.9384615384615385,
+    "worst_name": 0.4008622169494629,
+    "best_negative": [
+     0.3106690049171448,
+     "t-near-alike_take1",
+     13.22
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9384615384615385,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.41511163115501404,
+    "best_negative": [
+     0.3550744354724884,
+     "t-near-alike_take1",
+     13.22
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.5230769230769231,
+    "recall@3FA": 0.7846153846153846,
+    "worst_name": 0.41314569115638733,
+    "best_negative": [
+     0.3106690049171448,
+     "t-near-alike_take1",
+     13.22
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.7384615384615385,
+    "recall@3FA": 0.8153846153846154,
+    "worst_name": 0.4548778831958771,
+    "best_negative": [
+     0.35581064224243164,
+     "t-usual-alike_take2",
+     1.97
+    ]
+   },
+   "any_class@0FA": 0.9538461538461539,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.298
+    ],
+    [
+     "t-usual-real_take1",
+     0.366
+    ],
+    [
+     "t-usual-real_take2",
+     0.249
+    ],
+    [
+     "t-usual-real_take2",
+     0.386
+    ],
+    [
+     "far-neg2_take1",
+     0.45
+    ],
+    [
+     "far-neg2_take2",
+     0.463
+    ],
+    [
+     "neg-jason-1_take1",
+     0.433
+    ],
+    [
+     "neg-jason-1_take2",
+     0.464
+    ],
+    [
+     "neg-jason-2_take1",
+     0.449
+    ],
+    [
+     "neg-jason-2_take2",
+     0.424
+    ]
+   ],
+   "match_s_per_audio_s": 0.0003854198370864582
+  },
+  "features_s_per_audio_s": null
+ },
+ "oww": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 13.560000000000002,
+   "pooled": {
+    "recall@0FA": 0.625,
+    "recall@3FA": 0.703125,
+    "worst_name": 0.14728982746601105,
+    "best_negative": [
+     0.06744951009750366,
+     "t-near-alike_take1",
+     10.44
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.625,
+    "recall@3FA": 0.765625,
+    "worst_name": 0.17682339251041412,
+    "best_negative": [
+     0.08127918094396591,
+     "wake-jason-en-cmd1_take2",
+     3.4000000000000004
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.5625,
+    "recall@3FA": 0.703125,
+    "worst_name": 0.14769017696380615,
+    "best_negative": [
+     0.06744951009750366,
+     "t-near-alike_take1",
+     10.44
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.5,
+    "recall@3FA": 0.578125,
+    "worst_name": 0.19544966518878937,
+    "best_negative": [
+     0.08582205325365067,
+     "wake-jason-en-cmd1_take2",
+     3.4000000000000004
+    ]
+   },
+   "any_class@0FA": 0.71875,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.114
+    ],
+    [
+     "t-usual-real_take1",
+     0.084
+    ],
+    [
+     "t-usual-real_take2",
+     0.135
+    ],
+    [
+     "t-usual-real_take2",
+     0.12
+    ],
+    [
+     "far-neg2_take1",
+     0.178
+    ],
+    [
+     "far-neg2_take2",
+     0.103
+    ],
+    [
+     "neg-jason-1_take1",
+     0.184
+    ],
+    [
+     "neg-jason-1_take2",
+     0.072
+    ],
+    [
+     "neg-jason-2_take1",
+     0.14
+    ],
+    [
+     "neg-jason-2_take2",
+     0.137
+    ]
+   ],
+   "match_s_per_audio_s": 5.2830617317579806e-05
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 13.560000000000002,
+   "pooled": {
+    "recall@0FA": 0.7076923076923077,
+    "recall@3FA": 0.7230769230769231,
+    "worst_name": 0.14165452122688293,
+    "best_negative": [
+     0.07535667717456818,
+     "far-cmd4_take2",
+     4.44
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.5692307692307692,
+    "recall@3FA": 0.7692307692307693,
+    "worst_name": 0.16528809070587158,
+    "best_negative": [
+     0.07535667717456818,
+     "far-cmd4_take2",
+     4.44
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.7076923076923077,
+    "recall@3FA": 0.7846153846153846,
+    "worst_name": 0.16431894898414612,
+    "best_negative": [
+     0.07881291210651398,
+     "wake-jason-en-cmd1_take2",
+     3.4000000000000004
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.6153846153846154,
+    "recall@3FA": 0.6461538461538462,
+    "worst_name": 0.19209904968738556,
+    "best_negative": [
+     0.07611685991287231,
+     "t-usual-alike_take1",
+     9.4
+    ]
+   },
+   "any_class@0FA": 0.7230769230769231,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.109
+    ],
+    [
+     "t-usual-real_take1",
+     0.086
+    ],
+    [
+     "t-usual-real_take2",
+     0.125
+    ],
+    [
+     "t-usual-real_take2",
+     0.133
+    ],
+    [
+     "far-neg2_take1",
+     0.16
+    ],
+    [
+     "far-neg2_take2",
+     0.118
+    ],
+    [
+     "neg-jason-1_take1",
+     0.191
+    ],
+    [
+     "neg-jason-1_take2",
+     0.083
+    ],
+    [
+     "neg-jason-2_take1",
+     0.144
+    ],
+    [
+     "neg-jason-2_take2",
+     0.138
+    ]
+   ],
+   "match_s_per_audio_s": 3.7110182483556425e-05
+  },
+  "features_s_per_audio_s": null
+ },
+ "wavlm-L4": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.892333333333335,
+   "pooled": {
+    "recall@0FA": 0.890625,
+    "recall@3FA": 0.921875,
+    "worst_name": 0.5679378509521484,
+    "best_negative": [
+     0.4239814877510071,
+     "wake-jason-en-cmd1_take1",
+     3.5
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.875,
+    "recall@3FA": 0.953125,
+    "worst_name": 0.5975551009178162,
+    "best_negative": [
+     0.4647425711154938,
+     "wake-jason-fr-dict_take2",
+     5.239999999999999
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.859375,
+    "recall@3FA": 0.96875,
+    "worst_name": 0.587877094745636,
+    "best_negative": [
+     0.4436285197734833,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.546875,
+    "recall@3FA": 0.671875,
+    "worst_name": 0.5679378509521484,
+    "best_negative": [
+     0.4239814877510071,
+     "wake-jason-en-cmd1_take1",
+     3.5
+    ]
+   },
+   "any_class@0FA": 0.9375,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.456
+    ],
+    [
+     "t-usual-real_take1",
+     0.521
+    ],
+    [
+     "t-usual-real_take2",
+     0.438
+    ],
+    [
+     "t-usual-real_take2",
+     0.539
+    ],
+    [
+     "far-neg2_take1",
+     0.606
+    ],
+    [
+     "far-neg2_take2",
+     0.614
+    ],
+    [
+     "neg-jason-1_take1",
+     0.642
+    ],
+    [
+     "neg-jason-1_take2",
+     0.637
+    ],
+    [
+     "neg-jason-2_take1",
+     0.7
+    ],
+    [
+     "neg-jason-2_take2",
+     0.622
+    ]
+   ],
+   "match_s_per_audio_s": 0.0015823583174903264
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.892333333333335,
+   "pooled": {
+    "recall@0FA": 0.8769230769230769,
+    "recall@3FA": 0.9846153846153847,
+    "worst_name": 0.5791223049163818,
+    "best_negative": [
+     0.437124103307724,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8307692307692308,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.6222524046897888,
+    "best_negative": [
+     0.437124103307724,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.8,
+    "recall@3FA": 0.9384615384615385,
+    "worst_name": 0.5974629521369934,
+    "best_negative": [
+     0.4387987554073334,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.8615384615384616,
+    "recall@3FA": 0.9384615384615385,
+    "worst_name": 0.6423891186714172,
+    "best_negative": [
+     0.48283544182777405,
+     "noise-1_take1",
+     16.24
+    ]
+   },
+   "any_class@0FA": 0.9076923076923077,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.439
+    ],
+    [
+     "t-usual-real_take1",
+     0.6
+    ],
+    [
+     "t-usual-real_take2",
+     0.448
+    ],
+    [
+     "t-usual-real_take2",
+     0.615
+    ],
+    [
+     "far-neg2_take1",
+     0.604
+    ],
+    [
+     "far-neg2_take2",
+     0.656
+    ],
+    [
+     "neg-jason-1_take1",
+     0.663
+    ],
+    [
+     "neg-jason-1_take2",
+     0.633
+    ],
+    [
+     "neg-jason-2_take1",
+     0.719
+    ],
+    [
+     "neg-jason-2_take2",
+     0.675
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009180941958397232
+  },
+  "features_s_per_audio_s": 0.03763234859844686
+ },
+ "wavlm-L6": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.894333333333334,
+   "pooled": {
+    "recall@0FA": 0.859375,
+    "recall@3FA": 0.890625,
+    "worst_name": 0.4916587173938751,
+    "best_negative": [
+     0.38443002104759216,
+     "t-far-cmd1_take2",
+     6.14
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.96875,
+    "recall@3FA": 0.96875,
+    "worst_name": 0.5856666564941406,
+    "best_negative": [
+     0.5029271841049194,
+     "wake-jason-fr-cmd1_take1",
+     4.0
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.96875,
+    "recall@3FA": 0.96875,
+    "worst_name": 0.5746144652366638,
+    "best_negative": [
+     0.4295212924480438,
+     "radio-1_take1",
+     131.22
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.453125,
+    "recall@3FA": 0.5,
+    "worst_name": 0.4916587173938751,
+    "best_negative": [
+     0.38443002104759216,
+     "t-far-cmd1_take2",
+     6.14
+    ]
+   },
+   "any_class@0FA": 0.96875,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.419
+    ],
+    [
+     "t-usual-real_take1",
+     0.524
+    ],
+    [
+     "t-usual-real_take2",
+     0.391
+    ],
+    [
+     "t-usual-real_take2",
+     0.536
+    ],
+    [
+     "far-neg2_take1",
+     0.609
+    ],
+    [
+     "far-neg2_take2",
+     0.622
+    ],
+    [
+     "neg-jason-1_take1",
+     0.646
+    ],
+    [
+     "neg-jason-1_take2",
+     0.618
+    ],
+    [
+     "neg-jason-2_take1",
+     0.684
+    ],
+    [
+     "neg-jason-2_take2",
+     0.625
+    ]
+   ],
+   "match_s_per_audio_s": 0.0008385840804215673
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.894333333333334,
+   "pooled": {
+    "recall@0FA": 0.9384615384615385,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.5582715272903442,
+    "best_negative": [
+     0.4168378710746765,
+     "noise-1_take1",
+     16.24
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9692307692307692,
+    "recall@3FA": 0.9846153846153847,
+    "worst_name": 0.6062588691711426,
+    "best_negative": [
+     0.5143126249313354,
+     "neg-sound-1_take1",
+     1.6800000000000002
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.9230769230769231,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.5582715272903442,
+    "best_negative": [
+     0.43943873047828674,
+     "radio-1_take1",
+     151.28
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.8307692307692308,
+    "recall@3FA": 0.9076923076923077,
+    "worst_name": 0.5872864127159119,
+    "best_negative": [
+     0.4168378710746765,
+     "noise-1_take1",
+     16.24
+    ]
+   },
+   "any_class@0FA": 0.9846153846153847,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.426
+    ],
+    [
+     "t-usual-real_take1",
+     0.567
+    ],
+    [
+     "t-usual-real_take2",
+     0.404
+    ],
+    [
+     "t-usual-real_take2",
+     0.589
+    ],
+    [
+     "far-neg2_take1",
+     0.612
+    ],
+    [
+     "far-neg2_take2",
+     0.674
+    ],
+    [
+     "neg-jason-1_take1",
+     0.638
+    ],
+    [
+     "neg-jason-1_take2",
+     0.656
+    ],
+    [
+     "neg-jason-2_take1",
+     0.696
+    ],
+    [
+     "neg-jason-2_take2",
+     0.663
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009742556854759592
+  },
+  "features_s_per_audio_s": null
+ },
+ "wavlm-L8": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.892333333333335,
+   "pooled": {
+    "recall@0FA": 0.828125,
+    "recall@3FA": 0.859375,
+    "worst_name": 0.5689088106155396,
+    "best_negative": [
+     0.34657102823257446,
+     "noise-1_take1",
+     16.28
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.875,
+    "recall@3FA": 0.9375,
+    "worst_name": 0.6742733120918274,
+    "best_negative": [
+     0.4010602831840515,
+     "wake-jason-fr-dict_take2",
+     5.22
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.84375,
+    "recall@3FA": 0.921875,
+    "worst_name": 0.6675545573234558,
+    "best_negative": [
+     0.3787260055541992,
+     "wake-jason-fr-dict_take2",
+     5.22
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.421875,
+    "recall@3FA": 0.5,
+    "worst_name": 0.5689088106155396,
+    "best_negative": [
+     0.34657102823257446,
+     "noise-1_take1",
+     16.28
+    ]
+   },
+   "any_class@0FA": 0.875,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.367
+    ],
+    [
+     "t-usual-real_take1",
+     0.462
+    ],
+    [
+     "t-usual-real_take2",
+     0.33
+    ],
+    [
+     "t-usual-real_take2",
+     0.479
+    ],
+    [
+     "far-neg2_take1",
+     0.574
+    ],
+    [
+     "far-neg2_take2",
+     0.589
+    ],
+    [
+     "neg-jason-1_take1",
+     0.584
+    ],
+    [
+     "neg-jason-1_take2",
+     0.626
+    ],
+    [
+     "neg-jason-2_take1",
+     0.645
+    ],
+    [
+     "neg-jason-2_take2",
+     0.571
+    ]
+   ],
+   "match_s_per_audio_s": 0.001327908843601643
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.892333333333335,
+   "pooled": {
+    "recall@0FA": 0.8461538461538461,
+    "recall@3FA": 0.9230769230769231,
+    "worst_name": 0.6638599634170532,
+    "best_negative": [
+     0.362712025642395,
+     "wake-jason-fr-dict_take2",
+     5.22
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8153846153846154,
+    "recall@3FA": 0.9384615384615385,
+    "worst_name": 0.7111180424690247,
+    "best_negative": [
+     0.362712025642395,
+     "wake-jason-fr-dict_take2",
+     5.22
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.8461538461538461,
+    "recall@3FA": 0.8923076923076924,
+    "worst_name": 0.6638599634170532,
+    "best_negative": [
+     0.3875053822994232,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.7230769230769231,
+    "recall@3FA": 0.8769230769230769,
+    "worst_name": 0.6669663190841675,
+    "best_negative": [
+     0.37494248151779175,
+     "noise-1_take1",
+     16.24
+    ]
+   },
+   "any_class@0FA": 0.8615384615384616,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.386
+    ],
+    [
+     "t-usual-real_take1",
+     0.49
+    ],
+    [
+     "t-usual-real_take2",
+     0.34
+    ],
+    [
+     "t-usual-real_take2",
+     0.496
+    ],
+    [
+     "far-neg2_take1",
+     0.572
+    ],
+    [
+     "far-neg2_take2",
+     0.626
+    ],
+    [
+     "neg-jason-1_take1",
+     0.586
+    ],
+    [
+     "neg-jason-1_take2",
+     0.625
+    ],
+    [
+     "neg-jason-2_take1",
+     0.668
+    ],
+    [
+     "neg-jason-2_take2",
+     0.614
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009792434553721158
+  },
+  "features_s_per_audio_s": 0.03801105711507603
+ },
+ "whisper-base-L3": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.902666666666669,
+   "pooled": {
+    "recall@0FA": 0.1875,
+    "recall@3FA": 0.453125,
+    "worst_name": 0.19849634170532227,
+    "best_negative": [
+     0.11004387587308884,
+     "wake-jason-en-cmd1_take2",
+     3.02
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.109375,
+    "recall@3FA": 0.265625,
+    "worst_name": 0.2158461958169937,
+    "best_negative": [
+     0.12352069467306137,
+     "neg-jason-2_take2",
+     3.72
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.125,
+    "recall@3FA": 0.265625,
+    "worst_name": 0.20511707663536072,
+    "best_negative": [
+     0.11004387587308884,
+     "wake-jason-en-cmd1_take2",
+     3.02
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.046875,
+    "recall@3FA": 0.0625,
+    "worst_name": 0.2197965532541275,
+    "best_negative": [
+     0.14367038011550903,
+     "neg-sound-1_take2",
+     3.58
+    ]
+   },
+   "any_class@0FA": 0.28125,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.149
+    ],
+    [
+     "t-usual-real_take1",
+     0.161
+    ],
+    [
+     "t-usual-real_take2",
+     0.14
+    ],
+    [
+     "t-usual-real_take2",
+     0.161
+    ],
+    [
+     "far-neg2_take1",
+     0.152
+    ],
+    [
+     "far-neg2_take2",
+     0.171
+    ],
+    [
+     "neg-jason-1_take1",
+     0.149
+    ],
+    [
+     "neg-jason-1_take2",
+     0.171
+    ],
+    [
+     "neg-jason-2_take1",
+     0.157
+    ],
+    [
+     "neg-jason-2_take2",
+     0.149
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009740676786417715
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.902666666666669,
+   "pooled": {
+    "recall@0FA": 0.13846153846153847,
+    "recall@3FA": 0.16923076923076924,
+    "worst_name": 0.2107914835214615,
+    "best_negative": [
+     0.13802145421504974,
+     "t-usual-cmd2_take2",
+     4.279999999999999
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.03076923076923077,
+    "recall@3FA": 0.15384615384615385,
+    "worst_name": 0.22148250043392181,
+    "best_negative": [
+     0.14663133025169373,
+     "t-usual-cmd2_take2",
+     4.359999999999999
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.12307692307692308,
+    "recall@3FA": 0.16923076923076924,
+    "worst_name": 0.217260479927063,
+    "best_negative": [
+     0.1419585943222046,
+     "t-usual-flow_take1",
+     2.3200000000000003
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.0,
+    "recall@3FA": 0.1076923076923077,
+    "worst_name": 0.22157913446426392,
+    "best_negative": [
+     0.13802145421504974,
+     "t-usual-cmd2_take2",
+     4.279999999999999
+    ]
+   },
+   "any_class@0FA": 0.13846153846153847,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.192
+    ],
+    [
+     "t-usual-real_take1",
+     0.227
+    ],
+    [
+     "t-usual-real_take2",
+     0.191
+    ],
+    [
+     "t-usual-real_take2",
+     0.227
+    ],
+    [
+     "far-neg2_take1",
+     0.222
+    ],
+    [
+     "far-neg2_take2",
+     0.166
+    ],
+    [
+     "neg-jason-1_take1",
+     0.238
+    ],
+    [
+     "neg-jason-1_take2",
+     0.227
+    ],
+    [
+     "neg-jason-2_take1",
+     0.245
+    ],
+    [
+     "neg-jason-2_take2",
+     0.239
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009229944254651478
+  },
+  "features_s_per_audio_s": 0.0423656199529425
+ },
+ "whisper-base-L5": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.902666666666669,
+   "pooled": {
+    "recall@0FA": 0.96875,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.3751359283924103,
+    "best_negative": [
+     0.2736978828907013,
+     "wake-jason-en-dict_take1",
+     7.38
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.953125,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.379483163356781,
+    "best_negative": [
+     0.28710323572158813,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.96875,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.3751359283924103,
+    "best_negative": [
+     0.2874097228050232,
+     "answer-yes-3_take1",
+     1.3
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.8125,
+    "recall@3FA": 0.921875,
+    "worst_name": 0.38521233201026917,
+    "best_negative": [
+     0.2736978828907013,
+     "wake-jason-en-dict_take1",
+     7.38
+    ]
+   },
+   "any_class@0FA": 0.96875,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.271
+    ],
+    [
+     "t-usual-real_take1",
+     0.305
+    ],
+    [
+     "t-usual-real_take2",
+     0.278
+    ],
+    [
+     "t-usual-real_take2",
+     0.327
+    ],
+    [
+     "far-neg2_take1",
+     0.319
+    ],
+    [
+     "far-neg2_take2",
+     0.343
+    ],
+    [
+     "neg-jason-1_take1",
+     0.356
+    ],
+    [
+     "neg-jason-1_take2",
+     0.361
+    ],
+    [
+     "neg-jason-2_take1",
+     0.36
+    ],
+    [
+     "neg-jason-2_take2",
+     0.348
+    ]
+   ],
+   "match_s_per_audio_s": 0.0008466176932821572
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.902666666666669,
+   "pooled": {
+    "recall@0FA": 0.9692307692307692,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.3467787206172943,
+    "best_negative": [
+     0.2734544575214386,
+     "answer-yes-2_take1",
+     1.9000000000000001
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9538461538461539,
+    "recall@3FA": 0.9846153846153847,
+    "worst_name": 0.37064191699028015,
+    "best_negative": [
+     0.28297287225723267,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.9538461538461539,
+    "recall@3FA": 0.9846153846153847,
+    "worst_name": 0.3467787206172943,
+    "best_negative": [
+     0.2743723690509796,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.8615384615384616,
+    "recall@3FA": 0.9538461538461539,
+    "worst_name": 0.3730718493461609,
+    "best_negative": [
+     0.2734544575214386,
+     "answer-yes-2_take1",
+     1.9000000000000001
+    ]
+   },
+   "any_class@0FA": 0.9692307692307692,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.276
+    ],
+    [
+     "t-usual-real_take1",
+     0.371
+    ],
+    [
+     "t-usual-real_take2",
+     0.282
+    ],
+    [
+     "t-usual-real_take2",
+     0.387
+    ],
+    [
+     "far-neg2_take1",
+     0.327
+    ],
+    [
+     "far-neg2_take2",
+     0.361
+    ],
+    [
+     "neg-jason-1_take1",
+     0.379
+    ],
+    [
+     "neg-jason-1_take2",
+     0.379
+    ],
+    [
+     "neg-jason-2_take1",
+     0.396
+    ],
+    [
+     "neg-jason-2_take2",
+     0.382
+    ]
+   ],
+   "match_s_per_audio_s": 0.0005081145393008865
+  },
+  "features_s_per_audio_s": 0.03960716489463659
+ },
+ "whisper-base-L4-s2": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.765625,
+    "recall@3FA": 0.921875,
+    "worst_name": 0.3228248655796051,
+    "best_negative": [
+     0.20865102112293243,
+     "radio-1_take1",
+     302.08
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.84375,
+    "recall@3FA": 0.890625,
+    "worst_name": 0.34221595525741577,
+    "best_negative": [
+     0.2335204780101776,
+     "radio-1_take1",
+     151.28
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.9375,
+    "recall@3FA": 0.953125,
+    "worst_name": 0.33884066343307495,
+    "best_negative": [
+     0.24139636754989624,
+     "answer-no-2_take1",
+     1.62
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.640625,
+    "recall@3FA": 0.84375,
+    "worst_name": 0.3228248655796051,
+    "best_negative": [
+     0.20865102112293243,
+     "radio-1_take1",
+     302.08
+    ]
+   },
+   "any_class@0FA": 0.9375,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.25
+    ],
+    [
+     "t-usual-real_take1",
+     0.314
+    ],
+    [
+     "t-usual-real_take2",
+     0.241
+    ],
+    [
+     "t-usual-real_take2",
+     0.327
+    ],
+    [
+     "far-neg2_take1",
+     0.27
+    ],
+    [
+     "far-neg2_take2",
+     0.315
+    ],
+    [
+     "neg-jason-1_take1",
+     0.304
+    ],
+    [
+     "neg-jason-1_take2",
+     0.307
+    ],
+    [
+     "neg-jason-2_take1",
+     0.317
+    ],
+    [
+     "neg-jason-2_take2",
+     0.321
+    ]
+   ],
+   "match_s_per_audio_s": 0.001117231142808729
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.7692307692307693,
+    "recall@3FA": 0.8461538461538461,
+    "worst_name": 0.2974931001663208,
+    "best_negative": [
+     0.21393351256847382,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8769230769230769,
+    "recall@3FA": 0.8923076923076924,
+    "worst_name": 0.334340900182724,
+    "best_negative": [
+     0.23392215371131897,
+     "wake-jason-fr-dict_take2",
+     5.34
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.7692307692307693,
+    "recall@3FA": 0.8461538461538461,
+    "worst_name": 0.3236507177352905,
+    "best_negative": [
+     0.22700229287147522,
+     "radio-1_take1",
+     254.46
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.7076923076923077,
+    "recall@3FA": 0.8153846153846154,
+    "worst_name": 0.2974931001663208,
+    "best_negative": [
+     0.21393351256847382,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "any_class@0FA": 0.8769230769230769,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.246
+    ],
+    [
+     "t-usual-real_take1",
+     0.31
+    ],
+    [
+     "t-usual-real_take2",
+     0.259
+    ],
+    [
+     "t-usual-real_take2",
+     0.345
+    ],
+    [
+     "far-neg2_take1",
+     0.303
+    ],
+    [
+     "far-neg2_take2",
+     0.333
+    ],
+    [
+     "neg-jason-1_take1",
+     0.327
+    ],
+    [
+     "neg-jason-1_take2",
+     0.318
+    ],
+    [
+     "neg-jason-2_take1",
+     0.34
+    ],
+    [
+     "neg-jason-2_take2",
+     0.347
+    ]
+   ],
+   "match_s_per_audio_s": 0.000664573383372825
+  },
+  "features_s_per_audio_s": 0.02737347224109567,
+  "chunk_ms_median": 20.010998006910086
+ },
+ "whisper-base-L5-s2": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.918333333333335,
+   "pooled": {
+    "recall@0FA": 0.828125,
+    "recall@3FA": 0.9375,
+    "worst_name": 0.26839491724967957,
+    "best_negative": [
+     0.21738959848880768,
+     "wake-jason-en-dict_take1",
+     7.38
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.890625,
+    "recall@3FA": 0.921875,
+    "worst_name": 0.2756544351577759,
+    "best_negative": [
+     0.24049408733844757,
+     "radio-1_take1",
+     263.8
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.984375,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.2799980342388153,
+    "best_negative": [
+     0.26213330030441284,
+     "t-near-soft_take2",
+     2.94
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.765625,
+    "recall@3FA": 0.890625,
+    "worst_name": 0.26839491724967957,
+    "best_negative": [
+     0.21738959848880768,
+     "wake-jason-en-dict_take1",
+     7.38
+    ]
+   },
+   "any_class@0FA": 0.984375,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.25
+    ],
+    [
+     "t-usual-real_take1",
+     0.333
+    ],
+    [
+     "t-usual-real_take2",
+     0.217
+    ],
+    [
+     "t-usual-real_take2",
+     0.35
+    ],
+    [
+     "far-neg2_take1",
+     0.281
+    ],
+    [
+     "far-neg2_take2",
+     0.316
+    ],
+    [
+     "neg-jason-1_take1",
+     0.311
+    ],
+    [
+     "neg-jason-1_take2",
+     0.316
+    ],
+    [
+     "neg-jason-2_take1",
+     0.332
+    ],
+    [
+     "neg-jason-2_take2",
+     0.33
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009107535389473575
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.918333333333335,
+   "pooled": {
+    "recall@0FA": 0.9076923076923077,
+    "recall@3FA": 0.9384615384615385,
+    "worst_name": 0.2673497200012207,
+    "best_negative": [
+     0.23507459461688995,
+     "radio-1_take1",
+     131.24
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9384615384615385,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.2702292203903198,
+    "best_negative": [
+     0.2502058744430542,
+     "radio-1_take1",
+     131.3
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.8615384615384616,
+    "recall@3FA": 0.9230769230769231,
+    "worst_name": 0.28698575496673584,
+    "best_negative": [
+     0.24279406666755676,
+     "answer-yes-2_take2",
+     1.22
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.7692307692307693,
+    "recall@3FA": 0.8923076923076924,
+    "worst_name": 0.2769804894924164,
+    "best_negative": [
+     0.23507459461688995,
+     "radio-1_take1",
+     131.24
+    ]
+   },
+   "any_class@0FA": 0.9384615384615385,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.236
+    ],
+    [
+     "t-usual-real_take1",
+     0.337
+    ],
+    [
+     "t-usual-real_take2",
+     0.231
+    ],
+    [
+     "t-usual-real_take2",
+     0.361
+    ],
+    [
+     "far-neg2_take1",
+     0.297
+    ],
+    [
+     "far-neg2_take2",
+     0.322
+    ],
+    [
+     "neg-jason-1_take1",
+     0.31
+    ],
+    [
+     "neg-jason-1_take2",
+     0.322
+    ],
+    [
+     "neg-jason-2_take1",
+     0.34
+    ],
+    [
+     "neg-jason-2_take2",
+     0.336
+    ]
+   ],
+   "match_s_per_audio_s": 0.0007206416279018401
+  },
+  "features_s_per_audio_s": null
+ },
+ "whisper-base-L6-s2": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.918333333333335,
+   "pooled": {
+    "recall@0FA": 0.984375,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.32995620369911194,
+    "best_negative": [
+     0.31402790546417236,
+     "neg-jason-2_take1",
+     5.62
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.953125,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.38751569390296936,
+    "best_negative": [
+     0.32408857345581055,
+     "radio-1_take1",
+     154.88000000000002
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.984375,
+    "recall@3FA": 0.984375,
+    "worst_name": 0.3798241913318634,
+    "best_negative": [
+     0.3573386073112488,
+     "answer-yes-2_take2",
+     1.18
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.890625,
+    "recall@3FA": 1.0,
+    "worst_name": 0.32995620369911194,
+    "best_negative": [
+     0.31402790546417236,
+     "neg-jason-2_take1",
+     5.62
+    ]
+   },
+   "any_class@0FA": 0.984375,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.359
+    ],
+    [
+     "t-usual-real_take1",
+     0.446
+    ],
+    [
+     "t-usual-real_take2",
+     0.341
+    ],
+    [
+     "t-usual-real_take2",
+     0.448
+    ],
+    [
+     "far-neg2_take1",
+     0.376
+    ],
+    [
+     "far-neg2_take2",
+     0.437
+    ],
+    [
+     "neg-jason-1_take1",
+     0.378
+    ],
+    [
+     "neg-jason-1_take2",
+     0.421
+    ],
+    [
+     "neg-jason-2_take1",
+     0.46
+    ],
+    [
+     "neg-jason-2_take2",
+     0.465
+    ]
+   ],
+   "match_s_per_audio_s": 0.0012174358728794601
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.918333333333335,
+   "pooled": {
+    "recall@0FA": 0.9692307692307692,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.3511863946914673,
+    "best_negative": [
+     0.3039063513278961,
+     "radio-1_take1",
+     154.86
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.9846153846153847,
+    "recall@3FA": 0.9846153846153847,
+    "worst_name": 0.3511863946914673,
+    "best_negative": [
+     0.33340591192245483,
+     "radio-1_take1",
+     154.86
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.8307692307692308,
+    "recall@3FA": 0.9538461538461539,
+    "worst_name": 0.36247962713241577,
+    "best_negative": [
+     0.3039063513278961,
+     "radio-1_take1",
+     154.86
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.8,
+    "recall@3FA": 0.8769230769230769,
+    "worst_name": 0.392202764749527,
+    "best_negative": [
+     0.31225812435150146,
+     "answer-yes-2_take2",
+     1.24
+    ]
+   },
+   "any_class@0FA": 0.9846153846153847,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.349
+    ],
+    [
+     "t-usual-real_take1",
+     0.47
+    ],
+    [
+     "t-usual-real_take2",
+     0.345
+    ],
+    [
+     "t-usual-real_take2",
+     0.481
+    ],
+    [
+     "far-neg2_take1",
+     0.38
+    ],
+    [
+     "far-neg2_take2",
+     0.424
+    ],
+    [
+     "neg-jason-1_take1",
+     0.395
+    ],
+    [
+     "neg-jason-1_take2",
+     0.429
+    ],
+    [
+     "neg-jason-2_take1",
+     0.455
+    ],
+    [
+     "neg-jason-2_take2",
+     0.46
+    ]
+   ],
+   "match_s_per_audio_s": 0.000581064357341983
+  },
+  "features_s_per_audio_s": null
+ },
+ "whisper-base-L5-s1": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.859375,
+    "recall@3FA": 0.90625,
+    "worst_name": 0.2773130536079407,
+    "best_negative": [
+     0.19799590110778809,
+     "t-far-alike_take1",
+     16.36
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.828125,
+    "recall@3FA": 0.875,
+    "worst_name": 0.30124667286872864,
+    "best_negative": [
+     0.19799590110778809,
+     "t-far-alike_take1",
+     16.36
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.828125,
+    "recall@3FA": 0.875,
+    "worst_name": 0.3281726837158203,
+    "best_negative": [
+     0.20933744311332703,
+     "t-far-alike_take1",
+     16.36
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.75,
+    "recall@3FA": 0.890625,
+    "worst_name": 0.2773130536079407,
+    "best_negative": [
+     0.19866974651813507,
+     "t-far-alike_take1",
+     16.36
+    ]
+   },
+   "any_class@0FA": 0.859375,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.217
+    ],
+    [
+     "t-usual-real_take1",
+     0.3
+    ],
+    [
+     "t-usual-real_take2",
+     0.212
+    ],
+    [
+     "t-usual-real_take2",
+     0.305
+    ],
+    [
+     "far-neg2_take1",
+     0.261
+    ],
+    [
+     "far-neg2_take2",
+     0.311
+    ],
+    [
+     "neg-jason-1_take1",
+     0.295
+    ],
+    [
+     "neg-jason-1_take2",
+     0.3
+    ],
+    [
+     "neg-jason-2_take1",
+     0.319
+    ],
+    [
+     "neg-jason-2_take2",
+     0.318
+    ]
+   ],
+   "match_s_per_audio_s": 0.0012752551506958602
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.8,
+    "recall@3FA": 0.8461538461538461,
+    "worst_name": 0.2854372262954712,
+    "best_negative": [
+     0.19350913166999817,
+     "t-far-alike_take1",
+     16.34
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8461538461538461,
+    "recall@3FA": 0.8923076923076924,
+    "worst_name": 0.32165926694869995,
+    "best_negative": [
+     0.20929069817066193,
+     "t-near-alike_take2",
+     10.26
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.7076923076923077,
+    "recall@3FA": 0.7846153846153846,
+    "worst_name": 0.2854372262954712,
+    "best_negative": [
+     0.19350913166999817,
+     "t-far-alike_take1",
+     16.34
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.7230769230769231,
+    "recall@3FA": 0.8615384615384616,
+    "worst_name": 0.31502023339271545,
+    "best_negative": [
+     0.19550685584545135,
+     "wake-jason-fr-dict_take2",
+     5.239999999999999
+    ]
+   },
+   "any_class@0FA": 0.8461538461538461,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.218
+    ],
+    [
+     "t-usual-real_take1",
+     0.316
+    ],
+    [
+     "t-usual-real_take2",
+     0.227
+    ],
+    [
+     "t-usual-real_take2",
+     0.302
+    ],
+    [
+     "far-neg2_take1",
+     0.274
+    ],
+    [
+     "far-neg2_take2",
+     0.31
+    ],
+    [
+     "neg-jason-1_take1",
+     0.291
+    ],
+    [
+     "neg-jason-1_take2",
+     0.3
+    ],
+    [
+     "neg-jason-2_take1",
+     0.312
+    ],
+    [
+     "neg-jason-2_take2",
+     0.313
+    ]
+   ],
+   "match_s_per_audio_s": 0.0010837942865639747
+  },
+  "features_s_per_audio_s": 0.03283962105447268,
+  "chunk_ms_median": 15.491965925320983
+ },
+ "whisper-tiny-L3-s2": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.828125,
+    "recall@3FA": 0.859375,
+    "worst_name": 0.24077698588371277,
+    "best_negative": [
+     0.16530561447143555,
+     "t-far-alike_take2",
+     12.08
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8125,
+    "recall@3FA": 0.84375,
+    "worst_name": 0.25668030977249146,
+    "best_negative": [
+     0.169405996799469,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.890625,
+    "recall@3FA": 0.9375,
+    "worst_name": 0.24077698588371277,
+    "best_negative": [
+     0.1747768223285675,
+     "wake-jason-fr-dict_take2",
+     5.3
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.71875,
+    "recall@3FA": 0.765625,
+    "worst_name": 0.25148552656173706,
+    "best_negative": [
+     0.16530561447143555,
+     "t-far-alike_take2",
+     12.08
+    ]
+   },
+   "any_class@0FA": 0.890625,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.182
+    ],
+    [
+     "t-usual-real_take1",
+     0.219
+    ],
+    [
+     "t-usual-real_take2",
+     0.186
+    ],
+    [
+     "t-usual-real_take2",
+     0.23
+    ],
+    [
+     "far-neg2_take1",
+     0.232
+    ],
+    [
+     "far-neg2_take2",
+     0.215
+    ],
+    [
+     "neg-jason-1_take1",
+     0.233
+    ],
+    [
+     "neg-jason-1_take2",
+     0.24
+    ],
+    [
+     "neg-jason-2_take1",
+     0.241
+    ],
+    [
+     "neg-jason-2_take2",
+     0.246
+    ]
+   ],
+   "match_s_per_audio_s": 0.0008222892767082349
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.7846153846153846,
+    "recall@3FA": 0.8615384615384616,
+    "worst_name": 0.2357451468706131,
+    "best_negative": [
+     0.14652399718761444,
+     "radio-1_take1",
+     131.24
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.8615384615384616,
+    "recall@3FA": 0.8923076923076924,
+    "worst_name": 0.25814443826675415,
+    "best_negative": [
+     0.17247672379016876,
+     "wake-jason-fr-dict_take2",
+     5.3
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.6307692307692307,
+    "recall@3FA": 0.8,
+    "worst_name": 0.2357451468706131,
+    "best_negative": [
+     0.14727160334587097,
+     "radio-1_take1",
+     131.26000000000002
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.6,
+    "recall@3FA": 0.8615384615384616,
+    "worst_name": 0.24924395978450775,
+    "best_negative": [
+     0.14652399718761444,
+     "radio-1_take1",
+     131.24
+    ]
+   },
+   "any_class@0FA": 0.8615384615384616,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.175
+    ],
+    [
+     "t-usual-real_take1",
+     0.222
+    ],
+    [
+     "t-usual-real_take2",
+     0.171
+    ],
+    [
+     "t-usual-real_take2",
+     0.236
+    ],
+    [
+     "far-neg2_take1",
+     0.226
+    ],
+    [
+     "far-neg2_take2",
+     0.243
+    ],
+    [
+     "neg-jason-1_take1",
+     0.233
+    ],
+    [
+     "neg-jason-1_take2",
+     0.25
+    ],
+    [
+     "neg-jason-2_take1",
+     0.248
+    ],
+    [
+     "neg-jason-2_take2",
+     0.256
+    ]
+   ],
+   "match_s_per_audio_s": 0.0008157363657841607
+  },
+  "features_s_per_audio_s": 0.017437010988942174,
+  "chunk_ms_median": 9.431944927200675
+ },
+ "whisper-tiny-L4-s2": {
+  "fold1": {
+   "templates": 15,
+   "names": 64,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.78125,
+    "recall@3FA": 0.953125,
+    "worst_name": 0.3817093074321747,
+    "best_negative": [
+     0.24141958355903625,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.734375,
+    "recall@3FA": 0.9375,
+    "worst_name": 0.3817093074321747,
+    "best_negative": [
+     0.24141958355903625,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.78125,
+    "recall@3FA": 0.96875,
+    "worst_name": 0.38794201612472534,
+    "best_negative": [
+     0.24670539796352386,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.734375,
+    "recall@3FA": 0.953125,
+    "worst_name": 0.3919104337692261,
+    "best_negative": [
+     0.25547778606414795,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "any_class@0FA": 0.828125,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.32
+    ],
+    [
+     "t-usual-real_take1",
+     0.366
+    ],
+    [
+     "t-usual-real_take2",
+     0.28
+    ],
+    [
+     "t-usual-real_take2",
+     0.367
+    ],
+    [
+     "far-neg2_take1",
+     0.359
+    ],
+    [
+     "far-neg2_take2",
+     0.356
+    ],
+    [
+     "neg-jason-1_take1",
+     0.368
+    ],
+    [
+     "neg-jason-1_take2",
+     0.375
+    ],
+    [
+     "neg-jason-2_take1",
+     0.398
+    ],
+    [
+     "neg-jason-2_take2",
+     0.412
+    ]
+   ],
+   "match_s_per_audio_s": 0.0009030254447880809
+  },
+  "fold2": {
+   "templates": 14,
+   "names": 65,
+   "neg_minutes": 14.916333333333336,
+   "pooled": {
+    "recall@0FA": 0.7384615384615385,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.36724457144737244,
+    "best_negative": [
+     0.22183670103549957,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "near": {
+    "recall@0FA": 0.7384615384615385,
+    "recall@3FA": 0.9538461538461539,
+    "worst_name": 0.42919376492500305,
+    "best_negative": [
+     0.24246631562709808,
+     "wake-jason-fr-dict_take2",
+     5.26
+    ]
+   },
+   "usual": {
+    "recall@0FA": 0.676923076923077,
+    "recall@3FA": 0.9076923076923077,
+    "worst_name": 0.36724457144737244,
+    "best_negative": [
+     0.23742730915546417,
+     "wake-jason-fr-dict_take2",
+     5.3
+    ]
+   },
+   "far": {
+    "recall@0FA": 0.6615384615384615,
+    "recall@3FA": 0.9692307692307692,
+    "worst_name": 0.3947411775588989,
+    "best_negative": [
+     0.22183670103549957,
+     "wake-jason-fr-dict_take2",
+     5.279999999999999
+    ]
+   },
+   "any_class@0FA": 0.7692307692307693,
+   "real_jason": [
+    [
+     "t-usual-real_take1",
+     0.303
+    ],
+    [
+     "t-usual-real_take1",
+     0.349
+    ],
+    [
+     "t-usual-real_take2",
+     0.275
+    ],
+    [
+     "t-usual-real_take2",
+     0.346
+    ],
+    [
+     "far-neg2_take1",
+     0.353
+    ],
+    [
+     "far-neg2_take2",
+     0.377
+    ],
+    [
+     "neg-jason-1_take1",
+     0.364
+    ],
+    [
+     "neg-jason-1_take2",
+     0.383
+    ],
+    [
+     "neg-jason-2_take1",
+     0.409
+    ],
+    [
+     "neg-jason-2_take2",
+     0.424
+    ]
+   ],
+   "match_s_per_audio_s": 0.0008698119755758228
+  },
+  "features_s_per_audio_s": 0.022738456156106774,
+  "chunk_ms_median": 12.022179085761309
+ }
+}

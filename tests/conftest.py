@@ -15,6 +15,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def isolated_state_dir(tmp_path, monkeypatch):
     """Keep the latency log (and any other state file) out of the user's real state directory."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    # Nor the user's data: their recording of the assistant's name (wake/voice.py).
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
 
 
 class FakeSpeaker:

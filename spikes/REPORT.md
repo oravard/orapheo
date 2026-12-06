@@ -313,3 +313,63 @@ Les réponses enregistrées pendant l'essai 4.1 (`answer-*` : « Oui », « Vas-
 - **Bruits courts** : deux passent Silero (un bruit de `noise-1`, la fin de `neg-jason-1`, ~1,1 s) et deviennent « D'accord. » et « Oui. » avec l'amorce : deux **faux oui**. Une amorce finissant par « Non, laisse tomber. » en fait des refus, mais rate un « Vas-y ».
 - **Confiance de Whisper** (log-probabilité moyenne la plus basse des segments) : -0,23 à -0,60 sur les vraies réponses, -0,81 et -0,82 sur les deux faux oui ; la probabilité « pas de parole » vaut 0 partout et ne sert à rien.
 - **Décision** : garder l'amorce, n'accepter un oui à la voix qu'avec une confiance d'au moins -0,7 (sinon la question est reposée), accepter tout non. Marge faible, sur peu d'exemples : à surveiller à l'usage (le terminal de `aivc -v` affiche la confiance de chaque réponse).
+
+## 4.4 Prénom reconnu par comparaison avec les prises de l'utilisateur — 6 décembre 2026
+
+Idée de l'utilisateur : enregistrer le prénom plusieurs fois, à plusieurs distances du micro, et comparer le son en continu à ces prises, au lieu de faire transcrire chaque phrase par Whisper. `spikes/bench_wake_match.py`, corpus `tests/corpus/wake_tune.json` (micro USB, enregistré le 6 décembre) : le prénom répété 5 fois près du micro, à la place habituelle et loin (les modèles), des demandes, le prénom enchaîné sans pause (« Bon, c'est bon pour moi. Jason, ferme la fenêtre. »), à voix basse, lancé vite, des sons proches (« J'ai son numéro », « saison », « Jacques », « Jessica »…), de vrais Jason, 2 min 36 de conversation libre. S'y ajoutent `wake_far.json` (même micro) et `wake.json` (autre micro, analogique) : 94 enregistrements, 18 min 24.
+
+Méthode : une représentation du son toutes les 20 ms ; chaque prise du prénom devient un modèle ; DTW de sous-séquence (le modèle peut se trouver n'importe où, prononcé 2 fois plus vite ou plus lentement), distance cosinus moyenne le long du meilleur chemin. Validation croisée : modèles tirés de la première série de prises, essai sur tout le reste, puis l'inverse. « Sans faux réveil » : seuil placé sous le meilleur score obtenu ailleurs que sur un prénom (14,9 min de parole et de bruit, dont 5 min 28 de radio et la conversation de l'utilisateur).
+
+Les prénoms ont été repérés avec les mots horodatés de Whisper small, recalés sur les débuts de parole (Silero à 0,25). Turbo place souvent le prénom une seconde trop tard, et ses horodatages sur un mot répété dérivent jusqu'à 1,5 s ; les prises du réglage sont donc découpées au volume du son.
+
+### Veille actuelle (rejouée sur les mêmes enregistrements)
+
+**42 prénoms sur 50**, aucun faux réveil. Les 8 ratés :
+- les **4 prénoms dits sans pause** : la veille ne cherche le prénom qu'en tête d'une phrase découpée par Silero ;
+- les **4 demandes « loin »** : Silero n'y dépasse pas 0,49 à 0,63, sous son seuil de 0,5. Ce n'est donc pas Whisper qui manque le prénom : **la parole lointaine n'est pas détectée**. C'est aussi le cas de toute la prise « loin » n° 1 du réglage.
+
+### Représentations comparées
+
+| Représentation | Trouvés sans faux réveil (pli 1 / pli 2) | Un seuil par distance | Calcul (processeur) |
+|---|---|---|---|
+| MFCC (aucun modèle) | 92 % / 78 % | 95 % / 95 % | négligeable |
+| openWakeWord (speech_embedding de Google ; licence des fichiers ONNX non tranchée) | 62 % / 71 % | 72 % / 72 % | 0,01 s par s |
+| WavLM base plus, couche 6 (MIT) | 86 % / 94 % | 97 % / 98 % | 0,04 s par s |
+| Encodeur Whisper base, couche 5, hors ligne | 97 % / 97 % | 97 % / 97 % | 0,04 s par s |
+| **Encodeur Whisper base, couche 6, au fil de l'eau** (2 s de contexte, toutes les 0,5 s) | **98 % / 97 %** | **98 % / 98 %** | **30 ms par bloc de 0,5 s** |
+| Encodeur Whisper tiny, au fil de l'eau | 78 à 83 % | 77 à 89 % | 10 ms par bloc |
+
+- Au fil de l'eau, l'encodeur ne reçoit que les 2,5 dernières secondes (positions coupées à cette longueur, pas de remplissage à 30 s), sans connaître la suite. C'est la condition réelle, et la dernière couche y est la meilleure.
+- **Un modèle par distance, chacun avec son seuil** (idée de l'utilisateur) : MFCC et WavLM y gagnent beaucoup (MFCC de 78 à 95 %), Whisper base peu, car il est déjà bon avec tous les modèles réunis.
+- Les prises de `wake.json` (autre micro, une semaine plus tôt) sont trouvées avec les modèles du micro USB.
+- **Les vrais Jason ont les mêmes scores qu'un appel** (0,31 à 0,48 pour Whisper base, contre 0,13 à 0,35 pour les appels) : la comparaison seule ne peut pas les écarter.
+
+### Comparaison + confirmation par Whisper
+
+La comparaison (Whisper base, couche 6, au fil de l'eau) donne l'alerte avec un seuil plus large. Whisper turbo, déjà chargé, transcrit alors 3 s avant et 2,5 s après, avec l'amorce « Bon, c'est fait. Jason, ouvre le dossier Documents. ». On accepte si le prénom commence une phrase : premier mot, ou après « . ! ? … ».
+
+| Seuil de l'alerte | Prénoms (pli 1 / pli 2) | Vrais Jason retenus (10) | Faux réveils | Alertes confirmées par Whisper |
+|---|---|---|---|---|
+| 0,33 | 49/50 / 49/50 | 0 | 0 | 57 / 59 |
+| **0,36** | **49/50 / 50/50** | **0** | **0** | 78 / 107 |
+| 0,40 | 49/50 / 50/50 | 0 | 2 à 3 | 172 / 254 |
+
+- Le seul « raté » du pli 1 est un prénom dont l'alerte a été comptée à côté de lui, à cause de son repérage : en pratique, 50 sur 50.
+- Les quelques alertes restantes sont des doublons sur un vrai prénom, une seconde après lui ; la capture de la demande serait déjà en cours. Ce ne sont pas des réveils en plus.
+- Pour les vrais Jason, « Tu as vu Jason ce matin ? », « J'ai croisé Jason… », « Tu peux dire à Jason que… » : prénom au milieu d'une phrase, jamais retenu. Une pause seule ne suffit pas : Whisper ponctue bien la fin d'une phrase avant le prénom (« …pour moi. Jason, ferme la fenêtre. »), et la règle « pause ≥ 0,3 s » n'apporte rien de plus que la ponctuation.
+- **Whisper ne travaille plus qu'aux alertes** : 78 à 107 en 18 min d'enregistrements, les vrais prénoms compris. La veille actuelle transcrit chaque phrase entendue.
+
+### Constats
+
+1. **L'idée tient** : avec les prises de l'utilisateur, la comparaison trouve le prénom **là où la veille actuelle le manque** (sans pause, de loin) et réagit **dès que le prénom est dit**, sans attendre la fin de la phrase.
+2. **La confirmation par Whisper reste nécessaire** pour les vrais Jason ; elle ne coûte que pendant les alertes.
+3. **La parole lointaine échappe à Silero** (sous 0,5) : à corriger aussi pour la fin d'une demande, qui repose sur Silero (une demande dite de loin pourrait être coupée trop tôt).
+4. Limites de l'essai : une seule voix, une seule journée de prises, 14,9 min de négatifs (marge étroite sans confirmation : pire prénom 0,33 à 0,35, meilleur négatif 0,30 à 0,31). Avant de rendre la confirmation moins stricte, il faudra des heures de télévision et de conversations.
+
+### Complément : mise en œuvre et rejeu dans la vraie veille
+
+Encodeur réécrit en numpy (`wake/voice.py`) : mêmes représentations que transformers (similarité ≥ 0,9999993), 36 ms par bloc de 0,5 s. `spikes/replay_voice.py` construit l'empreinte par le vrai réglage (`build_voice`) à partir d'une série de prises, puis rejoue chaque enregistrement dans la vraie veille par blocs de 0,1 s : Silero, comparaison, confirmation par Whisper turbo, transcription de la demande.
+
+- **Contexte de la confirmation** : avec 3 s avant le prénom, Whisper invente « C'est parti. » sur une demande lointaine précédée de silence ; avec 2 s, « J'ai sommeil » passe une fois pour le prénom ; **1,5 s avant et 1 s après** : aucun faux réveil. 1,5 s après n'apporte rien et retarde le réveil (1,1 s).
+- **Résultat** (deux validations croisées, 50 prénoms chacune) : 48 et 50 prénoms, aucun faux réveil, aucun des 10 vrais Jason, réveil 0,8 s après la fin du prénom (1,4 s au plus). Les deux ratés : « Jason, ferme ça » lancé très vite (pas d'alerte), une demande lointaine.
+- Corrigés en route : la comparaison garde les 2 dernières secondes pendant un silence (sinon le premier mot était calculé sans contexte, autrement que les modèles, et un « Jason » dit seul était manqué) ; le prénom n'est « seul » que si rien n'a été dit après lui (Whisper, une seconde après le prénom, n'entend parfois que « Jason ? » alors que la demande a commencé).

@@ -75,8 +75,14 @@ class WakeConfig:
     # Whisper model looking for the name: "" = the dictation's model when it is local
     # (already loaded), else "small" on this computer.
     model: str = ""
-    # A sound when the name is heard and when the request is taken: off, they come too late to
-    # help (the name is checked once the utterance ends; the request ends after a silence).
+    # The name recognized in the user's voice, once recorded (« Écoute » tab, wake/voice.py):
+    # found anywhere in a sentence and from afar, conversations not transcribed. Off, or not
+    # recorded: the start of each utterance is transcribed.
+    voice: bool = True
+    # A sound when the name is heard in the user's voice (about a second after it).
+    wake_tone: bool = True
+    # Sounds when the name is heard by transcription and when the request is taken: off, they
+    # come too late to help (the name is checked once the utterance ends).
     tones: bool = False
 
 

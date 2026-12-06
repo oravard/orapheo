@@ -391,9 +391,11 @@ def test_command_key_disabled(fakes):
 class FakeListener:
     instances: ClassVar[list["FakeListener"]] = []
 
-    def __init__(self, name, detect, on_event, *, busy, options, load, judge, retract):
+    def __init__(self, name, detect, on_event, *, busy, options, load, judge, retract, voice, confirm):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract
+        self.voice, self.confirm = voice, confirm
+        self.named = False
         self.started = self.stopped = False
         self.resets = self.follow_ups = 0
         FakeListener.instances.append(self)

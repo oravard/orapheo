@@ -1,0 +1,128 @@
+{
+  "description": "Corpus de l'essai 4.4 : reconnaissance du prénom par comparaison avec les prises de l'utilisateur, à trois distances du micro (près : place de la dictée ; habituelle : place habituelle en mains libres ; loin : l'endroit le plus éloigné d'où l'on parlerait encore à l'assistant). Les éléments 'tune-*' sont les prises du réglage (le prénom répété), qui servent de modèles ; les autres servent à l'évaluation. 'read' est le texte à lire (les crochets sont des consignes), 'wake' : le prénom doit réveiller l'assistant, 'command' : la demande attendue, 'names' : nombre de prénoms prononcés dans la prise. Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/wake_tune.json (application quittée, ou « Mains libres » décoché). Les éléments sont groupés par position : on ne se déplace que deux fois.",
+  "items": [
+    {
+      "id": "tune-near",
+      "category": "près — réglage",
+      "read": "[à la place de la dictée, voix normale] Jason [pause d'une seconde] Jason [pause] Jason [pause] Jason [pause] Jason [5 fois, en variant un peu le ton : neutre, appel, question, rapide, posé]",
+      "wake": true,
+      "names": 5
+    },
+    {
+      "id": "t-near-cmd1",
+      "category": "près — demandes",
+      "read": "[à la place de la dictée] Jason, quelle heure est-il ?",
+      "wake": true,
+      "command": "quelle heure est-il ?"
+    },
+    {
+      "id": "t-near-flow",
+      "category": "près — demandes",
+      "read": "[à la place de la dictée, d'une traite, sans pause avant le prénom] Bon, c'est bon pour moi. Jason, ferme la fenêtre.",
+      "wake": true,
+      "command": "ferme la fenêtre",
+      "notes": "Le prénom sans pause avant : manqué par la veille actuelle, qui ne le cherche qu'en tête de phrase."
+    },
+    {
+      "id": "t-near-soft",
+      "category": "près — demandes",
+      "read": "[à la place de la dictée, à voix basse, presque en murmurant] Jason, ouvre le navigateur",
+      "wake": true,
+      "command": "ouvre le navigateur"
+    },
+    {
+      "id": "t-near-alike",
+      "category": "près — sons proches",
+      "read": "[à la place de la dictée, voix normale, d'une traite] J'ai son numéro quelque part. C'est la saison des pluies. Jacques sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai sommeil, je vais me coucher.",
+      "wake": false,
+      "notes": "Sons proches du prénom, dans la voix de l'utilisateur : aucun réveil."
+    },
+    {
+      "id": "tune-usual",
+      "category": "place habituelle — réglage",
+      "read": "[à votre place habituelle en mains libres, voix normale] Jason [pause d'une seconde] Jason [pause] Jason [pause] Jason [pause] Jason [5 fois, en variant un peu le ton : neutre, appel, question, rapide, posé]",
+      "wake": true,
+      "names": 5
+    },
+    {
+      "id": "t-usual-cmd1",
+      "category": "place habituelle — demandes",
+      "read": "[à votre place habituelle] Jason, mets le volume à cinquante pour cent",
+      "wake": true,
+      "command": "mets le volume à cinquante pour cent"
+    },
+    {
+      "id": "t-usual-cmd2",
+      "category": "place habituelle — demandes",
+      "read": "[à votre place habituelle] Jason [pause d'une seconde] lis-moi mes derniers mails",
+      "wake": true,
+      "command": "lis-moi mes derniers mails"
+    },
+    {
+      "id": "t-usual-flow",
+      "category": "place habituelle — demandes",
+      "read": "[à votre place habituelle, d'une traite, sans pause avant le prénom] Voilà, j'ai fini le paragraphe. Jason, enregistre le document.",
+      "wake": true,
+      "command": "enregistre le document",
+      "notes": "Le prénom sans pause avant."
+    },
+    {
+      "id": "t-usual-quick",
+      "category": "place habituelle — demandes",
+      "read": "[à votre place habituelle, vite, sans articuler, comme un ordre lancé en passant] Jason, ferme ça",
+      "wake": true,
+      "command": "ferme ça"
+    },
+    {
+      "id": "t-usual-alike",
+      "category": "place habituelle — sons proches",
+      "read": "[à votre place habituelle, voix normale, d'une traite] J'ai son numéro quelque part. C'est la saison des pluies. Jacques sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai sommeil, je vais me coucher.",
+      "wake": false,
+      "notes": "Sons proches du prénom : aucun réveil."
+    },
+    {
+      "id": "t-usual-real",
+      "category": "place habituelle — vrais Jason",
+      "read": "[à votre place habituelle, voix normale, d'une traite] Tu as vu Jason ce matin ? Il paraît que Jason a changé de travail.",
+      "wake": false,
+      "notes": "De vrais Jason dans une conversation : la comparaison acoustique les trouvera ; c'est à la combinaison (position dans la phrase, Whisper) de les écarter."
+    },
+    {
+      "id": "t-usual-talk",
+      "category": "place habituelle — conversation",
+      "read": "[à votre place habituelle, parlez librement pendant 2 minutes de n'importe quel sujet (votre journée, un projet, un film…), sans dire le prénom, comme dans une vraie conversation]",
+      "wake": false,
+      "takes": 1,
+      "notes": "Longue parole de l'utilisateur : la mesure des faux réveils sur sa propre voix."
+    },
+    {
+      "id": "tune-far",
+      "category": "loin — réglage",
+      "read": "[à l'endroit le plus éloigné d'où vous parleriez encore à l'assistant, voix normale, sans forcer] Jason [pause d'une seconde] Jason [pause] Jason [pause] Jason [pause] Jason [5 fois, en variant un peu le ton : neutre, appel, question, rapide, posé]",
+      "wake": true,
+      "names": 5
+    },
+    {
+      "id": "t-far-cmd1",
+      "category": "loin — demandes",
+      "read": "[loin du micro, voix normale] Jason, quel temps fait-il dehors ?",
+      "wake": true,
+      "command": "quel temps fait-il dehors ?"
+    },
+    {
+      "id": "t-far-flow",
+      "category": "loin — demandes",
+      "read": "[loin du micro, d'une traite, sans pause avant le prénom] Bon, on verra plus tard. Jason, ouvre le dossier Documents.",
+      "wake": true,
+      "command": "ouvre le dossier Documents",
+      "notes": "Le prénom sans pause avant."
+    },
+    {
+      "id": "t-far-alike",
+      "category": "loin — sons proches",
+      "read": "[loin du micro, voix normale, d'une traite] J'ai son numéro quelque part. C'est la saison des pluies. Jacques sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai sommeil, je vais me coucher.",
+      "wake": false,
+      "notes": "Sons proches du prénom : aucun réveil."
+    }
+  ]
+}

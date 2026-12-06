@@ -266,6 +266,7 @@ RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
     command_style="Ouvre le dossier workspace slash projets slash factures.",
+    name_confirm_prompt="Bon, c'est fait. {name}, ouvre le dossier Documents.",
     path_separators=("slash", "slache", "slashe", "barre oblique"),
     symbols=SYMBOLS,
     spacing=SPACING,

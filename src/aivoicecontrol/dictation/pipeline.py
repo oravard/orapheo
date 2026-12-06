@@ -216,7 +216,7 @@ class DictationPipeline:
         ``name``: captured in hands-free mode, the request starts with the assistant's name
         (given to Whisper in the prompt, then removed). ``ticket``: taken back meanwhile, the
         request is dropped without a word (its capture goes on)."""
-        from aivoicecontrol.wake.names import name_prompt, strip_name
+        from aivoicecontrol.wake.names import from_name, name_prompt, strip_name
 
         released_at = released_at or time.perf_counter()
         audio_s = audio.size / SAMPLE_RATE
@@ -246,7 +246,7 @@ class DictationPipeline:
         except Exception as exc:
             log.exception("Unexpected voice command failure")
             return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake))
-        request = self.formatter.clean_request(strip_name(raw, name) if wake else raw)
+        request = self.formatter.clean_request(strip_name(from_name(raw, name), name) if wake else raw)
         if ticket is not None and ticket.stopped:
             return Status(Stage.CANCELLED, command=True, wake=wake)
         if not request:

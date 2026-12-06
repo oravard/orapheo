@@ -132,3 +132,43 @@ def answer_kind(text: str, rules, name: str = "") -> str | None:
             else:
                 return None
     return "yes" if found else None
+
+
+_SENTENCE_END = (".", "!", "?", "…")
+
+
+def name_starts_sentence(words: list[tuple[str, float, float]], name: str, at: float) -> str | None:
+    """Whisper's words (text, start, end) around an alert for the name ending near ``at``
+    seconds: the text after the name if it starts a sentence (first word, or after « . ! ? … »),
+    else None. Rules out a real person's name inside a sentence (« Tu as vu Jason ce matin ? »)
+    while accepting « …c'est bon pour moi. Jason, ferme la fenêtre. » (spike 4.4). One-word
+    names only (the alert is on a single word)."""
+    wanted = tokens(name)
+    if len(wanted) != 1:
+        return None
+    found = [
+        i for i, (w, _, end) in enumerate(words)
+        if (t := tokens(w)) and len(t) == 1 and _same_word(t[0], wanted[0]) and at - 1.5 <= end <= at + 1.0
+    ]  # fmt: skip
+    if not found:
+        return None
+    i = min(found, key=lambda k: abs(words[k][2] - at))
+    before = [w for w, _, _ in words[:i] if tokens(w)]
+    if before and not words[i - 1][0].strip().endswith(_SENTENCE_END):
+        return None
+    rest = " ".join(w.strip() for w, _, _ in words[i + 1 :])
+    return _LEADING_PUNCTUATION.sub("", rest).strip()
+
+
+def from_name(text: str, name: str, *, within: int = 3) -> str:
+    """``text`` from the name on, when a few words ending a sentence come before it (the end
+    of the previous sentence caught with the name: « moi. Jason, ferme la fenêtre. »);
+    unchanged otherwise (« dis à Jason bonjour »)."""
+    if starts_with_name(text, name):
+        return text
+    words = text.split()
+    for k in range(1, min(within, len(words) - 1) + 1):
+        rest = " ".join(words[k:])
+        if words[k - 1].endswith(_SENTENCE_END) and starts_with_name(rest, name):
+            return rest
+    return text

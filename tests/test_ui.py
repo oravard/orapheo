@@ -500,3 +500,32 @@ def test_stop_listening_by_voice_unchecks_the_menu(qapp, tray):
     assert tray._thinking == 0 and tray._notifier.closed == [1]  # « je réfléchis » withdrawn
     assert tray.state is TrayState.READY and "Veille" not in tray.state_action.text()
     assert load_config(tray.config_path).wake.enabled  # for this session only
+
+
+def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
+    import numpy as np
+
+    from aivoicecontrol.ui.voice import VoiceDialog
+    from aivoicecontrol.wake.voice import VoiceModel
+
+    calls = []
+    dialog = VoiceDialog("Jason", on_recording=calls.append)
+    assert calls == [True]
+    assert "1/4" in dialog.instruction.text() and "Jason" in dialog.instruction.text()
+    assert not dialog.next.isEnabled()  # nothing recorded yet
+    dialog._analysed(5)
+    assert dialog.next.isEnabled()
+    dialog._next()
+    assert "2/4" in dialog.instruction.text()
+    dialog._analysed(1)  # too few names heard: to record again
+    assert not dialog.next.isEnabled()
+    dialog.reject()
+    assert calls == [True, False]
+
+    settings = SettingsDialog(Config(), microphones=[])
+    assert "Pas encore" in settings.voice_status.text()
+    VoiceModel("Jason", [("near", np.ones((10, 512), np.float32))] * 6, created="2026-12-06 20:00").save()
+    settings.wake_name.setText("Jason ")
+    assert "6 prises" in settings.voice_status.text()
+    settings.wake_name.setText("Orphéus")
+    assert "Pas encore" in settings.voice_status.text()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import os
 import threading
+from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
@@ -123,9 +124,13 @@ class SettingsDialog(QDialog):
         microphones: list[str] | None = None,
         applications: list[App] | None = None,
         system_defaults: dict[str, str | None] | None = None,
+        on_voice_recording: Callable[[bool], None] | None = None,
         parent: QWidget | None = None,
     ):
+        """``on_voice_recording(True/False)``: the user starts or ends recording the name (the
+        hands-free listening must pause meanwhile)."""
         super().__init__(parent)
+        self._on_voice_recording = on_voice_recording
         self.setWindowTitle("AIVoiceControl — Configuration")
         self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
@@ -300,9 +305,10 @@ class SettingsDialog(QDialog):
         form.addRow(title)
         self.wake_enabled = QCheckBox("Réveiller l'assistant en disant son prénom")
         self.wake_enabled.setToolTip(
-            "Le micro reste ouvert. En veille, le début de chaque phrase entendue est transcrit sur "
-            "cet ordinateur pour y chercher le prénom, puis aussitôt oublié : rien n'est conservé ni "
-            "envoyé tant que le prénom n'a pas été dit."
+            "Le micro reste ouvert. En veille, le son est comparé à votre voix disant le prénom (une "
+            "fois enregistrée) ; sinon, le début de chaque phrase entendue est transcrit sur cet "
+            "ordinateur pour y chercher le prénom. Rien n'est conservé ni envoyé tant que le prénom "
+            "n'a pas été dit."
         )
         form.addRow("", self.wake_enabled)
         self.wake_name = QLineEdit()
@@ -312,6 +318,23 @@ class SettingsDialog(QDialog):
             "Jason, Poséidon, Orphéus."
         )
         form.addRow("Prénom de l'assistant :", self.wake_name)
+        self.voice_status = QLabel()
+        self.voice_status.setWordWrap(True)
+        self.voice_record = QPushButton("Enregistrer ma voix…")
+        self.voice_record.setToolTip(
+            "Dire le prénom cinq fois près du micro, à votre place habituelle et de loin, puis lire "
+            "une phrase : le prénom est ensuite reconnu à votre voix, même au milieu d'une phrase "
+            "ou de loin, sans transcrire les conversations."
+        )
+        self.voice_record.clicked.connect(self._record_voice)
+        voice_row = QHBoxLayout()
+        voice_row.addWidget(self.voice_status, 1)
+        voice_row.addWidget(self.voice_record)
+        form.addRow("Ma voix :", voice_row)
+        self.wake_name.textChanged.connect(self._update_voice_status)
+        self.wake_tone = QCheckBox("Petit son quand le prénom est entendu")
+        self.wake_tone.setToolTip("Avec la reconnaissance à votre voix, environ une seconde après le prénom.")
+        form.addRow("", self.wake_tone)
         hint = QLabel(
             "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix "
             "qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») "
@@ -347,9 +370,32 @@ class SettingsDialog(QDialog):
             "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
         )
         form.addRow("Suite sans le prénom :", self.wake_follow_up)
-        for widget in (self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up):
+        for widget in (
+            self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
+            self.voice_record, self.wake_tone,
+        ):  # fmt: skip
             self.wake_enabled.toggled.connect(widget.setEnabled)
         return page
+
+    def _wake_name(self) -> str:
+        return " ".join(self.wake_name.text().split()) or self._config.wake.name
+
+    def _update_voice_status(self) -> None:
+        from aivoicecontrol.ui.voice import voice_summary
+
+        self.voice_status.setText(voice_summary(self._wake_name()))
+
+    def _record_voice(self) -> None:
+        from aivoicecontrol.ui.voice import VoiceDialog
+
+        dialog = VoiceDialog(
+            self._wake_name(),
+            device=self._config.audio.input_device,
+            on_recording=self._on_voice_recording,
+            parent=self,
+        )
+        dialog.exec()
+        self._update_voice_status()
 
     def _llm_tab(self) -> QWidget:
         page = QWidget()
@@ -637,7 +683,12 @@ class SettingsDialog(QDialog):
         self.wake_end_finished.setValue(c.wake.end_finished_s)
         self.wake_end_unfinished.setValue(c.wake.end_unfinished_s)
         self.wake_follow_up.setValue(round(c.wake.follow_up_s))
-        for widget in (self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up):
+        self.wake_tone.setChecked(c.wake.wake_tone)
+        self._update_voice_status()
+        for widget in (
+            self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
+            self.voice_record, self.wake_tone,
+        ):  # fmt: skip
             widget.setEnabled(c.wake.enabled)
 
         self.llm_api_base_url.setText(c.llm.api_base_url)
@@ -685,6 +736,7 @@ class SettingsDialog(QDialog):
         c.hotkey.min_hold_s = round(self.min_hold.value(), 1)
         c.wake.enabled = self.wake_enabled.isChecked()
         c.wake.name = " ".join(self.wake_name.text().split()) or c.wake.name
+        c.wake.wake_tone = self.wake_tone.isChecked()
         c.wake.end_finished_s = round(self.wake_end_finished.value(), 1)
         c.wake.end_unfinished_s = max(c.wake.end_finished_s, round(self.wake_end_unfinished.value(), 1))
         # One cue doubts: in between (kept when it already is)

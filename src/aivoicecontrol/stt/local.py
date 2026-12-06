@@ -107,6 +107,25 @@ class FasterWhisperEngine(SttEngine):
         text = " ".join(seg.text.strip() for seg in segments).strip()
         return text, min((seg.avg_logprob for seg in segments), default=float("-inf"))
 
+    def transcribe_words(
+        self, audio: np.ndarray, *, prompt: str | None = None
+    ) -> list[tuple[str, float, float]]:
+        """The words with their times in ``audio`` (seconds), greedy search (the name's
+        confirmation, wake/voice.py)."""
+        if audio.size == 0:
+            return []
+        self.load()
+        segments, _ = self._model.transcribe(
+            audio,
+            language=self.language,
+            beam_size=1,
+            vad_filter=False,
+            condition_on_previous_text=False,
+            initial_prompt=prompt,
+            word_timestamps=True,
+        )
+        return [(w.word, w.start, w.end) for seg in segments for w in (seg.words or [])]
+
 
 def _is_missing_model(exc: Exception) -> bool:
     """True when loading failed only because the model is not in the local cache."""

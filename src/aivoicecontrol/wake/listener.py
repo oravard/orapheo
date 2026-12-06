@@ -24,6 +24,17 @@ A short utterance not recognized as the name is held for a moment: a name said a
 pause, is ambiguous for Whisper (« Jason » heard « Tschüss », « See you soon »); if speech
 follows soon, both are checked together, the request giving the context.
 
+**In the user's voice** (``voice``, once the name has been recorded, wake/voice.py): the
+sound itself is compared with the user's takes, every half second; a close match is an alert,
+and about a second later Whisper (``confirm``) checks that the name starts a sentence. The
+name is then found anywhere (« …c'est bon pour moi. Jason, ferme la fenêtre. »), even said
+from across the room (Silero misses that speech), and conversations are not transcribed. The
+capture starts at the name.
+
+During a capture, speech is detected more easily than in standby (far from the microphone,
+Silero's probability stays under 0.5 half of the time): lower thresholds, and a sound clearly
+above the room's level counts as speech, so that a request said from afar is not cut short.
+
 Nothing is analysed while the assistant speaks: its own voice must not wake it. Durations are
 counted in audio time (samples received), which keeps the logic testable without a clock.
 """
@@ -37,12 +48,16 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from aivoicecontrol.audio.wav import SAMPLE_RATE
 from aivoicecontrol.wake.names import starts_with_name, strip_name
 from aivoicecontrol.wake.vad import FRAME
+
+if TYPE_CHECKING:
+    from aivoicecontrol.wake.voice import VoiceMatcher
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +90,18 @@ class WakeOptions:
     max_capture_s: float = 300.0  # a longer capture is dropped
     short_s: float = 1.5  # a rejected utterance this short (the name alone?) is held...
     rejoin_s: float = 2.0  # ... and checked again with the speech following within this time
+    capture_threshold: float = 0.3  # during a capture: speech from afar (Silero 0.3-0.6)...
+    capture_neg_threshold: float = 0.15  # ... and its pauses
+    loud_db: float = 8.0  # during a capture, a sound this far above the room's level...
+    loud_frames: int = 3  # ... for this many frames in a row (not a key's click) is speech
+    loud_min_prob: float = 0.05  # ... if Silero hears some voice in it
+    # In the user's voice:
+    voice_prob: float = 0.1  # speech this probable keeps the comparison running...
+    voice_active_s: float = 2.5  # ... for this long (silence cannot hold the name)
+    confirm_after_s: float = 1.0  # Whisper confirms the name with this much audio after it...
+    confirm_before_s: float = 1.5  # ... and this much before (is it a sentence's start? More
+    # silence before a faint name made Whisper invent « C'est parti. »: replay of spike 4.4)
+    name_pad_s: float = 0.2  # the capture starts this long before the name
 
 
 EventCallback = Callable[[WakeEvent, "np.ndarray | None"], None]
@@ -93,13 +120,18 @@ class WakeListener:
         load: Callable[[], None] = lambda: None,
         judge: Callable[[np.ndarray], float | None] | None = None,
         retract: Callable[[], bool] = lambda: False,
+        voice: VoiceMatcher | None = None,
+        confirm: Callable[[np.ndarray, float], str | None] | None = None,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
         speaks; ``load`` prepares ``detect``'s model, on the listening thread; ``judge`` gives
         the silence needed to end a request paused after the audio given (default:
         ``end_silence_s``; None: the name alone, the request is still to come); ``retract``
-        withdraws the request just sent, if still possible."""
+        withdraws the request just sent, if still possible. ``voice``: the name compared with
+        the user's takes; ``confirm(audio, at)`` then tells whether the name ending at ``at``
+        seconds in ``audio`` starts a sentence: the text after it ("" for the name alone), or
+        None (not the name, or a real Jason in a sentence)."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -109,6 +141,8 @@ class WakeListener:
         self._load = load
         self._judge = judge
         self._retract = retract
+        self._voice = voice
+        self._confirm = confirm
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._resamplers: dict[int, object] = {}
@@ -155,6 +189,20 @@ class WakeListener:
     def cancel_answer(self) -> None:
         """The question was answered otherwise (a click): stop waiting for its answer."""
         self._commands.put(None)
+
+    @property
+    def in_voice(self) -> bool:
+        """The name is recognized in the user's voice (not by transcription)."""
+        return self._voice is not None
+
+    @property
+    def named(self) -> bool:
+        """The capture under way started with the name recognized in the user's voice."""
+        return self._named
+
+    def drop_voice(self) -> None:
+        """The comparison is unavailable: the name is looked for by transcription."""
+        self._voice = None
 
     @property
     def capturing(self) -> bool:
@@ -230,7 +278,18 @@ class WakeListener:
         self._answer_to: Callable[[np.ndarray | None], None] | None = None  # expecting an answer...
         self._answer_until = 0.0  # ... until then
         self._answering = False  # the capture is an answer
+        self._named = False  # ... started with the name recognized in the user's voice
         self._time = 0.0
+        self._levels: collections.deque[float] = collections.deque(maxlen=round(10 / FRAME_S))
+        self._floor: float | None = None  # the room's level (dB), for the loud rule
+        self._loud_run = 0
+        # In the user's voice: recent audio (the name and what precedes it), the pending alert.
+        self._recent: collections.deque[np.ndarray] = collections.deque(maxlen=round(8 / FRAME_S))
+        self._alert: tuple[float, float, float] | None = None  # (name start, name end, score)
+        self._last_voice = -1e9
+        self._last_sound = -1e9  # last frame of speech, even faint (from afar)
+        if self._voice is not None:
+            self._voice.reset()
 
     def _frame(self, frame: np.ndarray, prob: float) -> None:
         o = self.options
@@ -238,12 +297,26 @@ class WakeListener:
             self._seen_generation = self._generation
             self._clear()
         self._time += FRAME_S
-        self._speaking = prob >= (o.neg_threshold if self._speaking else o.threshold)
-        if self.busy():  # the assistant speaks: its voice is not listened to
+        busy = self.busy()
+        if self._capture is not None:  # speech from afar: lower thresholds, and the loud rule
+            loud = not busy and self._loud(frame) and prob >= o.loud_min_prob
+            low, high = o.capture_neg_threshold, o.capture_threshold
+            self._speaking = prob >= (low if self._speaking else high) or loud
+        else:
+            if not busy:
+                self._loud(frame)  # the room's level, kept up to date
+            self._speaking = prob >= (o.neg_threshold if self._speaking else o.threshold)
+        if busy:  # the assistant speaks: its voice is not listened to
             if self._capture is None:
                 self._utterance, self._checked, self._held, self._sent = None, False, None, None
                 self._pre.clear()
+            if self._voice is not None:
+                self._voice.reset()
+                self._recent.clear()
+                self._alert = None
             return
+        if self._voice is not None:
+            self._compare(frame, prob)
         if self._sent is not None and self._capture is None and self._catch_back(frame):
             return
         while not self._commands.empty():  # (the question has been read: the time counts now)
@@ -260,8 +333,89 @@ class WakeListener:
         else:
             self._standby(frame)
 
+    def _loud(self, frame: np.ndarray) -> bool:
+        """The frame is clearly above the room's level (10th percentile of the last 10 s), for
+        a few frames in a row."""
+        db = 10.0 * float(np.log10(np.mean(frame * frame) + 1e-12))
+        self._levels.append(db)
+        if self._floor is None or len(self._levels) % 16 == 0:
+            self._floor = float(np.percentile(self._levels, 10))
+        loud = len(self._levels) > 30 and db > self._floor + self.options.loud_db
+        self._loud_run = self._loud_run + 1 if loud else 0
+        return self._loud_run >= self.options.loud_frames
+
+    # --- in the user's voice -------------------------------------------------------------
+
+    def _compare(self, frame: np.ndarray, prob: float) -> None:
+        """The frame given to the comparison with the user's takes; an alert is kept until
+        Whisper has confirmed it (standby only)."""
+        o = self.options
+        self._recent.append(frame)
+        if prob >= o.voice_prob:
+            self._last_voice = self._time
+        if prob >= o.capture_neg_threshold or self._loud_run >= o.loud_frames:
+            self._last_sound = self._time
+        alerts = self._voice.push(frame, active=self._time - self._last_voice <= o.voice_active_s)
+        standby = (
+            self._capture is None and self._answer_to is None and self._follow_until is None
+            and self._sent is None
+        )  # fmt: skip
+        if alerts and standby and self._alert is None:
+            best = min(alerts, key=lambda a: a.score)
+            self._alert = (self._time - best.start_ago, self._time - best.end_ago, best.score)
+            log.debug("Name alert %.3f (%s)", best.score, best.position)
+
+    def _since(self, t: float) -> tuple[list[np.ndarray], float]:
+        """The recent frames from time ``t`` on, and the time where they actually start."""
+        n = min(len(self._recent), max(1, int(np.ceil((self._time - t) / FRAME_S - 1e-6))))
+        return list(self._recent)[-n:], self._time - n * FRAME_S
+
+    def _standby_voice(self, frame: np.ndarray) -> None:
+        o = self.options
+        self._pre.append(frame)
+        if self._follow_until is not None:  # follow-up: no name needed
+            if self._speaking:
+                self._follow_until = None
+                self._start_capture(list(self._pre), awaiting=False)
+                self._pre.clear()
+            elif self._time >= self._follow_until:
+                self._follow_until = None
+                self.on_event(WakeEvent.STANDBY, None)
+            return
+        self._silence = 0.0 if self._speaking else self._silence + FRAME_S
+        if self._alert is None:
+            return
+        start, end, score = self._alert
+        said_alone = self._silence >= o.gap_s and self._time >= end + 0.3
+        if self._time < end + o.confirm_after_s and not said_alone:
+            return
+        self._alert = None
+        frames, t0 = self._since(start - o.confirm_before_s)
+        generation = self._generation
+        try:
+            text = self._confirm(np.concatenate(frames), end - t0) if self._confirm else ""
+        except Exception:
+            log.exception("Name confirmation failed")
+            text = None
+        if generation != self._generation:  # a key was pressed meanwhile
+            return
+        if text is None:
+            log.info("Name alert not confirmed (%.2f)", score)
+            return
+        log.info("Name heard (%.2f): « %s »", score, text)
+        frames, _ = self._since(start - o.name_pad_s)
+        # The name alone: nothing said after it (Whisper, given a second after the name, may
+        # hear only « Jason ? » while the request has started, said faintly from afar).
+        alone = not text.strip() and self._last_sound <= end + 0.2
+        self._start_capture(frames, awaiting=alone, named=True)
+
+    # --- standby, transcribed ------------------------------------------------------------
+
     def _standby(self, frame: np.ndarray) -> None:
         o = self.options
+        if self._voice is not None:
+            self._standby_voice(frame)
+            return
         if self._utterance is None:
             if not self._speaking:
                 self._pre.append(frame)
@@ -313,6 +467,7 @@ class WakeListener:
         if self._speaking:
             self._utterance, self._held, self._sent, self._follow_until = None, None, None, None
             self._capture, self._answering, self._silence = [*self._pre, frame], True, 0.0
+            self._named = False
             self._pre.clear()
             self.on_event(WakeEvent.WAKE, None)
             return True
@@ -367,8 +522,9 @@ class WakeListener:
                 self._held, self._held_since = list(self._utterance), self._time  # the name alone?
             self._utterance = []  # the rest of the utterance is not kept
 
-    def _start_capture(self, frames: list[np.ndarray], *, awaiting: bool) -> None:
+    def _start_capture(self, frames: list[np.ndarray], *, awaiting: bool, named: bool = False) -> None:
         self._capture = list(frames)
+        self._named = named
         self._answering = False
         self._awaiting = awaiting
         self._needed = None

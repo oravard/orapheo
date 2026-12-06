@@ -293,7 +293,7 @@ class TrayApp(QObject):
             self._settings.raise_()
             self._settings.activateWindow()
             return
-        dialog = SettingsDialog(self.config)
+        dialog = SettingsDialog(self.config, on_voice_recording=self._voice_recording)
         self._settings = dialog
 
         def done(result: int) -> None:
@@ -309,6 +309,20 @@ class TrayApp(QObject):
 
         dialog.finished.connect(done)
         dialog.show()
+
+    def _voice_recording(self, active: bool) -> None:
+        """The user records the name: the listening pauses (it would wake up), then starts again
+        with the new recording."""
+        service = self.service
+        if service is None:
+            return
+        if active:
+            self._wake_before_recording = service.wake_active
+            if self._wake_before_recording:
+                service.set_wake(False)
+        elif getattr(self, "_wake_before_recording", False):
+            self._wake_before_recording = False
+            service.set_wake(True)
 
     def open_journal(self) -> None:
         from aivoicecontrol.ui.journal import JournalWindow

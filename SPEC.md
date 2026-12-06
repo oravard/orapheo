@@ -59,8 +59,10 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 | État | Micro | Ce qui tourne | Indicateur |
 |---|---|---|---|
 | **Désactivé** | Fermé | Rien (seul le raccourci clavier reste actif) | Icône grise |
-| **Veille** | Ouvert | Uniquement la détection locale du prénom : le début des phrases entendues est transcrit sur la machine pour y chercher le prénom, puis aussitôt oublié ; rien n'est conservé ni envoyé | Icône neutre |
+| **Veille** | Ouvert | Uniquement la détection locale du prénom : le son est comparé à la voix de l'utilisateur disant le prénom (une fois enregistrée), et seuls les quelques secondes autour d'une ressemblance sont transcrites pour confirmer ; sans enregistrement, le début des phrases entendues est transcrit pour y chercher le prénom. Tout est aussitôt oublié ; rien n'est conservé ni envoyé | Icône neutre |
 | **Écoute active** | Ouvert | Capture et transcription | Icône colorée + son au début et à la fin |
+
+**Reconnaissance du prénom dans la voix de l'utilisateur** (idée de l'utilisateur, décidée le 6 décembre 2026, essai 4.4 dans spikes/REPORT.md) : au réglage (onglet « Écoute », « Enregistrer ma voix »), l'utilisateur dit le prénom cinq fois près du micro, à sa place habituelle et de loin, puis lit une phrase sans le prénom. Chaque prise devient un modèle (représentation du son par l'encodeur de Whisper base, licence MIT, calculée sur le processeur). En veille, le son est comparé en continu à ces modèles ; une ressemblance donne l'alerte, et Whisper confirme que le prénom **commence une phrase** (premier mot, ou après une fin de phrase), ce qui écarte la personne réelle dont on parle (« Tu as vu Jason ce matin ? »). Le prénom est ainsi reconnu au milieu d'une phrase sans pause avant lui, et de loin ; le réveil ne marche bien qu'avec la voix enregistrée (accepté : chaque utilisateur enregistre la sienne à l'installation). Les prises restent sur la machine.
 
 Le passage entre états se fait par la barre système, le raccourci clavier ou la voix, avec une exception : **« [Prénom], arrête d'écouter » ferme le micro** (état Désactivé, pour un appel ou une réunion), et l'on ne peut alors le rouvrir que par le raccourci clavier ou l'icône, jamais à la voix.
 

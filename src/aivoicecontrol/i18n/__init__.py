@@ -48,6 +48,10 @@ class LanguageRules:
     # Example voice command, used as Whisper prompt for commands: shows paths spoken with "slash"
     # (without it, Whisper drops the word or writes a dot: "workspace.surveo.target").
     command_style: str = ""
+    # Whisper prompt confirming the name heard in the user's voice ({name}: the assistant's): a
+    # sentence, then the name starting a command, so that a sentence end before it is written
+    # (spike 4.4).
+    name_confirm_prompt: str = "{name}."
     # Spoken path separators in voice commands, turned into "/"
     path_separators: tuple[str, ...] = ("slash",)
     symbols: tuple[SpokenSymbol, ...] = ()

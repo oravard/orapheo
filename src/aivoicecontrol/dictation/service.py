@@ -283,6 +283,8 @@ class DictationService:
             return engine.transcribe(audio, prompt=prompt)
 
         judge = self._make_judge(engine)
+        voice, confirm = self._make_voice(engine)
+        listener: WakeListener
 
         def load() -> None:
             engine.load()
@@ -291,6 +293,13 @@ class DictationService:
             except Exception as exc:  # offline at the first use: the text alone decides
                 log.warning("Smart Turn unavailable, the end of a request is judged on the text: %s", exc)
                 judge.intonation = None
+            if voice is not None:
+                try:
+                    voice.stream.encoder.load()
+                    log.info("Name recognized in the user's voice (%d takes)", len(voice.model.templates))
+                except Exception as exc:  # not downloadable: the transcribed standby
+                    log.warning("Voice comparison unavailable, name looked for by transcription: %s", exc)
+                    listener.drop_voice()
 
         options = WakeOptions(
             wait_after_name_s=w.wait_after_name_s,
@@ -298,7 +307,7 @@ class DictationService:
             max_capture_s=self.config.audio.max_capture_s,
             recover_s=w.catch_back_s,
         )
-        return WakeListener(
+        listener = WakeListener(
             w.name,
             detect,
             self._on_wake_event,
@@ -307,7 +316,34 @@ class DictationService:
             load=load,
             judge=judge,
             retract=self._retract_request,
+            voice=voice,
+            confirm=confirm,
         )
+        return listener
+
+    def _make_voice(self, engine: SttEngine):
+        """The name compared with the user's recording of it, when there is one (wake/voice.py),
+        and its confirmation by Whisper: the name must start a sentence."""
+        w = self.config.wake
+        if not w.voice:
+            return None, None
+        from aivoicecontrol.stt.local import FasterWhisperEngine
+        from aivoicecontrol.wake.voice import Encoder, VoiceMatcher, VoiceModel
+
+        model = VoiceModel.for_name(w.name)
+        if model is None or not isinstance(engine, FasterWhisperEngine):
+            return None, None
+        from aivoicecontrol.wake.names import name_starts_sentence
+
+        prompt = get_rules(self.config.language).name_confirm_prompt.format(name=w.name)
+
+        def confirm(audio, at: float) -> str | None:
+            words = engine.transcribe_words(audio, prompt=prompt)
+            # Only shown with ``aivc -v``, in the terminal: nothing is kept.
+            log.info("Name alert, heard: « %s »", "".join(word for word, _, _ in words).strip())
+            return name_starts_sentence(words, w.name, at)
+
+        return VoiceMatcher(model, Encoder()), confirm
 
     def _make_judge(self, engine: SttEngine):
         """Is a paused request finished? Its intonation (Smart Turn) and its text, transcribed
@@ -360,7 +396,8 @@ class DictationService:
         if event is WakeEvent.WAKE:
             self._cancel_fillers()  # the user speaks: no waiting sentence over them
             self._wake_output()
-            if sounds:
+            wake = self._wake
+            if sounds or (self.config.wake.wake_tone and wake is not None and wake.named):
                 tones.play("wake", device)
             self._on_status(Status(Stage.LISTENING, command=True, wake=True))
         elif event is WakeEvent.RESUMED:  # the request was taken back: it goes on

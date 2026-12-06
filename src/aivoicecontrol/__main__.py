@@ -342,6 +342,43 @@ def cmd_say(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_voice(args: argparse.Namespace) -> int:
+    """The assistant's name in the user's voice: show the recording, or make it from WAV files
+    (the name said ~5 times with pauses, near the microphone, at the usual place, far away)."""
+    from aivoicecontrol.audio.wav import read_wav
+    from aivoicecontrol.wake.voice import POSITION_LABELS, Encoder, VoiceModel, build_voice, voice_path
+
+    config = load_config(args.config)
+    name = args.name or config.wake.name
+    files = {"near": args.near, "usual": args.usual, "far": args.far}
+    if not any(files.values()):
+        model = VoiceModel.for_name(name)
+        if model is None:
+            print(f"« {name} » : pas encore enregistré dans votre voix (réglages, onglet Écoute).")
+            return 1
+        counts = ", ".join(f"{model.count(p)} {POSITION_LABELS[p]}" for p in POSITION_LABELS)
+        print(f"« {name} » enregistré le {model.created} : {counts} ; seuil {model.threshold:.3f}")
+        print(f"({voice_path(name)})")
+        return 0
+    encoder = Encoder()
+    encoder.load()
+    recordings = {p: read_wav(f) for p, f in files.items() if f}
+    calibration = read_wav(args.calibration) if args.calibration else None
+    model, tuning = build_voice(name, recordings, encoder, calibration)
+    print(f"Prises trouvées : {tuning.takes}, écartées : {tuning.outliers or 'aucune'}")
+    if tuning.closest_other is not None:
+        print(
+            f"Phrase sans le prénom : {tuning.closest_other:.3f} au plus près (seuil {model.threshold:.3f})"
+        )
+    for warning in tuning.warnings:
+        print(f"⚠ {warning}")
+    if len(model.templates) < 6:
+        print("Trop peu de prises utilisables : rien n'est enregistré.", file=sys.stderr)
+        return 1
+    print(f"Enregistré : {model.save()} ({len(model.templates)} prises)")
+    return 0
+
+
 def cmd_type(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_text_injector
 
@@ -444,6 +481,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--signal-db", type=float, help="level of the wake-up tone, dBFS (0: none)")
     p.add_argument("--signal-hz", type=float, help="frequency of the wake-up tone")
     p.set_defaults(func=cmd_say)
+
+    p = sub.add_parser(
+        "voice", help="the assistant's name recorded in your voice (show, or make from WAV files)"
+    )
+    p.add_argument("--name", help="the assistant's name (default: the configured one)")
+    p.add_argument("--near", help="WAV: the name said ~5 times near the microphone")
+    p.add_argument("--usual", help="WAV: ... at the usual hands-free place")
+    p.add_argument("--far", help="WAV: ... far from the microphone")
+    p.add_argument("--calibration", help="WAV: a sentence without the name")
+    p.set_defaults(func=cmd_voice)
 
     p = sub.add_parser("type", help="type text into the focused window")
     p.add_argument("text")

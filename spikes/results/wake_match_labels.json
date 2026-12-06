@@ -1,0 +1,798 @@
+{
+ "tune-near_take1": {
+  "names": [
+   [
+    1.55,
+    1.97
+   ],
+   [
+    3.24,
+    3.64
+   ],
+   [
+    5.33,
+    5.83
+   ],
+   [
+    7.52,
+    7.99
+   ],
+   [
+    9.67,
+    10.1
+   ]
+  ],
+  "text": "Jason, Jason, Jason, Jason, Jason."
+ },
+ "tune-near_take2": {
+  "names": [
+   [
+    2.08,
+    2.56
+   ],
+   [
+    3.75,
+    4.34
+   ],
+   [
+    5.5,
+    6.04
+   ],
+   [
+    8.17,
+    8.62
+   ]
+  ],
+  "text": "Jason. Jason. Jason. Jason."
+ },
+ "t-near-cmd1_take1": {
+  "names": [
+   [
+    1.44,
+    1.89
+   ]
+  ],
+  "text": "Jason, quelle heure est-il ?"
+ },
+ "t-near-cmd1_take2": {
+  "names": [
+   [
+    1.12,
+    1.57
+   ]
+  ],
+  "text": "Jason, quelle heure est-il ?"
+ },
+ "t-near-flow_take1": {
+  "names": [
+   [
+    3.82,
+    4.27
+   ]
+  ],
+  "text": "Bon, c'est bon pour moi, Jason, ferme la fenêtre."
+ },
+ "t-near-flow_take2": {
+  "names": [
+   [
+    3.0,
+    3.45
+   ]
+  ],
+  "text": "Bon, c'est bon pour moi. Jason, ferme la fenêtre."
+ },
+ "t-near-soft_take1": {
+  "names": [
+   [
+    1.02,
+    1.72
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "t-near-soft_take2": {
+  "names": [
+   [
+    0.74,
+    1.44
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "t-near-alike_take1": {
+  "names": [],
+  "text": "J'ai son numéro quelque part. C'est la saison des pluies. Jacques sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai saut maillé. Je vais me coucher."
+ },
+ "t-near-alike_take2": {
+  "names": [],
+  "text": "J'ai son numéro quelque part. C'est l'asé 16 ans des pluies. Jacques sort ce soir avec j'ai 6 cas. Ça sonne à la porte de la maison. J'ai sommeil, je vais me coucher."
+ },
+ "tune-usual_take1": {
+  "names": [
+   [
+    1.04,
+    1.51
+   ],
+   [
+    2.52,
+    2.98
+   ],
+   [
+    4.53,
+    5.02
+   ],
+   [
+    5.98,
+    6.4
+   ],
+   [
+    7.89,
+    8.34
+   ]
+  ],
+  "text": "Jason, Jason, Jason, Jason, Jason."
+ },
+ "tune-usual_take2": {
+  "names": [
+   [
+    1.77,
+    2.25
+   ],
+   [
+    3.55,
+    4.03
+   ],
+   [
+    5.36,
+    5.82
+   ],
+   [
+    6.92,
+    7.32
+   ],
+   [
+    9.02,
+    9.44
+   ]
+  ],
+  "text": "Jason, Jason, Jason, Jason."
+ },
+ "t-usual-cmd1_take1": {
+  "names": [
+   [
+    0.99,
+    1.59
+   ]
+  ],
+  "text": "Jason, mets le volume à 50%."
+ },
+ "t-usual-cmd1_take2": {
+  "names": [
+   [
+    0.99,
+    1.55
+   ]
+  ],
+  "text": "Jason, mets le volume à 50%."
+ },
+ "t-usual-cmd2_take1": {
+  "names": [
+   [
+    1.47,
+    2.09
+   ]
+  ],
+  "text": "Jason, lis-moi mes derniers mails."
+ },
+ "t-usual-cmd2_take2": {
+  "names": [
+   [
+    1.6,
+    2.24
+   ]
+  ],
+  "text": "Jason, lis-moi mes derniers mails."
+ },
+ "t-usual-flow_take1": {
+  "names": [
+   [
+    4.1,
+    4.55
+   ]
+  ],
+  "text": "Voilà, j'ai fini le paragraphe. Jason enregistre le document."
+ },
+ "t-usual-flow_take2": {
+  "names": [
+   [
+    3.07,
+    3.52
+   ]
+  ],
+  "text": "Voilà, j'ai fini le paragraph. Jason, enregistre le document."
+ },
+ "t-usual-quick_take1": {
+  "names": [
+   [
+    0.7,
+    1.15
+   ]
+  ],
+  "text": "Jason, fais-me ça."
+ },
+ "t-usual-quick_take2": {
+  "names": [
+   [
+    0.71,
+    1.15
+   ]
+  ],
+  "text": "Jason, le film c'est ça."
+ },
+ "t-usual-alike_take1": {
+  "names": [],
+  "text": "J'ai son numéro quelque part. C'est la saison des pluies. Jacques sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai saumé et je vais me coucher."
+ },
+ "t-usual-alike_take2": {
+  "names": [],
+  "text": "J'ai son numéro quelque part. C'est la saison des pluies. Jack sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai sommeil, j'aime coucher."
+ },
+ "t-usual-real_take1": {
+  "names": [
+   [
+    0.93,
+    1.38
+   ],
+   [
+    2.78,
+    3.23
+   ]
+  ],
+  "text": "Tu as vu Jason ce matin ? Il paraît que Jason a changé de travail."
+ },
+ "t-usual-real_take2": {
+  "names": [
+   [
+    1.02,
+    1.47
+   ],
+   [
+    2.82,
+    3.27
+   ]
+  ],
+  "text": "Tu as vu Jason ce matin ? Il paraît que Jason a changé de travail."
+ },
+ "t-usual-talk_take1": {
+  "names": [],
+  "text": "Je ne sais pas de quoi je vais parler, ça doit durer deux minutes, donc je vais raconter ce que je fais là. Je suis en train de développer un logiciel qui s'appelle, je ne sais pas encore comment, mais donc le but est de développer un outil bureau assisté par ordinateur. Le but c'est de pouvoir le commander vocalement avec un retour vocal aussi, c'est à dire qu'on lui donne des commandes, du style « Regarde mes mails, combien j'ai reçu mes mails, est-ce que tu peux me lire mes nouveaux mails » ou demander des trucs comme ça. et puis nous aider dans la rédaction de documents, par exemple on est sur un libre fils et puis on lui dit est-ce que tu peux regarder si j'ai des faux par exemple ou est-ce que tu peux nous suggérer le titre d'un autre paragraphe voilà et puis après dans les gestionnaires de fichiers trouver des fichiers par exemple Ça peut être intéressant. Par exemple, je ne sais pas où j'ai mis mes fichiers de cours. Dis-moi où sont mes derniers fichiers que j'ai écrits ou des trucs comme ça. L'idée c'est de faire vraiment un truc intelligent, ce qui sache faire des commandes de bureau, des gestions des processus, des services systèmes. Donc pour l'instant ça ne fait pas grand chose, mais ça avance, c'est sympa. Alors ce qui se passe aujourd'hui c'est que l'addiction, la transcription en texte est très très bien. Alors vraiment c'est un truc abouti de ce côté-là savant. La génération de la voix, c'est pas mal du tout aussi, c'est pas trop, il voit mécanique. On sent bien que c'est une voie synthétique mais ça fait quand même assez naturel. On sait bien que ça ne correspond pas à quelqu'un, parce qu'il manque un peu d'intonation humaine, mais ça fait comme une voie trop robot. Et puis ensuite, les actions, c'est pas mal, c'est mieux que des actions simples d'ouvrir le gestionnaire d'officier, on peut faire des trucs, on peut interagir et il peut dire le contenu des documents. C'est pas parfait, mais ça avance doucement, je pense qu'il y a du potentiel."
+ },
+ "tune-far_take1": {
+  "names": [
+   [
+    3.15,
+    3.57
+   ],
+   [
+    4.44,
+    4.78
+   ],
+   [
+    6.55,
+    6.99
+   ],
+   [
+    9.13,
+    9.51
+   ],
+   [
+    11.15,
+    11.55
+   ]
+  ],
+  "text": "Jason, Jason, Jason, Jason, Jason."
+ },
+ "tune-far_take2": {
+  "names": [
+   [
+    3.82,
+    4.21
+   ],
+   [
+    5.12,
+    5.55
+   ],
+   [
+    6.86,
+    7.24
+   ],
+   [
+    8.79,
+    9.11
+   ],
+   [
+    10.77,
+    11.18
+   ]
+  ],
+  "text": "Jason? Jason? Jason? Jason? Jason? Jason."
+ },
+ "t-far-cmd1_take1": {
+  "names": [
+   [
+    4.38,
+    4.96
+   ]
+  ],
+  "text": "Jason, quel temps fait-il dehors ?"
+ },
+ "t-far-cmd1_take2": {
+  "names": [
+   [
+    4.32,
+    4.77
+   ]
+  ],
+  "text": "Jason, qu'est-ce t'en fais-tu dehors ?"
+ },
+ "t-far-flow_take1": {
+  "names": [
+   [
+    4.82,
+    5.27
+   ]
+  ],
+  "text": "Bon, on verra plus tard, Jason, ouvre le dossier Documents."
+ },
+ "t-far-flow_take2": {
+  "names": [
+   [
+    5.64,
+    6.09
+   ]
+  ],
+  "text": "Bon, on verra plus tard. Jason, ouvre le dossier Documents."
+ },
+ "t-far-alike_take1": {
+  "names": [],
+  "text": "J'ai son numéro quelque part. C'est la saison des pluies. Jack sort ce soir avec Jessica. Ça sonne à la porte de la maison. J'ai sommeil, je vais me coucher."
+ },
+ "t-far-alike_take2": {
+  "names": [],
+  "text": "J'ai son numéro quelque part, c'est la saison des pluies, Jack sort ce soir avec Jessica, ça sonne à la porte de la maison, j'ai sommeil, je vais me coucher."
+ },
+ "near-cmd1_take1": {
+  "names": [
+   [
+    1.63,
+    2.33
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "near-cmd1_take2": {
+  "names": [
+   [
+    1.15,
+    1.85
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "near-silence_take1": {
+  "names": [],
+  "text": "..."
+ },
+ "far-cmd1_take1": {
+  "names": [
+   [
+    1.28,
+    1.98
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "far-cmd1_take2": {
+  "names": [
+   [
+    1.47,
+    2.17
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "far-cmd2_take1": {
+  "names": [
+   [
+    1.06,
+    1.76
+   ]
+  ],
+  "text": "Jason, ferme le gestionnaire de fichiers."
+ },
+ "far-cmd2_take2": {
+  "names": [
+   [
+    1.15,
+    1.85
+   ]
+  ],
+  "text": "Jason, ferme le gestionnaire de fichiers."
+ },
+ "far-cmd3_take1": {
+  "names": [
+   [
+    1.38,
+    1.9
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il demain à Lyon ?"
+ },
+ "far-cmd3_take2": {
+  "names": [
+   [
+    1.6,
+    2.12
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il demain à Lyon ?"
+ },
+ "far-cmd4_take1": {
+  "names": [
+   [
+    1.31,
+    2.01
+   ]
+  ],
+  "text": "Jason, cherche-moi les horaires du train pour Paris."
+ },
+ "far-cmd4_take2": {
+  "names": [
+   [
+    1.73,
+    2.29
+   ]
+  ],
+  "text": "Jason, cherche-moi les horaires du train pour Paris."
+ },
+ "far-alone_take1": {
+  "names": [
+   [
+    0.9,
+    1.45
+   ]
+  ],
+  "text": "J'ai zoné."
+ },
+ "far-alone_take2": {
+  "names": [
+   [
+    1.44,
+    2.14
+   ]
+  ],
+  "text": "Jason?"
+ },
+ "far-neg1_take1": {
+  "names": [],
+  "text": "Il faudrait penser à acheter du pain ce soir."
+ },
+ "far-neg1_take2": {
+  "names": [],
+  "text": "Il faudrait penser à acheter du pain ce soir."
+ },
+ "far-neg2_take1": {
+  "names": [
+   [
+    1.09,
+    1.69
+   ]
+  ],
+  "text": "J'ai croisé Jason hier soir au cinéma."
+ },
+ "far-neg2_take2": {
+  "names": [
+   [
+    1.73,
+    2.18
+   ]
+  ],
+  "text": "J'ai croisé Jason hier soir au cinéma."
+ },
+ "far-silence_take1": {
+  "names": [],
+  "text": "..."
+ },
+ "wake-jason-fr-alone_take1": {
+  "names": [
+   [
+    1.54,
+    2.24
+   ]
+  ],
+  "text": "Jason."
+ },
+ "wake-jason-fr-alone_take2": {
+  "names": [
+   [
+    2.05,
+    2.75
+   ]
+  ],
+  "text": "Jason."
+ },
+ "wake-jason-fr-cmd1_take1": {
+  "names": [
+   [
+    1.63,
+    2.33
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "wake-jason-fr-cmd1_take2": {
+  "names": [
+   [
+    1.12,
+    1.82
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "wake-jason-fr-cmd2_take1": {
+  "names": [
+   [
+    1.12,
+    1.68
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il demain à Lyon ?"
+ },
+ "wake-jason-fr-cmd2_take2": {
+  "names": [
+   [
+    0.96,
+    1.44
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il demain à Lyon ?"
+ },
+ "wake-jason-fr-cmd3_take1": {
+  "names": [
+   [
+    0.86,
+    1.42
+   ]
+  ],
+  "text": "Jason, cherche moi les horaires du train pour Paris s'il te plaît."
+ },
+ "wake-jason-fr-cmd3_take2": {
+  "names": [
+   [
+    1.02,
+    1.54
+   ]
+  ],
+  "text": "Jason, cherche moi les horaires du train pour Paris s'il te plaît."
+ },
+ "wake-jason-fr-dict_take1": {
+  "names": [
+   [
+    5.66,
+    6.36
+   ]
+  ],
+  "text": "Je te rappelle demain matin. Jason, efface la phrase."
+ },
+ "wake-jason-fr-dict_take2": {
+  "names": [
+   [
+    4.7,
+    5.3
+   ]
+  ],
+  "text": "Je te rappelle demain matin.jason et face la phrase"
+ },
+ "wake-jason-en-alone_take1": {
+  "names": [
+   [
+    1.12,
+    1.82
+   ]
+  ],
+  "text": "Jason."
+ },
+ "wake-jason-en-alone_take2": {
+  "names": [
+   [
+    1.57,
+    2.27
+   ]
+  ],
+  "text": "Jason."
+ },
+ "wake-jason-en-cmd1_take1": {
+  "names": [
+   [
+    0.99,
+    1.69
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "wake-jason-en-cmd1_take2": {
+  "names": [
+   [
+    1.06,
+    1.76
+   ]
+  ],
+  "text": "Jason, ouvre le navigateur."
+ },
+ "wake-jason-en-cmd2_take1": {
+  "names": [
+   [
+    1.57,
+    2.09
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il demain à Lyon ?"
+ },
+ "wake-jason-en-cmd2_take2": {
+  "names": [
+   [
+    1.44,
+    1.96
+   ]
+  ],
+  "text": "Jason, quel temps fera-t-il devant Alian ?"
+ },
+ "wake-jason-en-cmd3_take1": {
+  "names": [
+   [
+    1.09,
+    1.75
+   ]
+  ],
+  "text": "Jason, cherche-moi les horaires du tram pour Paris, s'il te plaît."
+ },
+ "wake-jason-en-cmd3_take2": {
+  "names": [
+   [
+    1.02,
+    1.72
+   ]
+  ],
+  "text": "Jason, cherche-moi les horaires du train pour Paris, s'il te plaît."
+ },
+ "wake-jason-en-dict_take1": {
+  "names": [
+   [
+    4.51,
+    5.21
+   ]
+  ],
+  "text": "Je te rappelle demain matin. Jason, efface la phrase."
+ },
+ "wake-jason-en-dict_take2": {
+  "names": [
+   [
+    4.03,
+    4.73
+   ]
+  ],
+  "text": "Je te rappelle demain matin. Jason efface la phrase."
+ },
+ "neg-jason-1_take1": {
+  "names": [
+   [
+    0.77,
+    1.25
+   ]
+  ],
+  "text": "J'ai croisé Jason hier soir au cinéma."
+ },
+ "neg-jason-1_take2": {
+  "names": [
+   [
+    0.7,
+    1.15
+   ]
+  ],
+  "text": "J'ai croisé Jason hier soir au cinéma."
+ },
+ "neg-jason-2_take1": {
+  "names": [
+   [
+    0.9,
+    1.35
+   ]
+  ],
+  "text": "Tu peux dire à Jason que leur réunion est décalée à 15h pour une interrogation."
+ },
+ "neg-jason-2_take2": {
+  "names": [
+   [
+    0.93,
+    1.38
+   ]
+  ],
+  "text": "Tu peux dire à Jason que la réunion est décalée à 15h pour l'interrogation."
+ },
+ "neg-sound-1_take1": {
+  "names": [],
+  "text": "J'ai son numéro, je t'appelle ce soir."
+ },
+ "neg-sound-1_take2": {
+  "names": [],
+  "text": "J'ai son numéro, je t'appelle ce soir."
+ },
+ "neg-sound-2_take1": {
+  "names": [],
+  "text": "La saison des pluies commence en octobre."
+ },
+ "neg-sound-2_take2": {
+  "names": [],
+  "text": "La saison des pluies commence en octobre."
+ },
+ "answer-yes-1_take1": {
+  "names": [],
+  "text": "Oui."
+ },
+ "answer-yes-1_take2": {
+  "names": [],
+  "text": "Oui."
+ },
+ "answer-yes-2_take1": {
+  "names": [],
+  "text": "Vas-y !"
+ },
+ "answer-yes-2_take2": {
+  "names": [],
+  "text": "Vas-y !"
+ },
+ "answer-yes-3_take1": {
+  "names": [],
+  "text": "D'accord."
+ },
+ "answer-yes-3_take2": {
+  "names": [],
+  "text": "D'accord."
+ },
+ "answer-no-1_take1": {
+  "names": [],
+  "text": "Non."
+ },
+ "answer-no-1_take2": {
+  "names": [],
+  "text": "Non."
+ },
+ "answer-no-2_take1": {
+  "names": [],
+  "text": "Restons bien."
+ },
+ "answer-no-2_take2": {
+  "names": [],
+  "text": "Laisse tomber."
+ },
+ "answer-mixed-1_take1": {
+  "names": [],
+  "text": "Oui. Attends. Non."
+ },
+ "answer-mixed-1_take2": {
+  "names": [],
+  "text": "Oui, attend, non."
+ },
+ "silence-1_take1": {
+  "names": [],
+  "text": ""
+ },
+ "noise-1_take1": {
+  "names": [],
+  "text": ""
+ },
+ "radio-1_take1": {
+  "names": [],
+  "text": "Nous avons un courage depuis l'origine de la crise irakienne à l'unité du Conseil de sécurité. Cette unité repose aujourd'hui sur deux éléments essentiels. Nous poursuivons ensemble l'objectif d'un désarmement effectif de l'Irak. Nous avons, en ce domaine, une obligation de résultats. Ne mettons pas en doute notre engagement commun en ce sens. Nous assumons collectivement cette lourde responsabilité qui ne doit laisser place ni aux arrières pensées, ni au procès d'intention. Soyons clairs. Aucun d'entre nous n'éprouve la moindre complaisance à l'égard de Saddam Hussein et du régime irakien. En adoptant à l'unanimité la résolution 1441, Nous avons collectivement marqué notre accord avec la démarque en deux temps, proposé par la France. Le froid du désarmement par la voie des inspections et en cas d'échec de cette stratégie, l'examen par le Conseil de sécurité de toutes les options, y compris celle du recours à la force. C'est bien dans ce scénario d'échec des inspections et dans ce cas seulement que pourrait et se justifier une seconde. La question qui se pose aujourd'hui est simple. Considérons-nous en conscience que le désarmement par l'émission d'inspection est désormais une voie sans issue ou bien estimande que les possibilités en matière d'inspection offertes par la résolution 1441 n'ont pas encore été toutes explorées. En réponse à cette question, la France a deux conditions. La première, c'est que l'option des inspections n'a pas été conduite jusqu'à son terme et peut apporter une réponse efficace à l'impératif du désarmement de l'Irak. La deuxième, c'est qu'un usage de la force serait si lourd de conséquences pour les hommes, pour la région et pour la stabilité internationale qui ne sauraient être envisagés qu'en dernières extrémités. Or, que venons-nous d'entendre à travers le rapport de M. Flix et de M. Baradette ? Nous venons d'entendre que les inspections donnent des résultats. Bien sûr, chacun d'entre nous veut davantage. et nous continuerons ensemble à faire pression sur Bagdad pour obtenir plus. Mais les inspections donnent les résultats. Lors de leurs précédentes interventions au Conseil de sécurité le 27 janvier, le président exécutif de la CCVNU et le directeur général de l'Agence internationale de l'Energie atomique avaient identifié précisément les domaines dans lesquels des progrès étaient attendus. Sur plusieurs de ces points, des avancées significatives ont été obtenues. Dans les domaines chimiques et biologiques, les diractiens ont remis de nouveaux documents aux inspecteurs et ont aussi annoncé la création de commissions d'investigation dirigées par les anciens responsables de programmes d'armement conformément aux demandes de Monsieur Plice. Dans le domaine balistique, les informations fournies par l'Irak ont permis aux inspecteurs de progresser également nous détenons avec précision les capacités réelles du missile al-sammu. Maintenant, il convient de procéder démentellement des programmes non autorisés conformément aux conclusions de M. Blitz. Dans le domaine nucléaire, les informations utiles ont été transmises à l'Agence internationale de l'énergie atomique sur les points importants évoqués par M. Baradeille le 27 janvier dernier. l'acquisition d'aimants susceptibles de servir à l'orificissement du Ragnon et la liste des contacts entre l'Irak et le pays susceptible de ne leur avoir fourri le Ragnon. Nous sommes là au cœur de la logique de la Régolution 1441 qui doit assurer l'efficacité des infections grâce à l'identification précise des programmes prohibés puis à leur élimination. Nous sommes Surtout ce conscient que le succès des inspections suppose que nous aboutissions à une coopération pleine et entière de l'Irak, la France d'incessé de l'exiger. Les progrès réels commencent à apparaître. lIrak a accepté le survol de son territoire par les appareils de reconnaissance aérienne. Il a permis que des scientifiques irakiens soient interrogés sans témoin par les inspecteurs. Un projet de loi prohibant toutes les activités liées au programme d'armes de destruction son massif est en cours d'adoption conformement à une demande ancienne des aspecteurs. l'Irak doit fournir une liste détaillée des experts ayant assisté en 1991 aux destructions des programmabilités. La France attend bien entendu que ces engagements soient durablement vérifiés. Au-delà, nous devons maintenir une forte pression sur l'Irak pour qu'il plus loin dans la voie de la coopération. Ces progrès nous confortent dans la conviction"
+ }
+}
