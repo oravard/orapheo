@@ -58,7 +58,7 @@ import numpy as np
 
 from aivoicecontrol.audio.wav import SAMPLE_RATE, StreamResampler
 from aivoicecontrol.wake.names import starts_with_name, strip_name
-from aivoicecontrol.wake.vad import FRAME
+from aivoicecontrol.wake.vad import FRAME, LevelGate
 
 if TYPE_CHECKING:
     from aivoicecontrol.dictation.stream import StreamingDictation
@@ -282,9 +282,7 @@ class WakeListener:
         self._answering = False  # the capture is an answer
         self._named = False  # ... started with the name recognized in the user's voice
         self._time = 0.0
-        self._levels: collections.deque[float] = collections.deque(maxlen=round(10 / FRAME_S))
-        self._floor: float | None = None  # the room's level (dB), for the loud rule
-        self._loud_run = 0
+        self._loud = LevelGate(self.options.loud_db, self.options.loud_frames)  # the loud rule
         # In the user's voice: recent audio (the name and what precedes it), the pending alert.
         self._recent: collections.deque[np.ndarray] = collections.deque(maxlen=round(8 / FRAME_S))
         self._alert: tuple[float, float, float] | None = None  # (name start, name end, score)
@@ -357,17 +355,6 @@ class WakeListener:
         else:
             self._standby(frame)
 
-    def _loud(self, frame: np.ndarray) -> bool:
-        """The frame is clearly above the room's level (10th percentile of the last 10 s), for
-        a few frames in a row."""
-        db = 10.0 * float(np.log10(np.mean(frame * frame) + 1e-12))
-        self._levels.append(db)
-        if self._floor is None or len(self._levels) % 16 == 0:
-            self._floor = float(np.percentile(self._levels, 10))
-        loud = len(self._levels) > 30 and db > self._floor + self.options.loud_db
-        self._loud_run = self._loud_run + 1 if loud else 0
-        return self._loud_run >= self.options.loud_frames
-
     # --- in the user's voice -------------------------------------------------------------
 
     def _compare(self, frame: np.ndarray, prob: float) -> None:
@@ -377,7 +364,7 @@ class WakeListener:
         self._recent.append(frame)
         if prob >= o.voice_prob:
             self._last_voice = self._time
-        if prob >= o.capture_neg_threshold or self._loud_run >= o.loud_frames:
+        if prob >= o.capture_neg_threshold or self._loud.run >= o.loud_frames:
             self._last_sound = self._time
         alerts = self._voice.push(frame, active=self._time - self._last_voice <= o.voice_active_s)
         standby = (
@@ -615,7 +602,9 @@ class WakeListener:
         navigateur » was judged hanging, and Whisper wrote a comma at its end)."""
         generation = self._generation
         extra = max(0, round((self._silence - self.options.pause_s) / FRAME_S))
-        frames = self._capture[: len(self._capture) - extra] if extra else self._capture
+        # (Longer than the capture: a name recognized in the voice, too faint for Silero.)
+        keep = len(self._capture) - extra
+        frames = self._capture[:keep] if extra and keep > 0 else self._capture
         if hasattr(self._judge, "last_text"):
             self._judge.last_text = ""  # (not the previous request's, if this judgement fails)
         try:

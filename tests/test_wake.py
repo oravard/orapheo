@@ -84,10 +84,39 @@ def test_streaming_vad_matches_the_whole_recording():
     )
     audio = audio[: len(audio) // FRAME * FRAME]
     whole = get_vad_model()(audio.copy()).reshape(-1)
-    vad = StreamingVad()
+    vad = StreamingVad(reset_after_s=0)  # (its state never forgotten, as faster-whisper's)
     streamed = np.concatenate([vad(audio[i : i + 3 * FRAME]) for i in range(0, len(audio), 3 * FRAME)])
     assert np.abs(whole - streamed).max() < 0.05
     assert ((whole > 0.5) == (streamed > 0.5)).all()  # the same speech and silence decisions
+
+
+def test_streaming_vad_forgets_its_state_without_speech():
+    """A second without speech: the state is forgotten, the next frames are analysed as by a
+    fresh Silero (its state drifts through long silences: Silero then misses speech)."""
+    from aivoicecontrol.wake.vad import StreamingVad
+
+    frames = (0.01 * np.random.default_rng(1).standard_normal((80, FRAME))).astype(np.float32)
+    vad = StreamingVad(reset_after_s=1.0)
+    n = vad._reset_frames
+    probs = vad(frames)
+    assert (probs < 0.3).all()
+    fresh = StreamingVad(reset_after_s=0)
+    fresh._context = frames[n - 1, -64:].copy()  # what precedes the frame after the reset
+    assert np.allclose(probs[n : 2 * n], fresh(frames[n : 2 * n]), atol=1e-5)
+    assert not np.allclose(probs[n : 2 * n], StreamingVad(reset_after_s=0)(frames)[n : 2 * n], atol=1e-3)
+
+
+def test_streaming_vad_gives_the_same_probabilities_whatever_the_blocks():
+    from aivoicecontrol.wake.vad import StreamingVad
+
+    rng = np.random.default_rng(2)
+    frames = (0.01 * rng.standard_normal((150, FRAME))).astype(np.float32)
+    t = np.arange(40 * FRAME) / SAMPLE_RATE
+    frames[60:100] += (0.3 * np.sin(2 * np.pi * 220 * t)).reshape(40, FRAME).astype(np.float32)
+    whole = StreamingVad()(frames)
+    vad = StreamingVad()
+    blocks = np.concatenate([vad(frames[i : i + 7]) for i in range(0, len(frames), 7)])
+    assert np.allclose(whole, blocks, atol=1e-5)
 
 
 # --- standby listening ------------------------------------------------------------------------
@@ -319,6 +348,18 @@ def test_name_alone_found_by_the_judge_waits_for_the_request():
     assert h.kinds == [WakeEvent.WAKE]
     h.feed(speech(1.5), silence(1.1))
     assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_a_capture_silent_to_silero_is_judged_whole():
+    """The name recognized in the user's voice, said so faintly that Silero heard no speech: the
+    silence counted is longer than the capture; all of it is judged (nothing was given to the
+    judge, which failed)."""
+    judge = Judge(1.0)
+    listener = WakeListener("Jason", lambda a: "", lambda e, a: None, judge=judge)
+    listener._capture = [np.zeros(FRAME, dtype=np.float32)] * 30
+    listener._silence = 3.0
+    assert listener._judge_pause() == 1.0
+    assert judge.heard == [pytest.approx(30 * FRAME / SAMPLE_RATE)]
 
 
 def test_judge_failure_falls_back_on_the_fixed_silence():

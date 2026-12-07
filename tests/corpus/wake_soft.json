@@ -1,0 +1,54 @@
+{
+  "description": "Corpus du prénom dit à voix basse (7 décembre 2026) : la dictée à voix basse marche, mais « Lucia » dit doucement ne réveille pas l'assistant. Rejoué dans la vraie veille avec le modèle « lucia » enregistré (spikes/bench_wake_soft.py) : pour chaque prise, l'écart à vos prises du prénom (la comparaison) et ce que Whisper entend (la confirmation), pour savoir laquelle des deux étapes rate. Les mêmes demandes à voix normale servent de témoin. 'read' est le texte à dire (les crochets sont des consignes, à ne pas lire), 'wake' : le prénom doit réveiller l'assistant, 'names' : nombre de prénoms dans la prise. Tout est à dire à votre place habituelle de dictée. « Voix basse » : le volume de votre dictée à voix basse, celui qui ne réveille pas l'assistant aujourd'hui. Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/wake_soft.json (application quittée, ou « Mains libres » décoché, sinon « Lucia » la réveille). « Entrée » pour finir une prise.",
+  "items": [
+    {
+      "id": "soft-name",
+      "category": "voix basse — le prénom seul",
+      "read": "[voix basse] Lucia [pause d'une seconde] Lucia [pause] Lucia [pause] Lucia [pause] Lucia [5 fois, en variant un peu le ton : neutre, appel, question, rapide, posé]",
+      "wake": true,
+      "names": 5
+    },
+    {
+      "id": "soft-cmd1",
+      "category": "voix basse — demandes",
+      "read": "[voix basse] Lucia, quelle heure est-il ?",
+      "wake": true,
+      "names": 1
+    },
+    {
+      "id": "soft-cmd2",
+      "category": "voix basse — demandes",
+      "read": "[voix basse] Lucia [pause d'une seconde] mets le volume à trente pour cent",
+      "wake": true,
+      "names": 1
+    },
+    {
+      "id": "soft-flow",
+      "category": "voix basse — demandes",
+      "read": "[voix basse, d'une traite, sans pause avant le prénom] Bon, c'est noté. Lucia, ferme la fenêtre.",
+      "wake": true,
+      "names": 1
+    },
+    {
+      "id": "soft-alike",
+      "category": "voix basse — sons proches",
+      "read": "[voix basse, d'une traite] Lucie a lu ça hier. Il a eu sa réponse. Lucienne s'occupe de la salle. Elle lui a dit oui.",
+      "wake": false,
+      "names": 0
+    },
+    {
+      "id": "norm-cmd1",
+      "category": "voix normale — témoin",
+      "read": "[voix normale] Lucia, quelle heure est-il ?",
+      "wake": true,
+      "names": 1
+    },
+    {
+      "id": "norm-cmd2",
+      "category": "voix normale — témoin",
+      "read": "[voix normale] Lucia [pause d'une seconde] mets le volume à trente pour cent",
+      "wake": true,
+      "names": 1
+    }
+  ]
+}

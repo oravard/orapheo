@@ -1,0 +1,85 @@
+{
+  "description": "Corpus de la ponctuation dite après une pause de réflexion (étape 2.5, 7 décembre 2026) : « point » ou « à la ligne » prononcé seul, quelques secondes après la fin de la phrase, que Silero ne reconnaît plus comme de la parole. Plus quelques bruits sans parole, pour vérifier que leur rattrapage n'invente pas de texte. 'read' est le texte à dire (les crochets sont des consignes, à ne pas lire), 'expected' : le texte attendu après post-traitement (ponctuation dite). À enregistrer à votre place habituelle, voix normale, en laissant vraiment passer les pauses (comme si vous relisiez ou cherchiez la suite). Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/late.json (application quittée, ou « Mains libres » décoché, sinon « Jason » la réveille). « Entrée » pour finir une prise.",
+  "items": [
+    {
+      "id": "late-point-1",
+      "category": "point tardif",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Je pense qu'on peut valider la nouvelle version [pause de 4 secondes, comme si vous relisiez] point",
+      "expected": "Je pense qu'on peut valider la nouvelle version."
+    },
+    {
+      "id": "late-point-2",
+      "category": "point tardif, suivi d'une phrase",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Le rendez-vous est confirmé pour jeudi matin [pause de 5 secondes] point [pause de 2 secondes] Il faudra prévoir une salle point",
+      "expected": "Le rendez-vous est confirmé pour jeudi matin. Il faudra prévoir une salle."
+    },
+    {
+      "id": "late-point-3",
+      "category": "point tardif, voix de fin de réflexion",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Les tests passent tous sur la machine de développement [pause de 4 secondes] [plus bas, un peu hésitant] point",
+      "expected": "Les tests passent tous sur la machine de développement."
+    },
+    {
+      "id": "late-ligne-1",
+      "category": "à la ligne tardif",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Voici le résumé de la réunion d'hier point [pause de 4 secondes] à la ligne [pause d'une seconde] Les décisions sont les suivantes deux points",
+      "expected": "Voici le résumé de la réunion d'hier.\nLes décisions sont les suivantes :"
+    },
+    {
+      "id": "late-ligne-2",
+      "category": "à la ligne tardif, en fin de dictée",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Merci pour ton retour rapide point [pause de 5 secondes] à la ligne",
+      "expected": "Merci pour ton retour rapide.\n"
+    },
+    {
+      "id": "late-ligne-3",
+      "category": "point à la ligne tardif",
+      "mode": "dictee",
+      "takes": 2,
+      "read": "Le projet avance bien malgré le retard du fournisseur [pause de 4 secondes] point à la ligne",
+      "expected": "Le projet avance bien malgré le retard du fournisseur.\n"
+    },
+    {
+      "id": "late-euh",
+      "category": "hésitation",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "Il faudrait [pause de 2 secondes] euh [pause de 3 secondes] relancer le serveur point",
+      "expected": "Il faudrait relancer le serveur."
+    },
+    {
+      "id": "late-noise-cough",
+      "category": "bruit sans parole",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "Je vais regarder ça demain point [pause de 2 secondes] [toussez ou raclez-vous la gorge] [pause de 3 secondes]",
+      "expected": "Je vais regarder ça demain."
+    },
+    {
+      "id": "late-noise-breath",
+      "category": "bruit sans parole",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[sans parler pendant 6 secondes : un soupir, une forte respiration, un « hmm » bouche fermée]",
+      "expected": ""
+    },
+    {
+      "id": "late-noise-desk",
+      "category": "bruit sans parole",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[sans parler pendant 6 secondes : quelques touches du clavier, des clics de souris, la chaise qui bouge]",
+      "expected": ""
+    }
+  ]
+}

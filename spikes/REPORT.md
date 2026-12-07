@@ -471,3 +471,57 @@ Banc relancé sur les 8 dictées et les 2 flux en ponctuation automatique, sans 
   - « à la ligne [pause] d'arrivée » ;
   - « point d'interrogation » entendu « en interrogation » (aussi au clavier) ;
   - quelques mots mal entendus (« comparer » pour « comparé »).
+
+## 2.5 Ponctuation dite après une pause de réflexion — 7 décembre 2026
+
+Retour d'usage de l'utilisateur : il dicte en réfléchissant, et dit « point » ou « à la ligne » seul, quelques secondes après la fin de sa phrase ; ce mot est souvent perdu ou mal compris. Corpus `tests/corpus/late.json` enregistré par l'utilisateur (15 prises utiles : « point » et « à la ligne » tardifs, une hésitation, une toux, une respiration, des bruits de bureau), banc `spikes/bench_late.py` (vrai Silero, vrai Whisper turbo, les deux modes).
+
+### Symptôme
+
+Un mot court dit seul après un silence n'est presque plus de la parole pour Silero : 0,06 à 0,4 (0,86 sans pause), sous le seuil de 0,5. Au clavier, il est coupé avec le silence avant Whisper (la phrase arrive sans son point) ; en flux, il est rattrapé si une phrase suit (le tampon est retranscrit en entier), perdu si la dictée s'arrête là. Son niveau, lui, est 9 à 17 dB au-dessus du bruit de la pièce.
+
+### Première correction, remplacée : la règle du niveau
+
+Une trame nettement au-dessus du niveau de la pièce, plusieurs trames de suite, où Silero entend un peu de voix, comptait comme parole (`wake/vad.LevelGate`, la règle de la veille pour la parole lointaine). Prises justes sur 15 :
+
+| Règle (dB / trames / Silero) | Clavier | En flux |
+|---|---|---|
+| Silero seul (avant) | 10 | 12 |
+| 8 / 3 / 0,05 | 12 | 13 |
+| 8 / 2 / 0,05 | 13 | 13 |
+| 6 / 2 / 0,05 | 14 | 13 (la toux tapée « Et ») |
+| 6 / 2 / 0,1 | 14 | 14 |
+
+Essayé et écarté aussi : retranscrire à l'arrêt d'une dictée en flux ce qui suit la dernière passe : Whisper écrit un mot sur le silence de fin (« On », « Et », « Bonjour », « Ok oui bon ») dans 12 prises sur 15.
+
+La cause réelle est apparue le même soir avec la veille (section suivante) : ce n'est pas le mot qui est faible, c'est Silero qui est devenu sourd pendant la pause.
+
+## 2.5 / 4 Dérive de l'état de Silero — 7 décembre 2026
+
+Retour d'usage : la veille « se met en veille » ; une à deux minutes après le démarrage, le prénom dit à voix basse (et même à voix normale, en insistant moins) ne réveille plus l'assistant ; au démarrage, et après une relance de l'application, tout marche (c'était aussi « le micro inactif après le verrouillage de l'écran »).
+
+### Diagnostic
+
+- le son n'y est pour rien : prénom à voix basse enregistré (`tests/corpus/wake_soft.json`, banc `spikes/bench_wake_soft.py`) : 16/16 réveils au rejeu ; en direct par le chemin de l'application (`spikes/probe_wake_live.py` : JACK 48 kHz, rééchantillonné) : même bruit de fond (−46 dB, un décalage continu de −0,005 du micro), réveils à chaque fois ;
+- l'application elle-même, observée de l'intérieur (`spikes/probe_wake_service.py [--tray]`, espions sur la veille) : au début, Silero 0,75 à 0,98 sur la voix ; après 100 s, 0,38 puis 0,14 ; l'écart à la voix de l'utilisateur passe au-dessus du seuil ; ni « occupé », ni capture en cours ;
+- cause : l'état du LSTM de Silero (`h`, `c`) porté d'une trame à l'autre dérive pendant les longues périodes sans parole (|c| monte à 100–300). La veille ne le remet jamais à zéro ; faster-whisper non plus (`get_speech_timestamps`, sur une capture entière). Tous les bancs rejouaient des prises courtes avec un Silero neuf : ils ne l'ont jamais vu.
+
+| Après ce temps de bruit de la pièce | Voix basse (Silero max) |
+|---|---|
+| 0 s (neuf) | 0,88 |
+| 4 s | 0,77 |
+| 8 s | 0,60 (une pause de réflexion : le « point » tardif) |
+| 20 s | 0,02 |
+| 3 min | 0,03 (voix normale 0,01 ; silence numérique pur : 0,29) |
+
+Le décalage continu n'y est pour rien (sans lui : 0,08 après 20 s).
+
+### Correction
+
+L'état de Silero est oublié après 2 s sans parole (trames sous 0,3) : `wake/vad.StreamingVad(reset_after_s)`, pour la veille, la dictée en flux, et le mode clavier, qui découpe maintenant la capture avec ce même Silero (`dictation/vad.py` : le découpage de faster-whisper reproduit, identique sur les 207 enregistrements sans la remise à zéro). Après 3 minutes de bruit de la pièce, la voix basse revient à 0,86–0,89 (1 s : 0,89–0,95 ; un état « adapté à la pièce », relu sur la dernière demi-seconde, n'apporte rien).
+
+- veille, chaque prise après 1 min de bruit de la pièce (`bench_wake_soft.py --aged 60`) : prénom à voix basse et témoin à voix normale **0/20 → 20/20** (1 s ou 2 s : pareil) ; corpus du réglage (`--corpus wake_tune`, modèle jason) : 47/48 prénoms (référence, Silero neuf sans attente : 46/48), aucun faux réveil sur 2 min de conversation ni sur les vrais Jason, 2 réveils en trop de plus sur les phrases de sons proches ;
+- ponctuation tardive (`bench_late.py`) : clavier **10 → 13/15**, flux 12 → 12/15 (les deux « point » de `late-point-1` passent ; la toux tapée « Et » en flux) ; échecs restants : le « point » chuchoté, la respiration avec « hmm » bouche fermée tapée « Ok » ;
+- autres corpus (`spikes/bench_vad_reset.py`) : dictée principale 17/45 → 17/45 ; dictées longues : « disponible mardi après-midi ? » (au lieu de « … en interrogation »), « le budget est validé » (au lieu de « le budget. Validé »), un « de de » en moins ; une régression : la signature « Jean » d'un courriel lue « Bonjour » (une prise, au clavier) ;
+- la règle du niveau en dictée : avec la remise à zéro, elle ne rattrape plus aucun mot et tape un bruit (« Bonjour ») : retirée ; elle reste dans la veille pour une demande dite de loin ;
+- les bruits : Silero donne 0,78 à une respiration avec « hmm », 0,93 à une toux (déjà 0,93 en dérive) ; Whisper n'aide pas (probabilité « pas de parole » 0,00, confiance du « ok » inventé −0,72 contre −0,74 pour un vrai « oui », probabilité du mot 0,21 contre 0,06) : la dérive filtrait ces bruits par accident ; limite acceptée.
