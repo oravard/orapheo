@@ -13,6 +13,7 @@ import signal
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 import psutil
@@ -133,7 +134,7 @@ def _command(p: psutil.Process) -> str:
     except psutil.Error:
         return ""
     home = os.path.expanduser("~")
-    text = " ".join(display_path(a) if a.startswith(home) else a for a in args)
+    text = " ".join(display_path(Path(a)) if a.startswith(home) else a for a in args)
     return text if len(text) <= MAX_COMMAND else text[:MAX_COMMAND] + "…"
 
 

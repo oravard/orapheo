@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import psutil
@@ -121,3 +122,9 @@ def test_keep_awake(commands):
     assert session.keep_awake(30).startswith("Pas de mise en veille automatique jusqu'à ")
     started = [c for c in commands if c[0] == "systemd-run"][-1]
     assert "--what=idle:sleep" in started and started[-2:] == ["sleep", "1800"]
+
+
+def test_command_shortens_paths_in_the_home_folder():
+    home = str(Path.home())
+    proc = SimpleNamespace(cmdline=lambda: ["python3", f"{home}/workspace/app.py", f"{home}2/x", "-v"])
+    assert processes._command(proc) == f"python3 ~/workspace/app.py {home}2/x -v"
