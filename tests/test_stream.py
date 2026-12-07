@@ -1,0 +1,274 @@
+"""Streaming dictation (dictation/stream.py): typed by whole sentences, commands after the name.
+
+A fake Whisper reads the words in the audio itself: each word is a block of sound whose
+amplitude codes it, so pauses, passes and buffers behave as with a microphone.
+"""
+
+import numpy as np
+import pytest
+
+from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.dictation.postprocess import DictationFormatter
+from aivoicecontrol.dictation.stream import DictationEnd, StreamingDictation, StreamOptions, Word, drop_loops
+from aivoicecontrol.i18n import get_rules
+from aivoicecontrol.wake.vad import FRAME
+
+WORD_S = 0.25  # a word's sound
+GAP_S = 0.1  # between words of a sentence (no pause)
+
+
+class Voice:
+    """Codes words as sound blocks and reads them back."""
+
+    def __init__(self):
+        self.words: list[str] = []
+        self.prompts: list[str | None] = []
+
+    def code(self, word: str) -> float:
+        if word not in self.words:
+            self.words.append(word)
+        return 0.1 + 0.001 * self.words.index(word)
+
+    def say(self, text: str) -> np.ndarray:
+        parts = []
+        for word in text.split():
+            parts += [np.full(int(WORD_S * SAMPLE_RATE), self.code(word), np.float32)]
+            parts += [np.zeros(int(GAP_S * SAMPLE_RATE), np.float32)]
+        return np.concatenate(parts)
+
+    def transcribe(self, audio, prompt):
+        self.prompts.append(prompt)
+        found, i = [], 0
+        while i < len(audio):
+            if audio[i] == 0:
+                i += 1
+                continue
+            j = i
+            while j < len(audio) and audio[j] == audio[i]:
+                j += 1
+            k = round((float(audio[i]) - 0.1) / 0.001)
+            if j - i > 0.1 * SAMPLE_RATE and 0 <= k < len(self.words):  # a cut word is not heard
+                found.append((" " + self.words[k], i / SAMPLE_RATE, j / SAMPLE_RATE))
+            i = j
+        return found
+
+
+class Screen:
+    """The focused window: what is typed, and erased."""
+
+    def __init__(self):
+        self.text = ""
+
+    def type_text(self, text):
+        self.text += text
+
+    def delete_backward(self, count):
+        self.text = self.text[: len(self.text) - count]
+
+
+def silence(seconds):
+    return np.zeros(int(seconds * SAMPLE_RATE), np.float32)
+
+
+class Dictation:
+    def __init__(self, mode="dictee", **options):
+        self.voice = Voice()
+        self.screen = Screen()
+        self.ends = []
+        self.pieces = []
+        self.stream = StreamingDictation(
+            self.voice.transcribe,
+            DictationFormatter("fr", mode),
+            self.screen,
+            get_rules("fr"),
+            "Jason",
+            on_typed=self.pieces.append,
+            on_end=self.ends.append,
+            options=StreamOptions(**options),
+        )
+        self.audio = np.zeros(0, np.float32)
+
+    def feed(self, *parts):
+        for part in parts:
+            audio = self.voice.say(part) if isinstance(part, str) else part
+            self.audio = np.concatenate([self.audio, audio])
+        whole = len(self.audio) // FRAME * FRAME
+        frames, self.audio = self.audio[:whole].reshape(-1, FRAME), self.audio[whole:]
+        for frame in frames:
+            self.stream.feed(frame, 1.0 if np.abs(frame).max() > 0 else 0.0)
+
+    @property
+    def text(self):
+        text = self.screen.text.replace("\u00a0", " ").replace("\u202f", " ")
+        return text.replace("\u2019", "'")
+
+
+def test_a_sentence_is_typed_once_finished():
+    d = Dictation()
+    d.feed("bonjour virgule comment vas-tu point d'interrogation", silence(0.8))
+    assert d.text == ""  # the sentence end is not confirmed yet (« point » + what?)
+    d.feed(silence(0.5))
+    assert d.text == "Bonjour, comment vas-tu ? "
+
+
+def test_a_pause_inside_a_sentence_types_nothing():
+    d = Dictation()
+    d.feed("je pense que", silence(3))
+    assert d.text == ""
+    d.feed("la solution est simple point", silence(1.5))
+    assert d.text == "Je pense que la solution est simple. "
+    assert len(d.pieces) == 1
+
+
+def test_the_next_words_confirm_a_sentence_end_without_waiting():
+    d = Dictation()
+    d.feed("il pleut point il fait froid", silence(0.6))
+    assert d.text == "Il pleut. "  # « il fait » confirmed the end: no need for a second
+    d.feed("ce matin point", silence(1.5))
+    assert d.text == "Il pleut. Il fait froid ce matin. "
+
+
+def test_a_hanging_line_break_waits_for_the_next_words():
+    """« …arrivé à la ligne [pause] d'arrivée »: not a new line."""
+    d = Dictation()
+    d.feed("le coureur est arrivé à la ligne", silence(0.7))
+    assert d.text == ""
+    d.feed("d'arrivée en premier point", silence(1.5))
+    assert d.text == "Le coureur est arrivé à la ligne d'arrivée en premier. "
+
+
+def test_words_typed_are_not_typed_again():
+    """The buffer still holds the typed sentence (no pause before what follows): skipped."""
+    d = Dictation()
+    d.feed("bonjour point il fait beau", silence(0.6))
+    assert d.text == "Bonjour. "
+    d.feed("aujourd'hui point", silence(1.5))
+    assert d.text == "Bonjour. Il fait beau aujourd'hui. "
+
+
+def test_prompt_is_the_text_typed_before_the_buffer():
+    d = Dictation()
+    d.feed("bonjour point", silence(1.5), "il fait beau point", silence(1.5))
+    assert d.text == "Bonjour. Il fait beau. "
+    style = DictationFormatter("fr", "dictee").prompt
+    assert d.voice.prompts[0] == style
+    assert d.voice.prompts[-1] == f"{style} bonjour point"  # never the words being heard
+
+
+def test_c_est_fini_ends_the_dictation():
+    d = Dictation()
+    d.feed("bonjour point", silence(0.6), "Jason c'est fini", silence(0.6))
+    assert d.text == "Bonjour. "
+    assert d.ends == [DictationEnd.FINISHED]
+    assert d.stream.done
+
+
+def test_what_comes_before_the_end_is_typed_even_unfinished():
+    d = Dictation()
+    d.feed("et voilà point Jason c'est fini", silence(0.6))
+    assert d.text == "Et voilà. "
+    assert d.ends == [DictationEnd.FINISHED]
+
+
+def test_end_said_last_inside_a_sentence():
+    """« …demain matin Jason fin de dictée »: no « point », no pause before the name."""
+    d = Dictation()
+    d.feed("je te rappelle demain matin Jason fin de dictée", silence(0.6))
+    assert d.ends == [DictationEnd.FINISHED]
+    assert d.text == "Je te rappelle demain matin "
+
+
+def test_command_words_spelled_close():
+    d = Dictation()
+    d.feed("bonjour point", silence(1.5), "Jason fin de dicté", silence(0.6))
+    assert d.ends == [DictationEnd.FINISHED]
+
+
+def test_laisse_tomber_drops_the_sentence_not_typed():
+    d = Dictation()
+    d.feed(
+        "bonjour point", silence(1.5), "je serai en retard", silence(0.6), "Jason laisse tomber", silence(0.6)
+    )
+    assert d.text == "Bonjour. "
+    assert d.ends == [DictationEnd.CANCELLED]
+
+
+def test_edit_command_after_the_name():
+    d = Dictation()
+    d.feed("je pars demain point", silence(1.5))
+    assert d.text == "Je pars demain. "
+    d.feed("Jason efface la dernière phrase", silence(0.6))
+    assert d.text == ""
+    assert not d.stream.done
+    d.feed("je pars ce soir point", silence(1.5))
+    assert d.text == "Je pars ce soir. "
+
+
+def test_a_real_jason_is_typed():
+    d = Dictation()
+    d.feed("j'ai croisé Jason hier point", silence(1.5))
+    d.feed("Jason m'a prêté sa voiture point", silence(1.5))
+    assert d.text == "J'ai croisé Jason hier. Jason m'a prêté sa voiture. "
+    assert not d.stream.done
+
+
+def test_a_name_inside_a_sentence_is_not_a_command():
+    d = Dictation()
+    d.feed("dis à Jason c'est fini point", silence(1.5))
+    assert not d.stream.done
+    assert "Jason" in d.text
+
+
+def test_a_key_ends_the_dictation_typing_the_sentence():
+    d = Dictation()
+    d.feed("je pense que", silence(0.6))
+    d.stream.finish(DictationEnd.KEY)
+    assert d.text == "Je pense que "
+    assert d.ends == [DictationEnd.KEY]
+
+
+def test_idle_dictation_ends():
+    d = Dictation(idle_s=5)
+    d.feed("je pense que", silence(4))
+    assert not d.stream.done
+    d.feed(silence(1.5))
+    assert d.ends == [DictationEnd.IDLE]
+    assert d.text == "Je pense que "
+
+
+def test_long_sentence_without_pause_slides():
+    """Speech without a pause: after 8 s, the words two passes agree on are stable; a
+    sentence end among them is typed without waiting for the pause."""
+    d = Dictation()
+    long_run = " ".join(f"a{i}" for i in range(10)) + " point " + " ".join(f"b{i}" for i in range(20))
+    d.feed(long_run)
+    assert d.text.startswith("A0 a1")  # typed before any pause
+    d.feed("point", silence(1.5))
+    assert d.text.endswith(" b19. ")
+    assert d.text.lower().count(" b") == 20
+
+
+def test_auto_mode_keeps_whisper_punctuation():
+    d = Dictation(mode="auto")
+    d.feed("Il pleut.", silence(1.5))
+    assert d.text == "Il pleut. "
+
+
+def test_drop_loops():
+    words = [
+        Word(f" {w}", 0, 0)
+        for w in ["tiret", "le", "plan", "tiret", "le", "plan", "tiret", "le", "plan", "fin"]
+    ]
+    assert [w.text.strip() for w in drop_loops(words)] == ["tiret", "le", "plan", "fin"]
+    words = [Word(f" {w}", 0, 0) for w in ["non", "non", "non", "bien"]]
+    assert len(drop_loops(words)) == 4  # a word three times is speech
+
+
+@pytest.mark.parametrize(
+    "phrase", ["dictée", "Prends note.", "Mode prise de notes", "mode dictée, s'il te plaît"]
+)
+def test_dictation_start_phrases(phrase):
+    from aivoicecontrol.wake.names import is_phrase
+
+    rules = get_rules("fr")
+    assert is_phrase(phrase, rules.dictation_start, rules.politeness)

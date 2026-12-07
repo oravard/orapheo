@@ -321,8 +321,67 @@ class DictationService:
             retract=self._retract_request,
             voice=voice,
             confirm=confirm,
+            dictation=self._dictation_for,
         )
         return listener
+
+    # --- streaming dictation, hands-free ---------------------------------------------------
+
+    def _dictation_for(self, heard: str):
+        """« Jason, dictée » (listening thread): the streaming dictation it starts, else None."""
+        from aivoicecontrol.dictation.stream import StreamingDictation, StreamOptions
+        from aivoicecontrol.wake.names import strip_name
+
+        w, rules = self.config.wake, get_rules(self.config.language)
+        if not is_phrase(strip_name(heard, w.name), rules.dictation_start, rules.politeness):
+            return None
+        # Whisper on this computer only (cost and quotas in the cloud): the dictation's own
+        # model when local, else the one looking for the name.
+        engine = self.engine if hasattr(self.engine, "stream_words") else self._name_engine()
+        if not hasattr(engine, "stream_words") or self._injector is None:
+            return None
+        self._cancel_fillers()
+        stream = StreamingDictation(
+            engine.stream_words,
+            self.formatter,
+            self._injector,
+            rules,
+            w.name,
+            on_typed=self._on_streamed,
+            on_end=self._on_stream_end,
+            options=StreamOptions(idle_s=w.dictation_idle_s),
+        )
+        message = f"Dictée en cours. Pour finir : « {w.name}, c'est fini »."
+        self._on_status(Status(Stage.DICTATING, message=message, raw=heard, wake=True))
+        return stream
+
+    def _on_streamed(self, piece) -> None:
+        self._on_status(
+            Status(
+                Stage.DICTATING,
+                text=piece.text,
+                raw=piece.raw,
+                deleted=piece.backspaces,
+                message=piece.message,
+                wake=True,
+            )
+        )
+
+    def _on_stream_end(self, reason) -> None:
+        from aivoicecontrol.dictation.stream import DictationEnd
+
+        rules = get_rules(self.config.language)
+        messages = {
+            DictationEnd.FINISHED: "Dictée terminée.",
+            DictationEnd.CANCELLED: "Dictée abandonnée : la phrase en cours n'a pas été tapée.",
+            DictationEnd.IDLE: "Dictée terminée : plus personne ne parlait.",
+            DictationEnd.KEY: "Dictée terminée (touche).",
+            DictationEnd.STOPPED: "Dictée terminée.",
+        }
+        self._on_status(Status(Stage.STANDBY, message=messages[reason], wake=True))
+        spoken = {DictationEnd.FINISHED: rules.dictation_finished, DictationEnd.CANCELLED: rules.cancelled}
+        if self.speaker is not None and spoken.get(reason):
+            self.speaker.say(spoken[reason])
 
     def _make_voice(self, engine: SttEngine):
         """The name compared with the user's recording of it, when there is one (wake/voice.py),
@@ -422,6 +481,8 @@ class DictationService:
             self._on_status(Status(Stage.FOLLOW_UP, command=True, wake=True))
         elif event is WakeEvent.STANDBY:
             self._on_status(Status(Stage.STANDBY, command=True, wake=True))
+        elif event is WakeEvent.DICTATION:  # announced by _dictation_for
+            pass
 
     def _cancel_request(self, request: str, ticket=None) -> bool:
         """« Laisse tomber », « annule »… (alone, or ending the request): stop the requests under

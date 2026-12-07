@@ -80,6 +80,12 @@ def cmd_run(args: argparse.Namespace) -> int:
                 print("● écoute (commande)…" if s.command else "● écoute…", flush=True)
         elif s.stage is Stage.FOLLOW_UP:
             print("… une demande peut suivre sans le prénom", flush=True)
+        elif s.stage is Stage.DICTATING:
+            if s.text or s.deleted:
+                erased = f" ⌫{s.deleted}" if s.deleted else ""
+                print(f"✎{erased} {s.text!r}", flush=True)
+            if s.message:
+                print(f"✎ {s.message}", flush=True)
         elif s.stage in (Stage.STANDBY, Stage.SLEEP):
             print(f"◌ {s.message}" if s.message else "◌ veille", flush=True)
         elif s.stage is Stage.CANCELLED:

@@ -101,6 +101,13 @@ class LanguageRules:
     confirm_again: str = ""
     confirm_not_understood: str = ""
     confirm_nothing_heard: str = ""
+    # Streaming dictation, hands-free (dictation/stream.py): the request starting it, and the
+    # commands said after the name during it, ending it (what is said is typed) or dropping the
+    # sentence not typed yet; what is said when it ends.
+    dictation_start: tuple[str, ...] = ()
+    dictation_end: tuple[str, ...] = ()
+    dictation_cancel: tuple[str, ...] = ()
+    dictation_finished: str = ""
 
 
 DEFAULT_SPACING = {

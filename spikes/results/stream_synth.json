@@ -1,0 +1,993 @@
+{
+ "args": {
+  "sources": "['synth']",
+  "policies": "['seg', 'la1', 'hyb1']",
+  "model": "large-v3-turbo",
+  "beam": "1",
+  "hold": "2",
+  "hold_pause": "1.0",
+  "comma_words": "8",
+  "pause": "0.5",
+  "only": "None",
+  "out": "spikes/results/stream_synth.json",
+  "verbose": "False"
+ },
+ "streams": {
+  "synth-dictee-t1": {
+   "duration_s": 150.134875,
+   "batch": {
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans dix minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AIVoiceControl dans VS code puis lance les tests avec pi test. La réunion est reportée (sauve contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Or je pense qu’on devrait partir vers 10h quelle journée je ne sais plus quoi faire l’équipe a marqué deux points en fin de match ces enfants ont posé leur verre vert vers la fenêtre c’est ce qu’ils voulaient les courses de points\n- du pain\n- du lait Merci beaucoup pour ton aide Je voudrais Que tu prépares le compte rendu De la réunion Rendez-vous à 14h30 Aux 12 rue Victor Hugo Je pars demain Soir Mets les guillemets Autour du titre La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes soit 12 % de plus que l’an dernier. ",
+    "ter_expected": 0.1588785046728972
+   },
+   "seg": {
+    "ter_expected": 0.1261682242990654,
+    "ter_batch": 0.1323529411764706,
+    "word_delay_mean": 4.095963061843246,
+    "word_delay_p90": 7.143168352106585,
+    "sentence_delay_mean": 1.7582475555125454,
+    "sentence_delay_max": 4.703168352106587,
+    "gpu_per_audio_s": 0.0698758692820866,
+    "passes": 33,
+    "pass_mean_s": 0.3179031787934064,
+    "pass_max_s": 0.44255584198981524,
+    "pieces": 24,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans dix minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AI voice control dans VS code puis lance les tests avec p-test. La réunion est reportée (sauve contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’il voulait. Les courses de points\n- du pain\n- du lait. Merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez-vous à 14h30 au 12 rue Victor Hugo. Je pars demain soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      6.0,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      14.16,
+      "je t'envoie le rapport demain matin point à la ligne"
+     ],
+     [
+      19.0,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      28.4,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans dix minutes fermez les guillemets point"
+     ],
+     [
+      35.4,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      43.5,
+      "ouvre le projet AI voice control dans VS code puis lance les tests avec p-test point"
+     ],
+     [
+      55.88,
+      "la réunion est reportée ouvrez la parenthèse sauve contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      56.0,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      63.1,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      73.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      79.9,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      80.1,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      84.8,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      94.17,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      94.3,
+      "c'est ce qu'il voulait point"
+     ],
+     [
+      102.41,
+      "les courses de points à la ligne tiré du pain à la ligne"
+     ],
+     [
+      103.4,
+      "tirer du lait point"
+     ],
+     [
+      108.8,
+      "merci beaucoup pour ton aide point"
+     ],
+     [
+      117.9,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      124.2,
+      "rendez-vous à 14h30 au 12 rue Victor Hugo point"
+     ],
+     [
+      131.7,
+      "je pars demain matin efface le dernier mot soir point"
+     ],
+     [
+      135.4,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      149.72,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      149.8,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   },
+   "la1": {
+    "ter_expected": 0.13551401869158877,
+    "ter_batch": 0.14215686274509803,
+    "word_delay_mean": 3.951667214235669,
+    "word_delay_p90": 7.02897411992771,
+    "sentence_delay_mean": 1.6857731499485649,
+    "sentence_delay_max": 3.488974119927718,
+    "gpu_per_audio_s": 0.3094072494367028,
+    "passes": 143,
+    "pass_mean_s": 0.3248448861417706,
+    "pass_max_s": 3.0065650439355522,
+    "pieces": 25,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans dix minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AI voice control dans VS code puis lance les tests avec p-test. La réunion est reportée (sauve contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’il voulait. Les courses de points\n- du pain\n- du lait. Merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez vous à 14h30 au 12 rue Victor Hugo. Je pars demain soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      6.0,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      11.73,
+      "je t'envoie le rapport demain matin point"
+     ],
+     [
+      13.74,
+      "à la ligne"
+     ],
+     [
+      19.0,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      28.5,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans dix minutes fermez les guillemets point"
+     ],
+     [
+      35.4,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      43.5,
+      "ouvre le projet AI voice control dans VS code puis lance les tests avec p-test point"
+     ],
+     [
+      55.92,
+      "la réunion est reportée ouvrez la parenthèse sauve contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      56.0,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      63.3,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      73.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      78.9,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      80.1,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      84.8,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      94.0,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      94.4,
+      "c'est ce qu'il voulait point"
+     ],
+     [
+      102.45,
+      "les courses de points à la ligne tiré du pain à la ligne"
+     ],
+     [
+      103.4,
+      "tirer du lait point"
+     ],
+     [
+      108.8,
+      "merci beaucoup pour ton aide point"
+     ],
+     [
+      117.9,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      124.2,
+      "rendez vous à 14h30 au 12 rue Victor Hugo point"
+     ],
+     [
+      131.7,
+      "je pars demain matin efface le dernier mot soir point"
+     ],
+     [
+      135.4,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      148.51,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      150.0,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.1261682242990654,
+    "ter_batch": 0.1323529411764706,
+    "word_delay_mean": 3.9404076922772697,
+    "word_delay_p90": 7.019999999999996,
+    "sentence_delay_mean": 1.6708048000533124,
+    "sentence_delay_max": 3.504301176024601,
+    "gpu_per_audio_s": 0.18075049648849623,
+    "passes": 85,
+    "pass_mean_s": 0.3192582728998626,
+    "pass_max_s": 0.4872076530009508,
+    "pieces": 25,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans dix minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AI voice control dans VS code puis lance les tests avec p-test. La réunion est reportée (sauve contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’il voulait. Les courses de points\n- du pain\n- du lait. Merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez-vous à 14h30 au 12 rue Victor Hugo. Je pars demain soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      6.0,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      11.85,
+      "je t'envoie le rapport demain matin point"
+     ],
+     [
+      13.84,
+      "à la ligne"
+     ],
+     [
+      19.0,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      28.4,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans dix minutes fermez les guillemets point"
+     ],
+     [
+      35.4,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      43.7,
+      "ouvre le projet AI voice control dans VS code puis lance les tests avec p-test point"
+     ],
+     [
+      55.89,
+      "la réunion est reportée ouvrez la parenthèse sauve contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      56.0,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      63.3,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      73.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      78.51,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      80.1,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      84.8,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      94.13,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      94.3,
+      "c'est ce qu'il voulait point"
+     ],
+     [
+      102.41,
+      "les courses de points à la ligne tiré du pain à la ligne"
+     ],
+     [
+      103.4,
+      "tirer du lait point"
+     ],
+     [
+      108.8,
+      "merci beaucoup pour ton aide point"
+     ],
+     [
+      117.9,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      124.2,
+      "rendez-vous à 14h30 au 12 rue Victor Hugo point"
+     ],
+     [
+      131.7,
+      "je pars demain matin efface le dernier mot soir point"
+     ],
+     [
+      135.4,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      148.33,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      149.9,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   }
+  },
+  "synth-dictee-t2": {
+   "duration_s": 142.28575,
+   "batch": {
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans 10 minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pi test. La réunion est reportée (sauve contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottantes posent des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur verre vert vers la fenêtre, c’est ce qu’ils voulaient. Les courses :\n- du pain\n- du lait merci beaucoup pour ton aide. Je voudrais que tu prépares le compte-rendu de la Réunion. Rendez-vous à 14h30 aux 12 rue Victor Hugo. Je pars demain soir. Mets les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "ter_expected": 0.10747663551401869
+   },
+   "seg": {
+    "ter_expected": 0.14953271028037382,
+    "ter_batch": 0.11162790697674418,
+    "word_delay_mean": 3.861805582851236,
+    "word_delay_p90": 7.033703667164779,
+    "sentence_delay_mean": 1.744905648666991,
+    "sentence_delay_max": 4.3525937989633405,
+    "gpu_per_audio_s": 0.06786746318924881,
+    "passes": 30,
+    "pass_mean_s": 0.321885763349322,
+    "pass_max_s": 0.45100523880682886,
+    "pieces": 25,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans 10 minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AIVOSCtrl dans VS Code puis lance les tests avec PITEST. La réunion est reportée (sauf contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’il voulait. Les courses de points\n- du pain\n- du lait merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez vous à 14h30 au 12 rue victor hugo. Je pars demain matin et face le dernier mot soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      5.4,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      9.18,
+      "je t'envoie le rapport demain matin point"
+     ],
+     [
+      11.94,
+      "à la ligne"
+     ],
+     [
+      18.8,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      26.8,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans 10 minutes fermez les guillemets point"
+     ],
+     [
+      33.0,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      41.6,
+      "ouvre le projet AIVOSCtrl dans VS Code puis lance les tests avec PITEST point"
+     ],
+     [
+      50.85,
+      "la réunion est reportée ouvrez la parenthèse sauf contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      50.9,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      60.3,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      67.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      72.84,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      73.0,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      77.9,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      85.79,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      85.9,
+      "c'est ce qu'il voulait point"
+     ],
+     [
+      93.32,
+      "les courses de points à la ligne"
+     ],
+     [
+      94.8,
+      "tirer du pain à la ligne"
+     ],
+     [
+      100.7,
+      "tirer du lait merci beaucoup pour ton aide point"
+     ],
+     [
+      109.7,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      115.9,
+      "rendez vous à 14h30 au 12 rue victor hugo point"
+     ],
+     [
+      123.8,
+      "je pars demain matin et face le dernier mot soir point"
+     ],
+     [
+      129.6,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      142.13,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      142.2,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   },
+   "la1": {
+    "ter_expected": 0.11214953271028037,
+    "ter_batch": 0.07441860465116279,
+    "word_delay_mean": 3.7664092093939514,
+    "word_delay_p90": 6.838911458406597,
+    "sentence_delay_mean": 1.6689050372306264,
+    "sentence_delay_max": 3.6944350280240172,
+    "gpu_per_audio_s": 0.29922193251515045,
+    "passes": 139,
+    "pass_mean_s": 0.3062950869378962,
+    "pass_max_s": 0.5636470189783722,
+    "pieces": 25,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans 10 minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet AIVOSCtrl dans VS Code puis lance les tests avec PITEST. La réunion est reportée (sauf contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’ils voulaient. Les courses de points\n- du pain\n- du lait merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez vous à 14h30 au 12 rue victor hugo. Je pars demain soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      5.4,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      9.21,
+      "je t'envoie le rapport demain matin point"
+     ],
+     [
+      11.93,
+      "à la ligne"
+     ],
+     [
+      18.8,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      26.8,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans 10 minutes fermez les guillemets point"
+     ],
+     [
+      33.0,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      41.6,
+      "ouvre le projet AIVOSCtrl dans VS Code puis lance les tests avec PITEST point"
+     ],
+     [
+      50.54,
+      "la réunion est reportée ouvrez la parenthèse sauf contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      51.0,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      60.4,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      67.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      71.5,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      73.0,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      78.1,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      85.08,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      85.9,
+      "c'est ce qu'ils voulaient point"
+     ],
+     [
+      94.18,
+      "les courses de points à la ligne"
+     ],
+     [
+      94.8,
+      "tirer du pain à la ligne"
+     ],
+     [
+      100.7,
+      "tirer du lait merci beaucoup pour ton aide point"
+     ],
+     [
+      109.7,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      116.0,
+      "rendez vous à 14h30 au 12 rue victor hugo point"
+     ],
+     [
+      123.8,
+      "je pars demain matin efface le dernier mot soir point"
+     ],
+     [
+      129.6,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      141.0,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      142.4,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.1261682242990654,
+    "ter_batch": 0.08837209302325581,
+    "word_delay_mean": 3.778911087622392,
+    "word_delay_p90": 6.869242786394432,
+    "sentence_delay_mean": 1.68282238747403,
+    "sentence_delay_max": 3.7292520400509233,
+    "gpu_per_audio_s": 0.18321195708198287,
+    "passes": 82,
+    "pass_mean_s": 0.317907935638753,
+    "pass_max_s": 0.40621393197216094,
+    "pieces": 25,
+    "text": "Bonjour, comment vas-tu ? Je t’envoie le rapport demain matin.\nCordialement, Jean sur ce point, je suis d’accord avec toi. Il m’a dit : « Je reviens dans 10 minutes ». Le point de départ de la course est à la ligne d’arrivée de l’an dernier. Ouvre le projet aivos control dans vs code puis lance les tests avec p-test. La réunion est reportée (sauf contre ordre) ; merci de prévenir l’équipe. En informatique, les nombres à virgule flottante pose des problèmes de précision. Alors je pense qu’on devrait partir vers 10 heures. Quelle journée ! Je ne sais plus quoi faire… L’équipe a marqué deux points en fin de match. Ces enfants ont posé leur ver vers vers la fenêtre, c’est ce qu’il voulait. Les courses de points\n- du pain\n- du lait merci beaucoup pour ton aide. Je voudrais que tu prépares le compte rendu de la réunion. Rendez vous à 14h30 au 12 rue victor hugo. Je pars demain soir. Mais les guillemets autour du titre. La facture du 3 mars 2026 s’élève à 1250 euros et 50 centimes, soit 12 % de plus que l’an dernier. ",
+    "typed": [
+     [
+      5.4,
+      "bonjour virgule comment vas-tu point d'interrogation"
+     ],
+     [
+      9.21,
+      "je t'envoie le rapport demain matin point"
+     ],
+     [
+      11.97,
+      "à la ligne"
+     ],
+     [
+      18.8,
+      "cordialement virgule Jean sur ce point virgule je suis d'accord avec toi point"
+     ],
+     [
+      26.8,
+      "il m'a dit deux points ouvrez les guillemets je reviens dans 10 minutes fermez les guillemets point"
+     ],
+     [
+      33.2,
+      "le point de départ de la course est à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      41.6,
+      "ouvre le projet aivos control dans vs code puis lance les tests avec p-test point"
+     ],
+     [
+      50.61,
+      "la réunion est reportée ouvrez la parenthèse sauf contre ordre fermez la parenthèse point virgule"
+     ],
+     [
+      51.1,
+      "merci de prévenir l'équipe point"
+     ],
+     [
+      60.5,
+      "en informatique virgule les nombres à virgule flottante pose des problèmes de précision point"
+     ],
+     [
+      67.7,
+      "alors je pense que on devrait partir vers 10 heures point"
+     ],
+     [
+      72.49,
+      "quelle journée point d'exclamation"
+     ],
+     [
+      73.0,
+      "je ne sais plus quoi faire point de suspension"
+     ],
+     [
+      77.9,
+      "l'équipe a marqué deux points en fin de match point"
+     ],
+     [
+      85.77,
+      "ces enfants ont posé leur ver vers vers la fenêtre virgule"
+     ],
+     [
+      85.9,
+      "c'est ce qu'il voulait point"
+     ],
+     [
+      93.31,
+      "les courses de points à la ligne"
+     ],
+     [
+      94.8,
+      "tirer du pain à la ligne"
+     ],
+     [
+      100.7,
+      "tirer du lait merci beaucoup pour ton aide point"
+     ],
+     [
+      109.7,
+      "je voudrais que tu prépares le compte rendu de la réunion point"
+     ],
+     [
+      116.0,
+      "rendez vous à 14h30 au 12 rue victor hugo point"
+     ],
+     [
+      123.8,
+      "je pars demain matin efface le dernier mot soir point"
+     ],
+     [
+      129.6,
+      "mais les guillemets autour du titre point"
+     ],
+     [
+      140.47,
+      "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule"
+     ],
+     [
+      142.2,
+      "soit 12% de plus que l'an dernier point"
+     ]
+    ]
+   }
+  },
+  "synth-auto-t1": {
+   "duration_s": 27.108,
+   "batch": {
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma, si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "ter_expected": 0.0
+   },
+   "seg": {
+    "ter_expected": 0.03125,
+    "ter_batch": 0.03125,
+    "word_delay_mean": 2.378008634149546,
+    "word_delay_p90": 3.7154691006215295,
+    "sentence_delay_mean": 0.9754230299964545,
+    "sentence_delay_max": 1.151335315927863,
+    "gpu_per_audio_s": 0.07849938062473008,
+    "passes": 7,
+    "pass_mean_s": 0.30399445856788326,
+    "pass_max_s": 0.3719618159811944,
+    "pieces": 7,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente. Mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      2.56,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.42,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.01,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      15.68,
+      "La qualité de la transcription est souvent excellente."
+     ],
+     [
+      18.37,
+      "Mais la configuration reste compliquée."
+     ],
+     [
+      22.97,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      27.22,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "la1": {
+    "ter_expected": 0.03125,
+    "ter_batch": 0.03125,
+    "word_delay_mean": 2.3821313611180357,
+    "word_delay_p90": 3.716832457402721,
+    "sentence_delay_mean": 0.9799013478481874,
+    "sentence_delay_max": 1.1581066140532492,
+    "gpu_per_audio_s": 0.3079691839034596,
+    "passes": 29,
+    "pass_mean_s": 0.2878768495605167,
+    "pass_max_s": 0.36052609188482165,
+    "pieces": 7,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente. Mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      2.57,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.38,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.02,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      15.7,
+      "La qualité de la transcription est souvent excellente."
+     ],
+     [
+      18.38,
+      "Mais la configuration reste compliquée."
+     ],
+     [
+      22.95,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      27.26,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.03125,
+    "ter_batch": 0.03125,
+    "word_delay_mean": 2.564758287513757,
+    "word_delay_p90": 4.1330726811029015,
+    "sentence_delay_mean": 1.1373916859672,
+    "sentence_delay_max": 1.7371356538590028,
+    "gpu_per_audio_s": 0.20098994715428958,
+    "passes": 12,
+    "pass_mean_s": 0.4540362906215402,
+    "pass_max_s": 0.7587180649861693,
+    "pieces": 7,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente. Mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      2.57,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.44,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.09,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      15.72,
+      "La qualité de la transcription est souvent excellente."
+     ],
+     [
+      18.59,
+      "Mais la configuration reste compliquée."
+     ],
+     [
+      23.06,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      27.9,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   }
+  },
+  "synth-auto-t2": {
+   "duration_s": 24.9369375,
+   "batch": {
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "ter_expected": 0.015625
+   },
+   "seg": {
+    "ter_expected": 0.03125,
+    "ter_batch": 0.015873015873015872,
+    "word_delay_mean": 2.5310112668286426,
+    "word_delay_p90": 3.6860761071220036,
+    "sentence_delay_mean": 1.1924355329868075,
+    "sentence_delay_max": 1.574946552896872,
+    "gpu_per_audio_s": 0.12249351781552342,
+    "passes": 6,
+    "pass_mean_s": 0.509102199653474,
+    "pass_max_s": 0.7349465528968722,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente. Mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      4.75,
+      "Tu viens ce soir ? On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      10.33,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      13.04,
+      "La qualité de la transcription est souvent excellente."
+     ],
+     [
+      15.44,
+      "Mais la configuration reste compliquée."
+     ],
+     [
+      19.07,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      23.22,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "la1": {
+    "ter_expected": 0.03125,
+    "ter_batch": 0.015873015873015872,
+    "word_delay_mean": 2.374346075076128,
+    "word_delay_p90": 3.309580903748982,
+    "sentence_delay_mean": 1.223036242068878,
+    "sentence_delay_max": 1.8302708530426028,
+    "gpu_per_audio_s": 0.33932039066602215,
+    "passes": 24,
+    "pass_mean_s": 0.3525671406047574,
+    "pass_max_s": 0.6270847050473094,
+    "pieces": 7,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente. Mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      3.64,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.39,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      9.94,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      12.93,
+      "La qualité de la transcription est souvent excellente."
+     ],
+     [
+      15.41,
+      "Mais la configuration reste compliquée."
+     ],
+     [
+      19.08,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      22.82,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.015625,
+    "ter_batch": 0.0,
+    "word_delay_mean": 3.545437782479386,
+    "word_delay_p90": 6.187439561158421,
+    "sentence_delay_mean": 2.2571757612284276,
+    "sentence_delay_max": 5.075439561158419,
+    "gpu_per_audio_s": 0.33322038458079467,
+    "passes": 12,
+    "pass_mean_s": 0.6924579920014367,
+    "pass_max_s": 3.5754395611584187,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      4.67,
+      "Tu viens ce soir ? On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      13.88,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      15.27,
+      "La qualité de la transcription est souvent excellente,"
+     ],
+     [
+      16.38,
+      "mais la configuration reste compliquée."
+     ],
+     [
+      19.36,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      22.79,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   }
+  }
+ }
+}

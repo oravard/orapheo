@@ -126,6 +126,26 @@ class FasterWhisperEngine(SttEngine):
         )
         return [(w.word, w.start, w.end) for seg in segments for w in (seg.words or [])]
 
+    def stream_words(self, audio: np.ndarray, prompt: str | None = None) -> list[tuple[str, float, float]]:
+        """The words of a streaming dictation's buffer with their times (dictation/stream.py):
+        greedy search, decoded again hotter only on a repetition loop, not on a low confidence
+        (a pass must stay short: spike 4.5)."""
+        if audio.size == 0:
+            return []
+        self.load()
+        segments, _ = self._model.transcribe(
+            audio,
+            language=self.language,
+            beam_size=1,
+            vad_filter=False,
+            condition_on_previous_text=False,
+            initial_prompt=prompt,
+            word_timestamps=True,
+            temperature=(0.0, 0.4, 0.8),
+            log_prob_threshold=None,
+        )
+        return [(w.word, w.start, w.end) for seg in segments for w in (seg.words or [])]
+
 
 def _is_missing_model(exc: Exception) -> bool:
     """True when loading failed only because the model is not in the local cache."""

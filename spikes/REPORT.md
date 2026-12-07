@@ -373,3 +373,101 @@ Encodeur réécrit en numpy (`wake/voice.py`) : mêmes représentations que tran
 - **Contexte de la confirmation** : avec 3 s avant le prénom, Whisper invente « C'est parti. » sur une demande lointaine précédée de silence ; avec 2 s, « J'ai sommeil » passe une fois pour le prénom ; **1,5 s avant et 1 s après** : aucun faux réveil. 1,5 s après n'apporte rien et retarde le réveil (1,1 s).
 - **Résultat** (deux validations croisées, 50 prénoms chacune) : 48 et 50 prénoms, aucun faux réveil, aucun des 10 vrais Jason, réveil 0,8 s après la fin du prénom (1,4 s au plus). Les deux ratés : « Jason, ferme ça » lancé très vite (pas d'alerte), une demande lointaine.
 - Corrigés en route : la comparaison garde les 2 dernières secondes pendant un silence (sinon le premier mot était calculé sans contexte, autrement que les modèles, et un « Jason » dit seul était manqué) ; le prénom n'est « seul » que si rien n'a été dit après lui (Whisper, une seconde après le prénom, n'entend parfois que « Jason ? » alors que la demande a commencé).
+
+## 4.5 Dictée en flux — 7 décembre 2026
+
+Texte tapé pendant qu'on parle, par phrases entières (choix de l'utilisateur du 6 décembre : les mots sont retenus jusqu'à une phrase intelligible, plutôt que tapés tôt puis corrigés). `spikes/bench_stream.py` rejoue une longue dictée comme si elle venait du micro : horloge virtuelle, l'audio arrive en temps réel, chaque passe de Whisper (large-v3-turbo, carte graphique, recherche gloutonne) prend son vrai temps de calcul et la suivante l'attend. Le service `aivc tray` tournait en même temps sur la même carte.
+
+Corpus :
+- `tests/corpus/stream.json`, enregistré par l'utilisateur le 7 décembre : 8 dictées de 16 à 39 s (courriel, liste, phrase de 28 s sans pause, pauses de réflexion de 2 à 3 s au milieu des phrases, « à la ligne [pause] d'arrivée », ponctuation automatique, place habituelle, commandes « Jason » pour plus tard) ;
+- les dictées de `sentences.json` mises bout à bout (blancs de 0,2 à 2,5 s) : 2 flux en mode dictée de 2 min 30, 2 en ponctuation automatique.
+
+Mesures : écart de texte (mots et ponctuation, distance d'édition) avec le texte attendu et avec **une capture au clavier du même enregistrement** (même modèle, recherche en faisceau de 5) ; délai entre la fin d'un mot et sa frappe ; délai entre le dernier mot d'une phrase et sa frappe ; calcul sur la carte graphique par seconde de parole.
+
+### Méthodes
+
+- **Aux pauses** (`seg`) : à chaque pause de 0,5 s (Silero au fil de l'eau), Whisper transcrit la phrase en cours.
+- **Glissante** (`la1`, LocalAgreement-2 de whisper_streaming, ÚFAL, MIT) : en plus, une passe chaque seconde ; les mots sur lesquels deux passes successives s'accordent sont stables.
+- **Hybride** (`hyb1`) : aux pauses, et glissante seulement après 4 s de parole sans pause.
+
+Pour toutes :
+- le **tampon audio est la phrase en cours** : il commence à la pause qui précède le premier mot non tapé, et chaque passe le retranscrit en entier et remplace les mots en attente. Les mots déjà tapés qu'il contient encore sont retirés en alignant le texte (les horodatages des mots de turbo dérivent). L'amorce est le texte tapé avant le tampon : avec les mots qu'il va entendre, Whisper les saute.
+- **Frappe** : le texte en attente passe par le vrai post-traitement. Il est tapé jusqu'à la dernière fin de phrase (sortie finissant par . ? ! … ou un retour à la ligne) confirmée par 2 mots de plus (mode dictée : « à la ligne » puis « d'arrivée ») ou par 1 s de silence. Une phrase de 8 mots ou plus peut aussi partir à une virgule. Chaque morceau passe par le même `DictationFormatter` que des dictées au clavier successives.
+
+### Résultats (dictées de l'utilisateur, moyenne de 8)
+
+| Méthode | Écart avec une capture au clavier | Délai d'un mot (moyen / 90 %) | Délai d'une phrase | Calcul pendant la parole |
+|---|---|---|---|---|
+| Aux pauses | 9,3 % | 5,3 s / 8,5 s | 2,4 s | 10 % |
+| Glissante (1 s) | 7,7 % | 4,9 s / 8,2 s | 2,1 s | 30 % |
+| **Hybride** | **5,1 %** | 5,2 s / 8,5 s | 2,3 s | **16 %** |
+
+Une passe prend 0,3 s environ. Sur les flux de `sentences.json` : écart de 6 à 7 % pour les trois méthodes ; délai d'une phrase 1,4 à 1,7 s. Sur 2 min 30 d'une traite, **la dictée en flux fait mieux qu'une capture unique** (16 % d'écart avec le texte attendu pour la capture, 13 % en flux) : au-delà de 30 s, la capture perd des « point ».
+
+Par dictée (méthode hybride) :
+- courriel, place habituelle, ponctuation automatique : même texte qu'au clavier, à un mot près ; phrase tapée **1,3 s** après son dernier mot ;
+- **pauses de réflexion** (st-think) : **la phrase n'est pas tapée à moitié** pendant les pauses de 2 à 3 s ; elle part entière ;
+- liste (st-notes) : exacte en hybride ; aux pauses seules, Whisper écrit « tiret le budget point » pour « tiret le budget est validé ». Il recopie l'amorce de style (« …à la ligne tiret le budget point à la ligne… »), dont le corpus reprend les mots ;
+- **phrase de 28 s sans pause** (st-run) : un premier morceau est tapé à la première virgule (10 à 13 s) ; ensuite, la virgule après « enregistrées » se perd à la retranscription, et le reste attend la fin ;
+- « à la ligne [pause] d'arrivée » (st-ambig) : la pause de l'utilisateur a dépassé 1 s, et le retour à la ligne est parti ;
+- commandes (st-cmd) : « Jason, efface la dernière phrase » et « Jason, c'est fini » sont tapés comme du texte (le préfixe n'est pas encore géré).
+
+### Corrigés en route (à reprendre dans la mise en œuvre)
+
+1. **Pas de mots horodatés pour repérer ce qui est déjà validé** : les horodatages de turbo dérivent (mots perdus ou doublés) ; l'alignement se fait sur le texte, et seulement sur le début du tampon (sinon il accroche un « de » ou un « la » plus loin).
+2. **L'amorce ne contient jamais l'audio du tampon** : sinon Whisper rend souvent une transcription vide.
+3. **Les relances à température plus élevée seulement contre les boucles** (`log_prob_threshold=None`) : sans relance, Whisper a répété « tiret le plan de la ligne » 30 fois ; avec les réglages par défaut, une passe prenait jusqu'à 1,5 s. S'y ajoute un filtre : une suite de mots répétée 3 fois de suite n'est gardée qu'une fois.
+4. **Un mot dit seul après une pause** (« …de milieu de gamme [pause] point ») est mal reconnu sans sa phrase (« quoi », « bon ») : d'où le tampon qui couvre la phrase entière. Réentendre seulement le segment précédent et le retirer, par le texte ou par le temps, faisait plus d'erreurs.
+5. L'amorce de style est suivie du texte tapé avant le tampon. *Le banc ne la donnait qu'au début (80 premiers caractères) ; le rejeu dans le vrai moteur a montré qu'il faut la garder tout du long (complément ci-dessous).*
+6. Un « ? » isolé (espace française) est rattaché au mot précédent.
+
+### Constats
+
+1. **La dictée en flux tient la qualité d'une capture au clavier** : 5 % d'écart en hybride, souvent le même texte.
+2. **Le délai vient surtout d'attendre la phrase entière** : une phrase est tapée 1,3 à 2,3 s après son dernier mot, un mot 4 à 5 s après avoir été dit en moyenne. Taper aux virgules ne joue que pour les phrases longues.
+3. **L'hybride est le meilleur compromis** : la qualité de la glissante pour la moitié de son calcul. La passe glissante sert surtout à valider des mots pendant une longue phrase sans pause, et elle corrige au passage certaines erreurs des passes aux pauses. Une passe de 0,3 s par seconde de parole occupe la carte graphique pendant qu'on parle : rien n'est calculé dans le silence.
+4. whisper_streaming n'est pas nécessaire comme dépendance : le principe (accord de deux passes) tient en quelques lignes, à refaire autour de notre tampon par phrase.
+5. Limites :
+   - une seule prise par dictée ;
+   - « à la ligne » suivi d'une pause de plus de 1 s : le retour à la ligne part (rare ; le corriger après coup demanderait d'effacer) ;
+   - en ponctuation automatique, Whisper met un point à chaque pause (« L'histoire commence lentement. Mais… ») ;
+   - l'amorce de style peut être recopiée quand une passe s'arrête au milieu d'une liste.
+
+### Complément : juge de fin de phrase, virgules, seuil de la passe glissante (avis de l'utilisateur)
+
+Questions de l'utilisateur après les premiers résultats : taper une phrase à la fin d'une idée plutôt qu'à une virgule, s'aider du juge de fin de demande (`wake/turn.py` : intonation par Smart Turn et indices du texte) pour confirmer une fin de phrase, et ne lancer la passe glissante qu'après plus de 4 s de parole (on dicte par phrases, séparées de pauses de plus d'une seconde).
+
+Banc relancé sur les 8 dictées et les 2 flux en ponctuation automatique, sans frappe aux virgules (sauf quand la phrase remplit 20 s de tampon : Whisper n'entend que 30 s), passe glissante après 8 s :
+
+| | Écart avec une capture au clavier | Délai d'une phrase | Calcul |
+|---|---|---|---|
+| Fin confirmée par 1 s de silence (ou 2 mots) | 7,0 % | 2,7 s | 10 % |
+| Fin confirmée par le juge : 0,7 s / 2,5 s / 5 s selon les doutes | 7,2 % | 3,2 s | 10 % |
+
+- **Le juge n'aide pas la dictée** :
+  - les pauses au milieu d'une phrase sont bien reconnues (Smart Turn 0,01 à 0,18 dans st-think), mais elles ne tapaient déjà rien : sans fin de phrase dite (« point »), rien ne part, quelle que soit la durée du silence ;
+  - après « à la ligne [pause] d'arrivée », Smart Turn trouve une voix finie (0,97) : le retour à la ligne part quand même ;
+  - à la place habituelle, il doute après de vraies fins de phrase (0,35 et 0,40 après « …ce soir point ») : la frappe passe de 1,3 à 3,9 s ;
+  - en ponctuation automatique, il juge finies les pauses où Whisper met un point à tort (« commence lentement. Mais… », 0,98).
+  
+  Il est entraîné sur des tours de parole, pas sur une dictée où l'on dit « point ». **La ponctuation dite reste le meilleur signal.**
+- **Passe glissante après 8 s : elle ne s'est jamais déclenchée** sur les dictées de l'utilisateur (une pause d'au moins 0,5 s vient toujours avant). L'hybride revient alors à la transcription aux pauses (10 % de calcul). Elle reste comme filet pour une longue tirade sans pause.
+- Sans frappe aux virgules, la phrase de 28 s (st-run) part en deux morceaux : à 22 s (à une virgule, le tampon dépassant 20 s), puis à la fin.
+- Reste st-notes : une passe à la pause après « tiret le budget » ajoute un « point » recopié de l'amorce de style, et ce point fait taper la phrase. Il faut une amorce de style qui ne ressemble pas à une liste, à choisir à la mise en œuvre.
+
+### Complément : rejeu dans le vrai moteur (`dictation/stream.py`)
+
+`spikes/replay_stream.py` rejoue les 8 dictées dans le moteur de la mise en œuvre : Silero au fil de l'eau, Whisper turbo, le formateur de la dictée. Seule la frappe est simulée.
+
+- **Les commandes en cours de dictée marchent** (st-cmd) :
+  - « Jason, efface la dernière phrase » efface « Je serai en retard demain matin. » (33 retours arrière) ;
+  - « Jason m'a prêté sa voiture » et « J'ai croisé Jason hier soir » sont tapés : ce sont de vrais prénoms ;
+  - « Jason, c'est fini » termine la dictée.
+- **Amorce de style** :
+  - la retirer après 80 caractères faisait perdre la ponctuation dite (« virgule », « point » de st-think) et laissait un « point » recopié dans la liste (st-notes) ;
+  - **gardée tout du long**, st-notes et st-think sortent exacts ;
+  - une phrase d'exemple sans liste fait moins bien.
+- Restent les défauts déjà vus :
+  - « à la ligne [pause] d'arrivée » ;
+  - « point d'interrogation » entendu « en interrogation » (aussi au clavier) ;
+  - quelques mots mal entendus (« comparer » pour « comparé »).

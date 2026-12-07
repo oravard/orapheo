@@ -1,0 +1,771 @@
+{
+ "args": {
+  "sources": "['corpus', 'synth']",
+  "policies": "['seg', 'hyb1']",
+  "model": "large-v3-turbo",
+  "beam": "1",
+  "hold": "2",
+  "hold_pause": "0.7",
+  "comma_words": "0",
+  "hyb_min": "8.0",
+  "turn": "True",
+  "hold_doubt": "2.5",
+  "hold_unfinished": "5.0",
+  "pause": "0.5",
+  "only": "['st-', 'synth-auto']",
+  "out": "spikes/results/stream_turn.json",
+  "verbose": "True"
+ },
+ "streams": {
+  "synth-auto-t1": {
+   "duration_s": 27.108,
+   "batch": {
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma, si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "ter_expected": 0.0
+   },
+   "seg": {
+    "ter_expected": 0.015625,
+    "ter_batch": 0.015625,
+    "word_delay_mean": 3.833497182755923,
+    "word_delay_p90": 6.463270514121276,
+    "sentence_delay_mean": 2.1947476250414417,
+    "sentence_delay_max": 5.281270514121275,
+    "gpu_per_audio_s": 0.08654914317017409,
+    "passes": 7,
+    "pass_mean_s": 0.33516773900815416,
+    "pass_max_s": 0.4012705141212791,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      5.41,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.5,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.0,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      18.5,
+      "La qualité de la transcription est souvent excellente, mais la configuration reste compliquée."
+     ],
+     [
+      27.3,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      27.4,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.015625,
+    "ter_batch": 0.015625,
+    "word_delay_mean": 3.8118236014073514,
+    "word_delay_p90": 6.448605543084439,
+    "sentence_delay_mean": 2.1758137533348045,
+    "sentence_delay_max": 5.266605543084438,
+    "gpu_per_audio_s": 0.0824600388093248,
+    "passes": 7,
+    "pass_mean_s": 0.31933239029188243,
+    "pass_max_s": 0.3866055430844426,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      5.41,
+      "Tu viens ce soir ?"
+     ],
+     [
+      5.5,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.0,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      18.5,
+      "La qualité de la transcription est souvent excellente, mais la configuration reste compliquée."
+     ],
+     [
+      27.29,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      27.3,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   }
+  },
+  "synth-auto-t2": {
+   "duration_s": 24.9369375,
+   "batch": {
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "ter_expected": 0.015625
+   },
+   "seg": {
+    "ter_expected": 0.015625,
+    "ter_batch": 0.0,
+    "word_delay_mean": 4.849906964243293,
+    "word_delay_p90": 7.78160551192984,
+    "sentence_delay_mean": 3.0790293831083297,
+    "sentence_delay_max": 4.8931505948398275,
+    "gpu_per_audio_s": 0.08870325037595371,
+    "passes": 6,
+    "pass_mean_s": 0.36866456844533485,
+    "pass_max_s": 0.4531505948398262,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      4.57,
+      "Tu viens ce soir ?"
+     ],
+     [
+      4.6,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      13.0,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      19.11,
+      "La qualité de la transcription est souvent excellente, mais la configuration reste compliquée."
+     ],
+     [
+      22.95,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      23.0,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.015625,
+    "ter_batch": 0.0,
+    "word_delay_mean": 4.866197469181477,
+    "word_delay_p90": 7.849421112824231,
+    "sentence_delay_mean": 3.0996746721537782,
+    "sentence_delay_max": 4.879221409847961,
+    "gpu_per_audio_s": 0.08929796431613167,
+    "passes": 6,
+    "pass_mean_s": 0.3711362925047676,
+    "pass_max_s": 0.4774211128242314,
+    "pieces": 6,
+    "text": "Tu viens ce soir ? On pourrait aller au cinéma si tu veux. Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux. La qualité de la transcription est souvent excellente, mais la configuration reste compliquée. Certains outils ajoutent des mots qui n’ont jamais été prononcés. C’est pourquoi j’ai décidé de développer mon propre assistant. ",
+    "typed": [
+     [
+      4.61,
+      "Tu viens ce soir ?"
+     ],
+     [
+      4.7,
+      "On pourrait aller au cinéma si tu veux."
+     ],
+     [
+      12.93,
+      "Depuis quelques semaines, je teste plusieurs outils de dictée sous Linux."
+     ],
+     [
+      19.18,
+      "La qualité de la transcription est souvent excellente, mais la configuration reste compliquée."
+     ],
+     [
+      22.94,
+      "Certains outils ajoutent des mots qui n'ont jamais été prononcés."
+     ],
+     [
+      23.0,
+      "C'est pourquoi j'ai décidé de développer mon propre assistant."
+     ]
+    ]
+   }
+  },
+  "st-mail-take1": {
+   "duration_s": 39.4223125,
+   "batch": {
+    "text": "Bonjour Marie,\nJe te remercie pour ton message de ce matin. Je suis d’accord avec ta proposition, mais je voudrais qu’on en reparle avant vendredi. Est-ce que tu serais disponible mardi après-midi en interrogation\nJe t’enverrai le compte rendu de la réunion dès que possible.\nBonne journée,\nJean ",
+    "ter_expected": 0.03508771929824561
+   },
+   "seg": {
+    "ter_expected": 0.07017543859649122,
+    "ter_batch": 0.05172413793103448,
+    "word_delay_mean": 3.889547393690454,
+    "word_delay_p90": 6.32,
+    "sentence_delay_mean": 1.5076717783848286,
+    "sentence_delay_max": 2.5799999999999983,
+    "gpu_per_audio_s": 0.09352080255182837,
+    "passes": 11,
+    "pass_mean_s": 0.3351642094044523,
+    "pass_max_s": 0.4083645429927856,
+    "pieces": 8,
+    "text": "Bonjour Marie,\nJe te remercie pour ton message de ce matin. Je suis d’accord avec ta proposition, mais je voudrais qu’on en reparle avant vendredi. Est-ce que tu serais disponible mardi après midi quand interrogation\nJe t’enverrai le compte rendu de la réunion dès que possible.\nBonne journée,\nJean ",
+    "typed": [
+     [
+      6.1,
+      "bonjour Marie virgule à la ligne"
+     ],
+     [
+      10.4,
+      "je te remercie pour ton message de ce matin point"
+     ],
+     [
+      20.0,
+      "je suis d'accord avec ta proposition virgule mais je voudrais qu'on en reparle avant vendredi point"
+     ],
+     [
+      27.1,
+      "est-ce que tu serais disponible mardi après midi quand interrogation à la ligne"
+     ],
+     [
+      33.84,
+      "je t'enverrai le compte rendu de la réunion dès que possible point"
+     ],
+     [
+      33.9,
+      "à la ligne"
+     ],
+     [
+      38.4,
+      "bonne journée virgule à la ligne"
+     ],
+     [
+      40.0,
+      "jean"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.07017543859649122,
+    "ter_batch": 0.05172413793103448,
+    "word_delay_mean": 3.8796792975145484,
+    "word_delay_p90": 6.219999999999999,
+    "sentence_delay_mean": 1.5086272127262779,
+    "sentence_delay_max": 2.5799999999999983,
+    "gpu_per_audio_s": 0.0903383770883666,
+    "passes": 11,
+    "pass_mean_s": 0.3237588847564025,
+    "pass_max_s": 0.3902397961355746,
+    "pieces": 8,
+    "text": "Bonjour Marie,\nJe te remercie pour ton message de ce matin. Je suis d’accord avec ta proposition, mais je voudrais qu’on en reparle avant vendredi. Est-ce que tu serais disponible mardi après midi quand interrogation\nJe t’enverrai le compte rendu de la réunion dès que possible.\nBonne journée,\nJean ",
+    "typed": [
+     [
+      6.0,
+      "bonjour Marie virgule à la ligne"
+     ],
+     [
+      10.5,
+      "je te remercie pour ton message de ce matin point"
+     ],
+     [
+      19.9,
+      "je suis d'accord avec ta proposition virgule mais je voudrais qu'on en reparle avant vendredi point"
+     ],
+     [
+      27.1,
+      "est-ce que tu serais disponible mardi après midi quand interrogation à la ligne"
+     ],
+     [
+      33.85,
+      "je t'enverrai le compte rendu de la réunion dès que possible point"
+     ],
+     [
+      33.9,
+      "à la ligne"
+     ],
+     [
+      38.5,
+      "bonne journée virgule à la ligne"
+     ],
+     [
+      40.0,
+      "jean"
+     ]
+    ]
+   }
+  },
+  "st-notes-take1": {
+   "duration_s": 28.435625,
+   "batch": {
+    "text": "Compte rendu de la réunion de lundi :\n- le budget est validé\n- le planning glisse de deux semaines\n- la démonstration aura lieu le 15 avril.\nProchaine réunion dans 15 jours. ",
+    "ter_expected": 0.0
+   },
+   "seg": {
+    "ter_expected": 0.38461538461538464,
+    "ter_batch": 0.38461538461538464,
+    "word_delay_mean": 6.470788482547153,
+    "word_delay_p90": 9.388599966080859,
+    "sentence_delay_mean": 4.992800154831261,
+    "sentence_delay_max": 7.678175514983014,
+    "gpu_per_audio_s": 0.23721917374049117,
+    "passes": 5,
+    "pass_mean_s": 1.349095093458891,
+    "pass_max_s": 5.224599966080859,
+    "pieces": 5,
+    "text": "Compte rendu de la réunion de lundi :\n- le budget. Validé\n- le budget est validé\n- le planning glisse de deux semaines\nProchaine réunion dans 15 jours ",
+    "typed": [
+     [
+      11.82,
+      "compte rendu de la réunion de lundi deux points à la ligne tiret le budget point"
+     ],
+     [
+      16.04,
+      "validé à la ligne"
+     ],
+     [
+      17.98,
+      "tiret le budget est validé à la ligne"
+     ],
+     [
+      18.0,
+      "tiret le planning glisse de deux semaines à la ligne"
+     ],
+     [
+      29.0,
+      "prochaine réunion dans 15 jours"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.38461538461538464,
+    "ter_batch": 0.38461538461538464,
+    "word_delay_mean": 6.459225203877446,
+    "word_delay_p90": 9.28208313196525,
+    "sentence_delay_mean": 4.994017993561924,
+    "sentence_delay_max": 7.717331577977166,
+    "gpu_per_audio_s": 0.25106581651745496,
+    "passes": 6,
+    "pass_mean_s": 1.1898689014681925,
+    "pass_max_s": 5.11808313196525,
+    "pieces": 5,
+    "text": "Compte rendu de la réunion de lundi :\n- le budget. Validé\n- le budget est validé\n- le planning glisse de deux semaines\nProchaine réunion dans 15 jours ",
+    "typed": [
+     [
+      11.72,
+      "compte rendu de la réunion de lundi deux points à la ligne tiret le budget point"
+     ],
+     [
+      16.01,
+      "validé à la ligne"
+     ],
+     [
+      18.02,
+      "tiret le budget est validé à la ligne"
+     ],
+     [
+      18.1,
+      "tiret le planning glisse de deux semaines à la ligne"
+     ],
+     [
+      29.0,
+      "prochaine réunion dans 15 jours"
+     ]
+    ]
+   }
+  },
+  "st-run-take1": {
+   "duration_s": 28.051625,
+   "batch": {
+    "text": "Depuis le début du projet, nous avons testé plusieurs moteurs de transcription, comparé leur vitesse et leur précision sur des phrases enregistrées, puis choisi celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme. ",
+    "ter_expected": 0.0
+   },
+   "seg": {
+    "ter_expected": 0.05660377358490566,
+    "ter_batch": 0.05660377358490566,
+    "word_delay_mean": 12.70182558414347,
+    "word_delay_p90": 18.801797215018418,
+    "sentence_delay_mean": 6.941898607509211,
+    "sentence_delay_max": 10.00379721501842,
+    "gpu_per_audio_s": 0.11089525844007865,
+    "passes": 7,
+    "pass_mean_s": 0.4443988862913102,
+    "pass_max_s": 0.5837972150184214,
+    "pieces": 2,
+    "text": "Depuis le début du projet, nous avons testé plusieurs moteurs de transcription, comparer leur vitesse et leur précision sur des phrases enregistrées, puis choisis celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme ",
+    "typed": [
+     [
+      21.98,
+      "depuis le début du projet virgule nous avons testé plusieurs moteurs de transcription virgule comparer leur vitesse et leur précision sur des phrases enregistrées virgule"
+     ],
+     [
+      28.6,
+      "puis choisis celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme."
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.05660377358490566,
+    "ter_batch": 0.05660377358490566,
+    "word_delay_mean": 12.697839614417619,
+    "word_delay_p90": 18.793506397988644,
+    "sentence_delay_mean": 6.937753198994324,
+    "sentence_delay_max": 9.995506397988645,
+    "gpu_per_audio_s": 0.1126581482523143,
+    "passes": 7,
+    "pass_mean_s": 0.451463446852618,
+    "pass_max_s": 0.5755063979886472,
+    "pieces": 2,
+    "text": "Depuis le début du projet, nous avons testé plusieurs moteurs de transcription, comparer leur vitesse et leur précision sur des phrases enregistrées, puis choisis celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme ",
+    "typed": [
+     [
+      21.98,
+      "depuis le début du projet virgule nous avons testé plusieurs moteurs de transcription virgule comparer leur vitesse et leur précision sur des phrases enregistrées virgule"
+     ],
+     [
+      28.6,
+      "puis choisis celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme."
+     ]
+    ]
+   }
+  },
+  "st-think-take1": {
+   "duration_s": 28.3929375,
+   "batch": {
+    "text": "Je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine. Comme ça, on aura le temps de de corriger les derniers problèmes. ",
+    "ter_expected": 0.03225806451612903
+   },
+   "seg": {
+    "ter_expected": 0.06451612903225806,
+    "ter_batch": 0.09375,
+    "word_delay_mean": 7.193103448275862,
+    "word_delay_p90": 11.755999999999998,
+    "sentence_delay_mean": 2.2399999999999993,
+    "sentence_delay_max": 3.3999999999999986,
+    "gpu_per_audio_s": 0.08343827109184897,
+    "passes": 8,
+    "pass_mean_s": 0.29613220202736557,
+    "pass_max_s": 0.36144651705399156,
+    "pieces": 2,
+    "text": "Je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine. Comme ça on aura le temps de corriger les derniers problèmes ",
+    "typed": [
+     [
+      15.5,
+      "je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine point"
+     ],
+     [
+      28.9,
+      "comme ça on aura le temps de corriger les derniers problèmes"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.06451612903225806,
+    "ter_batch": 0.09375,
+    "word_delay_mean": 7.193103448275862,
+    "word_delay_p90": 11.755999999999998,
+    "sentence_delay_mean": 2.2399999999999993,
+    "sentence_delay_max": 3.3999999999999986,
+    "gpu_per_audio_s": 0.07907408367093938,
+    "passes": 8,
+    "pass_mean_s": 0.280643189442344,
+    "pass_max_s": 0.3056562230922282,
+    "pieces": 2,
+    "text": "Je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine. Comme ça on aura le temps de corriger les derniers problèmes ",
+    "typed": [
+     [
+      15.5,
+      "je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine point"
+     ],
+     [
+      28.9,
+      "comme ça on aura le temps de corriger les derniers problèmes"
+     ]
+    ]
+   }
+  },
+  "st-ambig-take1": {
+   "duration_s": 25.2569375,
+   "batch": {
+    "text": "Le point de départ de la course est fixé à la ligne d’arrivée de l’an dernier. Sur ce point, tout le monde est d’accord. Le coureur est arrivé à la ligne d’arrivée en premier. ",
+    "ter_expected": 0.0
+   },
+   "seg": {
+    "ter_expected": 0.07894736842105263,
+    "ter_batch": 0.07894736842105263,
+    "word_delay_mean": 7.174740952006542,
+    "word_delay_p90": 10.61550732002966,
+    "sentence_delay_mean": 3.8182513960008513,
+    "sentence_delay_max": 6.489507320029661,
+    "gpu_per_audio_s": 0.07898617562941102,
+    "passes": 6,
+    "pass_mean_s": 0.3324914835393429,
+    "pass_max_s": 0.40950732002966106,
+    "pieces": 4,
+    "text": "Le point de départ de la course est fixé à la ligne d’arrivée de l’an dernier. Sur ce point, tout le monde est d’accord. Le coureur est arrivé\nD’arrivée en premier. ",
+    "typed": [
+     [
+      13.31,
+      "le point de départ de la course est fixé à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      19.54,
+      "sur ce point, virgule, tout le monde est d'accord point"
+     ],
+     [
+      19.6,
+      "le coureur est arrivé à la ligne"
+     ],
+     [
+      25.0,
+      "d'arrivée en premier point"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.07894736842105263,
+    "ter_batch": 0.07894736842105263,
+    "word_delay_mean": 7.194712914315142,
+    "word_delay_p90": 10.639128457982093,
+    "sentence_delay_mean": 3.8330207894858908,
+    "sentence_delay_max": 6.513128457982093,
+    "gpu_per_audio_s": 0.08381156444012382,
+    "passes": 6,
+    "pass_mean_s": 0.3528039074735716,
+    "pass_max_s": 0.4331284579820931,
+    "pieces": 4,
+    "text": "Le point de départ de la course est fixé à la ligne d’arrivée de l’an dernier. Sur ce point, tout le monde est d’accord. Le coureur est arrivé\nD’arrivée en premier. ",
+    "typed": [
+     [
+      13.33,
+      "le point de départ de la course est fixé à la ligne d'arrivée de l'an dernier point"
+     ],
+     [
+      19.58,
+      "sur ce point, virgule, tout le monde est d'accord point"
+     ],
+     [
+      19.6,
+      "le coureur est arrivé à la ligne"
+     ],
+     [
+      25.0,
+      "d'arrivée en premier point"
+     ]
+    ]
+   }
+  },
+  "st-auto-take1": {
+   "duration_s": 24.5529375,
+   "batch": {
+    "text": "Hier soir, j’ai enfin terminé le livre que tu m’as prêté. L’histoire commence lentement, mais les derniers chapitres sont passionnants. Je te le rendrai la semaine prochaine, quand on se verra au bureau. Tu pourrais me lire un autre roman du même auteur ? ",
+    "ter_expected": 0.04
+   },
+   "seg": {
+    "ter_expected": 0.08,
+    "ter_batch": 0.04,
+    "word_delay_mean": 2.3904347826086947,
+    "word_delay_p90": 4.049999999999998,
+    "sentence_delay_mean": 1.0399999999999996,
+    "sentence_delay_max": 1.1600000000000001,
+    "gpu_per_audio_s": 0.07141028942005995,
+    "passes": 6,
+    "pass_mean_s": 0.29222206216460717,
+    "pass_max_s": 0.3490413101390004,
+    "pieces": 5,
+    "text": "Hier soir, j’ai enfin terminé le livre que tu m’as prêté. L’histoire commence lentement. Mais les derniers chapitres sont passionnants. Je te le rendrai la semaine prochaine quand on se verra au bureau. Tu pourrais me lire un autre roman du même auteur ? ",
+    "typed": [
+     [
+      7.0,
+      "Hier soir, j'ai enfin terminé le livre que tu m'as prêté."
+     ],
+     [
+      10.3,
+      "L'histoire commence lentement."
+     ],
+     [
+      13.1,
+      "Mais les derniers chapitres sont passionnants."
+     ],
+     [
+      18.9,
+      "Je te le rendrai la semaine prochaine quand on se verra au bureau."
+     ],
+     [
+      22.9,
+      "Tu pourrais me lire un autre roman du même auteur ?"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.08,
+    "ter_batch": 0.04,
+    "word_delay_mean": 2.3404347826086958,
+    "word_delay_p90": 3.95,
+    "sentence_delay_mean": 1.0000000000000004,
+    "sentence_delay_max": 1.1600000000000001,
+    "gpu_per_audio_s": 0.06882064950746938,
+    "passes": 6,
+    "pass_mean_s": 0.2816248510110502,
+    "pass_max_s": 0.31262864312157035,
+    "pieces": 5,
+    "text": "Hier soir, j’ai enfin terminé le livre que tu m’as prêté. L’histoire commence lentement. Mais les derniers chapitres sont passionnants. Je te le rendrai la semaine prochaine quand on se verra au bureau. Tu pourrais me lire un autre roman du même auteur ? ",
+    "typed": [
+     [
+      7.0,
+      "Hier soir, j'ai enfin terminé le livre que tu m'as prêté."
+     ],
+     [
+      10.3,
+      "L'histoire commence lentement."
+     ],
+     [
+      13.1,
+      "Mais les derniers chapitres sont passionnants."
+     ],
+     [
+      18.8,
+      "Je te le rendrai la semaine prochaine quand on se verra au bureau."
+     ],
+     [
+      22.8,
+      "Tu pourrais me lire un autre roman du même auteur ?"
+     ]
+    ]
+   }
+  },
+  "st-usual-take1": {
+   "duration_s": 15.9769375,
+   "batch": {
+    "text": "Pense à acheter du pain, du lait et des oeufs en rentrant ce soir. Il faudra aussi appeler le garage pour la révision de la voiture. ",
+    "ter_expected": 0.034482758620689655
+   },
+   "seg": {
+    "ter_expected": 0.034482758620689655,
+    "ter_batch": 0.0,
+    "word_delay_mean": 6.753655258442821,
+    "word_delay_p90": 12.090500155927614,
+    "sentence_delay_mean": 3.8992500779638064,
+    "sentence_delay_max": 6.538500155927613,
+    "gpu_per_audio_s": 0.06750965395433597,
+    "passes": 3,
+    "pass_mean_s": 0.35953250729168457,
+    "pass_max_s": 0.4385001559276134,
+    "pieces": 2,
+    "text": "Pense à acheter du pain, du lait et des oeufs en rentrant ce soir. Il faudra aussi appeler le garage pour la révision de la voiture. ",
+    "typed": [
+     [
+      14.84,
+      "pense à acheter du pain virgule du lait et des oeufs en rentrant ce soir point"
+     ],
+     [
+      14.9,
+      "il faudra aussi appeler le garage pour la révision de la voiture point"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.034482758620689655,
+    "ter_batch": 0.0,
+    "word_delay_mean": 6.784541732925794,
+    "word_delay_p90": 12.146481890928001,
+    "sentence_delay_mean": 3.927240945464,
+    "sentence_delay_max": 6.594481890928,
+    "gpu_per_audio_s": 0.07031158487583884,
+    "passes": 3,
+    "pass_mean_s": 0.37445459902907413,
+    "pass_max_s": 0.4944818909280002,
+    "pieces": 2,
+    "text": "Pense à acheter du pain, du lait et des oeufs en rentrant ce soir. Il faudra aussi appeler le garage pour la révision de la voiture. ",
+    "typed": [
+     [
+      14.89,
+      "pense à acheter du pain virgule du lait et des oeufs en rentrant ce soir point"
+     ],
+     [
+      14.9,
+      "il faudra aussi appeler le garage pour la révision de la voiture point"
+     ]
+    ]
+   }
+  },
+  "st-cmd-take1": {
+   "duration_s": 27.539625,
+   "batch": {
+    "text": "Je serai en retard demain matin. Je serai en retard demain après midi. Jason m’a prêté sa voiture pour la journée. J’ai croisé Jason hier soir au cinéma. Jason c’est fini ",
+    "ter_expected": 0.5
+   },
+   "seg": {
+    "ter_expected": 0.5,
+    "ter_batch": 0.0,
+    "word_delay_mean": 4.480814756450871,
+    "word_delay_p90": 6.748635224819183,
+    "sentence_delay_mean": 2.717649788808078,
+    "sentence_delay_max": 4.46079403102398,
+    "gpu_per_audio_s": 0.08321379753881152,
+    "passes": 7,
+    "pass_mean_s": 0.3273823970063989,
+    "pass_max_s": 0.4074549130164087,
+    "pieces": 5,
+    "text": "Je serai en retard demain matin. Je serai en retard demain après midi. Jason m’a prêté sa voiture pour la journée. J’ai croisé Jason hier soir au cinéma. Jason c’est fini ",
+    "typed": [
+     [
+      6.1,
+      "je serai en retard demain matin point"
+     ],
+     [
+      15.2,
+      "Jason efface la dernière phrase je serai en retard demain après midi point"
+     ],
+     [
+      22.62,
+      "Jason m'a prêté sa voiture pour la journée point"
+     ],
+     [
+      26.61,
+      "j'ai croisé Jason hier soir au cinéma point"
+     ],
+     [
+      28.1,
+      "Jason c'est fini"
+     ]
+    ]
+   },
+   "hyb1": {
+    "ter_expected": 0.5,
+    "ter_batch": 0.0,
+    "word_delay_mean": 4.454704570478954,
+    "word_delay_p90": 6.755514791987838,
+    "sentence_delay_mean": 2.6876338004115974,
+    "sentence_delay_max": 4.48877551207319,
+    "gpu_per_audio_s": 0.07509544531063873,
+    "passes": 7,
+    "pass_mean_s": 0.2954429147232856,
+    "pass_max_s": 0.348775512073189,
+    "pieces": 5,
+    "text": "Je serai en retard demain matin. Je serai en retard demain après midi. Jason m’a prêté sa voiture pour la journée. J’ai croisé Jason hier soir au cinéma. Jason c’est fini ",
+    "typed": [
+     [
+      6.0,
+      "je serai en retard demain matin point"
+     ],
+     [
+      15.2,
+      "Jason efface la dernière phrase je serai en retard demain après midi point"
+     ],
+     [
+      22.65,
+      "Jason m'a prêté sa voiture pour la journée point"
+     ],
+     [
+      26.53,
+      "j'ai croisé Jason hier soir au cinéma point"
+     ],
+     [
+      28.1,
+      "Jason c'est fini"
+     ]
+    ]
+   }
+  }
+ }
+}

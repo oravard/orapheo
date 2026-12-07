@@ -37,6 +37,7 @@ STAGE_STATES = {
     Stage.REQUEST: TrayState.THINKING,
     Stage.ERROR: TrayState.ERROR,
     Stage.FOLLOW_UP: TrayState.FOLLOW_UP,
+    Stage.DICTATING: TrayState.DICTATING,
 }
 PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
 NOTIFY_MS = 4000
@@ -393,7 +394,7 @@ class TrayApp(QObject):
         if status.command:
             self._on_command_status(status)
         else:
-            if status.stage is Stage.TYPED and status.text:
+            if status.stage in (Stage.TYPED, Stage.DICTATING) and status.text:
                 self.last_text = status.text
             message = status.message or (status.text if status.stage is Stage.COMMAND else "")
             if message:

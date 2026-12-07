@@ -1,0 +1,471 @@
+"""Streaming dictation, hands-free: the text typed while speaking, by whole sentences.
+
+Started by « Jason, dictée » (or « prends note »…), ended by « Jason, c'est fini »; spike 4.5
+in spikes/REPORT.md, decisions in PLAN.md (7 December 2026).
+
+- **The audio buffer is the sentence being said**: it starts at the pause before the first
+  word not typed yet. At each pause (0.5 s of silence), Whisper transcribes it whole and the
+  words waiting to be typed are replaced. A word said alone after a pause (« …de milieu de
+  gamme [pause] point ») is thus heard with its sentence. The words already typed that the
+  buffer still holds are skipped by aligning the text: Whisper's word times drift.
+- **Sliding passes** only after 8 s of speech without a pause: every second, the words two
+  successive passes agree on are stable and may be typed (LocalAgreement-2, as in
+  whisper_streaming, ÚFAL). People dictate by sentences separated by pauses: they rarely run.
+- **Typed by whole sentences**: up to the last sentence end (the dictation's own formatter says
+  where: its text ends with . ? ! … or a new line), confirmed by 2 more words or 1 s of
+  silence (« à la ligne » then « d'arrivée »). A pause inside a sentence types nothing. A
+  sentence filling 20 s of buffer (Whisper hears 30 s at most) may go at a comma.
+- **Commands after the name**, found in the transcription itself: « Jason, c'est fini » ends
+  the dictation, « Jason, laisse tomber » ends it and drops the sentence not typed yet,
+  « Jason, efface la dernière phrase », « Jason, annule »… edit it. The name must start a
+  sentence or follow a pause; any other « Jason, … » is a real person's name, typed.
+- Whisper's prompt: the dictation style, then the text typed before the buffer (never the
+  words it is about to hear: it skips them). Without the style once some text was typed,
+  Whisper dropped spoken punctuation (« virgule », « point ») and copied words into a list.
+
+Fed frame by frame on the listening thread; transcription passes run there too (about 0.3 s
+on the graphics card: the audio waits in the listener's queue meanwhile). Durations are
+counted in audio time.
+"""
+
+from __future__ import annotations
+
+import difflib
+import logging
+import re
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.wake.names import starts_with_name, tokens
+from aivoicecontrol.wake.vad import FRAME
+
+if TYPE_CHECKING:
+    from aivoicecontrol.dictation.postprocess import DictationFormatter
+    from aivoicecontrol.i18n import LanguageRules
+    from aivoicecontrol.platform.base import TextInjector
+
+log = logging.getLogger(__name__)
+
+FRAME_S = FRAME / SAMPLE_RATE
+_SPACES = " \u00a0\u202f"
+_SENTENCE_END = ".?!…\n"
+# The name after a pause this long starts a command even inside a sentence (« je serai en
+# retard [pause] Jason, laisse tomber »); without a pause or a sentence end: a real person.
+PAUSE_BEFORE_NAME_S = 0.3
+
+# Whisper on a buffer: [(word with its leading space, start, end)], times in the buffer.
+Transcribe = Callable[[np.ndarray, "str | None"], list[tuple[str, float, float]]]
+
+
+class DictationEnd(Enum):
+    FINISHED = "finished"  # « Jason, c'est fini »
+    CANCELLED = "cancelled"  # « Jason, laisse tomber »: the sentence not typed yet is dropped
+    IDLE = "idle"  # nobody spoke for a while
+    KEY = "key"  # a key was pressed: it comes first
+    STOPPED = "stopped"  # listening stopped (pause, hands-free mode off, application quit)
+
+
+@dataclass
+class StreamOptions:
+    pause_s: float = 0.5  # silence after which the sentence is transcribed
+    slide_after_s: float = 8.0  # speech without a pause this long: sliding passes...
+    slide_every_s: float = 1.0  # ... this often
+    hold_words: int = 2  # words confirming a sentence end (« à la ligne » + « d'arrivée »)...
+    hold_pause_s: float = 1.0  # ... or this much silence
+    long_s: float = 20.0  # a sentence filling this much buffer may go at a comma
+    max_s: float = 28.0  # a buffer this long is typed whole (Whisper hears 30 s)
+    idle_s: float = 120.0  # nobody spoke this long: the dictation ends (0: never)
+    threshold: float = 0.5  # Silero probability starting speech...
+    neg_threshold: float = 0.35  # ... and ending it
+    prompt_chars: int = 200  # typed text given as prompt
+    min_pass_s: float = 0.3  # a shorter buffer is not transcribed
+
+
+@dataclass
+class Word:
+    text: str  # as Whisper wrote it, with its leading space
+    start: float  # seconds, in the dictation's audio time
+    end: float
+
+    @property
+    def key(self) -> str:
+        """For comparing passes: lowercase, no accents, no punctuation."""
+        text = unicodedata.normalize("NFKD", self.text.lower().replace("’", "'"))
+        return re.sub(r"[^\w']", "", "".join(c for c in text if not unicodedata.combining(c)))
+
+
+def join(words: list[Word]) -> str:
+    return "".join(w.text for w in words).strip()
+
+
+def drop_loops(words: list[Word], max_n: int = 8) -> list[Word]:
+    """A run of words repeated three times or more in a row is kept once (Whisper's loops:
+    « tiret le plan de la ligne » thirty times, spike 4.5); a single word, five times (« non,
+    non, non » is said)."""
+    keys = [w.key for w in words]
+    i = 0
+    while i < len(keys):
+        for n in range(1, max_n + 1):
+            k = 1
+            while len(keys[i : i + n]) == n and keys[i + k * n : i + (k + 1) * n] == keys[i : i + n]:
+                k += 1
+            if k >= (3 if n > 1 else 5):
+                del words[i + n : i + k * n], keys[i + n : i + k * n]
+                break
+        i += 1
+    return words
+
+
+@dataclass
+class _Command:
+    words: list[str]  # folded tokens of the phrase
+    kind: str  # "end", "cancel", "edit"
+    phrase: str  # given to the formatter ("edit")
+
+
+@dataclass
+class _Found:
+    start: int  # index of the name in the pending words
+    stop: int  # index after the command
+    command: _Command
+
+
+@dataclass
+class Piece:
+    """A piece typed in the focused window."""
+
+    text: str  # typed (after the backspaces)
+    raw: str  # Whisper's words
+    backspaces: int = 0
+    message: str = ""  # command applied
+
+
+@dataclass
+class _State:
+    pending: list[Word] = field(default_factory=list)  # heard, not typed yet (replaced each pass)
+    stable: int = 0  # the first ``stable`` pending words may be typed
+    version: int = 0  # bumped when ``pending`` changes
+
+
+class StreamingDictation:
+    def __init__(
+        self,
+        transcribe: Transcribe,
+        formatter: DictationFormatter,
+        injector: TextInjector,
+        rules: LanguageRules,
+        name: str,
+        *,
+        on_typed: Callable[[Piece], None] = lambda piece: None,
+        on_end: Callable[[DictationEnd], None] = lambda reason: None,
+        options: StreamOptions | None = None,
+    ) -> None:
+        self.transcribe = transcribe
+        self.formatter = formatter
+        self.injector = injector
+        self.name = name
+        self.on_typed = on_typed
+        self.on_end = on_end
+        self.options = options or StreamOptions()
+        self.done = False
+        self._commands = _commands(rules)
+        self._time = 0.0
+        self._frames: list[np.ndarray] = []  # the buffer's audio, from ``_buf_start``
+        self._buf_start = 0.0
+        self._buf_heard = 0  # index in ``_heard`` of the first word in the buffer
+        self._heard: list[Word] = []  # words dealt with: typed, commands, dropped
+        self._typed_raw: list[str] = []  # typed words, for the prompt
+        self._pauses: list[tuple[float, int]] = []  # (pause, words heard before it)
+        self._s = _State()
+        self._speaking = False
+        self._last_speech = -1.0  # end of the last speech frame
+        self._finalized = -1.0  # speech end already transcribed at a pause
+        self._seg_start = 0.0  # end of the last pause
+        self._last_pass = -1e9
+        self._prev: list[str] = []  # last sliding pass: pending keys, for the agreement
+        self._checked: tuple[int, bool] | None = None  # typing already decided for this state
+
+    # --- audio ---------------------------------------------------------------------------
+
+    def feed(self, frame: np.ndarray, prob: float) -> None:
+        """One 32 ms frame of 16 kHz audio and Silero's speech probability for it."""
+        if self.done:
+            return
+        o = self.options
+        self._time += FRAME_S
+        self._frames.append(frame)
+        self._speaking = prob >= (o.neg_threshold if self._speaking else o.threshold)
+        if self._speaking:
+            self._last_speech = self._time
+        silence = self._time - self._last_speech if self._last_speech >= 0 else self._time
+        new = self._last_speech > max(self._seg_start, self._finalized)
+        if new and silence >= o.pause_s:
+            self._pause_pass()
+        elif new and self._time - self._buf_start > o.max_s:
+            log.info("Sentence of %.0f s without a pause: typed whole", self._time - self._buf_start)
+            self._pause_pass()
+            if not self.done and self._s.pending:
+                self._type_words(len(self._s.pending))
+        elif (
+            new
+            and self._time - self._seg_start >= o.slide_after_s
+            and self._time - self._last_pass >= o.slide_every_s
+        ):
+            self._slide_pass()
+        if self.done:
+            return
+        self._type(silence)
+        if o.idle_s > 0 and silence >= o.idle_s:
+            self.finish(DictationEnd.IDLE)
+
+    def finish(self, reason: DictationEnd) -> None:
+        """End the dictation: what was said and not typed yet is typed (dropped when cancelled)."""
+        if self.done:
+            return
+        if reason is not DictationEnd.CANCELLED:
+            if self._last_speech > max(self._seg_start, self._finalized):
+                self._pause_pass()  # may itself end the dictation (« Jason, c'est fini »)
+            if self.done:
+                return
+            if self._s.pending:
+                self._type_words(len(self._s.pending))
+        self.done = True
+        log.info("Dictation over (%s)", reason.value)
+        self.on_end(reason)
+
+    # --- transcription passes ----------------------------------------------------------
+
+    def _run(self, upto: float) -> list[Word] | None:
+        """The pending words heard in the buffer up to ``upto``; None if it is too short."""
+        n = round((upto - self._buf_start) / FRAME_S)
+        if n * FRAME_S < self.options.min_pass_s:
+            return None
+        audio = np.concatenate(self._frames[:n])
+        self._last_pass = self._time
+        try:
+            found = self.transcribe(audio, self._prompt())
+        except Exception:
+            log.exception("Streaming dictation: transcription failed")
+            return None
+        words: list[Word] = []
+        for text, start, end in found:
+            if not text.strip():
+                continue
+            w = Word(text, self._buf_start + start, self._buf_start + end)
+            if words and not w.key:  # « ? » alone (French spacing): part of the word before
+                words[-1] = Word(words[-1].text + w.text, words[-1].start, w.end)
+            else:
+                words.append(w)
+        words = drop_loops(words)
+        return words[self._skip_heard(words) :]
+
+    def _pause_pass(self) -> None:
+        """At a pause: the sentence transcribed whole, every word stable."""
+        words = self._run(self._time)
+        self._finalized, self._seg_start, self._prev = self._last_speech, self._time, []
+        if words is None:
+            return
+        self._set_pending(words, len(words))
+        self._pauses.append((self._time, len(self._heard) + len(words)))
+        self._commands_in_pending()
+
+    def _slide_pass(self) -> None:
+        words = self._run(self._time)
+        if words is None:
+            return
+        strict = self.formatter.punctuation == "auto"  # Whisper's punctuation kept: it must agree
+        keys = [w.text.strip().lower() if strict else w.key for w in words]
+        n = 0
+        for a, b in zip(self._prev, keys, strict=False):
+            if a != b:
+                break
+            n += 1
+        self._prev = keys
+        self._set_pending(words, n)
+        self._commands_in_pending()
+
+    def _skip_heard(self, words: list[Word]) -> int:
+        """Index of the first word of ``words`` (the whole buffer) not dealt with yet: the words
+        dealt with that the buffer still holds start it (aligned on the text, near the start:
+        otherwise a « de » or a « la » further on is caught)."""
+        done = [w.key for w in self._heard[self._buf_heard :]]
+        if not done:
+            return 0
+        keys = [w.key for w in words][: len(done) + 3]
+        matcher = difflib.SequenceMatcher(None, done, keys, autojunk=False)
+        blocks = [b for b in matcher.get_matching_blocks() if b.size]
+        if not blocks:
+            return min(len(words), len(done))
+        last = blocks[-1]
+        return min(len(words), last.b + last.size + (len(done) - last.a - last.size))
+
+    def _prompt(self) -> str | None:
+        tail = "".join(self._typed_raw).strip()
+        if len(tail) > self.options.prompt_chars:
+            tail = tail[-self.options.prompt_chars :]
+            tail = tail[tail.find(" ") + 1 :]
+        return " ".join(p for p in (self.formatter.prompt, tail) if p) or None
+
+    def _set_pending(self, words: list[Word], stable: int) -> None:
+        self._s = _State(words, stable, self._s.version + 1)
+
+    # --- commands after the name ---------------------------------------------------------
+
+    def _commands_in_pending(self) -> None:
+        """Run the commands found among the stable words; what comes before one is typed."""
+        while not self.done and (found := self._find_command()) is not None:
+            command = found.command
+            before = self._s.pending[: found.start]
+            if command.kind == "cancel":
+                log.info("« %s »: dictation dropped (%d words not typed)", command.phrase, len(before))
+                self._deal(found.stop)
+                self.finish(DictationEnd.CANCELLED)
+                return
+            if before:
+                self._type_words(found.start)
+                found = _Found(0, found.stop - found.start, command)
+            self._deal(found.stop)
+            if command.kind == "end":
+                self.finish(DictationEnd.FINISHED)
+                return
+            self._edit(command.phrase)
+
+    def _find_command(self) -> _Found | None:
+        """The name followed by a command, among the stable words. The name must start a
+        sentence or follow a pause (« J'ai croisé Jason hier »: a real person); not for an end
+        or a cancel said last, before a pause (the user's « …demain matin Jason fin de
+        dictée », without « point » nor a pause Whisper's word times show)."""
+        pending = self._s.pending[: self._s.stable]
+        for i in range(len(pending)):
+            rest = join(pending[i:])
+            if not starts_with_name(rest, self.name):
+                continue
+            after = tokens(rest)[len(tokens(self.name)) :]
+            command = next((c for c in self._commands if _same_words(after[: len(c.words)], c.words)), None)
+            if command is None:
+                continue
+            stop = _word_index(pending[i:], len(tokens(self.name)) + len(command.words))
+            if stop is None:
+                continue
+            starts = (
+                not i
+                or self._ends_sentence(i)
+                or pending[i].start - pending[i - 1].end >= PAUSE_BEFORE_NAME_S
+            )
+            said_last = command.kind in ("end", "cancel") and i + stop == len(self._s.pending)
+            if starts or said_last:
+                return _Found(i, i + stop, command)
+        return None
+
+    def _edit(self, phrase: str) -> None:
+        log.info("Dictation command: « %s »", phrase)
+        self._apply(self.formatter.format(phrase), phrase)
+
+    # --- typing ----------------------------------------------------------------------------
+
+    def _type(self, silence: float) -> None:
+        """Type the stable words up to the last sentence end that is confirmed."""
+        s, o = self._s, self.options
+        if not s.stable:
+            return
+        state = (s.version, silence >= o.hold_pause_s)
+        if state == self._checked:
+            return
+        self._checked = state
+        long = self._time - self._buf_start > o.long_s
+        whole = self._formatted(s.stable)
+        for n in range(s.stable, 0, -1):
+            after = s.stable - n
+            if (after == 0 or after < o.hold_words) and silence < o.hold_pause_s:
+                continue
+            text = self._formatted(n).rstrip(_SPACES)
+            ends = bool(text) and (
+                text[-1] in _SENTENCE_END or (text[-1] == "»" and text[:-1].rstrip(_SPACES)[-1:] in ".?!…")
+            )
+            if long and text.endswith((",", ";", ":")):
+                ends = True
+            if ends and (after == 0 or whole.startswith(text)) and not self._name_waits(n):
+                self._type_words(n)
+                return
+
+    def _name_waits(self, n: int) -> bool:
+        """The words up to ``n`` end with the name starting a sentence, a command may follow."""
+        last = self._s.pending[n - 1]
+        return starts_with_name(last.text, self.name) and (n == 1 or self._ends_sentence(n - 1))
+
+    def _formatted(self, n: int) -> str:
+        return self.formatter.copy().format(join(self._s.pending[:n])).text
+
+    def _ends_sentence(self, n: int) -> bool:
+        """The first ``n`` pending words end a sentence (« …et voilà point » + « Jason »)."""
+        text = self._formatted(n).rstrip(_SPACES)
+        return not text or text[-1] in _SENTENCE_END
+
+    def _type_words(self, n: int) -> None:
+        words = self._s.pending[:n]
+        raw = join(words)
+        self._typed_raw += [w.text for w in words]
+        self._deal(n)
+        self._apply(self.formatter.format(raw), raw)
+
+    def _apply(self, edit, raw: str) -> None:
+        if edit.empty and not edit.message:
+            return
+        try:
+            if edit.backspaces:
+                self.injector.delete_backward(edit.backspaces)
+            if edit.text:
+                self.injector.type_text(edit.text)
+        except Exception:
+            self.formatter.reset()  # what is before the cursor is now unknown
+            log.exception("Streaming dictation: typing failed")
+            return
+        self.on_typed(Piece(edit.text.rstrip(" "), raw, edit.backspaces, edit.message))
+
+    def _deal(self, n: int) -> None:
+        """The first ``n`` pending words are dealt with: the buffer may move past them."""
+        s = self._s
+        self._heard += s.pending[:n]
+        self._prev = self._prev[n:]
+        self._s = _State(s.pending[n:], max(0, s.stable - n), s.version + 1)
+        while self._pauses and self._pauses[0][1] <= len(self._heard):
+            start, self._buf_heard = self._pauses.pop(0)
+            drop = min(len(self._frames), round((start - self._buf_start) / FRAME_S))
+            del self._frames[:drop]
+            self._buf_start += drop * FRAME_S
+
+
+def _commands(rules: LanguageRules) -> list[_Command]:
+    commands = [_Command(tokens(p), "end", p) for p in rules.dictation_end]
+    commands += [_Command(tokens(p), "cancel", p) for p in rules.dictation_cancel]
+    commands += [_Command(tokens(" ".join(p)), "edit", " ".join(p)) for p in rules.edit_commands]
+    commands += [_Command(tokens(p), "edit", p) for p in rules.voice_commands]
+    commands = [c for c in commands if c.words]
+    return sorted(commands, key=lambda c: len(c.words), reverse=True)  # the longest first
+
+
+def _same_words(heard: list[str], wanted: list[str]) -> bool:
+    """The words of a command, a close spelling tolerated for the longer ones (« dicté » for
+    « dictée »)."""
+    return len(heard) == len(wanted) and all(
+        h == w or (min(len(h), len(w)) >= 4 and difflib.SequenceMatcher(None, h, w).ratio() >= 0.8)
+        for h, w in zip(heard, wanted, strict=True)
+    )
+
+
+def _word_index(words: list[Word], n_tokens: int) -> int | None:
+    """Number of words holding the first ``n_tokens`` tokens; None if a word is cut."""
+    count = 0
+    for i, w in enumerate(words):
+        count += len(tokens(w.text))
+        if count == n_tokens:
+            return i + 1
+        if count > n_tokens:
+            return None
+    return None

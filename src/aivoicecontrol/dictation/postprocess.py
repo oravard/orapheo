@@ -16,6 +16,7 @@ cursor has not moved; it is dropped after a pause (:data:`CONTEXT_TIMEOUT_S`).
 
 from __future__ import annotations
 
+import copy
 import re
 import time
 import unicodedata
@@ -147,6 +148,13 @@ class DictationFormatter:
     def command_prompt(self) -> str | None:
         parts = [self.rules.command_style, build_prompt(self.language, "auto", self.vocabulary)]
         return " ".join(p for p in parts if p) or None
+
+    def copy(self) -> DictationFormatter:
+        """A copy to try a text on: formatting with it leaves this one untouched (streaming
+        dictation: where would a sentence end?)."""
+        probe = copy.copy(self)
+        probe._history = list(self._history)
+        return probe
 
     def reset(self) -> None:
         """Forget the text before the cursor (it moved, or typing failed)."""

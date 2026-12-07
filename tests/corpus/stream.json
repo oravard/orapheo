@@ -1,0 +1,74 @@
+{
+  "description": "Corpus de l'essai 4.5 : dictée en flux (texte tapé pendant qu'on parle). Des dictées longues, dites comme en vrai (pas récitées) : c'est la durée, les pauses de réflexion et les phrases enchaînées qui comptent. 'read' est le texte à dire (les crochets sont des consignes, à ne pas lire), 'mode' : 'dictee' (ponctuation dite) ou 'auto' (ponctuation devinée), 'expected' : le texte attendu après post-traitement. Les 'st-cmd' servent plus tard au prénom en cours de dictée. Enregistrer avec : python3 scripts/record_corpus.py --corpus tests/corpus/stream.json (application quittée, ou « Mains libres » décoché, sinon « Jason » la réveille). Une prise par élément suffit ; « Entrée » pour finir une prise.",
+  "items": [
+    {
+      "id": "st-mail",
+      "category": "courriel",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[à la place de la dictée, rythme naturel, petites pauses entre les phrases] Bonjour Marie virgule à la ligne Je te remercie pour ton message de ce matin point Je suis d'accord avec ta proposition virgule mais je voudrais qu'on en reparle avant vendredi point Est-ce que tu serais disponible mardi après-midi point d'interrogation à la ligne Je t'enverrai le compte rendu de la réunion dès que possible point à la ligne Bonne journée virgule à la ligne Jean",
+      "expected": "Bonjour Marie,\nJe te remercie pour ton message de ce matin. Je suis d'accord avec ta proposition, mais je voudrais qu'on en reparle avant vendredi. Est-ce que tu serais disponible mardi après-midi ?\nJe t'enverrai le compte rendu de la réunion dès que possible.\nBonne journée,\nJean"
+    },
+    {
+      "id": "st-notes",
+      "category": "liste",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[à la place de la dictée, rythme naturel] Compte rendu de la réunion de lundi deux points à la ligne tiret le budget est validé à la ligne tiret le planning glisse de deux semaines à la ligne tiret la démonstration aura lieu le quinze avril point à la ligne Prochaine réunion dans quinze jours point",
+      "expected": "Compte rendu de la réunion de lundi :\n- le budget est validé\n- le planning glisse de deux semaines\n- la démonstration aura lieu le 15 avril.\nProchaine réunion dans 15 jours.",
+      "notes": "Les nombres peuvent sortir en chiffres ou en lettres : comparaison souple."
+    },
+    {
+      "id": "st-run",
+      "category": "phrase longue sans pause",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[d'une traite, sans aucune pause, un peu vite] Depuis le début du projet virgule nous avons testé plusieurs moteurs de transcription virgule comparé leur vitesse et leur précision sur des phrases enregistrées virgule puis choisi celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme point",
+      "expected": "Depuis le début du projet, nous avons testé plusieurs moteurs de transcription, comparé leur vitesse et leur précision sur des phrases enregistrées, puis choisi celui qui donnait les meilleurs résultats en français tout en restant assez rapide pour une utilisation quotidienne sur une carte graphique de milieu de gamme.",
+      "notes": "Aucun blanc pour couper : la retranscription glissante doit valider les mots sans attendre la fin."
+    },
+    {
+      "id": "st-think",
+      "category": "pauses de réflexion",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[comme si vous cherchiez vos mots] Je pense que [pause de 3 secondes] la meilleure solution serait de [pause de 2 secondes] reporter la mise en production à la semaine prochaine point [pause de 2 secondes] Comme ça virgule on aura le temps de [pause de 3 secondes] corriger les derniers problèmes point",
+      "expected": "Je pense que la meilleure solution serait de reporter la mise en production à la semaine prochaine. Comme ça, on aura le temps de corriger les derniers problèmes.",
+      "notes": "Une phrase en suspens ne doit pas être tapée à moitié (mots retenus jusqu'à une phrase intelligible)."
+    },
+    {
+      "id": "st-ambig",
+      "category": "mots ambigus coupés par une pause",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[rythme naturel] Le point de départ de la course est fixé à la ligne d'arrivée de l'an dernier point Sur ce point virgule tout le monde est d'accord point Le coureur est arrivé à la ligne [pause d'une seconde] d'arrivée en premier point",
+      "expected": "Le point de départ de la course est fixé à la ligne d'arrivée de l'an dernier. Sur ce point, tout le monde est d'accord. Le coureur est arrivé à la ligne d'arrivée en premier.",
+      "notes": "« à la ligne » suivi d'une pause : ne pas aller à la ligne avant d'avoir entendu « d'arrivée »."
+    },
+    {
+      "id": "st-auto",
+      "category": "ponctuation automatique",
+      "mode": "auto",
+      "takes": 1,
+      "read": "[sans dire la ponctuation, naturellement] Hier soir, j'ai enfin terminé le livre que tu m'avais prêté. L'histoire commence lentement, mais les derniers chapitres sont passionnants. Je te le rendrai la semaine prochaine, quand on se verra au bureau. Tu pourrais me conseiller un autre roman du même auteur ?",
+      "expected": "Hier soir, j'ai enfin terminé le livre que tu m'avais prêté. L'histoire commence lentement, mais les derniers chapitres sont passionnants. Je te le rendrai la semaine prochaine, quand on se verra au bureau. Tu pourrais me conseiller un autre roman du même auteur ?"
+    },
+    {
+      "id": "st-usual",
+      "category": "place habituelle",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[à votre place habituelle en mains libres, voix normale] Pense à acheter du pain virgule du lait et des œufs en rentrant ce soir point Il faudra aussi appeler le garage pour la révision de la voiture point",
+      "expected": "Pense à acheter du pain, du lait et des œufs en rentrant ce soir. Il faudra aussi appeler le garage pour la révision de la voiture."
+    },
+    {
+      "id": "st-cmd",
+      "category": "commandes en cours de dictée (plus tard)",
+      "mode": "dictee",
+      "takes": 1,
+      "read": "[à la place de la dictée, rythme naturel ; les commandes dites comme à l'assistant] Je serai en retard demain matin point [courte pause] Jason, efface la dernière phrase [pause] Je serai en retard demain après-midi point Jason m'a prêté sa voiture pour la journée point J'ai croisé Jason hier soir au cinéma point [pause] Jason, c'est fini",
+      "expected": "Je serai en retard demain après-midi. Jason m'a prêté sa voiture pour la journée. J'ai croisé Jason hier soir au cinéma.",
+      "notes": "Deux commandes préfixées, deux vrais Jason dans le texte (dont un en début de phrase), fin de la dictée."
+    }
+  ]
+}

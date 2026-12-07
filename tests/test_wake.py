@@ -105,7 +105,7 @@ class Harness:
     """A listener whose « VAD » hears speech in non-zero frames, and whose « Whisper » answers
     from a list."""
 
-    def __init__(self, *answers, busy=False, judge=None, retract=lambda: False, **options):
+    def __init__(self, *answers, busy=False, judge=None, retract=lambda: False, dictation=None, **options):
         self.answers = list(answers)
         self.detected = []
         self.events = []
@@ -119,6 +119,7 @@ class Harness:
             options=WakeOptions(**options),
             judge=judge,
             retract=retract,
+            dictation=dictation,
         )
 
     def _detect(self, audio):
@@ -481,3 +482,87 @@ def test_answer_given_otherwise():
     h.listener.cancel_answer()  # a click in the window
     h.feed(speech(0.2), silence(2))
     assert answers == []
+
+
+# --- streaming dictation ------------------------------------------------------------------
+
+
+class TextJudge(Judge):
+    """A judge that also tells what it heard (as TurnJudge does)."""
+
+    def __init__(self, text, *needed):
+        super().__init__(*needed)
+        self.text = text
+        self.last_text = ""
+
+    def __call__(self, audio):
+        self.last_text = self.text
+        return super().__call__(audio)
+
+
+class FakeStream:
+    def __init__(self):
+        self.speech = self.frames = 0
+        self.done = False
+        self.finished = []
+
+    def feed(self, frame, prob):
+        self.frames += 1
+        self.speech += prob > 0.5
+
+    def finish(self, reason):
+        self.finished.append(reason)
+        self.done = True
+
+
+def test_dictation_request_starts_a_streaming_dictation():
+    stream = FakeStream()
+    asked = []
+
+    def dictation(heard):
+        asked.append(heard)
+        return stream if "dictée" in heard else None
+
+    h = Harness("Jason, dictée.", judge=TextJudge("Jason, dictée.", 1.0), dictation=dictation)
+    h.feed(speech(1.5), silence(0.8))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.DICTATION]  # not sent as a request
+    assert asked == ["Jason, dictée."]
+    assert h.listener.dictating
+    h.feed(speech(2), silence(3))
+    assert stream.speech == pytest.approx(2 / (FRAME / SAMPLE_RATE), abs=2)  # the audio goes to it
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.DICTATION]  # nothing else: no request, no name
+
+
+def test_other_requests_are_still_sent():
+    h = Harness(
+        "Jason, ouvre le navigateur.",
+        judge=TextJudge("Jason, ouvre le navigateur.", 1.0),
+        dictation=lambda heard: None,
+    )
+    h.feed(speech(1.5), silence(1.2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_a_key_ends_the_dictation():
+    from aivoicecontrol.dictation.stream import DictationEnd
+
+    stream = FakeStream()
+    h = Harness("Jason, dictée.", judge=TextJudge("Jason, dictée.", 1.0), dictation=lambda heard: stream)
+    h.feed(speech(1.5), silence(0.8), speech(1))
+    h.listener.reset()
+    h.listener._sync()  # (the listening thread, woken up by reset())
+    assert stream.finished == [DictationEnd.KEY]
+    assert not h.listener.dictating
+
+
+def test_the_dictation_over_standby_resumes():
+    stream = FakeStream()
+    h = Harness("Jason, dictée.", "Jason, ouvre le navigateur.", judge=TextJudge("Jason, dictée.", 1.0, 1.0))
+    h.listener._start_dictation = lambda heard: stream if "dictée" in heard else None
+    h.feed(speech(1.5), silence(0.8))
+    stream.done = True  # « Jason, c'est fini »
+    h.feed(silence(0.5))
+    assert not h.listener.dictating
+    h.listener._judge.text = "Jason, ouvre le navigateur."
+    h.feed(speech(1.5), silence(1.2))
+    assert h.kinds[-2:] == [WakeEvent.WAKE, WakeEvent.REQUEST]

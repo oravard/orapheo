@@ -391,10 +391,12 @@ def test_command_key_disabled(fakes):
 class FakeListener:
     instances: ClassVar[list["FakeListener"]] = []
 
-    def __init__(self, name, detect, on_event, *, busy, options, load, judge, retract, voice, confirm):
+    def __init__(
+        self, name, detect, on_event, *, busy, options, load, judge, retract, voice, confirm, dictation
+    ):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract
-        self.voice, self.confirm = voice, confirm
+        self.voice, self.confirm, self.dictation = voice, confirm, dictation
         self.named = False
         self.started = self.stopped = False
         self.resets = self.follow_ups = 0
@@ -470,6 +472,22 @@ def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers
     assert speakers[0].wakes == 2  # the audio output woken up: name heard, request handed over
     assert wake.follow_ups == 1  # a request may follow without the name
     assert speakers[0].said == ["C'est ouvert."]
+
+
+def test_dictation_request_starts_a_streaming_dictation(hands_free, fakes, speakers):
+    from aivoicecontrol.dictation.stream import DictationEnd, StreamingDictation
+
+    service, wake, statuses = hands_free
+    fakes["engine"].stream_words = lambda audio, prompt=None: []
+    assert wake.dictation("Jason, ouvre le navigateur.") is None  # a request for the agent
+    stream = wake.dictation("Jason, dictée.")
+    assert isinstance(stream, StreamingDictation)
+    assert stream.formatter is service.formatter  # the same text as with the key
+    assert statuses[-1].stage is Stage.DICTATING and "c'est fini" in statuses[-1].message
+    assert wake.dictation("Prends note.") is not None  # (follow-up: without the name)
+    stream.finish(DictationEnd.FINISHED)
+    assert statuses[-1].stage is Stage.STANDBY and statuses[-1].message == "Dictée terminée."
+    assert speakers[0].said[-1] == "Dictée terminée."
 
 
 def test_key_request_opens_no_follow_up(hands_free, fakes):

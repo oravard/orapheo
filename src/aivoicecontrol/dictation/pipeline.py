@@ -51,6 +51,7 @@ class Stage(Enum):
     FOLLOW_UP = "follow_up"  # after an answer, a request may follow without the name
     STANDBY = "standby"  # waiting for the name again
     SLEEP = "sleep"  # the user asked to stop listening: microphone closed
+    DICTATING = "dictating"  # streaming dictation under way (text = a piece just typed)
 
 
 @dataclass

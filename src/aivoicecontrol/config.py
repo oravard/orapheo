@@ -84,6 +84,9 @@ class WakeConfig:
     # Sounds when the name is heard by transcription and when the request is taken: off, they
     # come too late to help (the name is checked once the utterance ends).
     tones: bool = False
+    # A streaming dictation (« Jason, dictée ») ends after this long without speech (the
+    # sentence in progress typed); 0: only by « Jason, c'est fini », or a key.
+    dictation_idle_s: float = 120.0
 
 
 @dataclass

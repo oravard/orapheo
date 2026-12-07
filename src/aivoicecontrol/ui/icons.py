@@ -19,6 +19,7 @@ class TrayState(Enum):
     PROCESSING = "processing"
     THINKING = "thinking"  # the agent works on a voice command
     FOLLOW_UP = "follow_up"  # hands-free: a request may follow without the name
+    DICTATING = "dictating"  # hands-free streaming dictation: the text typed while speaking
     PAUSED = "paused"
     ERROR = "error"
 
@@ -31,6 +32,7 @@ LABELS = {
     TrayState.PROCESSING: "Transcription…",
     TrayState.THINKING: "Réflexion…",
     TrayState.FOLLOW_UP: "À l'écoute de la suite",
+    TrayState.DICTATING: "Dictée en cours",
     TrayState.PAUSED: "En pause",
     TrayState.ERROR: "Erreur",
 }
@@ -43,6 +45,7 @@ _COLORS = {
     TrayState.PROCESSING: "#e8890c",
     TrayState.THINKING: "#7048e8",
     TrayState.FOLLOW_UP: "#9c7ee8",
+    TrayState.DICTATING: "#e03131",
     TrayState.PAUSED: "#8a94a6",
     TrayState.ERROR: "#c92a2a",
 }

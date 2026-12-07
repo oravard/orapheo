@@ -19,6 +19,10 @@ The microphone's audio (outside push-to-talk captures) is analysed as it comes:
 - **answer**: an action awaits the user's confirmation (expect_answer()): once the question
   has been read, the next utterance, without the name, is given as the answer; none within the
   time allowed: None.
+- **dictation**: a request judged at a pause to be « Jason, dictée » (``dictation``, given what
+  the judge heard) starts a streaming dictation (dictation/stream.py) instead of being sent:
+  the audio goes to it until it ends (« Jason, c'est fini »). A key pressed meanwhile, or
+  listening stopped, ends it, the sentence in progress typed.
 
 A short utterance not recognized as the name is held for a moment: a name said alone, before a
 pause, is ambiguous for Whisper (« Jason » heard « Tschüss », « See you soon »); if speech
@@ -57,6 +61,7 @@ from aivoicecontrol.wake.names import starts_with_name, strip_name
 from aivoicecontrol.wake.vad import FRAME
 
 if TYPE_CHECKING:
+    from aivoicecontrol.dictation.stream import StreamingDictation
     from aivoicecontrol.wake.voice import VoiceMatcher
 
 log = logging.getLogger(__name__)
@@ -71,6 +76,7 @@ class WakeEvent(Enum):
     CANCEL = "cancel"  # capture abandoned (the name alone, nothing after it; too long)
     FOLLOW_UP = "follow_up"  # a request may follow without the name
     STANDBY = "standby"  # follow-up over: back to waiting for the name
+    DICTATION = "dictation"  # a streaming dictation started (it reports its own end)
 
 
 @dataclass
@@ -122,6 +128,7 @@ class WakeListener:
         retract: Callable[[], bool] = lambda: False,
         voice: VoiceMatcher | None = None,
         confirm: Callable[[np.ndarray, float], str | None] | None = None,
+        dictation: Callable[[str], StreamingDictation | None] | None = None,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
@@ -131,7 +138,8 @@ class WakeListener:
         withdraws the request just sent, if still possible. ``voice``: the name compared with
         the user's takes; ``confirm(audio, at)`` then tells whether the name ending at ``at``
         seconds in ``audio`` starts a sentence: the text after it ("" for the name alone), or
-        None (not the name, or a real Jason in a sentence)."""
+        None (not the name, or a real Jason in a sentence). ``dictation``: given what the judge
+        heard at a pause of a request, the streaming dictation it starts, or None."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -143,6 +151,8 @@ class WakeListener:
         self._retract = retract
         self._voice = voice
         self._confirm = confirm
+        self._start_dictation = dictation
+        self._dictation: StreamingDictation | None = None
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._resamplers: dict[int, object] = {}
@@ -174,6 +184,7 @@ class WakeListener:
         """Abandon what is under way (a key was pressed: push-to-talk comes first)."""
         self._follow_up_wanted = False
         self._generation += 1
+        self._queue.put((np.zeros(0, dtype=np.float32), SAMPLE_RATE))  # a dictation ends at once
 
     def follow_up(self) -> None:
         """An answer was given: once it has been read aloud, a request may follow without the
@@ -208,6 +219,10 @@ class WakeListener:
     def capturing(self) -> bool:
         return self._capture is not None
 
+    @property
+    def dictating(self) -> bool:
+        return self._dictation is not None
+
     # --- listening thread --------------------------------------------------------------
 
     def _run(self) -> None:
@@ -224,10 +239,13 @@ class WakeListener:
         while (item := self._queue.get()) is not None:
             chunk, rate = item
             try:
+                self._sync()
                 self.feed(self._to_16k(chunk, rate))
             except Exception:
                 log.exception("Standby listening failed on a block")
+                self._end_dictation()
                 self._clear()
+        self._end_dictation()  # listening stopped: the sentence in progress is typed
 
     def _to_16k(self, chunk: np.ndarray, rate: int) -> np.ndarray:
         if rate == SAMPLE_RATE:
@@ -291,13 +309,35 @@ class WakeListener:
         if self._voice is not None:
             self._voice.reset()
 
-    def _frame(self, frame: np.ndarray, prob: float) -> None:
-        o = self.options
+    def _sync(self) -> None:
         if self._seen_generation != self._generation:  # reset() from another thread
             self._seen_generation = self._generation
+            self._end_dictation("key")
             self._clear()
+
+    def _end_dictation(self, reason: str = "stopped") -> None:
+        dictation, self._dictation = self._dictation, None
+        if dictation is not None and not dictation.done:
+            from aivoicecontrol.dictation.stream import DictationEnd
+
+            try:
+                dictation.finish(DictationEnd(reason))
+            except Exception:
+                log.exception("Dictation not finished")
+
+    def _frame(self, frame: np.ndarray, prob: float) -> None:
+        o = self.options
+        self._sync()
         self._time += FRAME_S
         busy = self.busy()
+        if self._dictation is not None:
+            if not busy:  # (its own voice is not dictated)
+                self._dictation.feed(frame, prob)
+            if not self._dictation.done:
+                return
+            self._dictation = None  # over: back to standby
+            self._clear()
+            return
         if self._capture is not None:  # speech from afar: lower thresholds, and the loud rule
             loud = not busy and self._loud(frame) and prob >= o.loud_min_prob
             low, high = o.capture_neg_threshold, o.capture_threshold
@@ -556,12 +596,34 @@ class WakeListener:
             needed = self._judge_pause()
             if self._capture is None:  # a key was pressed meanwhile
                 return
+            if self._dictation_asked():
+                return
             if needed is None:  # the name alone (Whisper had added a request in standby)
                 self._awaiting = True
                 return
             self._needed = needed
         if self._silence >= (self._needed if self._needed is not None else o.end_silence_s):
             self._end(WakeEvent.REQUEST)
+
+    def _dictation_asked(self) -> bool:
+        """The request heard so far starts a streaming dictation: the capture becomes one."""
+        if self._start_dictation is None or self._answering:
+            return False
+        heard = getattr(self._judge, "last_text", "") or ""
+        try:
+            dictation = self._start_dictation(heard) if heard else None
+        except Exception:
+            log.exception("Dictation not started")
+            dictation = None
+        if dictation is None:
+            return False
+        log.info("« %s »: streaming dictation", heard)
+        self._capture, self._utterance, self._silence, self._needed = None, None, 0.0, None
+        self._awaiting, self._follow_until, self._sent = False, None, None
+        self._pre.clear()
+        self._dictation = dictation
+        self.on_event(WakeEvent.DICTATION, None)
+        return True
 
     def _judge_pause(self) -> float | None:
         """Judged on the speech and the first ``pause_s`` of silence, as Smart Turn was trained
@@ -570,6 +632,8 @@ class WakeListener:
         generation = self._generation
         extra = max(0, round((self._silence - self.options.pause_s) / FRAME_S))
         frames = self._capture[: len(self._capture) - extra] if extra else self._capture
+        if hasattr(self._judge, "last_text"):
+            self._judge.last_text = ""  # (not the previous request's, if this judgement fails)
         try:
             needed = self._judge(np.concatenate(frames))
         except Exception:

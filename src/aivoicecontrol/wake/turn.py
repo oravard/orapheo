@@ -134,11 +134,13 @@ class TurnJudge:
         self.rules = rules
         self.intonation = intonation
         self.options = options or TurnOptions()
+        self.last_text = ""  # heard at the last pause
 
     def __call__(self, audio: np.ndarray) -> float | None:
         """None: only the name has been said (standby then waits for the request)."""
         o = self.options
         text = self.transcribe(audio)
+        self.last_text = text  # (a streaming dictation may start: « Jason, dictée »)
         if self.name and starts_with_name(text, self.name) and not strip_name(text, self.name).strip():
             log.info("Pause: « %s », the name alone", text)
             return None
