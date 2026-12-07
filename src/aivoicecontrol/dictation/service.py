@@ -5,6 +5,11 @@ command key hands the request to the agent (:class:`AgentRunner`, on its own thr
 In hands-free mode, a :class:`WakeListener` also hands requests to the agent when they start
 with the assistant's name; a key press always comes first.
 
+Streaming dictation (the text typed while speaking, dictation/stream.py) starts by voice
+(« Jason, dictée », in the listener) or by a double tap on the dictation key (a
+:class:`StreamFeeder` then takes the microphone's audio, hands-free mode on or off); a tap on
+either key ends it, the sentence in progress typed.
+
 Shared by the command line (``aivc run``) and the tray application. Lifecycle::
 
     service = DictationService(config, on_status)
@@ -24,11 +29,12 @@ import contextlib
 import itertools
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from aivoicecontrol.config import Config
+from aivoicecontrol.config import Config, key_label
 from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status, StatusCallback
 from aivoicecontrol.dictation.postprocess import DictationFormatter, Punctuation
 from aivoicecontrol.dictation.timings import TimingLog
@@ -40,6 +46,7 @@ if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
     from aivoicecontrol.agent.ticket import Ticket
+    from aivoicecontrol.dictation.stream import DictationEnd, StreamFeeder, StreamingDictation
     from aivoicecontrol.tts import Speaker
     from aivoicecontrol.wake.listener import WakeEvent, WakeListener
 
@@ -55,6 +62,9 @@ ANSWER_TRIES = 2  # not understood: asked once more, then refused
 # A spoken yes counts only if Whisper is this sure of it: on a short noise passing Silero, it
 # wrote the prompt's « D'accord. » or « Oui. » (about -0.8; real answers: -0.2 to -0.6).
 YES_MIN_CONFIDENCE = -0.7
+# A double tap this soon after a key press ended a streaming dictation does not start another
+# one: the press that stopped it was the double tap's first tap.
+RESTART_AFTER_STOP_S = 1.0
 
 
 @dataclass
@@ -119,6 +129,8 @@ class DictationService:
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
         self._question: Question | None = None  # an action awaiting the user's confirmation
+        self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
+        self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
         self.on_settings_changed: Callable[[], None] | None = None
 
@@ -170,7 +182,10 @@ class DictationService:
             raise RuntimeError("load() must be called first")
         self.pipeline.start()
         self._hotkey.start(
-            lambda: self._on_start(False), lambda: self._on_finish(False), lambda: self._on_cancel(False)
+            lambda: self._on_start(False),
+            lambda: self._on_finish(False),
+            lambda: self._on_cancel(False),
+            self._on_double_tap,
         )
         if self._command_hotkey is not None:
             self._command_hotkey.start(
@@ -189,6 +204,7 @@ class DictationService:
                 self._delayed_start.cancel()
                 self._delayed_start = None
         self._cancel_fillers()
+        self._stop_feeder()
         self._stop_listener()
         if self.pipeline is not None:
             self.pipeline.stop()
@@ -214,6 +230,7 @@ class DictationService:
         if self._wake is not None:
             self._wake.reset()
         if paused:
+            self._stop_feeder()
             if self.speaker is not None:
                 self.speaker.stop()
             self._paused.set()
@@ -255,7 +272,7 @@ class DictationService:
         if self._wake is None:
             self._wake = self._make_listener()
             self._wake.start()
-            recorder.set_listener(self._wake.push)
+            self._route_audio()
         recorder.keep_open = True
         if not self.paused:
             try:
@@ -267,9 +284,18 @@ class DictationService:
     def _stop_listener(self) -> None:
         wake, self._wake = self._wake, None
         if wake is not None:
-            if self.pipeline is not None:
-                self.pipeline.recorder.set_listener(None)
+            self._route_audio()
             wake.stop()
+
+    def _route_audio(self) -> None:
+        """The microphone's audio outside the captures: to the streaming dictation started from
+        the keyboard, else to the hands-free listening, else nowhere."""
+        if self.pipeline is None:
+            return
+        feeder, wake = self._feeder, self._wake
+        self.pipeline.recorder.set_listener(
+            feeder.push if feeder is not None else wake.push if wake is not None else None
+        )
 
     def _make_listener(self) -> WakeListener:
         from aivoicecontrol.wake.listener import WakeListener, WakeOptions
@@ -329,33 +355,45 @@ class DictationService:
 
     def _dictation_for(self, heard: str):
         """« Jason, dictée » (listening thread): the streaming dictation it starts, else None."""
-        from aivoicecontrol.dictation.stream import StreamingDictation, StreamOptions
         from aivoicecontrol.wake.names import strip_name
 
         w, rules = self.config.wake, get_rules(self.config.language)
         if not is_phrase(strip_name(heard, w.name), rules.dictation_start, rules.politeness):
             return None
-        # Whisper on this computer only (cost and quotas in the cloud): the dictation's own
-        # model when local, else the one looking for the name.
-        engine = self.engine if hasattr(self.engine, "stream_words") else self._name_engine()
-        if not hasattr(engine, "stream_words") or self._injector is None:
+        if self._feeder is not None:  # one from the keyboard already (it has the microphone)
+            return None
+        stream = self._make_stream(lambda reason: self._on_stream_end(reason, wake=True), wake=True)
+        if stream is None:
             return None
         self._cancel_fillers()
-        stream = StreamingDictation(
-            engine.stream_words,
-            self.formatter,
-            self._injector,
-            rules,
-            w.name,
-            on_typed=self._on_streamed,
-            on_end=self._on_stream_end,
-            options=StreamOptions(idle_s=w.dictation_idle_s),
-        )
         message = f"Dictée en cours. Pour finir : « {w.name}, c'est fini »."
         self._on_status(Status(Stage.DICTATING, message=message, raw=heard, wake=True))
         return stream
 
-    def _on_streamed(self, piece) -> None:
+    def _make_stream(
+        self, on_end: Callable[[DictationEnd], None], *, wake: bool
+    ) -> StreamingDictation | None:
+        """A streaming dictation, typed like the key's dictation; None without Whisper on this
+        computer (cost and quotas in the cloud): the dictation's own model when local, else the
+        one looking for the name."""
+        from aivoicecontrol.dictation.stream import StreamingDictation, StreamOptions
+
+        w = self.config.wake
+        engine = self.engine if hasattr(self.engine, "stream_words") else self._name_engine()
+        if not hasattr(engine, "stream_words") or self._injector is None:
+            return None
+        return StreamingDictation(
+            engine.stream_words,
+            self.formatter,
+            self._injector,
+            get_rules(self.config.language),
+            w.name,
+            on_typed=lambda piece: self._on_streamed(piece, wake),
+            on_end=on_end,
+            options=StreamOptions(idle_s=w.dictation_idle_s),
+        )
+
+    def _on_streamed(self, piece, wake: bool = True) -> None:
         self._on_status(
             Status(
                 Stage.DICTATING,
@@ -363,11 +401,11 @@ class DictationService:
                 raw=piece.raw,
                 deleted=piece.backspaces,
                 message=piece.message,
-                wake=True,
+                wake=wake,
             )
         )
 
-    def _on_stream_end(self, reason) -> None:
+    def _on_stream_end(self, reason: DictationEnd, *, wake: bool) -> None:
         from aivoicecontrol.dictation.stream import DictationEnd
 
         rules = get_rules(self.config.language)
@@ -378,10 +416,97 @@ class DictationService:
             DictationEnd.KEY: "Dictée terminée (touche).",
             DictationEnd.STOPPED: "Dictée terminée.",
         }
-        self._on_status(Status(Stage.STANDBY, message=messages[reason], wake=True))
+        self._on_status(Status(Stage.STANDBY, message=messages[reason], wake=wake))
         spoken = {DictationEnd.FINISHED: rules.dictation_finished, DictationEnd.CANCELLED: rules.cancelled}
         if self.speaker is not None and spoken.get(reason):
             self.speaker.say(spoken[reason])
+
+        listener = self._wake
+        if wake and listener is not None:
+            listener.follow_up()
+
+    # --- streaming dictation, from the keyboard ---------------------------------------------
+
+    def _on_double_tap(self) -> None:
+        """Two short taps on the dictation key: a streaming dictation, until the next tap."""
+        self._on_cancel(False)  # (the second tap opened a capture, like any press)
+        if time.monotonic() - self._dictation_stopped_at < RESTART_AFTER_STOP_S:
+            return  # its first tap ended a dictation: that was all
+        self._start_feeder()
+
+    def _start_feeder(self) -> None:
+        from aivoicecontrol.audio import tones
+        from aivoicecontrol.dictation.stream import StreamFeeder
+
+        self._cancel_fillers()  # (takes the lock)
+        with self._lock:
+            if self.paused or self.pipeline is None or self._capture is not None or self._feeder is not None:
+                return
+            if self._wake is not None and self._wake.dictating:
+                return
+            stream = self._make_stream(self._on_feeder_end, wake=False)
+            if stream is None:
+                self._on_status(
+                    Status(Stage.ERROR, error="La dictée en continu demande Whisper sur cet ordinateur.")
+                )
+                return
+            busy = lambda: self.speaker is not None and self.speaker.busy  # noqa: E731
+            feeder = StreamFeeder(stream, busy=busy)
+            self._feeder = feeder
+        recorder = self.pipeline.recorder
+        feeder.start()
+        self._route_audio()
+        recorder.keep_open = True
+        try:
+            recorder.open()
+        except Exception as exc:
+            log.warning("Microphone not opened: %s", exc)
+            feeder.stop()
+            self._on_status(Status(Stage.ERROR, error=f"Micro indisponible : {exc}"))
+            return
+        if self.config.wake.wake_tone:
+            tones.play("wake", self.config.tts.output_device)
+        log.info("Streaming dictation from the keyboard")
+        message = f"Dictée en cours. Pour finir : un appui sur {key_label(self.config.hotkey.dictation_key)}."
+        self._on_status(Status(Stage.DICTATING, message=message))
+
+    def _on_feeder_end(self, reason: DictationEnd) -> None:
+        """The keyboard's streaming dictation is over (its own thread): the microphone goes back
+        to the hands-free listening, or closes."""
+        from aivoicecontrol.audio import tones
+        from aivoicecontrol.dictation.stream import DictationEnd
+
+        with self._lock:
+            self._feeder = None
+        self._route_audio()
+        recorder = self.pipeline.recorder if self.pipeline is not None else None
+        if recorder is not None:
+            keep = self.config.audio.keep_open or self._wake is not None
+            recorder.keep_open = keep
+            if not keep and not recorder.recording:
+                recorder.close()
+        if self.config.wake.wake_tone and reason is not DictationEnd.STOPPED:
+            tones.play("end", self.config.tts.output_device)
+        self._on_stream_end(reason, wake=False)
+
+    def _stop_feeder(self) -> None:
+        feeder = self._feeder
+        if feeder is not None:
+            feeder.stop()
+            feeder.join(timeout=5)
+
+    def _keys_first(self) -> None:
+        """A key was pressed: hands-free captures are abandoned, and a streaming dictation ends
+        (the sentence in progress typed)."""
+        from aivoicecontrol.dictation.stream import DictationEnd
+
+        feeder, wake = self._feeder, self._wake
+        if feeder is not None or (wake is not None and wake.dictating):
+            self._dictation_stopped_at = time.monotonic()
+        if feeder is not None:
+            feeder.stop(DictationEnd.KEY)
+        if wake is not None:
+            wake.reset()
 
     def _make_voice(self, engine: SttEngine):
         """The name compared with the user's recording of it, when there is one (wake/voice.py),
@@ -618,7 +743,12 @@ class DictationService:
         with self._lock:
             if self.paused or self.pipeline is None or self._capture is not None:
                 return
-            if self._wake is not None:  # the key comes first: hands-free capture abandoned
+            # The key comes first: hands-free capture abandoned, streaming dictation ended. The
+            # command key (Right Shift) also types capitals: a dictation ends once it is held.
+            delayed = command and COMMAND_START_DELAY_S > 0
+            if not delayed:
+                self._keys_first()
+            elif self._wake is not None and not self._wake.dictating:
                 self._wake.reset()
             self._capture = command
             # The user speaks over the answer: stop reading it, and keep it out of the capture.
@@ -639,6 +769,7 @@ class DictationService:
             if self._delayed_start is None:  # released or cancelled meanwhile
                 return
             self._delayed_start = None
+            self._keys_first()
             if self.pipeline is not None:
                 self.pipeline.on_start(True)
 

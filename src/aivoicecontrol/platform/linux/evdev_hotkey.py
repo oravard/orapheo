@@ -57,10 +57,21 @@ class EvdevHotkey(HotkeyBackend):
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def start(self, on_start: Callback, on_finish: Callback, on_cancel: Callback) -> None:
+    def start(
+        self,
+        on_start: Callback,
+        on_finish: Callback,
+        on_cancel: Callback,
+        on_double_tap: Callback | None = None,
+    ) -> None:
         if self._thread is not None:
             return
-        handlers = {PttEvent.START: on_start, PttEvent.FINISH: on_finish, PttEvent.CANCEL: on_cancel}
+        handlers = {
+            PttEvent.START: on_start,
+            PttEvent.FINISH: on_finish,
+            PttEvent.CANCEL: on_cancel,
+            PttEvent.DOUBLE_TAP: on_double_tap or on_cancel,
+        }
         if not list_keyboards():
             raise PlatformError(
                 "No readable keyboard found in /dev/input. "

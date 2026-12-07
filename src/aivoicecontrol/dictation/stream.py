@@ -26,13 +26,19 @@ in spikes/REPORT.md, decisions in PLAN.md (7 December 2026).
 Fed frame by frame on the listening thread; transcription passes run there too (about 0.3 s
 on the graphics card: the audio waits in the listener's queue meanwhile). Durations are
 counted in audio time.
+
+From the keyboard (a double tap on the dictation key, a tap to stop), :class:`StreamFeeder`
+plays the listener's part: the microphone's audio, in frames with Silero's probability, on
+its own thread, hands-free mode on or off.
 """
 
 from __future__ import annotations
 
 import difflib
 import logging
+import queue
 import re
+import threading
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,7 +47,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.audio.wav import SAMPLE_RATE, StreamResampler
 from aivoicecontrol.wake.names import starts_with_name, tokens
 from aivoicecontrol.wake.vad import FRAME
 
@@ -439,6 +445,92 @@ class StreamingDictation:
             drop = min(len(self._frames), round((start - self._buf_start) / FRAME_S))
             del self._frames[:drop]
             self._buf_start += drop * FRAME_S
+
+
+class StreamFeeder:
+    """The microphone's audio to a streaming dictation, on a thread of its own, until it ends:
+    by itself (« Jason, c'est fini », idle), or by :meth:`stop` (the sentence in progress
+    typed, on that thread)."""
+
+    def __init__(
+        self,
+        dictation: StreamingDictation,
+        *,
+        vad: Callable[[np.ndarray], np.ndarray] | None = None,
+        busy: Callable[[], bool] = lambda: False,
+    ) -> None:
+        """``vad``: speech probability of each frame (Silero by default); ``busy``: the
+        assistant speaks (its voice is not dictated)."""
+        self.dictation = dictation
+        self._vad = vad
+        self._busy = busy
+        self._queue: queue.Queue = queue.Queue()
+        self._to_16k = StreamResampler()
+        self._leftover = np.zeros(0, dtype=np.float32)
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name="dictation", daemon=True)
+        self._thread.start()
+
+    def push(self, chunk: np.ndarray, rate: int = SAMPLE_RATE) -> None:
+        """Audio from the microphone (called on the audio thread: returns at once)."""
+        self._queue.put((chunk, rate))
+
+    def stop(self, reason: DictationEnd = DictationEnd.STOPPED) -> None:
+        """End the dictation (returns at once: the last sentence is typed on its thread)."""
+        self._queue.put(reason)
+
+    def join(self, timeout: float | None = None) -> None:
+        if self._thread is not None and self._thread is not threading.current_thread():
+            self._thread.join(timeout)
+
+    def _run(self) -> None:
+        try:
+            if self._vad is None:
+                from aivoicecontrol.wake.vad import StreamingVad
+
+                self._vad = StreamingVad()
+        except Exception:
+            log.exception("Streaming dictation unavailable")
+            self._end(DictationEnd.STOPPED)
+            return
+        while not self.dictation.done:
+            item = self._queue.get()
+            if isinstance(item, DictationEnd):
+                self._end(item)
+                return
+            try:
+                self.feed(self._to_16k(*item))
+            except Exception:
+                log.exception("Streaming dictation failed on a block")
+                self._end(DictationEnd.STOPPED)
+                return
+
+    def feed(self, audio: np.ndarray) -> None:
+        """16 kHz audio, in 32 ms frames (a remainder waits for the next block)."""
+        audio = np.concatenate([self._leftover, np.asarray(audio, dtype=np.float32)])
+        whole = len(audio) // FRAME * FRAME
+        self._leftover = audio[whole:]
+        if not whole:
+            return
+        frames = audio[:whole].reshape(-1, FRAME)
+        probs = self._vad(frames)
+        busy = self._busy()
+        for frame, prob in zip(frames, probs, strict=True):
+            if self.dictation.done:
+                return
+            if not busy:
+                self.dictation.feed(frame, float(prob))
+
+    def _end(self, reason: DictationEnd) -> None:
+        try:
+            self.dictation.finish(reason)
+        except Exception:
+            log.exception("Dictation not finished")
+            if not self.dictation.done:  # its end is still reported: the microphone is given back
+                self.dictation.done = True
+                self.dictation.on_end(reason)
 
 
 def _commands(rules: LanguageRules) -> list[_Command]:

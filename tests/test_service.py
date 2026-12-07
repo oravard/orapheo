@@ -33,8 +33,9 @@ class FakeEngine:
 
 
 class FakeHotkey:
-    def start(self, on_start, on_finish, on_cancel):
+    def start(self, on_start, on_finish, on_cancel, on_double_tap=None):
         self.on_start, self.on_finish, self.on_cancel = on_start, on_finish, on_cancel
+        self.on_double_tap = on_double_tap
 
     def stop(self):
         pass
@@ -397,7 +398,7 @@ class FakeListener:
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract
         self.voice, self.confirm, self.dictation = voice, confirm, dictation
-        self.named = False
+        self.named = self.dictating = False
         self.started = self.stopped = False
         self.resets = self.follow_ups = 0
         FakeListener.instances.append(self)
@@ -816,3 +817,129 @@ def test_unsure_spoken_yes_is_asked_again(asking, fakes, speakers):
     fakes["engine"].transcribe_scored = lambda audio, prompt=None: ("Non, laisse tomber.", -0.78)
     wake.on_answer(np.ones(8000, dtype=np.float32))
     assert future.result(timeout=1) == "no"  # a no needs no such care
+
+
+# --- streaming dictation from the keyboard --------------------------------------------------------
+
+
+class FakeFeeder:
+    instances: ClassVar[list["FakeFeeder"]] = []
+
+    def __init__(self, dictation, *, vad=None, busy=lambda: False):
+        self.dictation, self.busy = dictation, busy
+        self.started, self.stops = False, []
+        FakeFeeder.instances.append(self)
+
+    def start(self):
+        self.started = True
+
+    def push(self, chunk, rate=16000):
+        pass
+
+    def stop(self, reason=None):
+        from aivoicecontrol.dictation.stream import DictationEnd
+
+        self.stops.append(reason or DictationEnd.STOPPED)
+
+    def join(self, timeout=None):
+        """What its thread does once stopped: the dictation ends."""
+        if self.stops:
+            self.dictation.finish(self.stops[-1])
+
+
+@pytest.fixture
+def feeders(fakes, monkeypatch):
+    import aivoicecontrol.dictation.stream as stream
+
+    FakeFeeder.instances = []
+    monkeypatch.setattr(stream, "StreamFeeder", FakeFeeder)
+    fakes["engine"].stream_words = lambda audio, prompt=None: []
+    return FakeFeeder.instances
+
+
+def double_tap(hotkey):
+    hotkey.on_start()
+    hotkey.on_cancel()
+    hotkey.on_start()
+    hotkey.on_double_tap()
+
+
+def test_double_tap_starts_a_streaming_dictation_a_tap_ends_it(fakes, feeders, tones, speakers, monkeypatch):
+    from aivoicecontrol.dictation.stream import DictationEnd
+
+    statuses, config = [], Config()
+    config.audio.keep_open = False  # the microphone opens with the keys only
+    service = loaded(statuses, config)
+    recorder, hotkey = service.pipeline.recorder, fakes["hotkey"]
+    assert not recorder.keep_open
+    double_tap(hotkey)
+    (feeder,) = feeders
+    assert feeder.started and recorder.listener == feeder.push
+    assert recorder.keep_open and recorder.opened == 1 and not recorder.recording
+    assert feeder.dictation.formatter is service.formatter
+    assert statuses[-1].stage is Stage.DICTATING and "Ctrl droite" in statuses[-1].message
+    assert tones == ["wake"]
+    # a tap: the sentence in progress typed, the dictation over, the microphone closed
+    hotkey.on_start()
+    assert feeder.stops == [DictationEnd.KEY]
+    hotkey.on_cancel()
+    feeder.join()
+    assert recorder.listener is None and not recorder.keep_open and recorder.closed
+    assert statuses[-1].stage is Stage.STANDBY and statuses[-1].message == "Dictée terminée (touche)."
+    assert tones == ["wake", "end"]
+    assert speakers == [] or speakers[0].said == []  # nothing said: the user stopped it
+    # the stopping tap and another one right after: no new dictation
+    hotkey.on_start()
+    hotkey.on_double_tap()
+    assert len(feeders) == 1
+    monkeypatch.setattr(service_module, "RESTART_AFTER_STOP_S", 0)
+    double_tap(hotkey)
+    assert len(feeders) == 2
+    service.stop()  # quitting ends it, the sentence in progress typed
+    assert feeders[1].stops == [DictationEnd.STOPPED]
+
+
+def test_keyboard_dictation_hands_the_microphone_back_to_the_standby(hands_free, fakes, feeders, tones):
+    from aivoicecontrol.dictation.stream import DictationEnd
+
+    service, wake, statuses = hands_free
+    recorder = service.pipeline.recorder
+    double_tap(fakes["hotkey"])
+    (feeder,) = feeders
+    assert recorder.listener == feeder.push  # the standby hears nothing meanwhile
+    assert wake.dictation("Jason, dictée.") is None  # one dictation at a time
+    feeder.dictation.finish(DictationEnd.FINISHED)  # « Jason, c'est fini »
+    assert recorder.listener == wake.push and recorder.keep_open
+    assert statuses[-1].stage is Stage.STANDBY and not statuses[-1].wake
+    assert wake.follow_ups == 0
+
+
+def test_command_key_ends_a_keyboard_dictation_once_held(fakes, feeders, monkeypatch):
+    from aivoicecontrol.dictation.stream import DictationEnd
+
+    service = loaded([])
+    double_tap(fakes["hotkey"])
+    (feeder,) = feeders
+    monkeypatch.setattr(service_module, "COMMAND_START_DELAY_S", 0.05)
+    command = fakes["command_hotkey"]
+    command.on_start()  # Right Shift for a capital, typed by hand: the dictation goes on
+    command.on_cancel()
+    assert feeder.stops == []
+    command.on_start()
+    time.sleep(0.15)
+    assert feeder.stops == [DictationEnd.KEY]
+    feeder.join()
+    command.on_finish()
+    service.stop()
+
+
+def test_keyboard_dictation_needs_a_local_whisper(fakes, monkeypatch):
+    import aivoicecontrol.dictation.stream as stream
+
+    monkeypatch.setattr(stream, "StreamFeeder", FakeFeeder)
+    statuses = []
+    service = loaded(statuses)
+    monkeypatch.setattr(service, "_name_engine", lambda: fakes["engine"])  # (no stream_words)
+    double_tap(fakes["hotkey"])
+    assert statuses[-1].stage is Stage.ERROR and "Whisper" in statuses[-1].error
+    service.stop()

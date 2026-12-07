@@ -21,12 +21,19 @@ class HotkeyBackend(ABC):
 
     ``on_start`` fires when the key goes down, ``on_finish`` when it is released after
     being held long enough, ``on_cancel`` when the press turns out to be accidental
-    (too short) or part of a shortcut (another key pressed meanwhile).
-    Callbacks run on the backend's own thread.
+    (too short) or part of a shortcut (another key pressed meanwhile). ``on_double_tap``
+    replaces ``on_cancel`` for a second short tap right after a first one (without it,
+    ``on_cancel`` is called). Callbacks run on the backend's own thread.
     """
 
     @abstractmethod
-    def start(self, on_start: Callback, on_finish: Callback, on_cancel: Callback) -> None:
+    def start(
+        self,
+        on_start: Callback,
+        on_finish: Callback,
+        on_cancel: Callback,
+        on_double_tap: Callback | None = None,
+    ) -> None:
         """Start listening in the background (non-blocking)."""
 
     @abstractmethod

@@ -35,6 +35,30 @@ def to_wav_bytes(audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
     return buf.getvalue()
 
 
+class StreamResampler:
+    """Blocks of a stream at any rate to 16 kHz; one resampler kept per rate, so that no click
+    is heard at the blocks' boundaries."""
+
+    def __init__(self) -> None:
+        self._resamplers: dict[int, object] = {}
+
+    def __call__(self, chunk: np.ndarray, rate: int) -> np.ndarray:
+        if rate == SAMPLE_RATE:
+            return chunk
+        import av
+
+        resampler = self._resamplers.get(rate)
+        if resampler is None:
+            resampler = av.AudioResampler(format="flt", layout="mono", rate=SAMPLE_RATE)
+            self._resamplers[rate] = resampler
+        frame = av.AudioFrame.from_ndarray(
+            np.ascontiguousarray(chunk, dtype=np.float32)[None, :], format="flt", layout="mono"
+        )
+        frame.sample_rate = rate
+        out = [f.to_ndarray()[0] for f in resampler.resample(frame)]
+        return np.concatenate(out).astype(np.float32) if out else np.zeros(0, dtype=np.float32)
+
+
 def resample(audio: np.ndarray, from_rate: int, to_rate: int = SAMPLE_RATE) -> np.ndarray:
     """Resample mono float32 audio (libswresample through PyAV, with anti-aliasing)."""
     if from_rate == to_rate or audio.size == 0:

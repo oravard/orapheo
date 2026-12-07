@@ -335,7 +335,14 @@ Décisions (3 décembre 2026) :
   - démarrage en mains libres (décidé le 6 décembre 2026) : « Jason, dictée », « Jason, prends note », « Jason, mode dictée », « Jason, mode prise de notes » ;
   - un peu de retard accepté (décidé le 6 décembre 2026) : les mots sont retenus jusqu'à former une phrase intelligible, tapée d'un coup, plutôt que tapés tôt puis corrigés ; sauf les commandes préfixées (« Jason, efface la dernière phrase »), exécutées sans attendre ;
   - prénom en cours de dictée : saisie suspendue jusqu'à savoir si une commande suit (sinon c'est un vrai Jason, il est tapé) ;
-  - aussi au clavier (décidé le 5 décembre 2026) : mode « appui pour commencer, appui pour finir » (par exemple double appui sur Ctrl droite, puis appui simple) ; la touche maintenue reste la dictée d'un bloc, à revoir après l'essai de la dictée en flux en mains libres (décision du 6 décembre : passer ou non la touche maintenue en flux selon la qualité obtenue).
+  - aussi au clavier (décidé le 5 décembre 2026) : mode « appui pour commencer, appui pour finir » ; la touche maintenue reste la dictée d'un bloc (7 décembre : Ctrl enfoncée transformerait la frappe en raccourcis).
+    - ✅ **mise en œuvre** (geste et son choisis par l'utilisateur le 7 décembre 2026 ; validée en usage réel le 7 décembre : « excellent ») :
+      - **double appui bref sur la touche de dictée** (Ctrl droite : deux appuis de moins de 0,3 s, à moins de 0,4 s d'écart, sans autre touche entre les deux ; `platform/ptt.py`, `PttEvent.DOUBLE_TAP`) : dictée en flux, même moteur et mêmes commandes qu'en mains libres (« Jason, efface la dernière phrase », « Jason, fin de dictée », « Jason, laisse tomber ») ; **un appui** sur Ctrl droite la termine (phrase en cours tapée), puis la touche fonctionne comme d'habitude ; un double appui dans la seconde qui suit cet arrêt ne relance rien ;
+      - **petit son** au démarrage (le micro est ouvert) et à la fin (réglage « Petit son quand le prénom est entendu », `[wake] wake_tone`) ; icône et notification « Dictée en cours. Pour finir : un appui sur Ctrl droite. » ; rien n'est dit à la fin par la touche ;
+      - marche **avec ou sans le mode mains libres** : `StreamFeeder` (dictation/stream.py) prend l'audio du micro sur son propre fil (Silero, rééchantillonnage) ; la veille n'entend rien pendant ce temps, le micro lui est rendu (ou se ferme) à la fin ; « Jason, dictée » est ignoré pendant une dictée au clavier ;
+      - la touche des commandes (Maj droite) ne termine une dictée en flux qu'une fois tenue 0,2 s : une majuscule tapée à la main pendant la dictée ne l'arrête plus (vrai aussi en mains libres) ;
+      - Whisper local seulement (modèle de la dictée s'il est local, sinon celui de la veille) ; sinon, message « La dictée en continu demande Whisper sur cet ordinateur. » ;
+      - vérifié sans micro : les dictées enregistrées envoyées au vrai `StreamFeeder` en blocs à 48 kHz (vrai Silero, vrai Whisper turbo) donnent le même texte que le rejeu mains libres.
 
 ## Étape 5 — Portage Windows ⬜
 

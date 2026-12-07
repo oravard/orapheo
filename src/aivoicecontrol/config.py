@@ -46,6 +46,24 @@ class AudioConfig:
     preroll_s: float = 0.5  # with keep_open: audio from just before the key press, kept in memory
 
 
+HOTKEYS = [
+    ("KEY_RIGHTCTRL", "Ctrl droite"),
+    ("KEY_RIGHTSHIFT", "Maj droite"),
+    ("KEY_RIGHTALT", "AltGr"),
+    ("KEY_RIGHTMETA", "Super droite"),
+    ("KEY_COMPOSE", "Menu"),
+    ("KEY_CAPSLOCK", "Verr. Maj"),
+    ("KEY_SCROLLLOCK", "Arrêt défil."),
+    ("KEY_PAUSE", "Pause"),
+    ("KEY_INSERT", "Inser"),
+]
+
+
+def key_label(name: str) -> str:
+    """« Ctrl droite » for KEY_RIGHTCTRL; the evdev name for other keys."""
+    return dict(HOTKEYS).get(name, name)
+
+
 @dataclass
 class HotkeyConfig:
     dictation_key: str = "KEY_RIGHTCTRL"  # evdev key name

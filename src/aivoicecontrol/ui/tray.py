@@ -20,12 +20,18 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from aivoicecontrol.config import Config, load_config, save_config, store_api_key, store_llm_api_key
+from aivoicecontrol.config import (
+    Config,
+    key_label,
+    load_config,
+    save_config,
+    store_api_key,
+    store_llm_api_key,
+)
 from aivoicecontrol.dictation.pipeline import Stage, Status
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
 from aivoicecontrol.ui.icons import LABELS, TrayState, make_icon
 from aivoicecontrol.ui.notify import Notifier
-from aivoicecontrol.ui.settings import key_label
 
 log = logging.getLogger(__name__)
 

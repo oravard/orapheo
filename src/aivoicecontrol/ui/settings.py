@@ -35,9 +35,11 @@ from PySide6.QtWidgets import (
 
 from aivoicecontrol.config import (
     API_KEY_ENV,
+    HOTKEYS,
     LLM_API_KEY_ENV,
     Config,
     PermissionsConfig,
+    key_label,
     resolve_api_key,
     resolve_llm_api_key,
 )
@@ -60,25 +62,9 @@ LOCAL_MODELS = [
     ("base", "base — rapide, moins précis"),
 ]
 DEVICES = [("auto", "Automatique"), ("cuda", "Carte graphique (CUDA)"), ("cpu", "Processeur")]
-HOTKEYS = [
-    ("KEY_RIGHTCTRL", "Ctrl droite"),
-    ("KEY_RIGHTSHIFT", "Maj droite"),
-    ("KEY_RIGHTALT", "AltGr"),
-    ("KEY_RIGHTMETA", "Super droite"),
-    ("KEY_COMPOSE", "Menu"),
-    ("KEY_CAPSLOCK", "Verr. Maj"),
-    ("KEY_SCROLLLOCK", "Arrêt défil."),
-    ("KEY_PAUSE", "Pause"),
-    ("KEY_INSERT", "Inser"),
-]
 
 PERMISSION_LEVELS = [("allow", "autorisé"), ("confirm", "avec confirmation"), ("deny", "interdit")]
 BUILTIN_PROFILES = frozenset(PermissionsConfig().models)  # removing them would not last: defaults
-
-
-def key_label(name: str) -> str:
-    """« Ctrl droite » for KEY_RIGHTCTRL; the evdev name for other keys."""
-    return dict(HOTKEYS).get(name, name)
 
 
 _GENERIC_DEVICES = {"default", "sysdefault", "pipewire", "pulse", "dmix", "dsnoop"}

@@ -272,3 +272,35 @@ def test_dictation_start_phrases(phrase):
 
     rules = get_rules("fr")
     assert is_phrase(phrase, rules.dictation_start, rules.politeness)
+
+
+def test_feeder_runs_the_dictation_on_its_own_thread():
+    """From the keyboard: the microphone's blocks (any rate) to the dictation, until a key."""
+    from aivoicecontrol.dictation.stream import StreamFeeder
+
+    d = Dictation()
+    feeder = StreamFeeder(d.stream, vad=lambda frames: (np.abs(frames).max(axis=1) > 0).astype(np.float32))
+    feeder.start()
+    audio = np.concatenate([d.voice.say("bonjour point"), silence(1.6), d.voice.say("je pense que")])
+    for block in np.array_split(audio, 37):  # blocks of any size
+        feeder.push(block, SAMPLE_RATE)
+    feeder.push(silence(0.6), SAMPLE_RATE)
+    feeder.stop(DictationEnd.KEY)
+    feeder.join(timeout=5)
+    assert d.text == "Bonjour. Je pense que "
+    assert d.ends == [DictationEnd.KEY]
+
+
+def test_feeder_ignores_the_assistant_voice_and_ends_with_the_dictation():
+    from aivoicecontrol.dictation.stream import StreamFeeder
+
+    d = Dictation()
+    vad = lambda frames: (np.abs(frames).max(axis=1) > 0).astype(np.float32)  # noqa: E731
+    busy = [True]
+    feeder = StreamFeeder(d.stream, vad=vad, busy=lambda: busy[0])
+    feeder.feed(d.voice.say("réponse lue point"))  # the assistant speaks: not dictated
+    busy[0] = False
+    feeder.feed(np.concatenate([silence(0.6), d.voice.say("Jason c'est fini"), silence(0.6)]))
+    assert d.ends == [DictationEnd.FINISHED] and d.text == ""
+    feeder.start()  # over already: the thread ends at once
+    feeder.join(timeout=5)

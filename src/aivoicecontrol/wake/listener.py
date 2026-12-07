@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.audio.wav import SAMPLE_RATE, StreamResampler
 from aivoicecontrol.wake.names import starts_with_name, strip_name
 from aivoicecontrol.wake.vad import FRAME
 
@@ -155,7 +155,7 @@ class WakeListener:
         self._dictation: StreamingDictation | None = None
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
-        self._resamplers: dict[int, object] = {}
+        self._to_16k = StreamResampler()
         self._leftover = np.zeros(0, dtype=np.float32)
         self._generation = 0  # bumped by reset(), from any thread
         self._seen_generation = 0
@@ -246,22 +246,6 @@ class WakeListener:
                 self._end_dictation()
                 self._clear()
         self._end_dictation()  # listening stopped: the sentence in progress is typed
-
-    def _to_16k(self, chunk: np.ndarray, rate: int) -> np.ndarray:
-        if rate == SAMPLE_RATE:
-            return chunk
-        import av
-
-        resampler = self._resamplers.get(rate)
-        if resampler is None:  # kept between blocks: no click at their boundaries
-            resampler = av.AudioResampler(format="flt", layout="mono", rate=SAMPLE_RATE)
-            self._resamplers[rate] = resampler
-        frame = av.AudioFrame.from_ndarray(
-            np.ascontiguousarray(chunk, dtype=np.float32)[None, :], format="flt", layout="mono"
-        )
-        frame.sample_rate = rate
-        out = [f.to_ndarray()[0] for f in resampler.resample(frame)]
-        return np.concatenate(out).astype(np.float32) if out else np.zeros(0, dtype=np.float32)
 
     # --- analysis (listening thread, or the tests) -------------------------------------
 
