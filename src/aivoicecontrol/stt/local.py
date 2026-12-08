@@ -37,15 +37,24 @@ class FasterWhisperEngine(SttEngine):
     def _resolve_device(self) -> tuple[str, str]:
         device = self.device
         if device in ("auto", "cuda"):
-            from aivoicecontrol.stt.cuda_libs import preload_nvidia_libs
+            from aivoicecontrol.stt.cuda_libs import missing_cuda_libs, preload_nvidia_libs
 
             preload_nvidia_libs()
             import ctranslate2
 
             has_gpu = ctranslate2.get_cuda_device_count() > 0
+            missing = missing_cuda_libs() if has_gpu else []
             if device == "cuda" and not has_gpu:
                 raise SttError("CUDA requested but no usable GPU was found")
-            device = "cuda" if has_gpu else "cpu"
+            if device == "cuda" and missing:
+                raise SttError(f"CUDA requested but {', '.join(missing)} cannot be loaded")
+            if missing:
+                log.warning(
+                    "NVIDIA GPU found but %s cannot be loaded (installed without the cuda option?): "
+                    "transcribing on the processor",
+                    ", ".join(missing),
+                )
+            device = "cuda" if has_gpu and not missing else "cpu"
         compute_type = self.compute_type
         if compute_type == "auto":
             compute_type = "float16" if device == "cuda" else "int8"

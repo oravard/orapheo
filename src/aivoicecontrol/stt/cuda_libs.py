@@ -20,6 +20,11 @@ log = logging.getLogger(__name__)
 # then fail with « [NVBLAS] CPU Blas library need to be provided »).
 SKIPPED = ("libnvblas",)
 
+# What CTranslate2 (CUDA 12 build) needs on top of the driver's libcuda. A GPU with its driver
+# but without these (installed without the cuda option) is seen by CTranslate2, which then
+# fails at the first transcription.
+REQUIRED = ("libcublas.so.12", "libcudnn.so.9")
+
 
 def _nvidia_lib_files() -> list[Path]:
     spec = importlib.util.find_spec("nvidia")
@@ -56,3 +61,14 @@ def preload_nvidia_libs() -> list[str]:
             break
         pending = failed
     return loaded
+
+
+def missing_cuda_libs() -> list[str]:
+    """The libraries of :data:`REQUIRED` that cannot be loaded (call after the preload)."""
+    missing = []
+    for name in REQUIRED:
+        try:
+            ctypes.CDLL(name)
+        except OSError:
+            missing.append(name)
+    return missing

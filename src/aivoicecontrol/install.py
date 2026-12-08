@@ -268,10 +268,20 @@ def _gpu_check(config: Config) -> Check:
         import ctranslate2
 
         count = ctranslate2.get_cuda_device_count()
+        missing = cuda_libs.missing_cuda_libs() if count else []
     except Exception as exc:
-        count, error = 0, str(exc)
+        count, missing, error = 0, [], str(exc)
     else:
         error = ""
+    if missing:
+        return Check(
+            "GPU (transcription locale)",
+            False,
+            f"{count} GPU CUDA, mais {', '.join(missing)} introuvable{'s' if len(missing) > 1 else ''} :"
+            " transcription sur le processeur",
+            "Réinstaller avec l'option cuda : uv tool install --reinstall '.[cuda,tts]'",
+            required=False,
+        )
     if count:
         return Check("GPU (transcription locale)", True, f"{count} GPU CUDA", required=False)
     return Check(

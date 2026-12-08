@@ -126,3 +126,45 @@ def test_missing_cached_model_is_recognized():
 
     assert _is_missing_model(LocalEntryNotFoundError("Cannot find an appropriate cached snapshot"))
     assert not _is_missing_model(RuntimeError("CUDA failed with error out of memory"))
+
+
+@pytest.mark.parametrize(
+    ("device", "gpus", "missing", "expected"),
+    [
+        ("auto", 1, [], "cuda"),
+        ("auto", 0, [], "cpu"),
+        # GPU and driver, but installed without the cuda option: processor, not a crash
+        ("auto", 1, ["libcublas.so.12"], "cpu"),
+        ("cpu", 1, [], "cpu"),
+    ],
+)
+def test_local_engine_device(monkeypatch, device, gpus, missing, expected):
+    import ctranslate2
+
+    from aivoicecontrol.stt import cuda_libs
+    from aivoicecontrol.stt.local import FasterWhisperEngine
+
+    monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
+    monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: missing)
+    monkeypatch.setattr(ctranslate2, "get_cuda_device_count", lambda: gpus)
+    assert FasterWhisperEngine(device=device)._resolve_device()[0] == expected
+
+
+def test_local_engine_cuda_requested_without_libraries(monkeypatch):
+    import ctranslate2
+
+    from aivoicecontrol.stt import cuda_libs
+    from aivoicecontrol.stt.local import FasterWhisperEngine
+
+    monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
+    monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: ["libcublas.so.12"])
+    monkeypatch.setattr(ctranslate2, "get_cuda_device_count", lambda: 1)
+    with pytest.raises(SttError, match="libcublas"):
+        FasterWhisperEngine(device="cuda")._resolve_device()
+
+
+def test_cuda_libs_are_loadable_in_the_dev_environment():
+    from aivoicecontrol.stt import cuda_libs
+
+    cuda_libs.preload_nvidia_libs()
+    assert cuda_libs.missing_cuda_libs() == []  # dev environment: uv sync --extra cuda
