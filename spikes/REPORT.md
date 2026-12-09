@@ -240,6 +240,25 @@ Non mesurés cette fois (quota de 1 000 requêtes gratuites par jour, environ 59
 - nano-omni demande souvent une précision au lieu de lire la fenêtre (« quel est le titre de la fenêtre… ? ») ; flint est trop lent pour la voix (11 s de médiane).
 - Biais du jeu : trois suites de conversation (« ouvre LibreOffice », « ouvre le dossier cours », « reviens en arrière ») sont les exemples mêmes du texte du suivi de conversation ; elles mesurent si le modèle suit la consigne, pas s'il généralise.
 
+### Complément du 9 décembre 2026 : 39 outils, deux passages
+
+L'agent propose maintenant 39 outils : `list_emails` (serveur `mail`) et le serveur interne des tâches programmées (`schedule_reminder`, `schedule_tool`, `schedule_request`, `list_tasks`, `cancel_task`), avec la règle des tâches ajoutée à l'invite système, comme le fait l'agent. 114 commandes : 17 nouvelles (rappels simples, à une heure, répétés ; action différée ; surveillances « quand Firefox démarre », « quand LibreOffice se ferme », « à chaque nouveau mail », « quand je reçois un mail », espace disque toutes les 10 minutes ; demande rejouée ; liste et annulation des tâches, dont une suite de conversation ; mails non lus, d'un dossier, « qui m'a écrit ») ; « mails non lus » attend maintenant `list_emails`, « éteins dans une heure » accepte aussi `schedule_tool`. Les résultats sont marqués du nombre d'outils (`"tools": 39`) : ceux à 33 outils restent lisibles par `--report --tools 33`. Deux passages pour les trois nemotron, un pour Haiku (0,15 $) ; 684 requêtes gratuites.
+
+| Modèle | Bon outil | Outil + paramètres | Mêmes 95 commandes qu'à 33 outils (33 → 39) | 17 nouvelles commandes | Médiane | p90 |
+|---|---|---|---|---|---|---|
+| **nvidia/nemotron-3-ultra-550b** | 99 % | **98 %** | 98 % → 98 % | **100 %** | 3,0 s | 5,6 s |
+| anthropic/claude-haiku-5.5 (référence payante) | 98 % | 98 % | 97 % → 98 % | 100 % | 0,8 s | 1,8 s |
+| nvidia/nemotron-3.5-super-vl (secours) | 97 % | 94 % | 97 % → 96 % | 84 % | 1,4 s | 3,9 s |
+| nvidia/nemotron-3.5-lightning (défaut) | 96 % | 92 % | 94 % → 92 % | 89 % | 1,4 s | 3,8 s |
+
+- **Six outils de plus ne font pas décrocher les modèles** sur les commandes déjà mesurées (écarts de 1 à 2 points, dans le bruit d'un passage à l'autre).
+- **ultra est le meilleur modèle gratuit**, au niveau de Haiku et sans faute sur les tâches, mais deux fois plus lent (3,0 s de médiane) ; c'est le premier modèle de l'utilisateur depuis le 8 décembre.
+- **super-vl reste devant lightning** sur l'ensemble (94 % contre 92 %), à la même latence. Ses échecs sur les tâches viennent presque tous d'une seule chose : une surveillance programmée **sans `every_minutes`** (« préviens-moi à chaque nouveau mail » : 4 sur 4), que l'outil refuse (« quand ? »), d'où un échange de plus avec le modèle.
+- lightning : une surveillance « à chaque nouveau mail » sans `keep_watching` (s'arrêterait au premier mail) ; « dans une heure, résume la page » programmé comme une lecture de la fenêtre (`schedule_tool(read_window)`) au lieu d'une demande rejouée : le texte de la page serait annoncé tel quel ; il affirme toujours « je répondrai par écrit » sans appeler `set_speech`.
+- Attentes du banc corrigées après coup (sans nouvelle requête) : `times: 6` pour « pendant une heure » toutes les 10 minutes, `report: new` pour « quand Firefox démarre » (le premier processus apparaît comme une ligne nouvelle), et une vérification par `list_processes` avant de programmer « quand LibreOffice se ferme » (Haiku, ultra).
+- Toujours commun : « Passe sur Thunderbird » lance Thunderbird au lieu de `focus_window`.
+- **Décisions de l'utilisateur (9 décembre 2026)** : modèles par défaut des nouvelles installations **super-vl, puis ultra, puis lightning** (réponse rapide d'abord ; ultra, plus sûr mais plus lent, quand super-vl est saturé) ; une surveillance programmée sans heure ni fréquence **vérifie chaque minute** au lieu d'être refusée. Rescoré sans nouvelle requête (une surveillance sans `every_minutes` est maintenant juste) : **super-vl 97 %**, lightning 92 %, ultra 98 %, Haiku 98 %.
+
 ## 4.1 Prénom de l'assistant comme mot d'activation — 5 décembre 2026
 
 `spikes/bench_wake.py` rejoue les enregistrements de `tests/corpus/wake.json` (61 prises, voix de l'utilisateur, micro analogique) comme en veille : le détecteur Silero découpe le son en phrases (un blanc de 700 ms sépare deux phrases), Whisper transcrit les 3 premières secondes de chacune, et l'on cherche le prénom au début du texte (comparaison sans accents ni casse, plus une comparaison approchée). Un prénom trouvé au début d'une phrase qui n'est pas la première correspond au cas « au milieu d'une dictée, après une pause ». Jeux : Jason prononcé à la française et à l'anglaise (prénom seul, en tête de commande, après une pause, avec une hésitation, au milieu d'une dictée), Poséidon et Orphéus, de vrais Jason dans une dictée, des sons proches (« J'ai son numéro », « la saison des pluies »), des réponses à une confirmation, 15 s de silence, 25 s de bruits de la pièce et 5 min 28 s de radio (discours politique).

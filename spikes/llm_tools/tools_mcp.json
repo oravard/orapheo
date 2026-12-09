@@ -867,6 +867,47 @@
   }
  },
  {
+  "server": "mail",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "list_emails",
+   "description": "Messages reçus (date, expéditeur, objet), d'après Thunderbird sur cet ordinateur : « ai-je des mails ? », « qui m'a écrit ? ». Pour être prévenu des nouveaux messages, schedule_tool avec unread_only=true et report=new. Pour lire un message, l'ouvrir dans Thunderbird puis read_window.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "unread_only": {
+      "default": false,
+      "description": "true : seulement les messages non lus",
+      "title": "Unread Only",
+      "type": "boolean"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Dossier de messagerie ; par défaut la boîte de réception",
+      "title": "Folder"
+     },
+     "count": {
+      "default": 10,
+      "description": "Nombre de messages, les plus récents d'abord",
+      "minimum": 1,
+      "title": "Count",
+      "type": "integer"
+     }
+    },
+    "title": "list_emailsArguments"
+   }
+  }
+ },
+ {
   "server": "assistant",
   "risky": false,
   "type": "function",
@@ -1040,6 +1081,373 @@
      "app"
     ],
     "title": "set_default_appArguments"
+   }
+  }
+ },
+ {
+  "server": "tasks",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "schedule_reminder",
+   "description": "Programmer un rappel : une phrase dite à l'heure voulue (« rappelle-moi dans 10 minutes de… », « à 17 h, dis-moi… »), éventuellement répétée.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "message": {
+      "description": "Phrase dite à l'utilisateur, ex. « Il est temps de sortir le linge. »",
+      "title": "Message",
+      "type": "string"
+     },
+     "in_minutes": {
+      "anyOf": [
+       {
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Dans combien de minutes (ex. 10 ; 0,5 pour 30 secondes)",
+      "title": "In Minutes"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "À quelle heure, au lieu de in_minutes : « 17:30 », « demain 9:00 »",
+      "title": "At"
+     },
+     "every_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répéter toutes les N minutes (sinon : une seule fois)",
+      "title": "Every Minutes"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : jusqu'à quelle heure (« 18:00 ») ; sans fin : 8 heures",
+      "title": "Until"
+     },
+     "times": {
+      "anyOf": [
+       {
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : combien de fois au plus",
+      "title": "Times"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "schedule_reminderArguments"
+   }
+  }
+ },
+ {
+  "server": "tasks",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "schedule_tool",
+   "description": "Appeler un autre outil plus tard, ou régulièrement pour surveiller quelque chose (« préviens-moi quand… », « vérifie toutes les 5 minutes… », « dans 10 minutes, ferme… ») : l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être répétés.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "tool": {
+      "description": "Nom de l'outil à appeler plus tard, ex. list_processes",
+      "title": "Tool",
+      "type": "string"
+     },
+     "arguments": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Arguments de cet outil, comme pour l'appeler maintenant",
+      "title": "Arguments"
+     },
+     "report": {
+      "default": "always",
+      "description": "always : annoncer le résultat à chaque fois ; contains : prévenir quand le résultat contient text (« préviens-moi quand Firefox démarre ») ; absent : prévenir quand il ne contient plus text (« quand Firefox se ferme ») ; change : prévenir quand le résultat change ; new : prévenir quand de nouvelles lignes apparaissent (nouveau message, nouveau fichier). Sauf always, la tâche s'arrête après avoir prévenu.",
+      "enum": [
+       "always",
+       "change",
+       "new",
+       "contains",
+       "absent"
+      ],
+      "title": "Report",
+      "type": "string"
+     },
+     "keep_watching": {
+      "default": false,
+      "description": "change / new seulement : true pour continuer après avoir prévenu, quand l'utilisateur veut être prévenu à chaque fois (« à chaque nouveau mail ») ; sinon false",
+      "title": "Keep Watching",
+      "type": "boolean"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Texte cherché pour contains / absent",
+      "title": "Text"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Phrase dite quand la tâche prévient, ex. « Le téléchargement est fini. »",
+      "title": "Message"
+     },
+     "in_minutes": {
+      "anyOf": [
+       {
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Dans combien de minutes (ex. 10 ; 0,5 pour 30 secondes)",
+      "title": "In Minutes"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "À quelle heure, au lieu de in_minutes : « 17:30 », « demain 9:00 »",
+      "title": "At"
+     },
+     "every_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répéter toutes les N minutes (sinon : une seule fois)",
+      "title": "Every Minutes"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : jusqu'à quelle heure (« 18:00 ») ; sans fin : 8 heures",
+      "title": "Until"
+     },
+     "times": {
+      "anyOf": [
+       {
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : combien de fois au plus",
+      "title": "Times"
+     }
+    },
+    "required": [
+     "tool"
+    ],
+    "title": "schedule_toolArguments"
+   }
+  }
+ },
+ {
+  "server": "tasks",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "schedule_request",
+   "description": "Te refaire une demande plus tard, quand il faudra réfléchir (lire, résumer, choisir). Si un seul outil suffit, préférer schedule_tool. Répétition : au plus toutes les 15 minutes.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "request": {
+      "description": "La demande telle que tu la recevrais, ex. « résume la page ouverte »",
+      "title": "Request",
+      "type": "string"
+     },
+     "in_minutes": {
+      "anyOf": [
+       {
+        "minimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Dans combien de minutes (ex. 10 ; 0,5 pour 30 secondes)",
+      "title": "In Minutes"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "À quelle heure, au lieu de in_minutes : « 17:30 », « demain 9:00 »",
+      "title": "At"
+     },
+     "every_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répéter toutes les N minutes (sinon : une seule fois)",
+      "title": "Every Minutes"
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : jusqu'à quelle heure (« 18:00 ») ; sans fin : 8 heures",
+      "title": "Until"
+     },
+     "times": {
+      "anyOf": [
+       {
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Répétition : combien de fois au plus",
+      "title": "Times"
+     }
+    },
+    "required": [
+     "request"
+    ],
+    "title": "schedule_requestArguments"
+   }
+  }
+ },
+ {
+  "server": "tasks",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "list_tasks",
+   "description": "Tâches programmées (rappels, surveillances, demandes différées), numérotées.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "list_tasksArguments"
+   }
+  }
+ },
+ {
+  "server": "tasks",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "cancel_task",
+   "description": "Annuler une tâche programmée, ou toutes.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "number": {
+      "description": "Numéro de la tâche (voir list_tasks) ; 0 : toutes",
+      "minimum": 0,
+      "title": "Number",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "title": "cancel_taskArguments"
    }
   }
  }

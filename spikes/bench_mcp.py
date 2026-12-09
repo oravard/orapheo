@@ -1,7 +1,7 @@
 """Step 3.8 — do the models still pick the right tool among the agent's real tools?
 
 Like spikes/bench_llm.py (3.0), but with what the agent really sends: the tools declared by
-the built-in MCP servers and the in-app ``assistant`` server (33 tools, schemas frozen in
+the built-in MCP servers and the in-app ``assistant`` and ``tasks`` servers (39 tools, schemas frozen in
 spikes/llm_tools/tools_mcp.json by ``--snapshot``), the agent's system prompt (fixed date,
 standard folders only) and, for follow-up requests, the recent exchanges written as the
 agent's conversation tracking writes them. Tools are offered as to a model with a profile
@@ -56,7 +56,9 @@ GIVE_UP_AFTER = 6  # consecutive errors: the model is skipped (saturated provide
 def snapshot() -> None:
     """Freeze the tools as the servers declare them. No tool is called."""
     import asyncio
+    import tempfile
 
+    from aivoicecontrol.agent import tasks
     from aivoicecontrol.agent.settings_tools import build_server
     from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
     from aivoicecontrol.config import Config
@@ -78,6 +80,12 @@ def snapshot() -> None:
         config = Config()
         specs = server_specs(config.mcp)
         specs.append(ServerSpec("assistant", "", instance=build_server(Controls(config))))
+        with tempfile.TemporaryDirectory() as folder:  # never the user's own tasks
+            scheduler = tasks.Scheduler(announce=lambda *a: None, path=Path(folder) / "tasks.json")
+            specs.append(ServerSpec(tasks.SERVER, "", instance=tasks.build_server(scheduler)))
+            return await listed(specs)
+
+    async def listed(specs) -> list[dict]:
         async with ToolHub(specs) as hub:
             return [{"server": t.server, "risky": t.risky, **t.as_openai()} for t in hub.tools]
 
@@ -94,8 +102,8 @@ def system_prompt(tools: list[dict]) -> str:
     from aivoicecontrol.agent import agent
 
     agent.standard_folders = lambda home=None: FOLDERS  # nothing personal is sent
-    screen = any(t["function"]["name"] == "read_window" for t in tools)
-    return agent.system_prompt(NOW, screen=screen)
+    names = {t["function"]["name"] for t in tools}
+    return agent.system_prompt(NOW, screen="read_window" in names, tasks="schedule_tool" in names)
 
 
 def user_message(command: dict) -> str:
@@ -245,14 +253,16 @@ def ask(client: httpx.Client, model: str, messages: list[dict], tools: list[dict
     return {"error": "HTTP 429: rate limited"}
 
 
-def load_results() -> list[dict]:
+def load_results(n_tools: int) -> list[dict]:
+    """The results obtained with this many tools (before the tasks server: 33, unmarked)."""
     if not RESULTS.exists():
         return []
-    return [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line]
+    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line]
+    return [r for r in rows if r.get("tools", 33) == n_tools]
 
 
 def run(models: list[str], commands: list[dict], tools: list[dict], runs: int) -> None:
-    done = {(r["model"], r["id"], r["run"]) for r in load_results() if not r.get("error")}
+    done = {(r["model"], r["id"], r["run"]) for r in load_results(len(tools)) if not r.get("error")}
     prompt = system_prompt(tools)
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {api_key()}", "X-Title": "AIVoiceControl spike"}
@@ -274,7 +284,7 @@ def run(models: list[str], commands: list[dict], tools: list[dict], runs: int) -
                         {"role": "user", "content": user_message(cmd)},
                     ]
                     result = ask(client, model, messages, tools)
-                    record = {"model": model, "id": cmd["id"], "run": run_no, **result}
+                    record = {"model": model, "id": cmd["id"], "run": run_no, "tools": len(tools), **result}
                     out.write(json.dumps(record, ensure_ascii=False) + "\n")
                     out.flush()
                     k = kind(result, cmd)
@@ -301,10 +311,10 @@ def group(command_id: str) -> str:
     return command_id.split("-")[0]
 
 
-def report(commands: list[dict], details: bool, by_group: bool) -> None:
+def report(commands: list[dict], n_tools: int, details: bool, by_group: bool) -> None:
     by_id = {c["id"]: c for c in commands}
     rows: dict[str, list[dict]] = {}
-    for r in load_results():  # the latest result of each (model, command, run) wins
+    for r in load_results(n_tools):  # the latest result of each (model, command, run) wins
         if r["id"] in by_id:
             rows.setdefault(r["model"], []).append(r)
     table = []
@@ -354,6 +364,7 @@ def main() -> None:
     parser.add_argument("--snapshot", action="store_true", help="refresh tools_mcp.json from the servers")
     parser.add_argument("--models", nargs="+", help="model ids (default: every free model with tools)")
     parser.add_argument("--only", nargs="+", help="command ids, or groups (app, ctx, sans…)")
+    parser.add_argument("--tools", type=int, help="report the results obtained with this many tools")
     parser.add_argument("--runs", type=int, default=1, help="repetitions per command")
     parser.add_argument("--report", action="store_true", help="only print the scores")
     parser.add_argument("--details", action="store_true", help="list the failures of each model")
@@ -366,6 +377,9 @@ def main() -> None:
         return
     commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
     tools = load_tools()
+    if args.report and args.tools:
+        report(commands, args.tools, args.details, args.by_group)
+        return
     if args.only:
         commands = [c for c in commands if c["id"] in args.only or group(c["id"]) in args.only]
     if args.show_prompt:
@@ -379,7 +393,7 @@ def main() -> None:
         print(f"{len(models)} modèles × {len(commands)} commandes × {args.runs}, {len(tools)} outils\n")
         run(models, commands, tools, args.runs)
         print()
-    report(commands, args.details, args.by_group)
+    report(commands, len(tools), args.details, args.by_group)
 
 
 if __name__ == "__main__":

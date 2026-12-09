@@ -1,18 +1,18 @@
 # AIVoiceControl — Spécifications
 
-> Document de travail. Les points marqués **[à valider]** sont des propositions issues de la discussion, pas encore des décisions définitives.
+> Document de référence : ce que fait l'assistant et les décisions qui le fondent. L'avancement est suivi dans [PLAN.md](PLAN.md), les mesures et essais techniques dans [spikes/REPORT.md](spikes/REPORT.md). Les points marqués **[à décider]** sont encore ouverts. Mis à jour le 9 décembre 2026, d'après les étapes 1 à 4 réalisées.
 
 ## 1. Concept
 
 Un assistant pour l'ordinateur capable d'écouter et de comprendre la voix de l'utilisateur, pour :
 
-1. **Dicter du texte** (voice to text) : le texte est saisi comme si l'utilisateur le tapait au clavier, directement dans l'application active (mail, traitement de texte…). La ponctuation doit pouvoir être dictée.
-2. **Donner des consignes d'actions courantes** : chercher, ouvrir un fichier, rechercher dans les dossiers selon des critères, ouvrir un projet donné avec VS Code, etc.
-3. **Donner des consignes d'actions système** : surveiller les accès réseau, notifier en cas de coupure d'un service, nettoyer le disque, etc.
+1. **Dicter du texte** (voice to text) : le texte est saisi comme si l'utilisateur le tapait au clavier, directement dans l'application active (mail, traitement de texte…). La ponctuation se dicte. La dictée se fait d'un bloc (touche maintenue) ou **en flux**, le texte étant tapé phrase par phrase pendant qu'on parle.
+2. **Donner des consignes d'actions courantes** : chercher et ouvrir des fichiers, lancer une application, ouvrir un projet dans VS Code, rédiger un mail, lire et modifier le contenu d'une fenêtre, régler le volume, verrouiller ou mettre en veille l'ordinateur, etc.
+3. **Donner des consignes d'actions système** : état de la machine, des disques, des services et du réseau, programmes en cours, et **tâches différées ou répétées** (rappels, surveillances : « préviens-moi à chaque nouveau mail »).
 
 Les actions sont classées selon leur niveau de risque, et **les actions autorisées sont configurables pour chaque modèle de LLM** : on peut faire pleinement confiance à un modèle éprouvé et restreindre un modèle en cours d'évaluation (voir §6.2).
 
-L'assistant peut **rendre compte vocalement** de ce qu'il a fait, et utiliser une **capture de l'écran** pour guider l'utilisateur.
+L'assistant **répond à voix haute**, et **lit le contenu des fenêtres** par l'accessibilité du bureau pour comprendre ce qui est affiché et y agir (§6.5).
 
 ## 2. Positionnement par rapport à l'existant
 
@@ -33,74 +33,96 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 
 ## 3. Principes directeurs
 
-- **Démarche hybride** : réutiliser des **bibliothèques** existantes et éprouvées (transcription, détection de voix et de mots-clés, synthèse vocale, capture audio), et **non des applications complètes** (whisrs, Voxtype), dont on hériterait la configuration et les limites. L'effort porte sur ce qui manque : post-traitement de la dictée, couche agent, autorisations, interface.
+- **Démarche hybride** : réutiliser des **bibliothèques** existantes et éprouvées (transcription, détection de voix, synthèse vocale, capture audio, SDK MCP), et **non des applications complètes** (whisrs, Voxtype), dont on hériterait la configuration et les limites. L'effort porte sur ce qui manque : post-traitement de la dictée, mode mains libres, couche agent, autorisations, interface.
 - **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc seul ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) avant la fin de la demande : relâcher le raccourci ou, en mains libres, une phrase reconnue comme finie (§4.4), encore rattrapable si l'on reprend aussitôt la parole.
 - **Deux destinations, choisies sans LLM** :
   - **dictée** : la voix est transcrite et saisie dans l'application active, **sans passer par le LLM** (rapide, prévisible, utilisable hors ligne) ;
   - **commande** : la voix est transcrite puis interprétée par le LLM qui appelle des outils.
 
-  La destination est choisie par le raccourci utilisé ou par le mot-clé prononcé après le mot d'activation (voir §4).
-- **La sécurité est assurée par l'application, jamais par le LLM** : autorisations, validations et journal sont gérés par le client.
+  La destination est choisie par le raccourci utilisé ou, en mains libres, par ce qui suit le prénom de l'assistant (§4.3).
+- **La sécurité est assurée par l'application, jamais par le LLM** : autorisations, validations, questions de confirmation et journal sont gérés par le client ; ce que l'application dit avoir fait est tiré de ce qu'elle a réellement exécuté.
+- **Confidentialité** :
+  - la voix est traitée sur la machine (veille, dictée, reconnaissance du prénom) ; seule la demande transcrite part chez le fournisseur du modèle ;
+  - rien de personnel dans ce qui est envoyé de soi-même : dossier personnel écrit `~`, seuls les dossiers standard nommés, noms de l'utilisateur et de l'ordinateur masqués dans les fenêtres lues ;
+  - **les résultats des outils partent chez le fournisseur du modèle** (chemins de fichiers, programmes, contenu des fenêtres lues, expéditeurs et objets des mails listés) : c'est dit à l'utilisateur, et les lectures sensibles sont confirmées par défaut (§6.5) ;
+  - une tâche programmée qui rejoue un outil tourne sans le modèle (§6.8).
 - **Gratuité** : toutes les solutions proposées doivent être utilisables gratuitement (OpenRouter accepté pour ses modèles gratuits).
-- **Configurable** : moteurs, modèles, langue, mots-clés et autorisations se règlent dans l'interface, avec des choix clairs plutôt que l'édition d'un fichier.
+- **Configurable** : moteurs, modèles, langue, prénom, autorisations et voix se règlent dans l'interface, avec des choix clairs plutôt que l'édition d'un fichier ; certains réglages se changent aussi à la voix (§6.7).
 - **Libre et multiplateforme** : projet open source, **Linux en priorité**, Windows ensuite.
 
 ## 4. Activation et écoute
 
-### 4.1 Deux modes de déclenchement (cumulables)
+### 4.1 Modes de déclenchement (cumulables)
 
 | Mode | Début | Fin | Usage |
 |---|---|---|---|
-| **Raccourci clavier** (push-to-talk, par défaut) | Appui maintenu | Relâchement | Devant l'écran. Un raccourci pour la dictée (Ctrl droite), un pour les commandes (Maj droite). |
-| **Mot d'activation** (wake word) | Le prénom de l'assistant, choisi dans la configuration | Phrase reconnue comme finie, ou fin naturelle (« s'il te plaît »…) (§4.4) | À distance de l'écran, mains occupées. |
+| **Touche maintenue** (push-to-talk, par défaut) | Appui maintenu : **Ctrl droite** pour la dictée, **Maj droite** pour les commandes | Relâchement | Devant l'écran. Maj droite servant aussi aux majuscules, le micro ne s'ouvre qu'après 0,2 s de maintien sans autre touche. |
+| **Double appui** (dictée en flux) | Deux appuis brefs sur Ctrl droite | Un appui | Devant l'écran, pour une longue dictée (§5.5). |
+| **Prénom de l'assistant** (mains libres) | Le prénom, choisi dans la configuration (« Jason » par défaut) | Phrase reconnue comme finie, ou fin naturelle (« s'il te plaît »…) (§4.4) | À distance de l'écran, mains occupées. Désactivé par défaut. |
+
+Les 0,5 s qui précèdent l'appui sont ajoutées à la capture (le micro reste ouvert, §4.4) : une parole commencée en même temps que l'appui n'est pas coupée.
 
 ### 4.2 États d'écoute
 
 | État | Micro | Ce qui tourne | Indicateur |
 |---|---|---|---|
-| **Désactivé** | Fermé | Rien (seul le raccourci clavier reste actif) | Icône grise |
-| **Veille** | Ouvert | Uniquement la détection locale du prénom : le son est comparé à la voix de l'utilisateur disant le prénom (une fois enregistrée), et seuls les quelques secondes autour d'une ressemblance sont transcrites pour confirmer ; sans enregistrement, le début des phrases entendues est transcrit pour y chercher le prénom. Tout est aussitôt oublié ; rien n'est conservé ni envoyé | Icône neutre |
-| **Écoute active** | Ouvert | Capture et transcription | Icône colorée + son au début et à la fin |
+| **Pause** | Fermé | Rien, les touches sont ignorées | Icône « pause » |
+| **Désactivé** (mains libres coupé) | Gardé ouvert pour les touches (mémoire des 0,5 s précédant l'appui) ; fermé hors des captures après « arrête d'écouter » | Les touches seules | Icône neutre |
+| **Veille** | Ouvert | Uniquement la détection locale du prénom : le son est comparé à la voix de l'utilisateur disant le prénom, et seules les quelques secondes autour d'une ressemblance sont transcrites pour confirmer ; sans enregistrement de la voix, le début des phrases entendues est transcrit pour y chercher le prénom. Tout est aussitôt oublié ; rien n'est conservé ni envoyé | « Veille (« Jason ») » |
+| **Écoute active** | Ouvert | Capture d'une demande ou d'une dictée | Icône colorée (dictée, commande, « Dictée en cours ») ; petit son quand le prénom est entendu (réglable) |
+| **Réflexion** | Ouvert | Le modèle travaille | Icône animée, notification « Je réfléchis… » avec la demande, phrase d'attente dite si la réponse tarde |
+| **Suite** | Ouvert | Quelques secondes après une réponse : une demande sans le prénom | « À l'écoute de la suite » |
 
-**Reconnaissance du prénom dans la voix de l'utilisateur** (idée de l'utilisateur, décidée le 6 décembre 2026, essai 4.4 dans spikes/REPORT.md) : au réglage (onglet « Écoute », « Enregistrer ma voix »), l'utilisateur dit le prénom cinq fois près du micro, à sa place habituelle et de loin, puis lit une phrase sans le prénom. Chaque prise devient un modèle (représentation du son par l'encodeur de Whisper base, licence MIT, calculée sur le processeur). En veille, le son est comparé en continu à ces modèles ; une ressemblance donne l'alerte, et Whisper confirme que le prénom **commence une phrase** (premier mot, ou après une fin de phrase), ce qui écarte la personne réelle dont on parle (« Tu as vu Jason ce matin ? »). Le prénom est ainsi reconnu au milieu d'une phrase sans pause avant lui, et de loin ; le réveil ne marche bien qu'avec la voix enregistrée (accepté : chaque utilisateur enregistre la sienne à l'installation). Les prises restent sur la machine.
+**Reconnaissance du prénom dans la voix de l'utilisateur** (idée de l'utilisateur, décidée le 6 décembre 2026, essai 4.4) : au réglage (onglet « Écoute », « Enregistrer ma voix… »), l'utilisateur dit le prénom cinq fois près du micro, à sa place habituelle et de loin, puis lit une phrase sans le prénom. Chaque prise devient un modèle (représentation du son par l'encodeur de Whisper base, licence MIT, calculée sur le processeur en 36 ms toutes les 0,5 s). En veille, le son est comparé en continu à ces modèles ; une ressemblance donne l'alerte, et Whisper confirme que le prénom **commence une phrase** (premier mot, ou après une fin de phrase), ce qui écarte la personne réelle dont on parle (« Tu as vu Jason ce matin ? »). Le prénom est ainsi reconnu au milieu d'une phrase sans pause avant lui, et de loin (98 prénoms sur 100 au rejeu, aucun faux réveil) ; le réveil ne marche bien qu'avec la voix enregistrée (accepté : chaque utilisateur enregistre la sienne à l'installation). Les prises restent sur la machine. Une demande dite de loin n'est pas coupée en cours de capture (seuils de détection abaissés, son nettement au-dessus du bruit de la pièce compté comme parole).
 
-Le passage entre états se fait par la barre système, le raccourci clavier ou la voix, avec une exception : **« [Prénom], arrête d'écouter » ferme le micro** (état Désactivé, pour un appel ou une réunion), et l'on ne peut alors le rouvrir que par le raccourci clavier ou l'icône, jamais à la voix.
+Le passage entre états se fait par la barre système, le raccourci clavier ou la voix, avec une exception : **« [Prénom], arrête d'écouter » coupe la veille** (état Désactivé, pour un appel ou une réunion), et l'on ne peut la rouvrir que par l'entrée « Mains libres » du menu, ou par la touche des commandes et « reprends l'écoute », jamais par le seul prénom.
 
-**Le raccourci clavier l'emporte toujours** (décidé le 5 décembre 2026) : geste volontaire et sans ambiguïté, il interrompt la veille, la fenêtre de suite et la lecture d'une réponse.
+**Le raccourci clavier l'emporte toujours** (décidé le 5 décembre 2026) : geste volontaire et sans ambiguïté, il interrompt la veille, la fenêtre de suite, une dictée en flux et la lecture d'une réponse.
 
-**Retour en veille automatique** : après chaque commande, l'assistant repasse de lui-même en veille. Une **fenêtre de suite** de quelques secondes (5 à 8, réglable) après la réponse permet d'enchaîner sans redire le prénom (« Jason, ouvre le navigateur » → « C'est fait » → « et va sur le site de la météo ») ; sans nouvelle demande, retour en veille.
+**Retour en veille automatique** : après chaque commande, l'assistant repasse de lui-même en veille. Une **fenêtre de suite** de quelques secondes (6 par défaut, réglable) après la réponse lue permet d'enchaîner sans redire le prénom (« Jason, ouvre le navigateur » → « C'est fait » → « et va sur le site de la météo ») ; sans nouvelle demande, retour en veille.
 
 ### 4.3 Dictionnaire de mots-clés vocaux
 
-Les mots-clés sont regroupés dans un **dictionnaire extensible**, défini par langue et modifiable dans l'interface. La liste ci-dessous est un point de départ ; elle sera complétée au fil de l'usage (commandes d'écoute, d'édition de la dictée, de bascule de mode…).
+Les mots-clés sont regroupés par langue (`i18n/fr.py`) et seront complétés au fil de l'usage. Un **aide-mémoire** dans le menu de l'icône les listera avec le prénom choisi **[à faire]**.
 
 | Mot-clé | Effet |
 |---|---|
-| « [Prénom] » | Passe en écoute active |
-| « [Prénom], dictée… » | Le texte capté sera saisi dans l'application active |
-| « [Prénom], [autre chose]… » (ex. « peux-tu… ») | Le texte capté sera envoyé au LLM comme commande |
-| « S'il te plaît », « merci », « vas-y » (en fin de demande) | Fin naturelle, facultative : la demande part aussitôt, sans attendre de silence |
-| « Laisse tomber » (aussi « annule », « oublie », « stop », « arrête ») | Arrêt universel : jette la capture en cours (seule, ou en fin de demande : « …ouvre le navigateur, non, laisse tomber »), abandonne la demande en attente de réponse (aucun autre outil appelé ; ce qui est fait n'est pas défait) et coupe la lecture de la réponse ; l'assistant répond « D'accord. ». « Oublie » sans rien en cours garde son sens : nouvelle conversation. Pendant une dictée, précédé du prénom (« Jason, laisse tomber »), l'expression pouvant figurer dans un texte. Pendant la lecture d'une réponse, l'assistant n'écoute pas (sa propre voix) : la lecture se coupe par une touche ; l'arrêt à la voix demandera un essai (écoute par-dessus sa voix) |
-| « [Prénom], arrête d'écouter » | Ferme le micro (état Désactivé) ; réouverture par le raccourci clavier ou l'icône seulement. Remplace « mets-toi en veille », jugé ambigu : le retour en veille est automatique |
-| « Oui », « vas-y », « d'accord », « confirme » / « non », « laisse tomber », « annule » | Valide ou refuse une action en attente de confirmation (§6.2) |
+| « [Prénom] » | Passe en écoute active ; dit seul, l'assistant attend la demande quelques secondes |
+| « [Prénom], [demande] » | La demande est envoyée au LLM comme commande |
+| « [Prénom], dictée » (aussi « prends note », « mode dictée », « mode prise de notes ») | Démarre une dictée en flux (§5.5) |
+| « [Prénom], c'est fini » (aussi « fin de dictée », « c'est terminé », « fin des notes », « c'est tout »…) | Termine la dictée en flux ; la phrase en cours est tapée |
+| « [Prénom], efface la dernière phrase », « efface le dernier mot », « annule » | Commandes d'édition pendant une dictée en flux ; sans le prénom pendant une dictée au clavier (§5.3) |
+| « S'il te plaît », « merci », « vas-y », « stp » (en fin de demande) | Fin naturelle, facultative : la demande part aussitôt, sans attendre de silence |
+| « Laisse tomber » (aussi « annule », « oublie », « stop », « arrête ») | Arrêt universel : jette la capture en cours (seule, ou en fin de demande : « …ouvre le navigateur, non, laisse tomber »), abandonne les demandes en cours ou en attente (aucun autre outil appelé ; ce qui est fait n'est pas défait), retire une question de confirmation et coupe la lecture ; l'assistant répond « D'accord. ». Jamais au milieu d'une phrase (« vérifie si le vol est annulé »). Pendant une dictée en flux, précédé du prénom : la dictée s'arrête et la phrase pas encore tapée est jetée |
+| « Oublie », « oublie tout », « nouvelle conversation » (sans rien en cours) | Le modèle oublie les échanges récents (§6.6) |
+| « [Prénom], arrête d'écouter » | Coupe la veille (état Désactivé). Remplace « mets-toi en veille », jugé ambigu : le retour en veille est automatique |
+| « Reprends l'écoute » (aussi « écoute-moi », « rouvre le micro »), avec la touche des commandes | Rouvre la veille |
+| « Oui », « ouais », « vas-y », « d'accord », « ok », « confirme », « fais-le » / « non », « laisse tomber », « annule », « attends », « pas… » | Valide ou refuse une action en attente de confirmation (§6.2) |
+| « Ponctuation dictée » / « ponctuation automatique » | Change le mode de ponctuation (§5.3) |
 
-Les commandes d'édition de la dictée (§5.3) font partie du même dictionnaire.
+**Écarté** (7 décembre 2026, choix de l'utilisateur) : arrêter la lecture d'une réponse à la voix. L'assistant n'écoute pas pendant qu'il parle (sa propre voix), il faudrait une annulation d'écho ; les réponses sont courtes et une touche coupe la lecture.
 
 ### 4.4 Règles
 
-- **Le blanc seul n'arrête jamais la capture** en mode mot d'activation : il faut aussi que **la phrase soit finie**. On réfléchit en parlant, et la plupart des envois trop tôt correspondent à des phrases inachevées. Un mot de fin obligatoire (l'idée de départ, « allez go ! ») a été écarté : trop pesant à chaque commande. La fin d'une commande est jugée en plusieurs étages :
-  1. **l'intonation** : un petit modèle local juge, à partir du son, si la personne a fini de parler (voix qui retombe) ou hésite (voix suspendue) : Smart Turn v3 (Pipecat, licence BSD-2, français pris en charge, ~40 ms sur le processeur) ; écarté : le modèle de LiveKit (licence restrictive) ;
+- **Le blanc seul n'arrête jamais une demande** en mains libres : il faut aussi que **la phrase soit finie**. On réfléchit en parlant, et la plupart des envois trop tôt correspondent à des phrases inachevées. Un mot de fin obligatoire (l'idée de départ, « allez go ! ») a été écarté : trop pesant à chaque commande. À chaque pause, la fin de la demande est jugée en plusieurs étages :
+  1. **l'intonation** : un petit modèle local juge, à partir du son, si la personne a fini de parler (voix qui retombe) ou hésite (voix suspendue) : Smart Turn v3.2 (Pipecat, licence BSD-2, français pris en charge, ~40 ms sur le processeur, version figée) ; écarté : le modèle de LiveKit (licence restrictive) ;
   2. **le texte** : une transcription qui se termine par « … », « euh », « et », « de », « pour », « que »… n'est pas finie, quel que soit le silence ;
-  3. **une durée de silence adaptée** : 1 seconde si l'intonation et le texte jugent la phrase finie, 2,5 secondes si l'un des deux doute, 5 secondes si les deux (réglables) ;
+  3. **une durée de silence adaptée** : 1 seconde si l'intonation et le texte jugent la phrase finie, 2,5 secondes si l'un des deux doute, 5 secondes si les deux (réglables) ; sans Smart Turn (hors ligne), le texte seul, jamais 1 seconde ;
   4. **les fins naturelles** (§4.3) : « s'il te plaît », « merci », « vas-y » en fin de demande l'envoient aussitôt ; elles ne sont jamais obligatoires ;
-  5. **un filet de sécurité, le rattrapage** (décidé le 6 décembre 2026, à la place du petit son avant l'envoi qui aurait retardé chaque demande) : la demande part sans attendre ; si l'on reprend la parole dans la seconde, elle est retirée tant qu'elle n'a eu aucun effet (aucun outil appelé, aucune réponse donnée ; le modèle met au moins une seconde à répondre), et la suite lui est ajoutée (« …ouvre le dossier Images. Non, Vidéos »). Trop tard, ce qui suit devient une nouvelle demande, sans redire le prénom.
-- **Fin d'une dictée en mains libres** : un blanc n'y a pas de conséquence irréversible ; le texte peut être saisi au fil de la parole (§13). La dictée se termine par « [Prénom], c'est fini » ou par une commande préfixée du prénom.
+  5. **un filet de sécurité, le rattrapage** (décidé le 6 décembre 2026, à la place d'un petit son avant l'envoi qui aurait retardé chaque demande) : la demande part sans attendre ; si l'on reprend la parole dans la seconde, elle est retirée tant qu'elle n'a eu aucun effet (aucun outil appelé, aucune réponse donnée), et la suite lui est ajoutée (« …ouvre le dossier Images. Non, Vidéos »). Trop tard, ce qui suit devient une nouvelle demande, sans redire le prénom.
+
+  Mesuré au rejeu de 40 demandes : toutes envoyées en entier, 1,0 s en moyenne après la fin de la parole.
+- **Fin d'une dictée en mains libres** : un blanc n'y a pas de conséquence irréversible (la dictée tape les phrases au fil de la parole, §5.5). Elle se termine par « [Prénom], c'est fini », par une touche, ou après 2 minutes sans parole (réglable).
 - **Annulation** : « laisse tomber » met fin à tout moment à la capture, à la demande en cours et à la lecture de la réponse.
-- **Délai de sécurité** : si l'on s'éloigne en laissant l'assistant en écoute (aucune fin de demande au bout de **5 minutes**, configurable), la capture est **jetée sans être traitée** et l'assistant repasse en veille.
-- **Détection en local uniquement** : le mot d'activation et les mots-clés sont détectés sur la machine, sans aucun envoi réseau.
-- **Pas d'auto-déclenchement** : la détection est suspendue pendant que l'assistant parle (retour vocal).
-- **Le prénom sert aussi de préfixe** pour les commandes prononcées au milieu d'une dictée (« …et voilà. [Prénom], efface la phrase. »).
-- **Détection sans entraînement** (décision du 5 décembre 2026) : le détecteur de parole repère qu'on parle, puis la reconnaissance vocale locale (Whisper) vérifie que la phrase commence par le prénom ; un court réglage (prononcer le prénom quelques fois) relève ses transcriptions et prévient s'il est mal reconnu. Écartés : openWakeWord (entraînement à partir de voix de synthèse, modèles déjà entraînés non commerciaux) et Porcupine (propriétaire).
+- **Délai de sécurité** : si l'on s'éloigne en laissant l'assistant en écoute (capture de plus de **5 minutes**, configurable), la capture est **jetée sans être traitée** et l'assistant repasse en veille.
+- **Détection en local uniquement** : le prénom et les mots-clés sont détectés sur la machine, sans aucun envoi réseau.
+- **Pas d'auto-déclenchement** : la veille n'écoute pas pendant que l'assistant parle, ni pendant l'écho de sa voix (0,8 s après) ; la mémoire du micro est vidée quand une réponse vient d'être jouée.
+- **Le prénom sert aussi de préfixe** pour les commandes prononcées au milieu d'une dictée en flux (« …et voilà. Jason, efface la dernière phrase. ») ; seules les commandes de dictée y sont reconnues, tout autre « Jason, … » est un vrai prénom, tapé.
+- **Détection sans entraînement** (décision du 5 décembre 2026) : ni openWakeWord (entraînement à partir de voix de synthèse, modèles déjà entraînés non commerciaux) ni Porcupine (propriétaire). La reconnaissance repose sur la voix enregistrée par l'utilisateur et la confirmation par Whisper (§4.2), sans apprentissage.
+- **Robustesse du micro et de la sortie son** :
+  - le micro reste ouvert tant que l'assistant est actif (`[audio] keep_open`) : la puce son et PipeWire endorment une source inutilisée, ce qui faisait perdre le début des phrases ;
+  - un flux de micro qui ne reçoit plus rien, ou que des zéros (cas observé après une mise en veille de l'ordinateur), est rouvert de lui-même ; de même pour la sortie son qui ne demande plus de son, sinon la lecture est abandonnée ;
+  - l'état du détecteur de voix (Silero) est oublié après 2 s sans parole : il dérivait pendant les longs silences et rendait la veille sourde au bout d'une minute.
 
 ## 5. Dictée (voice to text)
 
@@ -108,58 +130,74 @@ Les commandes d'édition de la dictée (§5.3) font partie du même dictionnaire
 
 L'utilisateur choisit le moteur dans l'interface :
 
-| Type | Exemples | Remarques |
+| Type | Moteur | Remarques |
 |---|---|---|
-| Local | `faster-whisper`, `whisper.cpp`, Parakeet TDT v3 | Hors ligne, confidentiel ; modèle téléchargé au premier lancement |
-| API cloud | Groq, OpenRouter, toute API compatible OpenAI | Rapide, sans GPU ; nécessite une clé et une connexion |
+| Local (par défaut) | `faster-whisper`, modèle `large-v3-turbo` sur carte graphique | Hors ligne, confidentiel ; modèle téléchargé au premier lancement ; ~0,4 s de délai médian pour une dictée de moins de 3 s. Sans bibliothèques CUDA, transcription sur le processeur (avec un avertissement) au lieu d'un échec |
+| API cloud | Groq, OpenRouter, toute API compatible OpenAI | Rapide, sans GPU ; nécessite une clé et une connexion. La veille et la dictée en flux restent locales (modèle `small` sur le processeur si besoin) |
+
+Autres moteurs locaux envisageables plus tard : `whisper.cpp`, Parakeet TDT v3.
 
 ### 5.2 Langue
 
 - **La langue est choisie dans l'interface de configuration** (français par défaut) ; **pas de détection automatique**, source d'erreurs.
-- Les éléments dépendant de la langue (règles de ponctuation dictée, mots-clés, voix du retour vocal) sont regroupés dans des **fichiers par langue**, pour faciliter l'ajout d'autres langues.
+- Les éléments dépendant de la langue (règles de ponctuation dictée, mots-clés, mise en forme pour la voix) sont regroupés dans des **fichiers par langue** (`i18n/`), pour faciliter l'ajout d'autres langues.
 - Pour le français :
   - **exclure les modèles anglais uniquement** : modèles `*.en`, distil-whisper ;
-  - modèles recommandés : Whisper `small` (correct), `large-v3-turbo` (très bon), Parakeet TDT v3 (multilingue).
+  - modèles recommandés : Whisper `small` (correct, machines sans carte graphique), `large-v3-turbo` (très bon).
+- Une **amorce de style et de vocabulaire** (en minuscules) guide Whisper : termes et noms propres de l'utilisateur avec leur casse.
 
 ### 5.3 Post-traitement
 
-- **Détection de voix (VAD)**, par exemple Silero VAD : supprime les silences avant transcription, ce qui évite les « . » parasites et les hallucinations.
-- **Filtrage des hallucinations connues** de Whisper (en français, typiquement « Sous-titres réalisés par la communauté d'Amara.org », « Merci. », « Merci d'avoir regardé »).
-- **Commandes d'édition** pendant la dictée, issues du dictionnaire de mots-clés (§4.3) : par exemple « efface le dernier mot », « efface la phrase », « annule ». La liste sera enrichie au fil de l'usage.
+- **Détection de voix (VAD)** Silero : supprime les silences avant transcription, ce qui évite les « . » parasites et les hallucinations ; réglée pour ne pas couper un « point » dit seul après une pause.
+- **Filtrage des hallucinations connues** de Whisper (en français : « Merci. » seul, « Merci d'avoir regardé », crédits de sous-titres, « C'est parti »). En dictée mains libres, des bruits (toux, « hmm ») peuvent encore être tapés : un filtre sera réglé sur des exemples enregistrés (`[dictation] record_streams`, diagnostic gardé 14 jours sur la machine) **[à faire]**.
+- **Commandes d'édition** pendant la dictée : « efface le dernier mot », « efface la phrase », « annule » (par retours arrière, y compris sur la dictée précédente). La liste sera enrichie au fil de l'usage.
 - **Deux modes de ponctuation** :
-  - *dictée* (**par défaut**) : on retire la ponctuation automatique et on applique des règles de remplacement : « virgule » → `,`, « point » → `.`, « point à la ligne » → `.\n`, « à la ligne » → `\n`, « point d'interrogation » → `?`, « ouvrez / fermez les guillemets » → `« »`, etc. Les règles doivent gérer l'ambiguïté (« le point » comme mot ou comme commande) et la typographie française (espaces insécables avant `; : ! ?`) ;
+  - *dictée* (**par défaut**) : on retire la ponctuation automatique et on applique des règles de remplacement : « virgule » → `,`, « point » → `.`, « point à la ligne » → `.\n`, « à la ligne » → `\n`, « point d'interrogation » → `?`, « ouvrez / fermez les guillemets » → `« »`, « tiret »… Les ambiguïtés sont résolues par le contexte (« sur ce point », « point de départ », « 3 virgule 14 ») ;
   - *automatique* : on garde la ponctuation produite par Whisper à partir de l'intonation.
 
-  Le mode par défaut se règle dans l'interface ; une **commande vocale** permet de basculer de l'un à l'autre.
+  Le mode par défaut se règle dans l'interface et le menu de l'icône ; une **commande vocale** permet de basculer de l'un à l'autre, dite seule, en début ou en fin de dictée.
+- **Typographie française** : espaces insécables (fine avant `; ! ?`, normale avant `:` et `%` et dans `« »`), apostrophe `’` (les deux désactivables) ; majuscules en début de phrase, d'une dictée à l'autre ; élisions (« que on » → « qu'on ») ; hésitations (« euh ») supprimées.
 
 ### 5.4 Saisie du texte dans l'application active
 
 | Plateforme | Mécanismes | Remarques |
 |---|---|---|
-| Linux (Wayland et X11) | **Clavier virtuel uinput** (par défaut), wtype en secours | uinput demande les droits sur `/dev/uinput` (groupe `input`) et la disposition du clavier, détectée automatiquement. wtype ne fonctionne pas sous KWin et pose problème avec Electron |
+| Linux (Wayland et X11) | **Clavier virtuel uinput** (par défaut), wtype en secours | uinput demande les droits sur `/dev/uinput` (règle udev, groupe `input`) et la disposition du clavier, détectée automatiquement (XKB). 0,5 ms entre événements. Le verrouillage des majuscules est neutralisé pendant la saisie puis rétabli. wtype ne fonctionne pas sous KWin, pose problème avec Electron et ses touches de modification sont ignorées sous COSMIC |
 | Windows | API `SendInput` | |
 | Secours | Presse-papiers + simulation de Ctrl+V | Quand aucun mécanisme direct n'est disponible |
 
-L'application **détecte les mécanismes disponibles** et guide l'utilisateur s'il manque une dépendance ou une permission.
+L'application **détecte les mécanismes disponibles** et guide l'utilisateur s'il manque une dépendance ou une permission (`aivc setup`).
+
+Idée notée, non décidée : « à la ligne » tape Entrée, qui envoie le message dans les messageries et Claude Code ; y taper Maj+Entrée.
+
+### 5.5 Dictée en flux
+
+Le texte est tapé pendant qu'on parle, utile dans un éditeur ou pour une longue dictée (décisions du 6 et 7 décembre 2026, essai 4.5) :
+
+- démarrage par « [Prénom], dictée » en mains libres, ou par un double appui sur Ctrl droite au clavier (une touche maintenue resterait enfoncée et transformerait la frappe en raccourcis) ; petit son au démarrage et à la fin, icône et notification « Dictée en cours » ;
+- **phrases entières seulement** : les mots sont retenus jusqu'à former une phrase, tapée d'un coup, plutôt que tapés tôt puis corrigés ; une phrase est tapée **1,3 à 2,3 s après sa fin** (délai accepté par l'utilisateur) ; une virgule n'est tapée que si une phrase remplit 20 s ; une pause sans « point » ne tape rien ;
+- méthode : le son de la phrase en cours est retranscrit en entier à chaque pause, et toutes les secondes après 8 s de parole sans pause (accord de deux passes) ; 5 % d'écart avec une dictée d'un bloc, 16 % de calcul sur la carte graphique pendant la parole ; Whisper local seulement (coût et quotas en cloud) ;
+- commandes après le prénom : fin, abandon de la phrase en cours, édition (§4.3) ; une fin ou un « laisse tomber » dits en dernier comptent même au milieu d'une phrase ;
+- fin : commande vocale, appui sur une touche (la phrase en cours est tapée), pause de l'icône, ou 2 minutes sans parole.
 
 ## 6. Commandes et actions
 
 ### 6.1 Architecture : outils exposés via MCP
 
-Les actions sont implémentées comme des **serveurs MCP** (Model Context Protocol). L'application joue le rôle de client MCP : elle récupère la liste des outils et la transmet au LLM au format standard d'appel de fonctions.
+Les actions sont implémentées comme des **serveurs MCP** (Model Context Protocol, SDK officiel en Python). L'application joue le rôle de client MCP : elle récupère la liste des outils et la transmet au LLM au format standard d'appel de fonctions. Les serveurs fournis tournent en sous-processus ; deux serveurs tournent **dans l'application** parce qu'ils agissent sur elle : les réglages de l'assistant (`assistant`) et les tâches programmées (`tasks`). D'autres serveurs MCP peuvent être ajoutés dans la configuration.
 
 Avantages :
 - réutilisation de serveurs MCP existants (système de fichiers, recherche…) ;
 - indépendance entre les outils et le LLM choisi ;
 - outils réutilisables par d'autres clients MCP.
 
-Pour le LLM, un outil MCP n'est qu'un outil ordinaire : un petit modèle le gère aussi bien qu'une liste d'outils classique. La difficulté pour un petit modèle tient au **nombre d'outils** et à la **qualité de leurs descriptions**, d'où les règles suivantes :
-- **une dizaine d'outils au maximum** par requête ; au-delà, une première étape choisit une catégorie (fichiers, applications, système…) et seuls les outils de cette catégorie sont exposés ;
-- descriptions courtes et précises, paramètres typés (schéma JSON).
+Pour le LLM, un outil MCP n'est qu'un outil ordinaire. La difficulté pour un petit modèle tient au **nombre d'outils** et à la **qualité de leurs descriptions**. Mesure du 8 décembre 2026 (bench 3.8, 33 outils réels, 97 commandes) : les bons modèles gratuits choisissent encore le bon outil avec les bons paramètres dans 94 à 97 % des cas. **Tous les outils sont donc proposés à chaque demande** ; si de nouveaux outils font décrocher les petits modèles, on ne proposera que ceux de la catégorie utile. Descriptions courtes et précises, paramètres typés (schéma JSON), et chaque outil déclare s'il est sans risque et s'il ne fait que lire.
+
+L'agent appelle les outils en boucle (lire, agir, vérifier), **15 échanges avec le modèle au plus par demande** (réglable jusqu'à 40) ; au dernier, le modèle doit conclure sans outil. Les erreurs d'outil et les arguments invalides lui sont renvoyés pour qu'il corrige.
 
 ### 6.2 Autorisations par modèle
 
-Chaque outil a un **niveau de risque par défaut** (`safe` ou `risky`). Pour **chaque modèle**, l'utilisateur définit un **profil d'autorisations**, modifiable à tout moment dans l'interface :
+Chaque outil a un **niveau de risque par défaut** (`safe` ou `risky`, déclaré par l'outil ; un outil qui ne se déclare pas sans risque est traité comme à risque). Pour **chaque modèle**, l'utilisateur définit un **profil d'autorisations**, modifiable à tout moment dans l'interface :
 
 | Niveau | Effet |
 |---|---|
@@ -167,7 +205,7 @@ Chaque outil a un **niveau de risque par défaut** (`safe` ou `risky`). Pour **c
 | **Avec confirmation** | L'utilisateur doit valider chaque appel (ou pour la session) |
 | **Autorisé** | L'outil s'exécute sans demander |
 
-Les autorisations se règlent **par catégorie d'actions** ou **par outil**, l'outil primant sur la catégorie.
+Les autorisations se règlent **par outil**, **par catégorie** (serveur), **par niveau de risque** pour le modèle, puis globalement, résolues dans cet ordre ; les noms de modèles acceptent des motifs (`nvidia/*`).
 
 Exemple : confiance progressive envers un modèle en cours d'évaluation.
 
@@ -179,136 +217,172 @@ Exemple : confiance progressive envers un modèle en cours d'évaluation.
 | Envoyer un mail | Avec confirmation | Interdit | Avec confirmation |
 
 Règles :
-- **Un modèle sans profil** reçoit le profil le plus restrictif (outils `risky` interdits).
-- La **validation est faite par le client, au moment de l'appel de l'outil, jamais par le LLM** : même si le modèle se trompe, aucune action non autorisée n'est exécutée.
-- L'autorisation « pour la session » reste possible en plus du profil.
-- **Validation à distance** : en mode mains libres, une action *avec confirmation* est annoncée vocalement (« Mettre à la corbeille rapport.pdf demande une autorisation. Je peux continuer ? » ; un raccourci connu est dit par ce qu'il fait : « Fermer « COSMIC Files » » plutôt que « appuyer sur alt+F4 ») ; la fenêtre de confirmation s'ouvre aussi et la première réponse l'emporte, voix ou clic :
+- **Un modèle sans profil** reçoit le profil le plus restrictif (outils `risky` interdits) ; les modèles par défaut ont un profil fourni (outils à risque avec confirmation).
+- La **validation est faite par le client, au moment de l'appel de l'outil, avec le modèle qui l'a demandé, jamais par le LLM** : même si le modèle se trompe, aucune action non autorisée n'est exécutée. Un modèle de secours a son propre profil.
+- L'autorisation « pour la session » reste possible en plus du profil, au clic seulement.
+- **Toujours confirmés par défaut**, même pour un modèle autorisé à tout : arrêter un programme et éteindre, redémarrer ou mettre en veille l'ordinateur (travail non enregistré perdu) ; lire le contenu d'une fenêtre (vie privée, §6.5).
+- **Toujours confirmés, quels que soient les réglages, et jamais « pour la session »** : changer de modèle ou les droits d'un modèle à la voix (§6.7) ; sinon un modèle, ou une page web qu'il lit, pourrait s'accorder plus de droits. Seul « interdit » l'emporte.
+- Des limites tiennent quel que soit le modèle : déplacer ou mettre à la corbeille seulement dans le dossier personnel, hors fichiers cachés, sans écrasement ; jamais d'arrêt d'un processus du système, d'un autre utilisateur, de la session (compositeur, son…) ni de l'assistant ; jamais de lecture des mots de passe ni des programmes exclus (`[desktop] never_read`).
+- **La question est construite par l'application à partir de l'action, jamais par le modèle**, et dit ce que l'action fera plutôt que comment (« Fermer « COSMIC Files » » plutôt que « appuyer sur alt+F4 », « dans 10 minutes : mettre à la corbeille « ~/a.txt » »).
+- **Validation à distance** : en mains libres, une action *avec confirmation* est annoncée vocalement (« Mettre à la corbeille rapport.pdf demande une autorisation. Je peux continuer ? ») ; la fenêtre de confirmation s'ouvre aussi et la première réponse l'emporte, voix ou clic :
   - l'écoute de la réponse, sans prénom, commence après la fin de la question lue (la voix de l'assistant ne peut pas se valider elle-même) ;
-  - réponses courtes et sans ambiguïté : « oui », « vas-y », « d'accord », « confirme » valident ; « non », « laisse tomber », « annule » refusent ; une réponse mêlée (« oui… attends, non ») vaut un refus ou une seconde question, jamais un oui ;
-  - seule une parole réellement détectée compte : Whisper invente souvent « Merci. » ou « Oui. » sur du silence ou du bruit ;
+  - réponses courtes et sans ambiguïté : un oui n'accepte que s'il est seul (politesse et « euh » à part) ; un non n'importe où refuse (« oui… attends, non », « oui, mais pas celui-là ») ;
+  - un oui ne compte que si Whisper en est sûr : il invente « D'accord. » ou « Oui. » sur du bruit ; sinon la question est reposée ; un non compte toujours ;
   - au clavier aussi : la touche des commandes et « oui » ou « non » répondent à la question en attente ;
-  - une réponse incomprise fait reposer la question une fois, puis vaut un refus ; un « oui » dont la reconnaissance n'est pas sûre (bruit pris pour une parole) n'est jamais un oui ;
-  - sans réponse vocale au bout de 15 secondes, l'assistant dit qu'il ne fait rien ; la fenêtre reste ouverte pour un clic (jusqu'au délai habituel) ;
+  - une réponse incomprise fait reposer la question une fois, puis vaut un refus ;
+  - sans réponse vocale au bout de 15 secondes, l'assistant dit qu'il ne fait rien ; la fenêtre reste ouverte pour un clic (2 minutes, puis refus) ;
   - **« Autoriser pour la session » se fait au clic seulement** : un « oui » mal compris ne doit pas ouvrir une autorisation durable.
-- **Limite à garder en tête** : la confiance dans un modèle ne protège pas de l'**injection d'instructions** (une page web, un fichier ou un mail lu par l'assistant peut contenir des consignes malveillantes). Il est recommandé de garder les actions irréversibles (envoi de mail, suppression définitive) sur *avec confirmation*, même pour un modèle de confiance.
+- **Limite à garder en tête** : la confiance dans un modèle ne protège pas de l'**injection d'instructions** (une page web, un fichier ou un mail lu par l'assistant peut contenir des consignes malveillantes). Il est recommandé de garder les actions irréversibles (envoi de mail, suppression définitive) sur *avec confirmation*, même pour un modèle de confiance. Aucun outil n'envoie de mail : `compose_email` ouvre un message rempli, l'utilisateur l'envoie.
 
 ### 6.3 Journal des actions
 
-- **Chaque appel d'outil est journalisé** : date, modèle utilisé, demande d'origine (texte transcrit), outil et paramètres, décision d'autorisation (automatique, confirmée, refusée), résultat.
-- Le journal est **consultable dans l'interface**. C'est le seul moyen fiable de savoir ce que le LLM a réellement fait, et c'est la base pour décider d'étendre ou non les autorisations d'un modèle.
+- **Chaque demande et chaque appel d'outil sont journalisés** (`~/.local/state/aivoicecontrol/actions.jsonl`) : date, modèles utilisés et replis (avec la raison : saturation, panne), demande d'origine (et ce que Whisper a entendu quand cela diffère), nombre d'échanges précédents transmis, outil et paramètres, décision d'autorisation (automatique, confirmée, pour la session, refusée, interdite, appel invalide, tâche programmée), résultat, durées.
+- Le journal est **consultable dans l'interface** (fenêtre « Journal des actions », mise à jour en direct) et par `aivc journal`. C'est le seul moyen fiable de savoir ce que le LLM a réellement fait, et c'est la base pour décider d'étendre ou non les autorisations d'un modèle.
+- Un journal des latences de la dictée (`latency.csv`, sans le texte) alimente `aivc stats`.
 
 ### 6.4 Retour vocal
 
-- Quand une commande est terminée, l'assistant l'annonce et **résume vocalement les actions réalisées** (« C'est fait. J'ai trouvé 3 fichiers et ouvert le projet dans VS Code. »). C'est particulièrement utile lorsque l'utilisateur n'est pas devant son écran.
-- **Le résumé est construit à partir du journal**, et non à partir de ce que le LLM affirme avoir fait : le LLM peut reformuler, mais pas inventer.
-- Les demandes de confirmation et les erreurs peuvent aussi être annoncées vocalement.
-- Retour vocal activable ou non dans l'interface (par exemple : seulement en mode mot d'activation).
-- **La qualité de l'expression vocale est un critère critique** : naturel de la voix, intonation, prononciation correcte du français (nombres, noms de fichiers, sigles). Le moteur sera choisi sur **tests d'écoute comparatifs**, et la voix sera configurable.
-- Candidats pour une synthèse vocale **locale** : **Piper** (bonnes voix françaises, rapide, hors ligne), Kokoro ; espeak-ng seulement en dernier recours (voix robotique). Une synthèse cloud gratuite pourra être envisagée si la qualité locale est insuffisante.
-- Le texte envoyé à la synthèse vocale est **préparé pour l'oral** : phrases courtes, chemins de fichiers et sigles reformulés plutôt que lus tels quels.
+- Quand une commande est terminée, l'assistant **lit la réponse du modèle** à voix haute (sans mise en forme) ; la notification ajoute le **compte rendu factuel tiré du journal** (« Aucune action effectuée. » sinon) : le modèle peut prétendre avoir agi, le compte rendu non. En cas d'échec : « Désolé, la commande n'a pas abouti. ».
+- Les demandes de confirmation (§6.2), les annonces des tâches programmées (§6.8) et les commandes d'écoute (« D'accord. », « Dictée terminée. ») sont aussi dites.
+- Retour vocal activable dans l'interface et le menu de l'icône, et à la voix (« réponds-moi par écrit »).
+- **La qualité de l'expression vocale est un critère critique**. Moteur choisi sur tests d'écoute comparatifs (4 décembre 2026) : **Pocket TTS** (Kyutai ; code MIT, poids CC BY 4.0), voix française native « estelle » (CC0), sur le processeur seul (aucune mémoire graphique), premier son en ~60 ms. Écartés : Qwen3-TTS (trop lent, voix non natives), Kyutai TTS 1.6B (5 Go de mémoire graphique), XTTS-v2 et Fish Speech (non commerciaux), Piper (moteur GPL, qualité moindre), Chatterbox (filigrane imposé). Des **voix de services en ligne gratuits** pourront être proposées à côté, Pocket TTS restant en secours **[à faire]**.
+- Le texte envoyé à la synthèse vocale est **préparé pour l'oral** : nombres, heures, dates, unités, ordinaux écrits en toutes lettres, chemins de fichiers reformulés (« rapport point pdf, dans Documents »), sigles épelés, liens réduits au domaine.
+- **Sortie son réveillée à l'avance** : PipeWire et la puce son s'endorment après quelques secondes de silence et le début des réponses était perdu ; la sortie est ouverte dès que le prénom est entendu ou qu'une demande part, avec une note grave et faible (40 Hz, −40 dBFS, inaudible) pour les enceintes qui se mettent elles-mêmes en veille.
+- **Attente** : si la réponse tarde (3 s par défaut), une courte phrase d'attente est dite (« Voyons voir… »), jamais deux fois la même de suite ; la réponse la suit sans la couper.
+- Une touche, une nouvelle réponse ou la pause coupent la lecture.
 
-### 6.5 Capture d'écran
+### 6.5 Lecture et action dans les fenêtres (accessibilité)
 
-- Lors d'une commande, l'assistant peut joindre une **capture de l'écran** au LLM, pour qu'il comprenne le contexte et guide l'utilisateur (« que dois-je faire dans cette fenêtre ? »).
-- La capture est un **outil MCP soumis aux autorisations par modèle** : envoyer son écran à un LLM dans le cloud touche à la vie privée.
-- Déclenchement : à la demande explicite de l'utilisateur (« [Prénom], regarde mon écran… ») ou **à l'initiative du LLM si son profil l'autorise**.
-- Portée : **écran entier ou fenêtre active**.
-- Nécessite un **modèle capable de lire les images** : cette capacité est indiquée dans la configuration de chaque modèle.
-- Mécanismes : portail XDG Screenshot sous Wayland (GNOME peut demander une autorisation), `grim` pour les compositeurs wlroots, `mss` sous X11 et Windows.
+La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : trop lourde pour les petits modèles. À la place, l'assistant **lit l'arbre d'accessibilité** des fenêtres (AT-SPI2, par D-Bus) : textes, champs, boutons et liens numérotés, ~700 à 1 500 jetons par fenêtre, lus en 0,1 à 0,3 s (idée de l'utilisateur).
+
+- **Observer** : liste des fenêtres ouvertes et celle au premier plan d'après le compositeur (protocoles Wayland de COSMIC), mise au premier plan d'une fenêtre, lecture d'une fenêtre (entière, par parties, ou seulement ce qui contient un texte cherché).
+- **Agir** : cliquer, saisir, cocher, remplacer ou insérer un passage d'un document (seul le passage part chez le modèle), taper des touches (« ctrl+s », « Entrée »). Chaque action est vérifiée et la fenêtre relue : le modèle reçoit ce qui a changé. Les touches ne partent que si la bonne fenêtre est au premier plan, jamais dans celle où l'utilisateur travaille.
+- **Applications** : Firefox, LibreOffice Writer, Thunderbird, Gmail dans Firefox, éditeurs de texte de GNOME et KWrite, VSCodium (en mode lecteur d'écran) sont lisibles et pilotables ; les applications COSMIC, OnlyOffice et le texte des documents de WordCraft ne le sont pas. L'onglet « Bureau » incite à installer des **applications recommandées** (logiciels libres lisibles), lancées en priorité pour les demandes génériques (« le navigateur », « un tableur ») ; l'application par usage reste au choix.
+- **Confidentialité** : la lecture d'une fenêtre est confirmée par défaut ; les mots de passe ne sont jamais lus, les programmes exclus jamais ouverts ; titres des onglets non affichés remplacés par leur nombre ; noms de l'utilisateur et de l'ordinateur masqués.
+- Capture d'écran : reste une piste pour les applications illisibles, comme outil soumis aux autorisations (vie privée) et réservée aux modèles qui lisent les images.
 
 ### 6.6 LLM
 
 | Type | Exemples |
 |---|---|
-| Local | Ollama avec un modèle de 4 à 20 milliards de paramètres supportant l'appel d'outils (Qwen3, gpt-oss:20b ou équivalent récent) |
-| Cloud gratuit | Modèles gratuits d'OpenRouter (attention aux limites de débit et à une offre qui change souvent) |
+| Cloud gratuit (par défaut) | Modèles gratuits d'OpenRouter (attention aux limites : environ 1 000 requêtes par jour, offre qui change souvent) |
+| Local | Ollama avec un modèle de 4 à 20 milliards de paramètres supportant l'appel d'outils, pour qui a la mémoire nécessaire |
+| Autre API | Toute API de type OpenAI (Groq…) |
 
-**Choix par défaut (décidé) : OpenRouter**, modèle gratuit choisi par un comparatif sur des commandes françaises. Les modèles cloud d'Ollama ne sont plus gratuits, et un modèle local ne tient pas avec Whisper dans un GPU de 8 Go. Le client utilise l'API de type OpenAI : Ollama local reste utilisable pour qui a la mémoire nécessaire.
+**Choix par défaut (décidé) : OpenRouter**, un seul client de type OpenAI. Les modèles cloud d'Ollama ne sont plus gratuits, et un modèle local ne tient pas avec Whisper dans un GPU de 8 Go. Les modèles sont essayés **dans l'ordre** (saturation, panne : le suivant prend le relais). Par défaut (décidé le 9 décembre 2026, bench 3.8 avec les 39 outils) : `nvidia/nemotron-3.5-super-vl:free` (97 %, 1,4 s de médiane), puis `nvidia/nemotron-3-ultra-550b-a55b:free` (98 %, mais 3,0 s : une réponse rapide compte plus en usage vocal), puis `nvidia/nemotron-3.5-lightning:free` (92 %).
 
-### 6.7 Liste des outils (première version)
+- **Invite système en français** : date, dossier personnel `~` et dossiers standard, consigne de ne jamais prétendre avoir agi sans avoir appelé l'outil, de poser une seule question courte si la demande est ambiguë, de lire la fenêtre plutôt que chercher sur le web pour une question sur ce qui est affiché, de programmer une tâche pour une demande différée.
+- **Suivi de la conversation** : le modèle reçoit les **5 derniers échanges** (demande, réponse, résumé des actions) et les dernières **annonces des tâches programmées**, placés juste avant la nouvelle demande ; il comprend ainsi « ouvre LibreOffice » après une question sur un .doc (Writer), « oui » après sa question, « reviens en arrière » après l'ouverture d'un dossier, « qui m'a envoyé le nouveau mail ? » après une annonce. Oubli après 10 minutes sans demande, par « oublie » ou par le menu (« Nouvelle conversation »). Résumé construit sans appel au modèle (aucun délai).
 
-Liste suffisante pour commencer ; elle sera enrichie au fil de l'usage et des besoins.
+### 6.7 Liste des outils
 
-| Catégorie | Outil | Risque par défaut |
+39 outils au 9 décembre 2026 ; la liste s'enrichit au fil de l'usage. Les outils en lecture seule peuvent être répétés par une tâche programmée.
+
+| Catégorie (serveur) | Outils | Risque par défaut |
 |---|---|---|
-| Fichiers | Rechercher des fichiers (nom, type, date, taille, contenu) | safe |
-| Fichiers | Ouvrir un fichier ou un dossier avec l'application par défaut | safe |
-| Fichiers | Déplacer / renommer | risky |
-| Fichiers | Supprimer (vers la corbeille de préférence) | risky |
-| Applications | Lancer une application | safe |
-| Applications | Ouvrir un projet dans VS Code | safe |
-| Web | Lancer une recherche web dans le navigateur | safe |
-| Écran | Capturer l'écran et l'envoyer au LLM | risky (vie privée) |
-| Système | État des services, notification en cas de coupure | safe |
-| Système | Surveiller les connexions réseau | safe |
-| Système | Analyser l'occupation du disque | safe |
-| Système | Nettoyer le disque (caches, fichiers temporaires) | risky |
-| Communication | Rédiger un mail (brouillon) | safe |
-| Communication | Envoyer un mail | risky |
+| Web | `web_search` : recherche ouverte dans le navigateur, page de résultats lue et renvoyée | safe |
+| Fichiers | `search_files` (nom avec motif, type, dates, taille, contenu ; dossiers aussi ; noms proches proposés), `open_path` (avec l'application choisie par type ; un dossier s'ouvre dans le gestionnaire de fichiers au premier plan) | safe |
+| Fichiers | `move_path` (déplacer, renommer), `trash_path` (corbeille) | risky |
+| Applications | `launch_app` (« le navigateur », « un tableur »… → application choisie ; dit quelle fenêtre s'est ouverte), `open_project` (VS Code / VSCodium, nom approximatif) | safe |
+| Système | `system_status`, `disk_usage`, `service_status` (systemd, nom approximatif), `network_status` (Internet, Wi-Fi, VPN, ports à l'écoute) | safe |
+| Processus | `list_processes` (programmes regroupés, par mémoire ou processeur) | safe |
+| Processus | `signal_process` (arrêter, forcer, suspendre, reprendre) | risky, toujours confirmé par défaut |
+| Session | `session_info`, `lock_screen`, `cancel_power_action`, `keep_awake`, `volume` | safe |
+| Session | `power_action` (veille, hibernation, extinction, redémarrage, déconnexion ; maintenant ou plus tard) | risky, toujours confirmé par défaut |
+| Bureau | `list_windows`, `focus_window`, `read_window` | safe (lecture confirmée par défaut) |
+| Bureau | `act`, `press_keys` | risky |
+| Mail | `find_contact` (carnets de Thunderbird, nom approximatif), `compose_email` (message rempli, jamais envoyé), `list_emails` (messages reçus d'après l'index local de Thunderbird, non lus, par dossier) | safe |
+| Assistant | `assistant_settings`, `set_punctuation`, `set_speech`, `set_voice`, `set_default_app` ; `set_model`, `set_model_permission` | safe ; les deux derniers toujours confirmés, jamais pour la session |
+| Tâches | `schedule_reminder`, `schedule_tool`, `schedule_request`, `list_tasks`, `cancel_task` | safe ; `schedule_tool` prend l'autorisation de l'outil programmé |
+
+Les mails sont lus **dans les données locales de Thunderbird** (compte déjà configuré) : jamais d'identifiant ni de mot de passe à confier à l'assistant. Le vocabulaire de la dictée, les touches, le micro et les clés d'API ne sont volontairement pas réglables à la voix.
+
+Autres idées, non décidées : luminosité, « ne pas déranger », Wi-Fi et Bluetooth, nettoyage du disque, surveillance du réseau avec notification de coupure.
+
+### 6.8 Tâches différées et répétées
+
+Le LLM met lui-même en place une tâche à partir d'une demande comme « rappelle-moi dans 10 minutes de sortir le linge » ou « préviens-moi à chaque nouveau mail » (conception validée le 8 décembre 2026). Tout ce qui peut se passer du modèle s'en passe :
+
+| Sorte | Exemple | Exécution |
+|---|---|---|
+| **Rappel** | « À 17 h, dis-moi d'appeler le garage » | Une phrase annoncée ; ni modèle ni outil |
+| **Outil différé ou répété** | « Dans 20 minutes, ferme Firefox », « préviens-moi quand Firefox se ferme » | Le modèle traduit une fois la demande en un appel d'outil figé, que l'application rejoue seule. Résultat annoncé à chaque fois, au premier changement, aux nouvelles lignes, ou quand il contient (ou ne contient plus) un texte. Une surveillance s'arrête après avoir prévenu, sauf si l'on veut être prévenu à chaque fois (« à chaque nouveau mail ») |
+| **Demande rejouée** | « Dans une heure, résume la page ouverte » | Rejouée par le modèle ; au plus toutes les 15 minutes (quota gratuit) |
+
+- Une répétition sans fin donnée s'arrête au bout de 8 heures (dit à la création) ; une vérification ne se répète pas plus d'une fois par minute ; une surveillance sans heure ni fréquence (« préviens-moi quand… ») vérifie chaque minute.
+- **Autorisations** : une tâche répétée n'appelle que des outils en lecture seule ; une action unique différée est confirmée à la création si son niveau le demande, la question disant quand elle aura lieu, pour cet appel seulement ; un outil devenu interdit arrête la tâche. Chaque exécution va dans le journal.
+- **Annonce** : notification tout de suite ; la voix attend la fin d'une dictée, d'une question ou d'une demande en cours. L'annonce entre aussi dans les échanges récents donnés au modèle (§6.6).
+- Les tâches tournent dans l'application et sont **gardées après un redémarrage** (`~/.local/state/aivoicecontrol/tasks.json`) ; un rappel manqué pendant l'arrêt est dit au démarrage avec son heure prévue.
+- Listées et annulées à la voix et dans le sous-menu « Tâches programmées » de l'icône.
+- Le LLM s'en sert aussi pour lui-même : vérifier plus tard qu'une action lancée a donné le résultat prévu (téléchargement terminé, application démarrée), puis prévenir.
+
+### 6.9 Macros [à décider]
+
+Idée de l'utilisateur (8 décembre 2026) : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est définie à la voix, enregistrée, déclenchée par sa phrase, et on peut la lister, la modifier et la supprimer. Piste proposée : le LLM traduit une fois la consigne en une **séquence d'appels d'outils avec paramètres** (« prépare le TP 3 »), montrée pour validation, puis rejouée sans le modèle (rapide, reproductible, vérifiable) ; le modèle seulement pour la créer, la modifier ou si une étape échoue. Une étape à risque est confirmée comme d'habitude ; une étape qui échoue arrête la suite. Il faudra des outils pour créer un dossier et copier un fichier.
 
 ## 7. Interface
 
-- **Icône dans la barre système** (system tray), dont l'aspect reflète l'état d'écoute (§4.2), avec un menu : changer d'état, ouvrir la configuration, consulter le journal, quitter.
-- **Fenêtre de configuration** : moteurs et modèles, langue, raccourcis, mots-clés, mode de ponctuation, retour vocal, profils d'autorisations par modèle.
+- **Icône dans la barre système** (SNI, compatible COSMIC), dont l'aspect reflète l'état (§4.2), avec un menu : état, dictée et commandes actives / en pause, mode de ponctuation, mains libres, réponses à voix haute, nouvelle conversation, tâches programmées (une entrée par tâche, annuler, tout annuler), journal des actions, configuration, relancer (après une erreur), quitter.
+- **Fenêtre de configuration** (PySide6), en onglets : Dictée (langue, ponctuation, typographie, vocabulaire), Transcription (moteur local ou cloud, modèle, clé), Écoute (micro, touches, mains libres, prénom, enregistrement de la voix, délais de fin de phrase, petit son), Commandes vocales (adresse, modèles dans l'ordre, clé, échanges, voix, phrase d'attente), Autorisations (profils par modèle, réglages par catégorie et par outil), Bureau (lecture des fenêtres, programmes jamais lus, applications par usage et recommandées). Les clés d'API sont enregistrées dans des fichiers privés ; le fichier de configuration garde ses commentaires et n'enregistre que ce qui diffère des valeurs par défaut.
 - **Fenêtre du journal** des actions.
-- **Fenêtre de confirmation** pour les actions à valider.
+- **Fenêtre de confirmation** pour les actions à valider (Autoriser, Pour la session, Refuser ; refus par défaut).
+- **Notifications** : réponse et compte rendu, « Je réfléchis… », annonces des tâches, erreurs.
+- Thème clair ou sombre du système suivi, y compris en cours d'exécution.
+- Ligne de commande : `aivc tray`, `aivc run` (terminal), `aivc ask "…"`, `aivc say "…"`, `aivc journal`, `aivc stats`, `aivc voice`, `aivc setup`, `aivc transcribe`.
+- **Aide-mémoire des commandes** mains libres dans le menu **[à faire]**.
 
 ## 8. Architecture logicielle
 
 **Un seul outil**, avec un cœur commun et des adaptateurs par plateforme (plutôt que deux outils séparés, ce qui doublerait la maintenance) :
 
 ```
-core/                  commun à toutes les plateformes
-  audio/               capture audio (sounddevice / PortAudio)
-  listening/           états d'écoute, détection du mot d'activation et des mots-clés
-  stt/                 moteurs de transcription (local, cloud)
-  dictation/           post-traitement : VAD, filtrage, ponctuation
-  agent/               client MCP, LLM, autorisations par modèle, validation, journal
-  tts/                 retour vocal (Piper…)
-  i18n/                fichiers par langue : ponctuation, mots-clés, voix
-  ui/                  barre système, configuration, journal, confirmations
-platform/              adaptateurs : une interface, une implémentation par OS
-  hotkey               Linux : evdev ou portail XDG GlobalShortcuts │ Windows : RegisterHotKey
-  text_input           Linux : uinput (+ disposition XKB) / wtype   │ Windows : SendInput
-  screenshot           Linux : portail XDG Screenshot / grim / mss  │ Windows : mss
-mcp_servers/
-  files, apps, web     communs
-  screen               capture d'écran (s'appuie sur platform/screenshot)
-  system_linux         systemd, journalctl, NetworkManager…
-  system_windows       services Windows, observateur d'événements…
+src/aivoicecontrol/
+  audio/          capture du micro (sounddevice / PortAudio), micro gardé ouvert, chien de garde, petits sons
+  wake/           veille : Silero au fil de l'eau, prénom (voix de l'utilisateur, transcription), fin de phrase (Smart Turn)
+  stt/            moteurs de transcription (faster-whisper local, API cloud), bibliothèques CUDA
+  dictation/      service commun (touches, veille, agent, voix), post-traitement, dictée en flux, diagnostic
+  agent/          client MCP, LLM, autorisations, confirmations, journal, conversation, tâches programmées, réglages à la voix
+  tts/            retour vocal (Pocket TTS), mise en forme pour l'oral
+  desktop/        accessibilité (AT-SPI2 par D-Bus), fenêtres Wayland, applications et applications recommandées
+  i18n/           règles par langue : ponctuation, mots-clés, fins de phrase
+  ui/             barre système, configuration, journal, confirmations, notifications, enregistrement de la voix
+  platform/       adaptateurs : une interface, une implémentation par OS
+    ptt             Linux : evdev (appui maintenu, double appui)      │ Windows : à faire
+    text_input      Linux : uinput (+ disposition XKB) / wtype       │ Windows : SendInput
+  mcp_servers/    web, files, apps, system, processes, session, desktop, mail
+  mork.py, mailstore.py   lecture des index de Thunderbird (format Mork)
 ```
 
-Les interfaces `HotkeyBackend`, `TextInjector` et `ScreenCapturer` sont définies dès le départ ; seules les implémentations Linux sont réalisées dans un premier temps. Le cœur ne doit pas dépendre de spécificités Linux (chemins en dur, D-Bus…).
+Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ ; seules les implémentations Linux sont réalisées. Le cœur ne doit pas dépendre de spécificités Linux (chemins en dur, D-Bus…) ; les serveurs d'outils système, de bureau et de session sont propres à Linux et auront leurs équivalents Windows.
 
 ## 9. Langage et technologies
 
-**Python + PySide6 (Qt)** (décidé).
-- Bibliothèques natives : transcription (`faster-whisper`, liaisons `whisper.cpp`), Silero VAD, détection de mots-clés (openWakeWord, Vosk), synthèse vocale (Piper).
-- SDK MCP officiel en Python.
+**Python + PySide6 (Qt)** (décidé), projet géré avec uv.
+- Transcription : `faster-whisper` (CTranslate2) ; détection de voix : Silero VAD (fourni avec faster-whisper) ; fin de phrase : Smart Turn v3.2 (onnxruntime) ; reconnaissance du prénom : encodeur de Whisper base réécrit en numpy (sans PyTorch) ; synthèse vocale : Pocket TTS (PyTorch version processeur).
+- SDK MCP officiel en Python (2.x) ; accessibilité par jeepney (D-Bus, MIT) ; protocoles Wayland en Python pur ; psutil (BSD, portable vers Windows) ; evdev ; tomlkit.
 - Qt offre une interface de bonne qualité, multiplateforme, avec gestion de la barre système.
+- Mise en forme des nombres pour la voix écrite à la main (num2words est sous LGPL).
 
 ## 10. Distribution
 
-- **Linux** : Flatpak ou AppImage ; `pipx install` pour les développeurs.
+- **Linux, aujourd'hui** : `uv tool install '.[cuda,tts]'` puis `aivc setup` (lanceur dans le menu, icône, démarrage avec la session, vérification du clavier, de `/dev/uinput`, du micro et du GPU, avec les instructions si nécessaire) ; une seule instance à la fois. Un kit d'installation pour un autre PC (archive, `install.sh` pour dnf ou apt) a été validé sur un second PC Fedora.
+- **Linux, ensuite** : Flatpak ou AppImage (version processeur ou cloud, sans GPU).
 - **Windows** : `.exe` produit avec PyInstaller ou Nuitka.
-- **Modèles non inclus** dans le paquet (500 Mo à 3 Go) : téléchargés au premier lancement, après choix de l'utilisateur dans l'interface.
-- **Assistant de premier lancement** : choix du micro avec test, choix de la langue, du moteur et du modèle, vérification des dépendances système (droits sur `/dev/uinput` et `/dev/input`, disposition du clavier) avec instructions si nécessaire.
+- **Modèles non inclus** dans le paquet : téléchargés au premier lancement, versions figées (Whisper, Smart Turn, encodeur de Whisper base, voix).
+- **Assistant de premier lancement** **[à faire]** : choix du micro avec test, de la langue, du moteur et du modèle, enregistrement de la voix pour le prénom, vérification des dépendances système.
 
 ## 11. Déroulé
 
-1. **Affinage des spécifications** : fonctionnalités, liste des outils, choix du langage. Ce fichier reflète les choix au fur et à mesure.
-2. **Première version « voice to text »** (push-to-talk) : valider la qualité en français, la saisie sous Wayland, la ponctuation dictée et la robustesse face aux silences.
-3. **Intégration du LLM et des outils** : client MCP, premiers serveurs d'outils, autorisations par modèle, journal.
-4. **Mode mains libres** : mot d'activation, dictionnaire de mots-clés, validation vocale, retour vocal, capture d'écran.
-5. **Portage Windows** : implémentation des adaptateurs de plateforme et des outils système Windows.
+1. **Spécifications** : fonctionnalités, liste des outils, choix du langage. ✅
+2. **Dictée en push-to-talk** : qualité en français, saisie sous Wayland, ponctuation dictée, robustesse face aux silences ; validation en usage réel (en cours).
+3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros, tâches programmées, voix en ligne.
+4. **Mode mains libres** : prénom, fin de phrase, mots-clés, validation vocale, retour vocal, dictée en flux ; reste l'aide-mémoire des commandes.
+5. **Portage Windows** : adaptateurs de plateforme, outils système Windows, distribution.
 
 ## 12. Questions ouvertes
 
-- **Dictionnaire de mots-clés** : à compléter (autres commandes d'écoute, d'édition, de bascule de mode…).
-- **Mots-clés définitifs** : prénom par défaut « Jason » (choix secondaires : « Poséidon », « Orphéus »), à valider par un essai. Fins naturelles : la liste (« s'il te plaît », « merci », « vas-y ») est à confirmer à l'usage ; « merci » sera retiré si Whisper l'invente sur des silences.
-- **Licence** : libre et open source, sans exclure une distribution commerciale ultérieure (double licence, version payante…). En conséquence : éviter les dépendances à usage non commercial (modèles pré-entraînés d'openWakeWord, certaines voix Piper) ou sous licence copyleft chargées dans le processus (Piper récent, GPL-3.0) ; prévoir un accord de contribution (CLA) si des contributions externes sont acceptées.
-
-## 13. Choix laissés à l'implémentation
-
-- **Dictée en mode mains libres** : texte saisi d'un bloc à la fin (« [Prénom], c'est fini ») ou au fil de la parole ; on retiendra le plus efficace après essais.
-- **Dictée en flux** : retranscription glissante en local (piste : whisper_streaming, MIT), seuls les mots stables d'une passe à l'autre sont tapés. Quand le prénom apparaît, la saisie est suspendue jusqu'à savoir si une commande suit (exécutée, rien n'est tapé) ou non (c'est un vrai prénom dans le texte, il est tapé). Aussi au clavier, devant l'écran : un mode « appui pour commencer, appui pour finir » sur la touche de dictée (par exemple double appui sur Ctrl droite pour démarrer, appui simple pour arrêter) ; la touche maintenue reste la dictée d'un bloc.
+- **Macros** (§6.9) : séquence figée ou consigne rejouée par le modèle ; confirmation des actions à risque à l'enregistrement ou à chaque fois.
+- **Hallucinations en dictée mains libres** : filtre à régler sur des exemples réels (toux, « hmm »).
+- **Dictionnaire de mots-clés** : à compléter avec l'usage (fins naturelles : « merci » sera retiré si Whisper l'invente sur des silences).
+- **Prénom** : « Jason » par défaut (« Poséidon », « Orphéus » en choix secondaires) ; chacun peut choisir le sien, l'empreinte de voix est propre à chaque prénom.
+- **Licence** : libre et open source, sans exclure une distribution commerciale ultérieure (double licence, version payante…). Règle absolue : aucune dépendance, aucun modèle ni aucune voix à usage non commercial ; éviter le copyleft chargé dans le processus (Piper, GPL-3.0), préférer MIT, BSD, Apache, LGPL ; prévoir un accord de contribution (CLA) si des contributions externes sont acceptées.

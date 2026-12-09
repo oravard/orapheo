@@ -134,7 +134,13 @@ class LlmConfig:
     api_base_url: str = "https://openrouter.ai/api/v1"
     # Tried in order: the next one is used when a model is saturated or unavailable.
     models: list[str] = field(
-        default_factory=lambda: ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:free"]
+        # Bench 3.8 (39 tools, 9 December 2026): super-vl 94 %, 1.4 s; ultra 98 % but 3.0 s, kept
+        # for when super-vl is saturated; lightning 92 % last.
+        default_factory=lambda: [
+            "nvidia/nemotron-3.5-super-vl:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "nvidia/nemotron-3.5-lightning:free",
+        ]
     )
     api_key_file: str | None = None
     timeout_s: float = 30.0  # per request
@@ -190,11 +196,12 @@ class McpConfig:
 
 
 def _default_model_profiles() -> dict[str, dict[str, Any]]:
-    # Models checked with spikes/bench_llm.py: risky tools allowed, after confirmation.
+    # Models checked with spikes/bench_llm.py and bench_mcp.py: risky tools allowed, after confirmation.
     trusted = {"risky": "confirm"}
     return {
         "nvidia/nemotron-3.5-lightning:free": dict(trusted),
         "nvidia/nemotron-3.5-super-vl:free": dict(trusted),
+        "nvidia/nemotron-3-ultra-550b-a55b:free": dict(trusted),
     }
 
 
