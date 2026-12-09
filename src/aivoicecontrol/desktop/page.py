@@ -11,6 +11,7 @@ import asyncio
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from aivoicecontrol.desktop import wayland
 from aivoicecontrol.desktop.atspi import SHOWING, Accessibility, AccessibilityUnavailable, Node
@@ -28,8 +29,11 @@ def page_text(document: Node, max_chars: int) -> str:
     for line in text.splitlines():
         line = re.sub(r"^(\s*)\[\d+\] ", r"\1", line)
         line = re.sub(r"\[\d+ ([^\]]*)\]", r"\1", line)
-        if not line.lstrip().startswith("(partie "):
-            lines.append(line)
+        if line.lstrip().startswith("(partie "):  # a long page: its first part only
+            if "suite" in line:
+                lines.append("(début de la page seulement : la suite avec read_window, part=2)")
+            continue
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -44,7 +48,61 @@ def _shown_document(node: Node) -> Node | None:
     return None
 
 
-def _matches(title: str, words: list[str]) -> bool:
+@dataclass
+class PageRead:
+    text: str
+    window: str  # the compositor's identifier of the browser window
+    title: str  # its title once the page loaded: the tab shown
+
+
+async def read_page(
+    choose: Callable[[wayland.Window], bool],
+    *,
+    max_chars: int = 5000,
+    wait_s: float = LOAD_WAIT_S,
+    clock: Callable[[], float] = time.monotonic,
+) -> PageRead | None:
+    """The page shown in the first browser window ``choose`` accepts, read once it stops
+    changing (title and text), or None: no such window in ``wait_s``, browser not readable,
+    other desktop. The window is looked up again at each try: its title changes as it loads."""
+    deadline = clock() + wait_s
+    previous: tuple[str, str] | None = None
+    try:
+        async with Accessibility() as a11y:
+            while True:
+                try:
+                    windows = wayland.list_windows()
+                except (wayland.WindowsUnavailable, OSError):
+                    return None
+                window = next((w for w in windows if choose(w)), None)
+                read = None
+                if window is not None:
+                    title = " ".join(window.title.split())
+                    published = await a11y.windows()
+                    found = next(
+                        (p for p in published if p.title and " ".join(p.title.split()) == title), None
+                    )
+                    if found is not None:
+                        document = _shown_document(await a11y.tree(found.ref))
+                        read = PageRead(
+                            page_text(document, max_chars) if document else "", window.id, window.title
+                        )
+                if read is not None and read.text and (read.title, read.text) == previous:
+                    return read
+                if clock() >= deadline:
+                    return read if read is not None and read.text else None
+                previous = (read.title, read.text) if read is not None else None
+                await asyncio.sleep(POLL_S)
+    except AccessibilityUnavailable:
+        return None
+
+
+def search_words(query: str) -> list[str]:
+    """Words of a search found in the title of its results page."""
+    return [w for w in re.findall(r"\w+", normalize(query)) if len(w) > 2][:4]
+
+
+def title_has(title: str, words: list[str]) -> bool:
     folded = normalize(title)
     return all(w in folded for w in words)
 
@@ -58,33 +116,8 @@ async def read_search_page(
 ) -> str | None:
     """Text of the results page of ``query`` once loaded, or None (window not found, browser
     not readable, other desktop)."""
-    words = [w for w in re.findall(r"\w+", normalize(query)) if len(w) > 2][:4]
-    deadline = clock() + wait_s
-    window = None
-    while window is None and clock() < deadline:
-        try:
-            windows = wayland.list_windows()
-        except (wayland.WindowsUnavailable, OSError):
-            return None
-        window = next((w for w in windows if _matches(w.title, words)), None)
-        if window is None:
-            await asyncio.sleep(POLL_S)
-    if window is None:
-        return None
-    try:
-        async with Accessibility() as a11y:
-            published = await a11y.windows()
-            title = " ".join(window.title.split())
-            found = next((p for p in published if p.title and " ".join(p.title.split()) == title), None)
-            if found is None:
-                return None
-            previous = ""
-            while True:  # until the page stops changing (results come after the title)
-                document = _shown_document(await a11y.tree(found.ref))
-                text = page_text(document, max_chars) if document else ""
-                if (text and text == previous) or clock() >= deadline:
-                    return text or None
-                previous = text
-                await asyncio.sleep(POLL_S)
-    except AccessibilityUnavailable:
-        return None
+    words = search_words(query)
+    read = await read_page(
+        lambda w: title_has(w.title, words), max_chars=max_chars, wait_s=wait_s, clock=clock
+    )
+    return read.text if read else None

@@ -344,6 +344,7 @@ def test_builtin_tools_declare_their_risk():
     assert tools.pop("press_keys", True) is True  # offered when wtype is installed
     assert tools == {
         "web_search": False,
+        "open_url": False,
         "search_files": False,
         "open_path": False,
         "move_path": True,

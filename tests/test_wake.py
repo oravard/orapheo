@@ -461,6 +461,8 @@ def test_tones():
         "Ouvre le navigateur. En fait, laisse tomber, merci.",
         "Envoie un mail à Paul… Bon, annule.",
         "non laisse tomber",
+        "Abandonne !",
+        "Bon, arrête de chercher.",
     ],
 )
 def test_cancel_phrases(text):
@@ -479,6 +481,7 @@ def test_cancel_phrases(text):
         "Arrête d'écouter.",
         "Dis à Paul de laisser tomber le projet.",
         "Merci.",
+        "Abandonne le projet de Paul.",
         "",
     ],
 )

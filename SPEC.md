@@ -44,7 +44,7 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 - **Confidentialité** :
   - la voix est traitée sur la machine (veille, dictée, reconnaissance du prénom) ; seule la demande transcrite part chez le fournisseur du modèle ;
   - rien de personnel dans ce qui est envoyé de soi-même : dossier personnel écrit `~`, seuls les dossiers standard nommés, noms de l'utilisateur et de l'ordinateur masqués dans les fenêtres lues ;
-  - **les résultats des outils partent chez le fournisseur du modèle** (chemins de fichiers, programmes, contenu des fenêtres lues, expéditeurs et objets des mails listés) : c'est dit à l'utilisateur, et les lectures sensibles sont confirmées par défaut (§6.5) ;
+  - **les résultats des outils partent chez le fournisseur du modèle** (chemins de fichiers, programmes, contenu des fenêtres lues, texte sélectionné ou copié, expéditeurs et objets des mails listés), de même que le titre de la fenêtre active joint à chaque demande (§6.6) : c'est dit à l'utilisateur, et les lectures sensibles sont confirmées par défaut (§6.5, §6.7) ;
   - une tâche programmée qui rejoue un outil tourne sans le modèle (§6.8).
 - **Gratuité** : toutes les solutions proposées doivent être utilisables gratuitement (OpenRouter accepté pour ses modèles gratuits).
 - **Configurable** : moteurs, modèles, langue, prénom, autorisations et voix se règlent dans l'interface, avec des choix clairs plutôt que l'édition d'un fichier ; certains réglages se changent aussi à la voix (§6.7).
@@ -83,7 +83,7 @@ Le passage entre états se fait par la barre système, le raccourci clavier ou l
 
 ### 4.3 Dictionnaire de mots-clés vocaux
 
-Les mots-clés sont regroupés par langue (`i18n/fr.py`) et seront complétés au fil de l'usage. Un **aide-mémoire** dans le menu de l'icône les listera avec le prénom choisi **[à faire]**.
+Les mots-clés sont regroupés par langue (`i18n/fr.py`) et seront complétés au fil de l'usage. Un **aide-mémoire** les listera avec le prénom choisi (§7) **[à faire]**.
 
 | Mot-clé | Effet |
 |---|---|
@@ -93,7 +93,7 @@ Les mots-clés sont regroupés par langue (`i18n/fr.py`) et seront complétés a
 | « [Prénom], c'est fini » (aussi « fin de dictée », « c'est terminé », « fin des notes », « c'est tout »…) | Termine la dictée en flux ; la phrase en cours est tapée |
 | « [Prénom], efface la dernière phrase », « efface le dernier mot », « annule » | Commandes d'édition pendant une dictée en flux ; sans le prénom pendant une dictée au clavier (§5.3) |
 | « S'il te plaît », « merci », « vas-y », « stp » (en fin de demande) | Fin naturelle, facultative : la demande part aussitôt, sans attendre de silence |
-| « Laisse tomber » (aussi « annule », « oublie », « stop », « arrête ») | Arrêt universel : jette la capture en cours (seule, ou en fin de demande : « …ouvre le navigateur, non, laisse tomber »), abandonne les demandes en cours ou en attente (aucun autre outil appelé ; ce qui est fait n'est pas défait), retire une question de confirmation et coupe la lecture ; l'assistant répond « D'accord. ». Jamais au milieu d'une phrase (« vérifie si le vol est annulé »). Pendant une dictée en flux, précédé du prénom : la dictée s'arrête et la phrase pas encore tapée est jetée |
+| « Laisse tomber » (aussi « annule », « oublie », « stop », « arrête », « abandonne », « arrête de chercher ») | Arrêt universel : jette la capture en cours (seule, ou en fin de demande : « …ouvre le navigateur, non, laisse tomber »), abandonne les demandes en cours ou en attente (aucun autre outil appelé ; ce qui est fait n'est pas défait), retire une question de confirmation et coupe la lecture ; l'assistant répond « D'accord. ». Jamais au milieu d'une phrase (« vérifie si le vol est annulé »). Pendant une dictée en flux, précédé du prénom : la dictée s'arrête et la phrase pas encore tapée est jetée |
 | « Oublie », « oublie tout », « nouvelle conversation » (sans rien en cours) | Le modèle oublie les échanges récents (§6.6) |
 | « [Prénom], arrête d'écouter » | Coupe la veille (état Désactivé). Remplace « mets-toi en veille », jugé ambigu : le retour en veille est automatique |
 | « Reprends l'écoute » (aussi « écoute-moi », « rouvre le micro »), avec la touche des commandes | Rouvre la veille |
@@ -273,14 +273,15 @@ La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : 
 
 - **Invite système en français** : date, dossier personnel `~` et dossiers standard, consigne de ne jamais prétendre avoir agi sans avoir appelé l'outil, de poser une seule question courte si la demande est ambiguë, de lire la fenêtre plutôt que chercher sur le web pour une question sur ce qui est affiché, de programmer une tâche pour une demande différée.
 - **Suivi de la conversation** : le modèle reçoit les **5 derniers échanges** (demande, réponse, résumé des actions) et les dernières **annonces des tâches programmées**, placés juste avant la nouvelle demande ; il comprend ainsi « ouvre LibreOffice » après une question sur un .doc (Writer), « oui » après sa question, « reviens en arrière » après l'ouverture d'un dossier, « qui m'a envoyé le nouveau mail ? » après une annonce. Oubli après 10 minutes sans demande, par « oublie » ou par le menu (« Nouvelle conversation »). Résumé construit sans appel au modèle (aucun délai).
+- **Contexte du bureau** (demandé par l'utilisateur le 9 décembre 2026) **[à faire]** : chaque demande est accompagnée, au minimum, du **nom de l'application et du titre de la fenêtre au premier plan** au moment où elle a été dite (relevés par le compositeur, sans lecture d'accessibilité, donc sans délai). Le modèle comprend ainsi « enregistre », « ferme ça », « résume cette page » ou « réponds-lui » sans appeler `list_windows`. Le titre passe par les mêmes protections que les fenêtres lues (noms de l'utilisateur et de l'ordinateur masqués) ; pour un programme de `[desktop] never_read`, seul le nom de l'application est donné. Désactivable dans l'onglet « Bureau ». Le contenu de la fenêtre n'est jamais joint d'office : il reste lu par `read_window`, confirmé par défaut.
 
 ### 6.7 Liste des outils
 
-39 outils au 9 décembre 2026 ; la liste s'enrichit au fil de l'usage. Les outils en lecture seule peuvent être répétés par une tâche programmée.
+40 outils au 9 décembre 2026 ; la liste s'enrichit au fil de l'usage. Les outils en lecture seule peuvent être répétés par une tâche programmée.
 
 | Catégorie (serveur) | Outils | Risque par défaut |
 |---|---|---|
-| Web | `web_search` : recherche ouverte dans le navigateur, page de résultats lue et renvoyée | safe |
+| Web | `web_search` : recherche ouverte dans le navigateur, page de résultats lue et renvoyée ; `open_url` : page ouverte (lien d'un résultat, adresse donnée) et son texte renvoyé. Les pages d'une même demande s'affichent **dans le même onglet** | safe |
 | Fichiers | `search_files` (nom avec motif, type, dates, taille, contenu ; dossiers aussi ; noms proches proposés), `open_path` (avec l'application choisie par type ; un dossier s'ouvre dans le gestionnaire de fichiers au premier plan) | safe |
 | Fichiers | `move_path` (déplacer, renommer), `trash_path` (corbeille) | risky |
 | Applications | `launch_app` (« le navigateur », « un tableur »… → application choisie ; dit quelle fenêtre s'est ouverte), `open_project` (VS Code / VSCodium, nom approximatif) | safe |
@@ -291,9 +292,16 @@ La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : 
 | Session | `power_action` (veille, hibernation, extinction, redémarrage, déconnexion ; maintenant ou plus tard) | risky, toujours confirmé par défaut |
 | Bureau | `list_windows`, `focus_window`, `read_window` | safe (lecture confirmée par défaut) |
 | Bureau | `act`, `press_keys` | risky |
+| Bureau **[à faire]** | `get_selection` (texte sélectionné dans la fenêtre active), `get_clipboard` (texte du presse-papiers) | safe ; `get_clipboard` confirmé par défaut |
 | Mail | `find_contact` (carnets de Thunderbird, nom approximatif), `compose_email` (message rempli, jamais envoyé), `list_emails` (messages reçus d'après l'index local de Thunderbird, non lus, par dossier) | safe |
 | Assistant | `assistant_settings`, `set_punctuation`, `set_speech`, `set_voice`, `set_default_app` ; `set_model`, `set_model_permission` | safe ; les deux derniers toujours confirmés, jamais pour la session |
 | Tâches | `schedule_reminder`, `schedule_tool`, `schedule_request`, `list_tasks`, `cancel_task` | safe ; `schedule_tool` prend l'autorisation de l'outil programmé |
+
+**Sélection et presse-papiers** (demandé par l'utilisateur le 9 décembre 2026) : donner au modèle un texte désigné par l'utilisateur, pour « résume ça », « traduis la sélection », « envoie ce texte à Paul » (`get_selection` puis `compose_email`) :
+- la sélection se lit par l'accessibilité (texte sélectionné de l'élément actif) ou, à défaut, par la sélection primaire de Wayland ; le presse-papiers par le protocole de contrôle des données de Wayland (`wl-paste`), à vérifier sous COSMIC ;
+- texte seulement, 20 000 caractères au plus (au-delà, le début et un avertissement) ;
+- la sélection est un geste volontaire, juste avant la demande : sans confirmation par défaut ; le presse-papiers peut contenir un mot de passe copié depuis un gestionnaire : confirmé par défaut, et refusé quand le gestionnaire le marque comme secret (`x-kde-passwordManagerHint`, utilisé par KeePassXC) ;
+- un résultat long (traduction, résumé à garder) est **tapé à la place de la sélection** ou dans un document plutôt que lu à voix haute : le modèle propose, l'utilisateur choisit.
 
 Les mails sont lus **dans les données locales de Thunderbird** (compte déjà configuré) : jamais d'identifiant ni de mot de passe à confier à l'assistant. Le vocabulaire de la dictée, les touches, le micro et les clés d'API ne sont volontairement pas réglables à la voix.
 
@@ -320,16 +328,36 @@ Le LLM met lui-même en place une tâche à partir d'une demande comme « rappel
 
 Idée de l'utilisateur (8 décembre 2026) : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est définie à la voix, enregistrée, déclenchée par sa phrase, et on peut la lister, la modifier et la supprimer. Piste proposée : le LLM traduit une fois la consigne en une **séquence d'appels d'outils avec paramètres** (« prépare le TP 3 »), montrée pour validation, puis rejouée sans le modèle (rapide, reproductible, vérifiable) ; le modèle seulement pour la créer, la modifier ou si une étape échoue. Une étape à risque est confirmée comme d'habitude ; une étape qui échoue arrête la suite. Il faudra des outils pour créer un dossier et copier un fichier.
 
+### 6.10 Chemins rapides [à décider]
+
+Idée de l'utilisateur (9 décembre 2026) : les commandes fréquentes et sans ambiguïté (« verrouille l'écran », « ouvre le navigateur », « monte le son », « coupe le son », « quelle heure est-il ? ») sont reconnues **sur la machine** et exécutées **sans le modèle** : réponse quasi immédiate, aucune requête consommée sur le quota gratuit d'OpenRouter, fonctionnement hors ligne.
+
+Piste proposée :
+- une liste de phrases par langue (`i18n/`), chacune liée à un appel d'outil figé (`lock_screen`, `launch_app(« navigateur »)`, `volume(+10)`), avec quelques variantes et politesses tolérées (« s'il te plaît », « Jason, ») ;
+- **seule une phrase reconnue en entier** prend le chemin rapide : « verrouille l'écran dans 10 minutes » ou « ouvre le navigateur sur la météo » vont au modèle ; dans le doute, le modèle ;
+- mêmes autorisations, confirmations, journal (décision « chemin rapide ») et compte rendu que par le modèle ; l'échange entre dans les échanges récents (§6.6), pour qu'une suite (« et va sur le site de la météo ») soit comprise ;
+- liste fournie, complétée d'après le journal (les demandes les plus fréquentes) ; l'utilisateur peut en ajouter, rejoignant les macros (§6.9), qui sont des chemins rapides définis à la voix ;
+- à mesurer : part des demandes du journal qui en relèveraient, et faux déclenchements.
+
 ## 7. Interface
 
 - **Icône dans la barre système** (SNI, compatible COSMIC), dont l'aspect reflète l'état (§4.2), avec un menu : état, dictée et commandes actives / en pause, mode de ponctuation, mains libres, réponses à voix haute, nouvelle conversation, tâches programmées (une entrée par tâche, annuler, tout annuler), journal des actions, configuration, relancer (après une erreur), quitter.
 - **Fenêtre de configuration** (PySide6), en onglets : Dictée (langue, ponctuation, typographie, vocabulaire), Transcription (moteur local ou cloud, modèle, clé), Écoute (micro, touches, mains libres, prénom, enregistrement de la voix, délais de fin de phrase, petit son), Commandes vocales (adresse, modèles dans l'ordre, clé, échanges, voix, phrase d'attente), Autorisations (profils par modèle, réglages par catégorie et par outil), Bureau (lecture des fenêtres, programmes jamais lus, applications par usage et recommandées). Les clés d'API sont enregistrées dans des fichiers privés ; le fichier de configuration garde ses commentaires et n'enregistre que ce qui diffère des valeurs par défaut.
+- **Tester le micro et la voix** (demandé par l'utilisateur le 9 décembre 2026) **[à faire]** : aujourd'hui, rien ne dit si le micro choisi est le bon ni si son niveau convient, et il faut passer une commande pour entendre une voix.
+  - Onglet « Écoute », bouton **« Tester le micro »** : un **vumètre** montre en direct le niveau du micro choisi (sans le reste de la chaîne), avec le niveau du bruit de la pièce, une zone conseillée pour la voix, un signal de saturation et un message clair (« aucun son reçu : mauvais micro ou micro coupé », « niveau trop faible : rapprochez-vous ou montez le gain », « saturation »). Changer de micro dans la liste relance le test. Une courte phrase dite pendant le test peut être réécoutée, et transcrite par le moteur choisi pour juger de la qualité. Le réglage du gain reste celui du système (lien ou indication), l'assistant ne le modifie pas.
+  - Onglet « Commandes vocales », bouton **« Tester la voix »** : la voix choisie dans la liste (locale ou en ligne, avant même d'enregistrer) lit une phrase type, préparée pour l'oral comme une vraie réponse (heure, nombre, nom de fichier) ; une erreur (clé, réseau, quota) est affichée sur place.
+- **Aide-mémoire des commandes** **[à faire]** (demandé le 8 décembre 2026, précisé le 9) : entrée « Aide-mémoire… » du menu de l'icône, aussi à la voix (« qu'est-ce que je peux te dire ? ») ; fenêtre en sections :
+  - **commandes mains libres** et mots-clés (§4.3) avec le prénom choisi : dictée, fin, édition, ponctuation, « laisse tomber », arrêter et reprendre l'écoute, oui / non ;
+  - **touches** configurées (dictée, double appui, commandes) ;
+  - **ce que l'assistant sait faire**, par catégorie d'outils (§6.7), avec **des exemples de demandes** (« cherche les PDF reçus cette semaine », « rappelle-moi dans 10 minutes… », « préviens-moi à chaque nouveau mail ») ; les outils interdits au modèle en cours n'y figurent pas ;
+  - les chemins rapides et les macros (§6.9, §6.10), une fois faits.
+
+  Construite à partir des listes du code (`i18n/`, descriptions des outils) pour rester à jour.
 - **Fenêtre du journal** des actions.
 - **Fenêtre de confirmation** pour les actions à valider (Autoriser, Pour la session, Refuser ; refus par défaut).
 - **Notifications** : réponse et compte rendu, « Je réfléchis… », annonces des tâches, erreurs.
 - Thème clair ou sombre du système suivi, y compris en cours d'exécution.
 - Ligne de commande : `aivc tray`, `aivc run` (terminal), `aivc ask "…"`, `aivc say "…"`, `aivc journal`, `aivc stats`, `aivc voice`, `aivc setup`, `aivc transcribe`.
-- **Aide-mémoire des commandes** mains libres dans le menu **[à faire]**.
 
 ## 8. Architecture logicielle
 
@@ -369,19 +397,29 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 - **Linux, ensuite** : Flatpak ou AppImage (version processeur ou cloud, sans GPU).
 - **Windows** : `.exe` produit avec PyInstaller ou Nuitka.
 - **Modèles non inclus** dans le paquet : téléchargés au premier lancement, versions figées (Whisper, Smart Turn, encodeur de Whisper base, voix).
-- **Assistant de premier lancement** **[à faire]** : choix du micro avec test, de la langue, du moteur et du modèle, enregistrement de la voix pour le prénom, vérification des dépendances système.
+- **Assistant de premier lancement** **[à faire]** (précisé le 9 décembre 2026) : une suite de pages (« wizard ») ouverte au premier lancement, et plus tard depuis le menu :
+  1. vérification des dépendances système (clavier virtuel, `/dev/uinput`, carte graphique, bibliothèques CUDA), avec les commandes à lancer ;
+  2. langue, puis micro avec son test (vumètre, §7) ;
+  3. transcription : moteur et modèle (téléchargement suivi) ;
+  4. voix des réponses, avec son test ; clé OpenRouter (lien pour en créer une) et modèle ;
+  5. prénom et enregistrement de la voix pour le réveil ; mains libres activé ou non ;
+  6. premiers essais guidés : une dictée, une commande, avec l'aide-mémoire.
+
+  **Une voix accompagne l'assistant** : dès que la synthèse locale est chargée (Pocket TTS, sans réseau), chaque page est expliquée à voix haute en quelques phrases (ce que fait l'assistant, à quoi sert l'étape), ce qui fait aussi entendre la voix ; un bouton la coupe, et tout reste écrit sur la page. Chaque étape peut être passée (valeurs par défaut) et reprise plus tard.
 
 ## 11. Déroulé
 
 1. **Spécifications** : fonctionnalités, liste des outils, choix du langage. ✅
 2. **Dictée en push-to-talk** : qualité en français, saisie sous Wayland, ponctuation dictée, robustesse face aux silences ; validation en usage réel (en cours).
-3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros, tâches programmées, voix en ligne.
+3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros ; à faire : contexte du bureau, sélection et presse-papiers, chemins rapides.
 4. **Mode mains libres** : prénom, fin de phrase, mots-clés, validation vocale, retour vocal, dictée en flux ; reste l'aide-mémoire des commandes.
+   À faire aussi (interface et installation) : tests du micro et de la voix, assistant de premier lancement.
 5. **Portage Windows** : adaptateurs de plateforme, outils système Windows, distribution.
 
 ## 12. Questions ouvertes
 
 - **Macros** (§6.9) : séquence figée ou consigne rejouée par le modèle ; confirmation des actions à risque à l'enregistrement ou à chaque fois.
+- **Chemins rapides** (§6.10) : liste fournie seulement, ou aussi ajoutée par l'utilisateur ; lien avec les macros.
 - **Hallucinations en dictée mains libres** : filtre à régler sur des exemples réels (toux, « hmm »).
 - **Dictionnaire de mots-clés** : à compléter avec l'usage (fins naturelles : « merci » sera retiré si Whisper l'invente sur des silences).
 - **Prénom** : « Jason » par défaut (« Poséidon », « Orphéus » en choix secondaires) ; chacun peut choisir le sien, l'empreinte de voix est propre à chaque prénom.

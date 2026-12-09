@@ -75,7 +75,7 @@ class FakeHub:
     def get(self, name):
         return Tool(name, "", {}, "test", risky=name == "wipe", read_only=name != "wipe")
 
-    async def call(self, name, arguments):
+    async def call(self, name, arguments, request=None):
         self.calls.append((name, arguments))
         result = self.results.pop(0)
         return result if isinstance(result, ToolResult) else ToolResult(result)

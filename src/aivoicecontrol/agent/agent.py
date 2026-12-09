@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -175,6 +176,7 @@ class Agent:
         self.journal = journal
         self.max_turns = max_turns
         self.conversation = conversation or Conversation(size=0)
+        self._serial = 0  # requests run, for their identifier
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
 
@@ -202,6 +204,8 @@ class Agent:
         ``withdrawn`` is set when it is stopped: the model's reply is then not waited for."""
         start = time.perf_counter()
         result = AgentResult(request, voice=voice)
+        self._serial += 1
+        request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
             if not commit():
                 raise RequestWithdrawn
@@ -248,7 +252,7 @@ class Agent:
                 for call in reply.tool_calls:
                     if not commit():  # cancelled between two calls
                         raise RequestWithdrawn
-                    action = await self._execute(call, reply.model, on_event, commit)
+                    action = await self._execute(call, reply.model, on_event, commit, request_id)
                     result.actions.append(action)
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
         except LlmError as exc:
@@ -290,7 +294,12 @@ class Agent:
         return result
 
     async def _execute(
-        self, call: ToolCall, model: str, on_event: EventCallback, commit: Callable[[], bool] = lambda: True
+        self,
+        call: ToolCall,
+        model: str,
+        on_event: EventCallback,
+        commit: Callable[[], bool] = lambda: True,
+        request_id: str | None = None,
     ) -> Action:
         tool = self.hub.get(call.name)
         if tool is not None and call.arguments is not None:
@@ -312,7 +321,7 @@ class Agent:
             if action.decision in (DENIED, REFUSED):
                 action.result = REFUSAL_MESSAGES[action.decision]
             else:
-                outcome = await self.hub.call(call.name, call.arguments)
+                outcome = await self.hub.call(call.name, call.arguments, request=request_id)
                 action.result, action.ok = outcome.text, not outcome.is_error
         action.duration_s = time.perf_counter() - t
         log.info(

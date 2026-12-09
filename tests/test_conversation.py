@@ -168,7 +168,7 @@ def test_tool_calls_are_remembered(tmp_path):
         def get(self, name):
             return SimpleNamespace(name=name, input_schema={}, server="files", risky=False)
 
-        async def call(self, name, arguments):
+        async def call(self, name, arguments, request=None):
             return SimpleNamespace(text="Ouvert : ~/Documents/rapport.doc", is_error=False)
 
     call = ToolCall("1", "open_path", {"path": "~/Documents/rapport.doc"})

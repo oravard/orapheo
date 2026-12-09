@@ -234,28 +234,172 @@ def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):
     assert "lis-la avec read_window" in system_prompt(home=home, screen=True)
 
 
+class FakeBrowser:
+    """A browser window whose shown tab changes with the addresses opened or typed."""
+
+    def __init__(self, monkeypatch, pages=None, activates=True):
+        from aivoicecontrol.desktop import keys, page, wayland
+        from aivoicecontrol.mcp_servers import web
+
+        self.wayland = wayland
+        self.pages = pages or {}
+        self.windows: list = [wayland.Window("ed", "Notes — Éditeur", "gedit", {wayland.ACTIVATED})]
+        self.opened: list[str] = []
+        self.keys: list[str] = []
+        self.activates = activates
+        self.typed = ""
+        monkeypatch.setattr(web, "_tab", None)
+        monkeypatch.setattr(web, "open_with_desktop", self.open)
+        monkeypatch.setattr(wayland, "list_windows", lambda: list(self.windows))
+        monkeypatch.setattr(wayland, "activate", self.activate)
+        monkeypatch.setattr(keys, "available", lambda: True)
+        monkeypatch.setattr(keys, "press", self.press)
+        monkeypatch.setattr(keys, "type_text", self.type_text)
+        monkeypatch.setattr(page, "read_page", self.read_page)
+        monkeypatch.setattr(web, "FOCUS_WAIT_S", 0.05)
+
+    @staticmethod
+    def title(url):
+        from urllib.parse import parse_qs, urlparse
+
+        query = parse_qs(urlparse(url).query).get("q")
+        return f"{query[0]} at DuckDuckGo — Mozilla Firefox" if query else f"{url} — Mozilla Firefox"
+
+    def browser(self):
+        return next((w for w in self.windows if w.app_id == "firefox"), None)
+
+    def focus(self, window):
+        for w in self.windows:
+            w.states.discard(self.wayland.ACTIVATED)
+        window.states.add(self.wayland.ACTIVATED)
+
+    def open(self, url):  # a new tab, in front
+        self.opened.append(url)
+        if (window := self.browser()) is None:
+            window = self.wayland.Window("ff", "", "firefox", set())
+            self.windows.append(window)
+        window.title = self.title(url)
+        self.focus(window)
+
+    def activate(self, window_id):
+        if self.activates:
+            self.focus(next(w for w in self.windows if w.id == window_id))
+
+    def press(self, keys):
+        self.keys.append(keys)
+        if keys == "Return":
+            front = next(w for w in self.windows if w.active)
+            front.title = self.title(self.typed)
+
+    def type_text(self, text):
+        self.keys.append(f"type:{text}")
+        self.typed = text
+
+    async def read_page(self, choose, max_chars=5000):
+        from aivoicecontrol.desktop.page import PageRead
+
+        window = next((w for w in self.windows if choose(w)), None)
+        if window is None or window.title not in self.pages:
+            return None
+        return PageRead(self.pages[window.title], window.id, window.title)
+
+
+def ctx(request):
+    from types import SimpleNamespace
+
+    from aivoicecontrol.agent.tools import REQUEST_META
+
+    return SimpleNamespace(request_context=SimpleNamespace(meta={REQUEST_META: request}))
+
+
 def test_web_search_tool(monkeypatch):
     import asyncio
 
-    from aivoicecontrol.desktop import page
     from aivoicecontrol.mcp_servers import web
 
-    opened = []
-    monkeypatch.setattr(web, "open_with_desktop", opened.append)
-    pages = {"météo Lyon": "heading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses"}
-
-    async def read(query):
-        return pages.get(query)
-
-    monkeypatch.setattr(page, "read_search_page", read)
+    lyon = "https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"
+    b = FakeBrowser(monkeypatch)
+    b.pages[b.title(lyon)] = "heading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses"
     out = asyncio.run(web.web_search("  météo Lyon "))
-    assert opened == ["https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"]
-    assert out.endswith("Page de résultats :\nheading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses")
+    assert b.opened == [lyon]
+    assert out == (
+        "Recherche « météo Lyon » ouverte dans le navigateur (nouvel onglet). Page de résultats :\n"
+        "heading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses"
+    )
     assert "la lire avec read_window" in asyncio.run(web.web_search("introuvable"))
     monkeypatch.setenv("AIVC_DESKTOP", '{"read_windows": false}')
-    assert asyncio.run(web.web_search("météo Lyon")) == "Recherche « météo Lyon » ouverte dans le navigateur."
+    assert asyncio.run(web.web_search("météo Lyon")) == (
+        "Recherche « météo Lyon » ouverte dans le navigateur (nouvel onglet)."
+    )
     with pytest.raises(Exception, match="vide"):
         asyncio.run(web.web_search(" "))
+
+
+def test_the_pages_of_a_request_share_one_tab(monkeypatch):
+    import asyncio
+
+    from aivoicecontrol.mcp_servers import web
+
+    b = FakeBrowser(monkeypatch)
+    for query in ("DeepSeek gratuit", "DeepSeek API prix"):
+        b.pages[b.title(web.search_url(query))] = f"résultats {query}"
+    b.pages[b.title("https://api-docs.deepseek.com/pricing")] = "Tarifs"
+
+    first = asyncio.run(web.web_search("DeepSeek gratuit", ctx("r1")))
+    assert "(nouvel onglet)" in first and first.endswith("résultats DeepSeek gratuit")
+    b.focus(b.windows[0])  # the user went back to their editor meanwhile
+    second = asyncio.run(web.web_search("DeepSeek API prix", ctx("r1")))
+    assert "(même onglet)" in second and second.endswith("résultats DeepSeek API prix")
+    page = asyncio.run(web.open_url("api-docs.deepseek.com/pricing", ctx("r1")))  # https:// added
+    assert page.endswith("Contenu :\nTarifs") and "(même onglet)" in page
+    assert len(b.opened) == 1
+    assert b.keys == [
+        "ctrl+l", f"type:{web.search_url('DeepSeek API prix')}", "Delete", "Return",
+        "ctrl+l", "type:https://api-docs.deepseek.com/pricing", "Delete", "Return",
+    ]  # fmt: skip
+    assert "(nouvel onglet)" in asyncio.run(web.web_search("DeepSeek gratuit", ctx("r2")))  # next request
+    assert len(b.opened) == 2
+
+
+def test_a_new_tab_when_the_request_tab_is_not_shown(monkeypatch):
+    import asyncio
+
+    from aivoicecontrol.mcp_servers import web
+
+    b = FakeBrowser(monkeypatch)
+    b.pages[b.title(web.search_url("météo Brest"))] = "Brest"
+    b.pages[b.title(web.search_url("météo Lyon"))] = "Lyon"
+    asyncio.run(web.web_search("météo Brest", ctx("r1")))
+    b.browser().title = "Ma banque — Mozilla Firefox"  # the user went to another tab
+    assert "(nouvel onglet)" in asyncio.run(web.web_search("météo Lyon", ctx("r1")))
+    assert b.keys == [] and len(b.opened) == 2
+
+    b2 = FakeBrowser(monkeypatch, b.pages, activates=False)  # the window does not come to the front
+    asyncio.run(web.web_search("météo Brest", ctx("r3")))
+    b2.focus(b2.windows[0])
+    assert "(nouvel onglet)" in asyncio.run(web.web_search("météo Lyon", ctx("r3")))
+    assert b2.keys == []
+
+    b3 = FakeBrowser(monkeypatch, b.pages)  # no request (a scheduled task): always a new tab
+    asyncio.run(web.web_search("météo Brest"))
+    asyncio.run(web.web_search("météo Lyon"))
+    assert len(b3.opened) == 2 and b3.keys == []
+
+
+def test_an_address_is_opened_not_searched(monkeypatch):
+    import asyncio
+
+    from aivoicecontrol.mcp_servers import web
+
+    b = FakeBrowser(monkeypatch)
+    url = "https://mwm.ai/fr/apps/deepsync-multi-ai-assistant/6760448998"
+    b.pages[b.title(url)] = "DeepSync"
+    out = asyncio.run(web.web_search(url, ctx("r1")))  # the model gave a link as a search
+    assert b.opened == [url] and out.startswith(f"Page {url} ouverte") and out.endswith("DeepSync")
+    assert web.as_url("fr.wikipedia.org/wiki/Brest") == "https://fr.wikipedia.org/wiki/Brest"
+    assert web.as_url("météo Brest") is None and web.as_url("file:///etc/passwd") is None
+    with pytest.raises(Exception, match="adresse web invalide"):
+        asyncio.run(web.open_url("javascript:alert(1)"))
 
 
 # --- permissions ------------------------------------------------------------------------

@@ -22,6 +22,8 @@ from aivoicecontrol.config import McpConfig
 
 log = logging.getLogger(__name__)
 
+# Metadata key of a tool call: the user's request it belongs to (agent/agent.py)
+REQUEST_META = "aivoicecontrol/request"
 MAX_RESULT_CHARS = 8000  # tool output sent back to the model (a window read: ~6000)
 
 
@@ -143,13 +145,16 @@ class ToolHub:
     def get(self, name: str) -> Tool | None:
         return next((t for t in self.tools if t.name == name), None)
 
-    async def call(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+    async def call(self, name: str, arguments: dict[str, Any], *, request: str | None = None) -> ToolResult:
+        """``request``: identifies the user's request the call belongs to, given to the server in
+        the call's metadata (``REQUEST_META``): the web server reuses its tab within a request."""
         server = self._by_tool.get(name)
         if server is None:
             return ToolResult(f"Outil inconnu : {name}", is_error=True)
         try:
             with anyio.fail_after(self.call_timeout_s):
-                result = await self._clients[server].call_tool(name, arguments)
+                meta = {REQUEST_META: request} if request else None
+                result = await self._clients[server].call_tool(name, arguments, meta=meta)
         except TimeoutError:
             return ToolResult(f"L'outil {name} n'a pas répondu en {self.call_timeout_s:.0f} s", is_error=True)
         except Exception as exc:

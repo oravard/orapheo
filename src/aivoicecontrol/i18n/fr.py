@@ -259,8 +259,8 @@ CANCEL_LEAD_INS = ("non", "bon", "ah", "oh", "euh", "en fait", "finalement", "ok
 # anywhere refuses (« oui… attends, non », « oui, mais pas celui-là »)
 YES_ANSWERS = ("oui", "ouais", "vas-y", "d'accord", "ok", "okay", "confirme", "je confirme", "fais-le",
                "continue", "allez", "bien sûr", "exactement")  # fmt: skip
-NO_ANSWERS = ("non", "laisse tomber", "annule", "stop", "arrête", "attends", "pas", "surtout pas", "jamais",
-              "oublie")  # fmt: skip
+NO_ANSWERS = ("non", "laisse tomber", "annule", "abandonne", "stop", "arrête", "attends", "pas",
+              "surtout pas", "jamais", "oublie")  # fmt: skip
 
 RULES = LanguageRules(
     code="fr",
@@ -312,6 +312,9 @@ RULES = LanguageRules(
         "arrête",
         "arrête-toi",
         "tais-toi",
+        "abandonne",
+        "abandonne tout",
+        "arrête de chercher",
     ),
     cancel_lead_ins=CANCEL_LEAD_INS,
     cancelled="D'accord.",
