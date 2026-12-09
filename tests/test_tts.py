@@ -214,6 +214,47 @@ def test_output_woken_up_before_the_answer(card):
     assert card.opened[1].closed
 
 
+class FrozenOutput(FakeOutput):
+    """Open, but never pulls audio: the stream kept across a suspend (PipeWire-JACK)."""
+
+    def start(self):
+        self.running = True
+
+
+def test_output_frozen_after_a_suspend_is_opened_again(card, monkeypatch):
+    """The reading went on over a suspend: the output, never pulled again, is opened again and
+    the answer plays; the reading ends (hands-free listening no longer deaf)."""
+    from aivoicecontrol.tts import speaker as module
+
+    monkeypatch.setattr(module, "STALL_S", 0.2)
+    streams = iter([FrozenOutput, FakeOutput])
+    monkeypatch.setitem(
+        sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=lambda **kw: next(streams)(**kw))
+    )
+    speaker = Speaker(FakeEngine())
+    speaker.start()
+    speaker.say("L'ordinateur se met en veille.")
+    assert wait_for(lambda: sum(int((b == 0.5).sum()) for b in card.played) == 5 * 480)
+    assert len(card.opened) == 2 and wait_for(lambda: card.opened[0].closed)
+    assert wait_for(lambda: not speaker.busy)
+    speaker.close()
+
+
+def test_output_still_frozen_abandons_the_reading(card, monkeypatch):
+    from aivoicecontrol.tts import speaker as module
+
+    monkeypatch.setattr(module, "STALL_S", 0.2)
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=FrozenOutput))
+    speaker = Speaker(FakeEngine())
+    speaker.start()
+    speaker.say("bonjour")
+    assert wait_for(lambda: len(card.opened) == 2)
+    assert wait_for(lambda: speaker._pending == 0 and not speaker.busy)
+    speaker.say("encore")  # the next answer tries again
+    assert wait_for(lambda: len(card.opened) == 3)
+    speaker.close()
+
+
 def test_wake_output_failure_is_harmless(monkeypatch):
     import types
 

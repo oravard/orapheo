@@ -5,6 +5,11 @@ current one at once. A filler (« Voyons voir… », said while the agent works)
 it is never interrupted by the answer, which follows it, and is only said when nothing else is.
 The audio played last is remembered: the microphone, kept open, has it in its buffer of the
 last moments, and the capture that interrupts must not begin with it.
+
+An output that no longer takes the audio is opened again: after a suspend during a reading
+(« mets l'ordinateur en veille », answered aloud), the stream opened through PipeWire's JACK
+stays open but is no longer pulled; the reading then never ended, and hands-free listening,
+which ignores the microphone while the assistant speaks, stayed deaf until a key press.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ QUIET_HOLD_S = 20.0  # ... and this long after the last sound (follow-up, next a
 SIGNAL_MAX_S = 15.0  # the wake-up tone stops after this, even without an answer
 SIGNAL_FADE_S = 0.05  # fade-in of the tone: no click
 ECHO_WINDOW_S = 0.8  # audio played this recently may still be in the microphone's buffer
+STALL_S = 1.5  # an open output not pulling audio for this long is opened again (once per answer)
 
 
 class SpeechEngine(Protocol):
@@ -76,6 +82,7 @@ class Speaker:
         self._output = None  # the open audio output (sounddevice OutputStream)
         self._output_lock = threading.Lock()
         self._opened_at = float("-inf")
+        self._last_pull = float("-inf")  # the output last asked for audio
         self._hold_until = float("-inf")  # the output stays open until then (and while in use)
         self.wake_signal = wake_signal
         self._signal_until = float("-inf")  # the wake-up tone plays until then...
@@ -216,8 +223,25 @@ class Speaker:
             with self._lock:
                 self._buffer.append(np.asarray(chunk, dtype=np.float32).reshape(-1))
                 self._signal_until = float("-inf")  # the speech follows the tone
+        revived = False
         while not self._stop.is_set() and self._buffered():
             time.sleep(0.02)
+            if self._clock() - self._last_pull < STALL_S:
+                continue
+            if revived:  # opening it again did not help: the rest is not read
+                log.warning("Audio output still not playing: reading abandoned")
+                self._stop.set()
+                break
+            log.warning("Audio output not playing for %.0f s (after a suspend?): opening it again", STALL_S)
+            revived = True
+            with self._output_lock:
+                self._close_locked(wait=False)
+            try:
+                self._open_output()
+            except Exception as exc:
+                log.warning("Audio output not opened again: %s", exc)
+                self._stop.set()
+                break
         if self._stop.is_set():  # interrupted: nothing more to play
             with self._lock:
                 self._buffer.clear()
@@ -243,6 +267,7 @@ class Speaker:
                 )
                 stream.start()
                 self._output, self._opened_at = stream, self._clock()
+                self._last_pull = self._opened_at  # (its first request comes a little later)
                 log.debug("Audio output opened")
             return self._opened_at
 
@@ -259,21 +284,33 @@ class Speaker:
         with self._output_lock:
             self._close_locked()
 
-    def _close_locked(self) -> None:
+    def _close_locked(self, *, wait: bool = True) -> None:
+        """``wait`` false: a dead stream is closed on another thread (closing it may hang)."""
         stream, self._output = self._output, None
-        if stream is not None:
-            try:
-                stream.abort()
-                stream.close()
-            except Exception:
-                log.exception("Audio output not closed")
-            log.debug("Audio output closed")
+        if stream is None:
+            return
+        if not wait:
+            closing = threading.Thread(target=self._close_stream, args=(stream,), name="audio-close")
+            closing.daemon = True
+            closing.start()
+            return
+        self._close_stream(stream)
+
+    @staticmethod
+    def _close_stream(stream) -> None:
+        try:
+            stream.abort()
+            stream.close()
+        except Exception:
+            log.exception("Audio output not closed")
+        log.debug("Audio output closed")
 
     def _buffered(self) -> bool:
         with self._lock:
             return bool(self._buffer)
 
     def _callback(self, outdata, frames, time_info, status) -> None:
+        self._last_pull = self._clock()
         out = outdata[:, 0]
         filled = 0
         with self._lock:
