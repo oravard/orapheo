@@ -301,6 +301,17 @@ class Accessibility:
             (done,) = await self.call(ref, TEXT, "AddSelection", "ii", (start, start + length))
         return bool(done)
 
+    async def selection(self, ref: Ref) -> tuple[int, int, str] | None:
+        """The text selected in an element: (start, end, text), None if nothing is."""
+        (count,) = await self.call(ref, TEXT, "GetNSelections")
+        if not count:
+            return None
+        start, end = await self.call(ref, TEXT, "GetSelection", "i", (0,))
+        if end <= start:
+            return None
+        (text,) = await self.call(ref, TEXT, "GetText", "ii", (start, end))
+        return start, end, text
+
     async def insert_text(self, ref: Ref, position: int, text: str) -> bool:
         """Insert at a character offset. The length is in bytes for GTK and Firefox (UTF-8);
         Qt takes that many characters at most: the whole text either way."""

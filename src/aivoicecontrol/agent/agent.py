@@ -56,6 +56,14 @@ SCREEN_RULE = (
 )
 
 
+SELECTION_RULE = (
+    "\nUn texte désigné sans être dit (« résume ça », « traduis la sélection », « envoie ce texte "
+    "à… ») est celui que l'utilisateur a sélectionné : get_selection ; « ce que j'ai copié » : "
+    "get_clipboard. Un long résultat (traduction, texte reformulé) ne se lit pas à voix haute : "
+    "propose de le taper à la place de la sélection ou de le copier, et fais ce que l'utilisateur choisit."
+)
+
+
 TASKS_RULE = (
     "\nPour une demande différée ou répétée (« dans 10 minutes », « à 17 h », « toutes les 5 "
     "minutes », « préviens-moi quand… ») : schedule_reminder pour un simple rappel, schedule_tool "
@@ -66,14 +74,24 @@ TASKS_RULE = (
 
 
 def system_prompt(
-    now: datetime | None = None, home: Path | None = None, *, screen: bool = False, tasks: bool = False
+    now: datetime | None = None,
+    home: Path | None = None,
+    *,
+    screen: bool = False,
+    tasks: bool = False,
+    selection: bool = False,
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
-    ``screen``: the model can read the windows; ``tasks``: it can schedule tasks."""
+    ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
+    it can read the selected text and the clipboard."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
-    screen_rule = (SCREEN_RULE if screen else "") + (TASKS_RULE if tasks else "")
+    screen_rule = (
+        (SCREEN_RULE if screen else "")
+        + (SELECTION_RULE if selection else "")
+        + (TASKS_RULE if tasks else "")
+    )
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
 Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
 elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
@@ -226,6 +244,7 @@ class Agent:
                 or system_prompt(
                     screen=self.hub.get("read_window") is not None,
                     tasks=self.hub.get(SCHEDULE_TOOL) is not None,
+                    selection=self.hub.get("get_selection") is not None,
                 ),
             },
             {"role": "user", "content": content},

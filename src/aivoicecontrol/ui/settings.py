@@ -554,6 +554,11 @@ class SettingsDialog(QDialog):
             "évite de répondre à chaque lecture."
         )
         form.addRow("", self.confirm_reading)
+        self.confirm_clipboard = QCheckBox("Demander avant de lire le presse-papiers")
+        self.confirm_clipboard.setToolTip(
+            "Il peut contenir un mot de passe copié : ceux que le gestionnaire de mots de passe "
+            "marque comme secrets (KeePassXC) ne sont jamais lus."
+        )
         self.hide_tabs = QCheckBox("Ne pas transmettre les titres des onglets non affichés")
         form.addRow("", self.hide_tabs)
         self.never_read = QLineEdit()
@@ -562,6 +567,7 @@ class SettingsDialog(QDialog):
         )
         form.addRow("Programmes jamais lus :", self.never_read)
         layout.addLayout(form)
+        layout.addWidget(self.confirm_clipboard)
         self.read_windows.toggled.connect(self._update_desktop_widgets)
 
         title = QLabel("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)")
@@ -735,6 +741,7 @@ class SettingsDialog(QDialog):
             self.add_profile(model, profile)
         self.read_windows.setChecked(c.desktop.read_windows)
         self.confirm_reading.setChecked(c.permissions.tools.get("read_window", "allow") != "allow")
+        self.confirm_clipboard.setChecked(c.permissions.tools.get("get_clipboard", "allow") != "allow")
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.never_read.setText(", ".join(c.desktop.never_read))
         for key, combo in self.app_choices.items():
@@ -790,6 +797,7 @@ class SettingsDialog(QDialog):
         c.desktop.read_windows = self.read_windows.isChecked()
         c.permissions.tools = dict(c.permissions.tools)
         c.permissions.tools["read_window"] = "confirm" if self.confirm_reading.isChecked() else "allow"
+        c.permissions.tools["get_clipboard"] = "confirm" if self.confirm_clipboard.isChecked() else "allow"
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
         c.desktop.apps = {

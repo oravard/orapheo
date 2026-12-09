@@ -103,7 +103,9 @@ def system_prompt(tools: list[dict]) -> str:
 
     agent.standard_folders = lambda home=None: FOLDERS  # nothing personal is sent
     names = {t["function"]["name"] for t in tools}
-    return agent.system_prompt(NOW, screen="read_window" in names, tasks="schedule_tool" in names)
+    return agent.system_prompt(
+        NOW, screen="read_window" in names, tasks="schedule_tool" in names, selection="get_selection" in names
+    )
 
 
 def user_message(command: dict) -> str:

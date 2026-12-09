@@ -21,8 +21,8 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from aivoicecontrol.desktop import clipboard, wayland
 from aivoicecontrol.desktop import keys as keyboard
-from aivoicecontrol.desktop import wayland
 from aivoicecontrol.desktop.atspi import (
     ACTION,
     CHECKED,
@@ -30,6 +30,7 @@ from aivoicecontrol.desktop.atspi import (
     EDITABLE_TEXT,
     FOCUSED,
     PRESSED,
+    TEXT,
     Accessibility,
     AccessibilityUnavailable,
     AppWindow,
@@ -818,11 +819,321 @@ async def press_keys(
         return done
 
 
+# --- selection and clipboard ------------------------------------------------------------------
+
+MAX_SELECTION = 20000  # characters given to the model
+EMBEDDED = "\ufffc"  # stands for a child element (link…) in its parent's text
+
+
+@dataclass
+class Selection:
+    """The selection last read: replace_selection types over it, once checked unchanged."""
+
+    text: str
+    title: str
+    app: str
+    window_id: str | None
+    ref: Ref | None = None  # the field holding it, when it is a single one (accessibility)
+    start: int = 0
+    end: int = 0
+    editable: bool | None = None  # None: unknown (window not readable)
+
+
+last_selection: Selection | None = None
+
+
+def _walk(node: Node):
+    yield node
+    for child in node.children:
+        yield from _walk(child)
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.replace(EMBEDDED, " ").split()).casefold()
+
+
+def _clip(text: str, limit: int = MAX_SELECTION) -> str:
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}\n[texte coupé : {len(text)} caractères, seuls les {limit} premiers sont donnés]"
+
+
+async def _selection_of(a11y: Accessibility, node: Node) -> tuple[int, int, str] | None:
+    try:
+        return await a11y.selection(node.ref)
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+        return None
+
+
+async def _selected_in(a11y: Accessibility, root: Node) -> list[tuple[Node, int, int, str]]:
+    """The elements holding selected text, in reading order. A selection over several
+    paragraphs or a link is held by each of them and by their container: the outermost kept."""
+    nodes = [n for n in _walk(root) if TEXT in n.interfaces and (n is root or n.shown)]
+    found = await asyncio.gather(*(_selection_of(a11y, n) for n in nodes))
+    hits = {n.ref: (n, *f) for n, f in zip(nodes, found, strict=True) if f}
+    kept: list[tuple[Node, int, int, str]] = []
+
+    def visit(node: Node) -> None:
+        if node.ref in hits:
+            kept.append(hits[node.ref])
+            return
+        for child in node.children:
+            visit(child)
+
+    visit(root)
+    return kept
+
+
+def _consistent(primary: str, hits: list[tuple[Node, int, int, str]]) -> bool:
+    """The desktop's selection is the one found in the window (its own text, without the
+    links and paragraphs the window gives apart)."""
+    whole = _norm(primary)
+    for _node, _start, _end, text in hits:
+        piece = max(text.split(EMBEDDED), key=len)
+        if _norm(piece)[:40] not in whole:
+            return False
+    return bool(whole)
+
+
+def _holders(primary: str, root: Node) -> list[Node] | None:
+    """The elements showing the desktop's selection (an application that does not say what is
+    selected); None if the window does not show it: an old selection made elsewhere."""
+    first = _norm(next((line for line in primary.splitlines() if line.strip()), ""))[:60]
+    if not first:
+        return None
+    holders = [n for n in _walk(root) if first in _norm(n.text)]
+    if holders:
+        return holders
+    shown = _norm(" ".join(f"{n.name} {n.text}" for n in _walk(root)))
+    return [] if first in shown else None
+
+
+def _editable(node: Node) -> bool:
+    return EDITABLE_TEXT in node.interfaces or node.has(EDITABLE)
+
+
+def _primary() -> str | None:
+    if not clipboard.available():
+        return None
+    try:
+        content = clipboard.read(primary=True)
+    except clipboard.ClipboardUnavailable as exc:
+        log.debug("No primary selection: %s", exc)
+        return None
+    return content.text if content.kind == "text" else None
+
+
+async def _read_selection() -> tuple[Selection | None, str]:
+    """The text selected in the window in front: through accessibility (where it is, whether
+    it can be changed), else the desktop's primary selection. Returns (selection, window title)."""
+    windows = _compositor_windows()
+    front = next((w for w in windows or [] if w.active), None)
+    title = front.title if front else ""
+    app = _app_label(front) if front else ""
+    if front and _never_read(app, front.app_id, title):
+        raise ToolError(f"sélection de « {title} » non lue : programme exclu par la configuration ({app})")
+    hits: list[tuple[Node, int, int, str]] = []
+    root: Node | None = None
+    if desktop_settings().read_windows:
+        try:
+            async with Accessibility() as a11y:
+                published = await a11y.windows()
+                if front is not None:
+                    found = _published(front, published, windows or [])
+                else:
+                    active = [p for p in published if p.active]
+                    found = active[0] if len(active) == 1 else None
+                if found is not None:
+                    if _never_read(found.app, found.title):
+                        raise ToolError(
+                            f"sélection de « {found.title} » non lue : programme exclu par la configuration"
+                        )
+                    app, title = found.app, title or found.title
+                    root = await a11y.tree(found.ref)
+                    if _size(root) <= 2:  # Chromium, Electron: built on the first reading
+                        await asyncio.sleep(LAZY_WAIT_S)
+                        root = await a11y.tree(found.ref)
+                    if _size(root) <= 1:
+                        root = None
+                    else:
+                        hits = await _selected_in(a11y, root)
+        except AccessibilityUnavailable as exc:
+            log.debug("Selection without accessibility: %s", exc)
+    primary = _primary()
+    window_id = front.id if front else None
+    if len(hits) == 1:
+        node, start, end, text = hits[0]
+        if EMBEDDED in text:  # a link inside: the desktop's selection has its text
+            text = primary if primary and _consistent(primary, hits) else text.replace(EMBEDDED, "")
+        editable = _editable(node)
+        return Selection(
+            text, title, app, window_id, node.ref if editable else None, start, end, editable
+        ), title
+    if hits:
+        joined = "\n".join(text.replace(EMBEDDED, "") for _n, _s, _e, text in hits)
+        text = primary if primary and _consistent(primary, hits) else joined
+        return Selection(text, title, app, window_id, editable=all(_editable(n) for n, *_ in hits)), title
+    if primary and primary.strip():
+        if root is None:
+            return Selection(primary, title, app, window_id), title
+        holders = _holders(primary, root)
+        if holders is not None:
+            editable = bool(holders) and any(_editable(n) for n in holders)
+            return Selection(primary, title, app, window_id, editable=editable), title
+    return None, title
+
+
+@server.tool(annotations=READ_ONLY)
+@_masked
+async def get_selection() -> str:
+    """Lire le texte sélectionné par l'utilisateur dans la fenêtre au premier plan, pour \
+« résume ça », « traduis la sélection », « envoie ce texte à … ». Un résultat long (traduction, \
+texte reformulé) se propose plutôt que se lit : le taper à la place de la sélection \
+(replace_selection) ou le copier (copy_to_clipboard), selon le choix de l'utilisateur."""
+    global last_selection
+    selection, title = await _read_selection()
+    if selection is None:
+        where = f" dans « {title} »" if title else ""
+        raise ToolError(f"aucun texte sélectionné{where} : demander à l'utilisateur de le sélectionner")
+    last_selection = selection
+    if selection.editable:
+        note = "dans un texte modifiable : replace_selection peut le remplacer"
+    elif selection.editable is False:
+        note = "dans un texte non modifiable"
+    else:
+        note = ("fenêtre non lisible : sélection du bureau, peut-être plus ancienne si rien n'est "
+                "sélectionné dans cette fenêtre")  # fmt: skip
+    where = f" dans « {selection.title} » ({selection.app})" if selection.title else ""
+    return f"Texte sélectionné{where}, {note} :\n{_clip(selection.text)}"
+
+
+TYPED_CHECK_S = 0.5
+
+
+@_masked
+async def replace_selection(
+    text: Annotated[str, Field(description="Le texte qui remplace la sélection")],
+) -> str:
+    """Remplacer le texte sélectionné, lu avec get_selection, par un autre texte (traduction, \
+correction, reformulation), dans la même fenêtre. Seulement si l'utilisateur le demande."""
+    selection = last_selection
+    if selection is None:
+        raise ToolError("aucune sélection lue : la lire d'abord avec get_selection")
+    if selection.editable is False:
+        raise ToolError("la sélection n'est pas dans un texte modifiable (page web…) : rien n'a été tapé")
+    if not text:
+        raise ToolError("texte de remplacement vide")
+    reading = Reading(selection.ref or ("", ""), selection.app, selection.title, "", Numbers(),
+                      window_id=selection.window_id)  # fmt: skip
+    where = f"dans « {selection.title} »"
+    if selection.ref is not None:  # a single field: changed through accessibility if it accepts
+        try:
+            async with Accessibility() as a11y:
+                node = await a11y.element(selection.ref)
+                start, end = selection.start, selection.end
+                if node.text[start:end].replace(EMBEDDED, "") != selection.text.replace(EMBEDDED, ""):
+                    raise ToolError(
+                        f"le texte a changé {where} depuis la lecture de la sélection : la relire"
+                    )
+                expected = node.text[:start] + text + node.text[end:]
+                if await _edit_directly(a11y, node, start, end, text, expected):
+                    return f"Sélection remplacée {where}."
+                await _edit_with_keyboard(a11y, node, start, end, text, reading)
+                if not await _edited(a11y, node, node.text, start, end, text):
+                    raise ToolError(
+                        f"sélection tapée au clavier {where}, mais le résultat n'est pas celui attendu"
+                    )
+                return f"Sélection remplacée {where} (au clavier)."
+        except (AccessibilityUnavailable, RuntimeError, TimeoutError) as exc:
+            raise ToolError(f"sélection non remplacée : {exc}") from exc
+    # Several paragraphs, or a window that cannot be read: typed over the selection, once the
+    # window is in front and the selection is still the one read.
+    if not keyboard.available():
+        raise ToolError("aucun clavier virtuel pour taper le texte")
+    if not await _bring_to_front(reading):
+        raise ToolError(
+            f"la fenêtre « {selection.title} » n'a pas pu passer au premier plan : rien n'a été tapé"
+        )
+    current, _title = await _read_selection()
+    if (
+        current is None
+        or current.window_id != selection.window_id
+        or _norm(current.text) != _norm(selection.text)
+    ):
+        raise ToolError(f"la sélection a changé {where} : rien n'a été tapé ; la relire avec get_selection")
+    try:
+        await asyncio.to_thread(keyboard.type_text, text)
+    except Exception as exc:
+        raise ToolError(f"texte non tapé : {exc}") from exc
+    if selection.editable is None:
+        return f"Texte tapé à la place de la sélection {where} (fenêtre non lisible : résultat non vérifié)."
+    await asyncio.sleep(TYPED_CHECK_S)
+    if await _shows(selection, text):
+        return f"Sélection remplacée {where} (au clavier)."
+    return f"Texte tapé {where}, mais il n'apparaît pas dans la fenêtre : la relire pour vérifier."
+
+
+async def _shows(selection: Selection, text: str) -> bool:
+    """The typed text is in the window (its first line)."""
+    first = _norm(next((line for line in text.splitlines() if line.strip()), ""))[:60]
+    try:
+        async with Accessibility() as a11y:
+            published = await a11y.windows()
+            windows = _compositor_windows() or []
+            window = next((w for w in windows if w.id == selection.window_id), None)
+            found = _published(window, published, windows) if window else None
+            if found is None:
+                return False
+            root = await a11y.tree(found.ref)
+    except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+        return False
+    return first in _norm(" ".join(f"{n.name} {n.text}" for n in _walk(root)))
+
+
+@server.tool(annotations=READ_ONLY)
+@_masked
+def get_clipboard() -> str:
+    """Lire le texte du presse-papiers (ce que l'utilisateur a copié), ou les fichiers copiés."""
+    try:
+        content = clipboard.read()
+    except clipboard.ClipboardUnavailable as exc:
+        raise ToolError(f"presse-papiers illisible : {exc}") from exc
+    if content.kind == "secret":
+        raise ToolError("le presse-papiers contient un mot de passe, marqué par le gestionnaire : non lu")
+    if content.kind == "empty":
+        return "Le presse-papiers est vide."
+    if content.kind == "files":
+        listed = "\n".join(f"- {path}" for path in content.files[:50])
+        more = f"\n(et {len(content.files) - 50} autres)" if len(content.files) > 50 else ""
+        return f"Fichiers copiés ({len(content.files)}) :\n{listed}{more}"
+    if content.kind == "image":
+        return "Le presse-papiers contient une image, pas de texte."
+    if content.kind == "other":
+        return f"Le presse-papiers ne contient pas de texte ({', '.join(content.types[:3])})."
+    return f"Texte du presse-papiers :\n{_clip(content.text)}"
+
+
+@server.tool(annotations=OPENS)
+def copy_to_clipboard(
+    text: Annotated[str, Field(description="Le texte à copier")],
+) -> str:
+    """Mettre un texte dans le presse-papiers (remplace ce qui y était), pour que l'utilisateur \
+le colle où il veut."""
+    if not text:
+        raise ToolError("texte à copier vide")
+    try:
+        clipboard.copy(text)
+    except clipboard.ClipboardUnavailable as exc:
+        raise ToolError(f"presse-papiers inaccessible : {exc}") from exc
+    return f"Texte copié dans le presse-papiers ({len(text)} caractères)."
+
+
 if desktop_settings().read_windows:  # otherwise not offered to the model at all
     server.tool(annotations=READ_ONLY)(read_window)
     server.tool(annotations=DESTRUCTIVE)(act)
 if keyboard.available():
     server.tool(annotations=DESTRUCTIVE)(press_keys)
+    server.tool(annotations=DESTRUCTIVE)(replace_selection)
 
 
 if __name__ == "__main__":

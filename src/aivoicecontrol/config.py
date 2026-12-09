@@ -222,11 +222,13 @@ class PermissionsConfig:
     risky: str = "deny"
     models: dict[str, dict[str, Any]] = field(default_factory=_default_model_profiles)
     # Per tool, for every model (a profile's ``tools`` and ``categories`` come first): reading a
-    # window sends its content to the model's provider; stopping programs, shutting down or
+    # window sends its content to the model's provider, so does the clipboard, which may hold a
+    # password copied from a password manager that does not mark it; stopping programs, shutting down or
     # logging out can lose unsaved work, even with a model allowed every risky tool.
     tools: dict[str, str] = field(
         default_factory=lambda: {
             "read_window": "confirm",
+            "get_clipboard": "confirm",
             "signal_process": "confirm",
             "power_action": "confirm",
         }

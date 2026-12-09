@@ -277,7 +277,7 @@ La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : 
 
 ### 6.7 Liste des outils
 
-40 outils au 9 décembre 2026 ; la liste s'enrichit au fil de l'usage. Les outils en lecture seule peuvent être répétés par une tâche programmée.
+44 outils au 9 décembre 2026 ; la liste s'enrichit au fil de l'usage. Les outils en lecture seule peuvent être répétés par une tâche programmée.
 
 | Catégorie (serveur) | Outils | Risque par défaut |
 |---|---|---|
@@ -292,16 +292,19 @@ La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : 
 | Session | `power_action` (veille, hibernation, extinction, redémarrage, déconnexion ; maintenant ou plus tard) | risky, toujours confirmé par défaut |
 | Bureau | `list_windows`, `focus_window`, `read_window` | safe (lecture confirmée par défaut) |
 | Bureau | `act`, `press_keys` | risky |
-| Bureau **[à faire]** | `get_selection` (texte sélectionné dans la fenêtre active), `get_clipboard` (texte du presse-papiers) | safe ; `get_clipboard` confirmé par défaut |
+| Bureau | `get_selection` (texte sélectionné dans la fenêtre au premier plan), `get_clipboard` (texte ou fichiers copiés), `copy_to_clipboard` | safe ; `get_clipboard` confirmé par défaut |
+| Bureau | `replace_selection` (texte tapé à la place de la sélection lue) | risky |
 | Mail | `find_contact` (carnets de Thunderbird, nom approximatif), `compose_email` (message rempli, jamais envoyé), `list_emails` (messages reçus d'après l'index local de Thunderbird, non lus, par dossier) | safe |
 | Assistant | `assistant_settings`, `set_punctuation`, `set_speech`, `set_voice`, `set_default_app` ; `set_model`, `set_model_permission` | safe ; les deux derniers toujours confirmés, jamais pour la session |
 | Tâches | `schedule_reminder`, `schedule_tool`, `schedule_request`, `list_tasks`, `cancel_task` | safe ; `schedule_tool` prend l'autorisation de l'outil programmé |
 
 **Sélection et presse-papiers** (demandé par l'utilisateur le 9 décembre 2026) : donner au modèle un texte désigné par l'utilisateur, pour « résume ça », « traduis la sélection », « envoie ce texte à Paul » (`get_selection` puis `compose_email`) :
-- la sélection se lit par l'accessibilité (texte sélectionné de l'élément actif) ou, à défaut, par la sélection primaire de Wayland ; le presse-papiers par le protocole de contrôle des données de Wayland (`wl-paste`), à vérifier sous COSMIC ;
+- la sélection se lit par l'accessibilité (éléments de la fenêtre au premier plan qui ont du texte sélectionné : on sait alors où elle est et si elle est modifiable) ou, à défaut, par la sélection primaire de Wayland (`wl-paste --primary`) ; celle-ci reste après la désélection : quand la fenêtre est lisible, elle n'est retenue que si la fenêtre affiche ce texte (sinon c'est une ancienne sélection faite ailleurs) ; le presse-papiers par `wl-paste` (protocole de contrôle des données, disponible sous COSMIC) ; les programmes de `never_read` ne sont jamais lus ;
 - texte seulement, 20 000 caractères au plus (au-delà, le début et un avertissement) ;
 - la sélection est un geste volontaire, juste avant la demande : sans confirmation par défaut ; le presse-papiers peut contenir un mot de passe copié depuis un gestionnaire : confirmé par défaut, et refusé quand le gestionnaire le marque comme secret (`x-kde-passwordManagerHint`, utilisé par KeePassXC) ;
-- un résultat long (traduction, résumé à garder) est **tapé à la place de la sélection** ou dans un document plutôt que lu à voix haute : le modèle propose, l'utilisateur choisit.
+- un résultat long (traduction, résumé à garder) est **tapé à la place de la sélection** (`replace_selection`) ou **copié** (`copy_to_clipboard`) plutôt que lu à voix haute : le modèle propose, l'utilisateur choisit. Le remplacement passe par l'accessibilité quand la sélection tient dans un seul champ (vérifié), sinon au clavier, seulement si la fenêtre est revenue au premier plan et que la sélection n'a pas changé ; jamais dans un texte non modifiable (page web) ;
+- des fichiers copiés dans le gestionnaire de fichiers sont donnés par leurs chemins ; une image est seulement signalée ;
+- limite : les applications COSMIC (éditeur…) ne publient pas leur sélection, ni par l'accessibilité ni dans la sélection primaire : copier le texte, le presse-papiers est lu.
 
 Les mails sont lus **dans les données locales de Thunderbird** (compte déjà configuré) : jamais d'identifiant ni de mot de passe à confier à l'assistant. Le vocabulaire de la dictée, les touches, le micro et les clés d'API ne sont volontairement pas réglables à la voix.
 
@@ -411,7 +414,7 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 
 1. **Spécifications** : fonctionnalités, liste des outils, choix du langage. ✅
 2. **Dictée en push-to-talk** : qualité en français, saisie sous Wayland, ponctuation dictée, robustesse face aux silences ; validation en usage réel (en cours).
-3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros ; à faire : contexte du bureau, sélection et presse-papiers, chemins rapides.
+3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros ; à faire : contexte du bureau, chemins rapides.
 4. **Mode mains libres** : prénom, fin de phrase, mots-clés, validation vocale, retour vocal, dictée en flux ; reste l'aide-mémoire des commandes.
    À faire aussi (interface et installation) : tests du micro et de la voix, assistant de premier lancement.
 5. **Portage Windows** : adaptateurs de plateforme, outils système Windows, distribution.

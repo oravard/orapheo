@@ -342,6 +342,7 @@ def test_builtin_tools_declare_their_risk():
 
     tools = asyncio.run(main())
     assert tools.pop("press_keys", True) is True  # offered when wtype is installed
+    assert tools.pop("replace_selection", True) is True
     assert tools == {
         "web_search": False,
         "open_url": False,
@@ -368,6 +369,9 @@ def test_builtin_tools_declare_their_risk():
         "read_window": False,
         "focus_window": False,
         "act": True,
+        "get_selection": False,
+        "get_clipboard": False,
+        "copy_to_clipboard": False,
         "find_contact": False,
         "compose_email": False,
     }

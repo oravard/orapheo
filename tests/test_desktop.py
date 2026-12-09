@@ -403,6 +403,14 @@ class FakeAccessibility:
         self.done.append(("delete", ref, start, end))
         return True
 
+    selections: ClassVar[dict] = {}  # ref: (start, end)
+
+    async def selection(self, ref):
+        if ref not in self.selections:
+            return None
+        start, end = self.selections[ref]
+        return start, end, (await self.element(ref)).text[start:end]
+
     async def grab_focus(self, ref):
         if self.focusable:
             (await self.element(ref)).states |= 1 << FOCUSED
@@ -437,7 +445,10 @@ def screen(monkeypatch):
     FakeAccessibility.link = link
     FakeAccessibility.on_action, FakeAccessibility.done = {}, []
     FakeAccessibility.focusable = True
+    FakeAccessibility.selections = {}
     monkeypatch.setattr(desktop, "Accessibility", FakeAccessibility)
+    monkeypatch.setattr(desktop, "last_selection", None)
+    monkeypatch.setattr(desktop, "_primary", lambda: None)
     monkeypatch.setattr(desktop, "SETTLE_S", 0)
     monkeypatch.setattr(desktop, "SLOW_SETTLE_S", 0)
     monkeypatch.setattr(desktop, "last_read", None)
@@ -1035,3 +1046,213 @@ def test_editor_under_a_static_is_not_flattened():
     tab = node("section", "app.py", text="￼", children=[holder], actions=())
     out = render(window(tab)).text
     assert "    [3] entry « app.py » (modifiable)\n      | import os\n      | print(os.name)" in out
+
+
+# --- selection and clipboard --------------------------------------------------------------------
+
+TEXT_IFACE = "org.a11y.atspi.Text"
+EDIT_IFACE = "org.a11y.atspi.EditableText"
+
+
+def _writer_paragraph(screen):
+    """The paragraph of the Writer window in front (screen fixture), editable."""
+    writer = FakeAccessibility.trees[FakeAccessibility.published[0].ref]
+    paragraph = writer.children[0]
+    paragraph.text = "Le chat dort sur le canapé."
+    paragraph.interfaces = [TEXT_IFACE, EDIT_IFACE]
+    return paragraph
+
+
+def test_selection_in_a_field_can_be_replaced(screen):
+    paragraph = _writer_paragraph(screen)
+    FakeAccessibility.selections = {paragraph.ref: (3, 7)}
+    out = asyncio.run(screen.get_selection())
+    assert out == (
+        "Texte sélectionné dans « guide.odt — LibreOffice Writer » (soffice), dans un texte "
+        "modifiable : replace_selection peut le remplacer :\nchat"
+    )
+    out = asyncio.run(screen.replace_selection("chien"))
+    assert out == "Sélection remplacée dans « guide.odt — LibreOffice Writer »."
+    assert paragraph.text == "Le chien dort sur le canapé."
+    # replaced again: the text has changed since the selection was read
+    with pytest.raises(ToolError, match="le texte a changé"):
+        asyncio.run(screen.replace_selection("loup"))
+
+
+def test_nothing_selected(screen, monkeypatch):
+    _writer_paragraph(screen)
+    with pytest.raises(ToolError, match=r"aucun texte sélectionné dans « guide\.odt"):
+        asyncio.run(screen.get_selection())
+    # an old selection made elsewhere: not shown in the window in front
+    monkeypatch.setattr(screen, "_primary", lambda: "mot de passe du wifi")
+    with pytest.raises(ToolError, match="aucun texte sélectionné"):
+        asyncio.run(screen.get_selection())
+    with pytest.raises(ToolError, match="la lire d'abord avec get_selection"):
+        asyncio.run(screen.replace_selection("x"))
+    # an application that does not say what is selected: the desktop's selection, in the window
+    monkeypatch.setattr(screen, "_primary", lambda: "sur le canapé")
+    out = asyncio.run(screen.get_selection())
+    assert out.endswith("dans un texte modifiable : replace_selection peut le remplacer :\nsur le canapé")
+    paragraph = FakeAccessibility.trees[FakeAccessibility.published[0].ref].children[0]
+    paragraph.interfaces = [TEXT_IFACE]
+    out = asyncio.run(screen.get_selection())
+    assert out.endswith("dans un texte non modifiable :\nsur le canapé")
+
+
+def test_selection_over_a_link_taken_from_the_desktop(screen, monkeypatch):
+    """A web page: the paragraph holds the selection with a placeholder for the link; the
+    desktop's selection has the whole text."""
+    link = node("link", "Wikipédia", text="Wikipédia")
+    paragraph = node("paragraph", text="Voir ￼ pour la suite.", children=[link], actions=())
+    paragraph.interfaces = link.interfaces = [TEXT_IFACE]
+    page = window(paragraph, name="Wikipédia — Mozilla Firefox")
+    FakeAccessibility.trees[FakeAccessibility.published[1].ref] = page
+    FakeAccessibility.selections = {paragraph.ref: (0, 12), link.ref: (0, 9)}
+    windows = [
+        wayland.Window("w1", "Wikipédia — Mozilla Firefox", "org.mozilla.firefox", {wayland.ACTIVATED})
+    ]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    monkeypatch.setattr(screen, "_primary", lambda: "Voir Wikipédia pour la suite.")
+    out = asyncio.run(screen.get_selection())
+    assert out.endswith("dans un texte non modifiable :\nVoir Wikipédia pour la suite.")
+    with pytest.raises(ToolError, match="pas dans un texte modifiable"):
+        asyncio.run(screen.replace_selection("See Wikipedia"))
+
+
+def test_selection_in_a_window_that_cannot_be_read(screen, monkeypatch):
+    windows = [wayland.Window("w3", "Fichiers", "com.system76.CosmicFiles", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    primary = ["rapport.pdf"]
+    monkeypatch.setattr(screen, "_primary", lambda: primary[0])
+    out = asyncio.run(screen.get_selection())
+    assert out.startswith("Texte sélectionné dans « Fichiers » (CosmicFiles), fenêtre non lisible")
+    typed = []
+    monkeypatch.setattr(screen.keyboard, "available", lambda: True)
+    monkeypatch.setattr(screen.keyboard, "type_text", typed.append)
+    out = asyncio.run(screen.replace_selection("rapport final.pdf"))
+    assert typed == ["rapport final.pdf"] and "résultat non vérifié" in out
+    primary[0] = "autre chose"  # selected something else meanwhile: nothing typed
+    with pytest.raises(ToolError, match="la sélection a changé"):
+        asyncio.run(screen.replace_selection("x"))
+    assert typed == ["rapport final.pdf"]
+
+
+def test_selection_never_read_in_a_password_manager(screen, monkeypatch):
+    windows = [wayland.Window("w4", "Coffre — KeePassXC", "org.keepassxc.KeePassXC", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    monkeypatch.setattr(screen, "_primary", lambda: "secret")
+    with pytest.raises(ToolError, match="programme exclu par la configuration"):
+        asyncio.run(screen.get_selection())
+
+
+def test_long_selection_is_cut(screen):
+    paragraph = _writer_paragraph(screen)
+    paragraph.text = "a" * 25000
+    FakeAccessibility.selections = {paragraph.ref: (0, 25000)}
+    out = asyncio.run(screen.get_selection())
+    assert out.endswith("[texte coupé : 25000 caractères, seuls les 20000 premiers sont donnés]")
+
+
+class FakePaste:
+    """wl-paste: ``offers`` by MIME type; nothing copied when empty."""
+
+    def __init__(self, offers):
+        self.offers = offers
+        self.calls = []
+
+    def __call__(self, args, **kwargs):
+        self.calls.append(args)
+        if not self.offers:
+            return types.SimpleNamespace(returncode=1, stdout=b"", stderr=b"Nothing is copied\n")
+        if "--list-types" in args:
+            return types.SimpleNamespace(returncode=0, stdout="\n".join(self.offers).encode(), stderr=b"")
+        mime = args[args.index("--type") + 1]
+        return types.SimpleNamespace(returncode=0, stdout=self.offers[mime], stderr=b"")
+
+
+@pytest.mark.parametrize(
+    ("offers", "kind", "expected"),
+    [
+        ({}, "empty", ""),
+        (
+            {"text/plain;charset=utf-8": "Bonjour à tous".encode(), "text/plain": b"x"},
+            "text",
+            "Bonjour à tous",
+        ),
+        ({"STRING": "café".encode("latin-1")}, "text", "café"),
+        (
+            {
+                "text/uri-list": b"file:///home/u/Mes%20documents/a.pdf\r\nfile:///tmp/b.txt\r\n",
+                "text/plain": b"a.pdf",
+            },
+            "files",
+            ["/home/u/Mes documents/a.pdf", "/tmp/b.txt"],
+        ),
+        (
+            {"text/uri-list": b"https://example.org\n", "text/plain": b"https://example.org"},
+            "text",
+            "https://example.org",
+        ),
+        ({"image/png": b"\x89PNG"}, "image", ""),
+        ({"x-kde-passwordManagerHint": b"secret", "text/plain": b"hunter2"}, "secret", ""),
+    ],
+)
+def test_clipboard_contents(monkeypatch, offers, kind, expected):
+    from aivoicecontrol.desktop import clipboard
+
+    monkeypatch.setattr(clipboard.subprocess, "run", FakePaste(offers))
+    content = clipboard.read()
+    assert content.kind == kind
+    if kind == "files":
+        assert content.files == expected
+    elif kind == "text":
+        assert content.text == expected
+
+
+def test_clipboard_tool(screen, monkeypatch):
+    from aivoicecontrol.desktop import clipboard
+
+    paste = FakePaste({"text/plain;charset=utf-8": b"Rendez-vous mardi"})
+    monkeypatch.setattr(clipboard.subprocess, "run", paste)
+    assert screen.get_clipboard() == "Texte du presse-papiers :\nRendez-vous mardi"
+    paste.offers = {"x-kde-passwordManagerHint": b"secret", "text/plain;charset=utf-8": b"hunter2"}
+    with pytest.raises(ToolError, match="mot de passe"):
+        screen.get_clipboard()
+    assert ["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"] not in paste.calls[2:]
+    paste.offers = {}
+    assert screen.get_clipboard() == "Le presse-papiers est vide."
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("wl-paste")
+
+    monkeypatch.setattr(clipboard.subprocess, "run", missing)
+    with pytest.raises(ToolError, match="wl-clipboard n'est pas installé"):
+        screen.get_clipboard()
+
+
+def test_copy_to_clipboard(screen, monkeypatch):
+    from aivoicecontrol.desktop import clipboard
+
+    runs = []
+    monkeypatch.setattr(
+        clipboard.subprocess,
+        "run",
+        lambda args, **kw: runs.append((args, kw["input"])) or types.SimpleNamespace(returncode=0),
+    )
+    assert screen.copy_to_clipboard("Hello") == "Texte copié dans le presse-papiers (5 caractères)."
+    assert runs == [(["wl-copy", "--type", "text/plain;charset=utf-8"], b"Hello")]
+
+
+def test_clipboard_is_confirmed_by_default():
+    from aivoicecontrol.agent.journal import action_request
+    from aivoicecontrol.agent.permissions import Policy
+    from aivoicecontrol.config import PermissionsConfig
+
+    policy = Policy(PermissionsConfig())
+    model = "nvidia/nemotron-3.5-lightning:free"
+    assert policy.level(model, "get_clipboard", "desktop", risky=False) == "confirm"
+    assert policy.level(model, "get_selection", "desktop", risky=False) == "allow"
+    assert (
+        action_request({"tool": "replace_selection", "arguments": {"text": "x"}})
+        == "remplacement de la sélection"
+    )
