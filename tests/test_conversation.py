@@ -180,3 +180,15 @@ def test_tool_calls_are_remembered(tmp_path):
         '  Action : open_path {"path": "~/Documents/rapport.doc"} → Ouvert : ~/Documents/rapport.doc'
         in llm.users[2]
     )
+
+
+def test_notices_of_a_task_replace_each_other():
+    now = [0.0]
+    c = Conversation(size=3, clock=lambda: now[0])
+    c.add(AgentResult("Préviens-moi à chaque nouveau mail.", answer="C'est noté."))
+    for minute in range(1, 6):  # a watch reporting every minute does not push the request out
+        now[0] = minute * 60.0
+        c.add_notice("tâche n° 1", f"Nouveau mail n° {minute}")
+    request, notice = c.recent()
+    assert request.request.startswith("Préviens") and notice.answer == "Nouveau mail n° 5"
+    assert "il y a 5 min" in c.describe([request, notice])

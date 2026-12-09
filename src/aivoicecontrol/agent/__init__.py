@@ -100,7 +100,7 @@ async def open_agent(
                 model = llm.models[0] if llm.models else ""
                 return policy.level(model, tool.name, tool.server, tool.risky)
 
-            scheduler.attach(hub, level, agent.journal)
+            scheduler.attach(hub, level, agent.journal, agent.conversation)
             agent.scheduler = scheduler
             running = asyncio.create_task(scheduler.run(), name="scheduled-tasks")
             try:

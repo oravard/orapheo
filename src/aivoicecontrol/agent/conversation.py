@@ -65,6 +65,7 @@ class Exchange:
     answer: str
     actions: list[str] = field(default_factory=list)
     time: float = 0.0  # clock time at the end of the exchange
+    source: str = ""  # not a request: what the assistant announced by itself (« tâche n° 2 »)
 
 
 def _ago(seconds: float) -> str:
@@ -105,6 +106,17 @@ class Conversation:
             self._exchanges.append(Exchange(result.request, answer, actions, self._clock()))
             del self._exchanges[: -self.size]
 
+    def add_notice(self, source: str, message: str) -> None:
+        """Something the assistant announced by itself (a scheduled task): a following request
+        may be about it. It replaces the previous notice from the same ``source``."""
+        if self.size <= 0 or not message.strip():
+            return
+        notice = Exchange("", _shorten(message, MAX_ANSWER_CHARS), time=self._clock(), source=source)
+        with self._lock:
+            self._exchanges = [e for e in self._exchanges if e.source != source]
+            self._exchanges.append(notice)
+            del self._exchanges[: -self.size]
+
     def clear(self) -> None:
         with self._lock:
             self._exchanges.clear()
@@ -121,9 +133,14 @@ class Conversation:
             "proposer d'ouvrir ce fichier. Le dernier dossier ouvert est celui où se trouve l'utilisateur : "
             "après ~/Documents, « ouvre le dossier cours » veut dire ~/Documents/cours (ouvre-le "
             "directement), « reviens en arrière » le dossier parent ; ne cherche ailleurs que s'il n'y "
-            "est pas. Une demande sans rapport avec eux se traite seule."
+            "est pas. Une demande sans rapport avec eux se traite seule. Une annonce de l'assistant "
+            "(tâche programmée) dit ce qu'il a trouvé de lui-même : elle est plus récente que ce qui précède."
         ]
         for ex in exchanges:
+            if ex.source:
+                when = _ago(now - ex.time)
+                lines.append(f"[{when}] Annonce de l'assistant ({ex.source}) : « {ex.answer} »")
+                continue
             lines.append(f"[{_ago(now - ex.time)}] Demande : « {ex.request} »")
             lines += [f"  Action : {a}" for a in ex.actions]
             lines.append(f"  Réponse : « {ex.answer} »")

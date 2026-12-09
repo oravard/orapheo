@@ -42,6 +42,7 @@ from pydantic import Field
 from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK
 
 if TYPE_CHECKING:
+    from aivoicecontrol.agent.conversation import Conversation
     from aivoicecontrol.agent.journal import ActionJournal
     from aivoicecontrol.agent.tools import Tool, ToolHub
 
@@ -51,6 +52,7 @@ SERVER = "tasks"
 SCHEDULE_TOOL = "schedule_tool"  # its permission is that of the tool it schedules
 DEFAULT_SPAN_S = 8 * 3600  # a repetition without an end stops after 8 hours
 MIN_EVERY_S = 60.0
+WATCH_EVERY_MINUTES = 1.0  # a watch given no time nor frequency (« préviens-moi quand… »)
 MIN_REQUEST_EVERY_S = 15 * 60.0  # a request replayed through the model: the free quota
 MAX_SLEEP_S = 30.0  # the clock is looked at again at least this often (suspend, clock change)
 LATE_S = 120.0  # a reminder this late says when it was planned
@@ -250,6 +252,18 @@ def scheduled_request(arguments: dict[str, Any]) -> str:
     return f"{when or 'plus tard'} : {action_request(inner)}"
 
 
+def listed(result: str, other: str = "") -> list[str]:
+    """The lines a "new" watch compares: what a result lists. A listing's first line is its
+    heading (« Messages non lus… : », « 3 résultat(s)… »), and a result of a single line says
+    there is nothing to list (« Aucun message non lu. »): new only when it replaces another
+    single line (``other``: the result it is compared with), for tools answering in one line."""
+    lines = [line for line in result.splitlines() if line.strip()]
+    if len(lines) > 1:
+        return lines[1:]
+    single = len([line for line in other.splitlines() if line.strip()]) <= 1
+    return lines if single else []
+
+
 def without_remarks(result: str) -> str:
     """The result without the tool's remarks on its circumstances (``REMARK`` lines): they
     are neither news nor a change."""
@@ -292,15 +306,23 @@ class Scheduler:
         self.hub: ToolHub | None = None
         self.level: Callable[[Tool], str] = lambda tool: "allow"  # the current model's permission
         self.journal: ActionJournal | None = None
+        self.conversation: Conversation | None = None
         self._lock = threading.Lock()
         self._tasks: dict[int, Task] = self._load()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._wakeup: asyncio.Event | None = None
 
     def attach(
-        self, hub: ToolHub, level: Callable[[Tool], str], journal: ActionJournal | None = None
+        self,
+        hub: ToolHub,
+        level: Callable[[Tool], str],
+        journal: ActionJournal | None = None,
+        conversation: Conversation | None = None,
     ) -> None:
+        """``conversation``: what the tasks announce goes there too, so that the model knows
+        it (« qui m'a envoyé le nouveau mail ? » after a watch reported a second one)."""
         self.hub, self.level, self.journal = hub, level, journal
+        self.conversation = conversation
 
     # --- store ---------------------------------------------------------------------------
 
@@ -388,11 +410,17 @@ class Scheduler:
                 log.exception("Task %d failed", task.id)
                 self._end(task)
 
+    def _tell(self, task: Task, title: str, message: str, spoken: str) -> None:
+        """Announce, and remember it in the conversation with the model."""
+        if self.conversation is not None:
+            self.conversation.add_notice(f"tâche n° {task.id}", f"{title} : {message}")
+        self.announce(title, message, spoken)
+
     async def _run(self, task: Task) -> None:
         now = self.clock()
         if task.until and now > task.until + LATE_S:  # the application was stopped meanwhile
             self._end(task)
-            self.announce("Tâche terminée", f"Fin de la tâche : {describe(task, now)}.", "")
+            self._tell(task, "Tâche terminée", f"Fin de la tâche : {describe(task, now)}.", "")
             return
         late = now - task.next_run > LATE_S
         finished = False
@@ -400,7 +428,7 @@ class Scheduler:
             spoken = task.message
             if late:
                 spoken = f"Rappel prévu à {clock_text(task.next_run, now)} : {task.message}"
-            self.announce("Rappel", spoken, spoken)
+            self._tell(task, "Rappel", spoken, spoken)
         elif task.kind == "request":
             if self.submit is not None:
                 self.submit(task.request)
@@ -416,7 +444,7 @@ class Scheduler:
         hub = self.hub
         tool = hub.get(task.tool) if hub is not None else None
         if tool is None:
-            self.announce("Tâche arrêtée", f"Outil {task.tool} indisponible : {describe(task)}.", "")
+            self._tell(task, "Tâche arrêtée", f"Outil {task.tool} indisponible : {describe(task)}.", "")
             return True
         action = Action(task.tool, task.arguments, decision=SCHEDULED)
         level = self.level(tool)
@@ -433,13 +461,13 @@ class Scheduler:
             self.journal.record(AgentResult(label, actions=[action], duration_s=action.duration_s))
         title = f"Tâche n° {task.id}"
         if level == "deny":
-            self.announce(title, f"{action.result}\n{describe(task)}", "")
+            self._tell(task, title, f"{action.result}\n{describe(task)}", "")
             return True
         if not action.ok:
             task.errors += 1
             over = task.errors >= MAX_ERRORS or not task.every_s
             end = " Tâche arrêtée." if over and task.every_s else ""
-            self.announce(title, f"Échec : {action.result[:NOTIFIED_CHARS]}{end}", "")
+            self._tell(task, title, f"Échec : {action.result[:NOTIFIED_CHARS]}{end}", "")
             return over
         task.errors = 0
         result, previous = without_remarks(action.result), task.last_result
@@ -450,8 +478,8 @@ class Scheduler:
         elif task.report == "change":
             fire = previous is not None and result != previous
         elif task.report == "new":
-            seen = set((previous or "").splitlines())
-            fresh = [line for line in result.splitlines() if line.strip() and line not in seen]
+            seen = set(listed(previous or "", result))
+            fresh = [line for line in listed(result, previous or "") if line not in seen]
             fire, news = previous is not None and bool(fresh), "\n".join(fresh)
         else:
             found = task.text.casefold() in without_echo(result, task.arguments).casefold()
@@ -463,7 +491,7 @@ class Scheduler:
         if not spoken and excerpt:
             spoken = excerpt.splitlines()[0].lstrip("-• ")[:SPOKEN_CHARS]
         message = f"{task.message}\n{excerpt}" if task.message else excerpt
-        self.announce(title, message, spoken)
+        self._tell(task, title, message, spoken)
         return task.report != "always" and not (task.keep and task.report in ("change", "new"))
 
     def _reschedule(self, task: Task, finished: bool) -> None:
@@ -610,6 +638,8 @@ l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être
         if scheduler.hub is None:
             raise ToolError("outils indisponibles")
         call_arguments = scheduled_arguments(arguments)
+        if report != "always" and not (in_minutes or at or every_minutes):
+            every_minutes = WATCH_EVERY_MINUTES  # small models often leave it out (bench 3.8)
         checked = scheduled_tool(
             scheduler.hub, {"tool": tool, "arguments": call_arguments, "every_minutes": every_minutes}
         )

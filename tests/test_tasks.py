@@ -187,6 +187,39 @@ def test_remarks_are_not_news(tmp_path):
     assert said == [("Tâche n° 1", "- 9/12 10:05 · Jeanne · Devoirs", "9/12 10:05 · Jeanne · Devoirs")]
 
 
+def test_mail_watch_reports_each_new_message_and_nothing_once_they_are_read(tmp_path):
+    """The user's test (9 December 2026): two mails one after the other, then both read and
+    deleted. « Aucun message non lu » replacing the list is not a new message; each notice
+    goes to the conversation, so that « qui m'a envoyé le nouveau mail ? » finds the second."""
+    from aivoicecontrol.agent.conversation import Conversation
+
+    none = "Aucun message non lu (boîte de réception)."
+    head = "Messages non lus les plus récents (boîte de réception) :"
+    first, second = "- 9/12 10:40 · Paul · test", "- 9/12 10:43 · Paul · test2"
+    results = [none, none, f"{head}\n{first}", f"{head}\n{second}\n{first}", none, none]
+    s, clock, _, said, _ = scheduler(tmp_path, *results)
+    conversation = Conversation(clock=clock)
+    s.conversation = conversation
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_emails", report="new", every_s=300,
+               until=NOW + 7200, message="Vous avez reçu un nouveau mail.", keep=True))  # fmt: skip
+    tick(s, clock, 0)
+    for _ in range(5):
+        tick(s, clock, 300)
+    assert [x[1] for x in said] == [
+        f"Vous avez reçu un nouveau mail.\n{first}",
+        f"Vous avez reçu un nouveau mail.\n{second}",
+    ]
+    (notice,) = conversation.recent()  # the second notice replaced the first
+    assert "test2" in conversation.describe([notice]) and "10:40" not in notice.answer
+    assert "Annonce de l'assistant (tâche n° 1)" in conversation.describe([notice])
+
+
+def test_new_lines_of_a_one_line_tool():
+    assert tasks.listed("Volume : 60 %", "Volume : 40 %") == ["Volume : 60 %"]
+    assert tasks.listed("Aucun message.", "Messages :\n- a") == []
+    assert tasks.listed("Messages :\n- a\n- b", "Aucun message.") == ["- a", "- b"]
+
+
 def test_check_until_a_text_appears(tmp_path):
     s, clock, _, said, _ = scheduler(tmp_path, "en cours 40 %", "terminé")
     s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="status", report="contains", text="Terminé",
@@ -389,3 +422,16 @@ def test_scheduled_action_confirmed_when_created(tmp_path):
     reading = {"tool": "status", "arguments": {"name": "a"}, "every_minutes": 5}
     action, asked, kept = run_agent(tmp_path / "read", ToolCall("1", "schedule_tool", reading), policy)
     assert action.decision == "auto" and asked == [] and len(kept) == 1
+
+
+def test_a_watch_without_frequency_checks_every_minute(tmp_path):
+    """« Préviens-moi à chaque nouveau mail » without every_minutes (bench 3.8: super-vl 4 times
+    out of 4): checked every minute instead of refused."""
+    s, clock, _, _, _ = scheduler(tmp_path)
+    server = tasks.build_server(s)
+    tool = asyncio.run(
+        server.call_tool("schedule_tool", {"tool": "mails", "report": "new", "keep_watching": True})
+    )
+    assert "chaque minute" in str(tool)
+    (task,) = s.tasks()
+    assert task.every_s == 60 and task.next_run == clock.now
