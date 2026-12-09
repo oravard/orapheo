@@ -1,9 +1,11 @@
+import time
 from typing import ClassVar
 
 import numpy as np
 import pytest
 
 from aivoicecontrol.audio import SAMPLE_RATE, read_wav, to_wav_bytes
+from aivoicecontrol.audio.capture import CaptureError
 
 
 def test_wav_roundtrip(tmp_path):
@@ -219,6 +221,81 @@ def test_stream_delivering_nothing_is_reopened(open_mic):
     OpenStream.instances[0].feed(0.01)
     rec.clock.t += 2.5  # no audio block at all
     assert rec.check() and len(OpenStream.instances) == 2
+
+
+def _fail_openings(n):
+    """The next ``n`` openings fail, like PipeWire's JACK right after a resume."""
+    import sys
+
+    left = [n]
+
+    def stream(*args, **kw):
+        if left[0] > 0:
+            left[0] -= 1
+            raise RuntimeError("Unanticipated host error [PaErrorCode -9999]")
+        return OpenStream(*args, **kw)
+
+    sys.modules["sounddevice"].InputStream = stream
+    return left
+
+
+def test_failed_reopening_after_a_suspend_is_tried_again(open_mic):
+    """9 December 2026: the deaf stream was closed, the new one failed to open (PipeWire not
+    ready after the resume), and nothing tried again: standby listening deaf until a key press."""
+    rec = open_mic
+    OpenStream.instances[0].feed(0.0)
+    rec.clock.t += 2.5
+    left = _fail_openings(3)
+    assert not rec.check() and not rec.is_open  # closed, not opened again
+    tries = []
+    for _ in range(16):
+        rec.clock.t += 0.5
+        if rec.check():
+            tries.append(rec.clock.t)
+    assert left == [0] and rec.is_open and len(OpenStream.instances) == 2
+    assert [t - 102.5 for t in tries] == [7.0]  # tried after 1 s, then 2 s, then 4 s: opened
+    OpenStream.instances[1].feed(0.02)
+    assert not rec.check()  # it delivers sound: left alone
+
+
+def test_failed_opening_is_tried_again_until_closed(open_mic):
+    rec = open_mic
+    rec.close()
+    _fail_openings(1)
+    with pytest.raises(CaptureError):
+        rec.open()
+    assert not rec.is_open
+    rec.clock.t += 1.0
+    assert rec.check() and rec.is_open
+    rec.close()
+    _fail_openings(5)
+    rec.clock.t += 10.0
+    assert not rec.check()  # closed on purpose (pause): not reopened
+
+
+def test_watchdog_thread_keeps_trying_while_the_microphone_is_wanted(monkeypatch):
+    import sys
+    import types
+
+    from aivoicecontrol.audio import capture
+
+    monkeypatch.setattr(capture, "WATCH_INTERVAL_S", 0.01)
+    fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    rec = capture.Recorder(keep_open=True)
+    rec.open()
+    left = _fail_openings(2)
+    with rec._lock:
+        rec._close_stream()  # as the watchdog does before opening a deaf stream again
+        rec._opening_failed(rec._clock())
+    thread = rec._watchdog
+    deadline = time.monotonic() + 2.0
+    while not rec.is_open and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert rec.is_open and left == [0] and thread.is_alive()
+    rec.close()
+    thread.join(1.0)
+    assert not thread.is_alive()
 
 
 def test_watchdog_thread_ends_when_the_microphone_closes(monkeypatch):

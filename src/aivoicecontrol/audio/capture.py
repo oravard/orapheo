@@ -16,7 +16,9 @@ captures; it must return at once (it runs on the audio thread).
 An open stream is watched: one that delivers nothing, or only exact zeros (a real microphone
 always has some noise), is opened again. After a suspend, the stream opened through PipeWire's
 JACK still says it is active but only receives zeros: its input is no longer connected to the
-microphone, and only a new stream is.
+microphone, and only a new stream is. Right after the resume, PipeWire may not be ready yet and
+the new stream fail to open: the watchdog keeps trying (1 s, then 2 s, 4 s… later) as long as
+the microphone is meant to be open, instead of leaving standby listening deaf until a key press.
 """
 
 from __future__ import annotations
@@ -79,6 +81,9 @@ class Recorder:
         self._last_block = 0.0  # clock time of the last audio block
         self._last_sound = 0.0  # ... of the last block that was not only zeros
         self._retry_s = DEAF_S
+        self._wanted = False  # keep_open: the microphone is meant to be open (opened, not closed)
+        self._failed_at: float | None = None  # last failed opening, tried again by the watchdog
+        self._open_retry_s = WATCH_INTERVAL_S
 
     @property
     def recording(self) -> bool:
@@ -95,11 +100,18 @@ class Recorder:
         A stream that stopped by itself (microphone unplugged…) is opened again."""
         if self.keep_open:
             with self._lock:
-                self._ensure_open()
+                self._wanted = True
+                try:
+                    self._ensure_open()
+                except CaptureError:
+                    self._opening_failed(self._clock())
+                    self._start_watchdog()  # tried again in the background
+                    raise
 
     def close(self) -> None:
         """Close the microphone; a capture in progress is discarded."""
         with self._lock:
+            self._wanted = False
             self._close_stream()
         with self._audio_lock:
             self._capturing = False
@@ -129,9 +141,19 @@ class Recorder:
                 raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc2}") from exc2
         self._stream = stream
         self._opened_at = self._clock()
+        self._failed_at, self._open_retry_s = None, WATCH_INTERVAL_S
+        self._start_watchdog()
+
+    def _start_watchdog(self) -> None:
         if self._watchdog_enabled and self._watchdog is None:
             self._watchdog = threading.Thread(target=self._watch, name="mic-watchdog", daemon=True)
             self._watchdog.start()
+
+    def _opening_failed(self, now: float) -> None:
+        """Next try after a short delay, doubled at each failure (up to ``MAX_RETRY_S``)."""
+        if self._failed_at is not None:
+            self._open_retry_s = min(self._open_retry_s * 2, MAX_RETRY_S)
+        self._failed_at = now
 
     def _open(self, sd, rate: int):
         self.max_samples = int(self.max_duration_s * rate)
@@ -158,25 +180,26 @@ class Recorder:
             return None
 
     def _watch(self) -> None:
-        """Watchdog thread: runs while a stream is open."""
+        """Watchdog thread: runs while a stream is open, or meant to be."""
         while True:
             time.sleep(WATCH_INTERVAL_S)
             with self._lock:
-                if self._stream is None:
+                if self._stream is None and not (self.keep_open and self._wanted):
                     self._watchdog = None
                     return
                 self._check()
 
     def check(self) -> bool:
         """Open the stream again if it has delivered nothing, or only zeros, for ``DEAF_S``
-        seconds. True when it was reopened. A capture in progress goes on in the new stream."""
+        seconds, or if it is meant to be open but could not be opened. True when it was
+        (re)opened. A capture in progress goes on in the new stream."""
         with self._lock:
             return self._check()
 
     def _check(self) -> bool:
-        if self._stream is None:
-            return False
         now = self._clock()
+        if self._stream is None:
+            return self.keep_open and self._wanted and self._retry_opening(now)
         if self._last_sound > self._opened_at:  # this stream has delivered sound
             self._retry_s = DEAF_S
         silent_s = now - max(self._last_sound, self._opened_at)
@@ -194,9 +217,23 @@ class Recorder:
         self._retry_s = min(self._retry_s * 2, MAX_RETRY_S)
         try:
             self._ensure_open()
-        except CaptureError as exc:  # tried again at the next capture or opening
+        except CaptureError as exc:  # tried again by the watchdog (PipeWire not ready yet…)
             log.warning("%s", exc)
+            self._failed_at, self._open_retry_s = None, WATCH_INTERVAL_S
+            self._opening_failed(now)
             return False
+        return True
+
+    def _retry_opening(self, now: float) -> bool:
+        if self._failed_at is not None and now - self._failed_at < self._open_retry_s:
+            return False
+        try:
+            self._ensure_open()
+        except CaptureError as exc:
+            log.debug("%s", exc)
+            self._opening_failed(now)
+            return False
+        log.warning("Microphone opened again")
         return True
 
     def set_listener(self, listener: Callable[[np.ndarray, int], None] | None) -> None:
