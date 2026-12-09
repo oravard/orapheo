@@ -48,6 +48,7 @@ STAGE_STATES = {
 PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
+TASKS_REFRESH_MS = 60000
 THINKING_MS = 120000  # the « je réfléchis » notice: withdrawn at the answer, or expires
 ANIMATION_MS = 400
 ANIMATED = (TrayState.LOADING, TrayState.THINKING)
@@ -133,6 +134,13 @@ class TrayApp(QObject):
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
         menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
         menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
+        self.tasks_menu = menu.addMenu("Tâches programmées")
+        self.tasks_menu.aboutToShow.connect(self._fill_tasks_menu)
+        menu.aboutToShow.connect(self._fill_tasks_menu)
+        self._tasks_timer = QTimer(self)  # their times move on: refreshed now and then
+        self._tasks_timer.timeout.connect(self._fill_tasks_menu)
+        self._tasks_timer.start(TASKS_REFRESH_MS)
+        self._fill_tasks_menu()
         self.wake_action = menu.addAction("")
         self.wake_action.setCheckable(True)
         self.wake_action.setChecked(self.config.wake.enabled)
@@ -299,6 +307,39 @@ class TrayApp(QObject):
             NOTIFY_MS,
         )
 
+    def _fill_tasks_menu(self) -> None:
+        """One submenu per scheduled task, to cancel it; a click elsewhere never cancels."""
+        from aivoicecontrol.agent.tasks import describe
+
+        menu = self.tasks_menu
+        menu.clear()
+        scheduler = getattr(self.service, "scheduler", None)
+        tasks = scheduler.tasks() if scheduler is not None else []
+        if not tasks:
+            menu.addAction("Aucune tâche" if scheduler is not None else "Commandes vocales non démarrées")
+            menu.actions()[0].setEnabled(False)
+            return
+        for task in tasks:
+            text = f"{task.id}. {describe(task)}"
+            entry = menu.addMenu(text[:80] + ("…" if len(text) > 80 else ""))
+            entry.setToolTip(text)
+            entry.addAction("Annuler cette tâche").triggered.connect(
+                lambda _=False, i=task.id: self._cancel_task(i)
+            )
+        if len(tasks) > 1:
+            menu.addSeparator()
+            menu.addAction("Tout annuler").triggered.connect(lambda: self._cancel_task(0))
+
+    def _cancel_task(self, task_id: int) -> None:
+        scheduler = getattr(self.service, "scheduler", None)
+        if scheduler is None:
+            return
+        if task_id:
+            scheduler.cancel(task_id)
+        else:
+            scheduler.cancel_all()
+        self._fill_tasks_menu()
+
     def set_punctuation(self, mode: str) -> None:
         if self.service is not None:
             self.service.set_punctuation(mode)
@@ -391,6 +432,13 @@ class TrayApp(QObject):
     # --- status ------------------------------------------------------------------------
 
     def _on_status(self, status: Status) -> None:
+        if status.stage is Stage.NOTICE:  # a scheduled task: the state of the icon stays
+            icon = make_icon(TrayState.READY)
+            self.tray.showMessage(
+                status.raw or "AIVoiceControl", status.message or status.text, icon, ANSWER_MS
+            )
+            self._fill_tasks_menu()
+            return
         if status.stage is Stage.RETRACTED:  # taken back: capture goes on, no answer to wait for
             self._thinking = max(0, self._thinking - 1)
             self._close_notice(status.raw)
@@ -428,6 +476,7 @@ class TrayApp(QObject):
             icon = QSystemTrayIcon.MessageIcon.Warning if status.error else make_icon(TrayState.READY)
             title = f"« {request[:60]}{'…' if len(request) > 60 else ''} »"
             self.tray.showMessage(title, status.message, icon, ANSWER_MS)
+            self._fill_tasks_menu()  # the request may have scheduled or cancelled a task
 
     def _show_notice(self, request: str) -> None:
         """Tell the user the request was heard and is being worked on."""

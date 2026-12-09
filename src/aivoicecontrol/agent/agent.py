@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
+from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
@@ -26,6 +27,7 @@ from aivoicecontrol.userdirs import user_dirs
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.journal import ActionJournal
+    from aivoicecontrol.agent.tasks import Scheduler
 
 log = logging.getLogger(__name__)
 
@@ -53,13 +55,24 @@ SCREEN_RULE = (
 )
 
 
-def system_prompt(now: datetime | None = None, home: Path | None = None, *, screen: bool = False) -> str:
+TASKS_RULE = (
+    "\nPour une demande différée ou répétée (« dans 10 minutes », « à 17 h », « toutes les 5 "
+    "minutes », « préviens-moi quand… ») : schedule_reminder pour un simple rappel, schedule_tool "
+    "quand un seul outil suffit (le plus souvent), schedule_request seulement s'il faudra réfléchir. "
+    "Quand le résultat d'une action n'est pas immédiat (téléchargement, démarrage), tu peux en "
+    "programmer la vérification avec schedule_tool."
+)
+
+
+def system_prompt(
+    now: datetime | None = None, home: Path | None = None, *, screen: bool = False, tasks: bool = False
+) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
-    ``screen``: the model can read the windows."""
+    ``screen``: the model can read the windows; ``tasks``: it can schedule tasks."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
-    screen_rule = SCREEN_RULE if screen else ""
+    screen_rule = (SCREEN_RULE if screen else "") + (TASKS_RULE if tasks else "")
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
 Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
 elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
@@ -102,6 +115,7 @@ SESSION = "session"  # the user said yes for the whole session
 REFUSED = "refused"  # the user said no (or could not be asked)
 DENIED = "denied"  # forbidden to this model
 INVALID = "invalid"  # unknown tool or invalid arguments
+SCHEDULED = "scheduled"  # run later by a scheduled task, decided when it was created
 
 
 @dataclass
@@ -162,6 +176,7 @@ class Agent:
         self.max_turns = max_turns
         self.conversation = conversation or Conversation(size=0)
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
+        self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny."""
@@ -203,7 +218,11 @@ class Agent:
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",
-                "content": prompt or system_prompt(screen=self.hub.get("read_window") is not None),
+                "content": prompt
+                or system_prompt(
+                    screen=self.hub.get("read_window") is not None,
+                    tasks=self.hub.get(SCHEDULE_TOOL) is not None,
+                ),
             },
             {"role": "user", "content": content},
         ]
@@ -284,8 +303,10 @@ class Agent:
             action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"
         elif tool is None:
             action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
+        elif isinstance(target := self._target(tool, call.arguments), str):
+            action.decision, action.result = INVALID, target  # refused before asking the user
         else:
-            action.decision = await self._decide(action, tool)
+            action.decision = await self._decide(action, tool, target)
             if not commit():  # cancelled while the user was asked: not called
                 raise RequestWithdrawn
             if action.decision in (DENIED, REFUSED):
@@ -305,13 +326,20 @@ class Agent:
         on_event("result", action)
         return action
 
-    async def _decide(self, action: Action, tool: Tool) -> str:
-        level = self._level(action.model, tool)
-        if level == "allow":
-            return AUTO
-        if level == "deny":
+    def _target(self, tool: Tool, arguments: dict[str, Any]) -> Tool | str | None:
+        """The tool a scheduling call will run later (its permission applies now), or why it
+        cannot be scheduled; None for any other call."""
+        return scheduled_tool(self.hub, arguments) if tool.name == SCHEDULE_TOOL else None
+
+    async def _decide(self, action: Action, tool: Tool, target: Tool | None = None) -> str:
+        """``target``: the tool a scheduled call will run, whose permission also applies; its
+        confirmation counts for this call only."""
+        levels = [self._level(action.model, t) for t in (tool, target) if t is not None]
+        if "deny" in levels:
             return DENIED
-        always = tool.name in ALWAYS_CONFIRM
+        if all(level == "allow" for level in levels):
+            return AUTO
+        always = tool.name in ALWAYS_CONFIRM or target is not None
         if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
         if self.confirm is None:

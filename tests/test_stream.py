@@ -304,3 +304,53 @@ def test_feeder_ignores_the_assistant_voice_and_ends_with_the_dictation():
     assert d.ends == [DictationEnd.FINISHED] and d.text == ""
     feeder.start()  # over already: the thread ends at once
     feeder.join(timeout=5)
+
+
+def test_dictation_recording(tmp_path):
+    import json
+    import wave
+
+    from aivoicecontrol.dictation.trace import StreamTrace
+
+    d = Dictation()
+    d.stream.trace = StreamTrace.create(mode="key", base=tmp_path)
+    d.feed("bonjour point", silence(1.5), "Jason c'est fini", silence(0.8))
+    assert d.ends == [DictationEnd.FINISHED]
+    (folder,) = tmp_path.iterdir()
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    kinds = [e["event"] for e in events]
+    assert kinds[0] == "start" and kinds[-1] == "end" and "pass" in kinds
+    assert [e["text"] for e in events if e["event"] == "typed"] == ["Bonjour."]
+    assert events[-1]["reason"] == "finished"
+    first_pass = next(e for e in events if e["event"] == "pass")
+    assert first_pass["kind"] == "pause" and first_pass["words"][0][0] == " bonjour"
+    with wave.open(str(folder / "audio.wav")) as w:
+        frames = w.getnframes()
+    probs = np.load(folder / "probs.npy")
+    assert frames == len(probs) * FRAME and len(probs) > 0
+
+
+def test_a_failing_recording_does_not_stop_the_dictation(tmp_path):
+    from aivoicecontrol.dictation.trace import StreamTrace
+
+    blocked = tmp_path / "file"
+    blocked.write_text("")  # a file where the folder should be
+    d = Dictation()
+    d.stream.trace = StreamTrace(blocked / "rec", mode="key")
+    d.feed("bonjour point", silence(1.5))
+    assert d.text == "Bonjour. "
+    d.stream.finish(DictationEnd.KEY)
+    assert d.ends == [DictationEnd.KEY]
+
+
+def test_old_recordings_are_deleted(tmp_path):
+    import os
+
+    from aivoicecontrol.dictation.trace import prune
+
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    os.utime(old, (0, 0))
+    prune(tmp_path, keep_days=14)
+    assert not old.exists() and new.exists()

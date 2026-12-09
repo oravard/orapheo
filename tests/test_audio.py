@@ -121,9 +121,19 @@ def open_mic(monkeypatch):
     OpenStream.instances = []
     fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    rec = Recorder(keep_open=True, preroll_s=0.25)  # 4000 samples at 16 kHz
+    clock = Clock()
+    rec = Recorder(keep_open=True, preroll_s=0.25, watchdog=False, clock=clock)  # 4000 samples at 16 kHz
+    rec.clock = clock
     rec.warm_up()
     return rec
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
 
 
 def test_kept_open_capture_starts_with_the_last_moments(open_mic):
@@ -168,3 +178,62 @@ def test_stopped_stream_is_reopened_at_the_next_capture(open_mic):
     assert len(OpenStream.instances) == 2
     OpenStream.instances[1].feed(1)
     assert rec.stop().size == 1600
+
+
+def test_stream_delivering_only_zeros_is_reopened(open_mic):
+    """After a suspend, PipeWire's JACK stream stays active but only receives zeros."""
+    rec = open_mic
+    first = OpenStream.instances[0]
+    first.feed(0.01)
+    rec.clock.t += 1.0
+    first.feed(0.0)
+    assert not rec.check()  # 1 s of zeros: still waiting
+    rec.start()  # a capture in progress goes on in the new stream
+    first.feed(0.0)
+    rec.clock.t += 1.5
+    first.feed(0.0)
+    assert rec.check()
+    assert first.closed and len(OpenStream.instances) == 2 and rec.is_open
+    OpenStream.instances[1].feed(0.02)
+    audio = rec.stop()
+    assert audio[-1] == np.float32(0.02) and audio.size == 1600 * 5  # with the last moments
+
+
+def test_reopening_without_effect_is_tried_less_and_less_often(open_mic):
+    rec = open_mic
+    reopened = []
+    for _ in range(40):  # 20 s of zeros (microphone muted in the system)
+        OpenStream.instances[-1].feed(0.0)
+        rec.clock.t += 0.5
+        if rec.check():
+            reopened.append(rec.clock.t)
+    assert [t - 100.0 for t in reopened] == [2.0, 6.0, 14.0]  # after 2 s, then 4 s, 8 s…
+    OpenStream.instances[-1].feed(0.3)  # sound again: back to the short delay
+    assert not rec.check()
+    rec.clock.t += 2.0
+    assert rec.check()
+
+
+def test_stream_delivering_nothing_is_reopened(open_mic):
+    rec = open_mic
+    OpenStream.instances[0].feed(0.01)
+    rec.clock.t += 2.5  # no audio block at all
+    assert rec.check() and len(OpenStream.instances) == 2
+
+
+def test_watchdog_thread_ends_when_the_microphone_closes(monkeypatch):
+    import sys
+    import types
+
+    from aivoicecontrol.audio import capture
+
+    monkeypatch.setattr(capture, "WATCH_INTERVAL_S", 0.01)
+    fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    rec = capture.Recorder(keep_open=True)
+    rec.open()
+    thread = rec._watchdog
+    assert thread is not None and thread.is_alive()
+    rec.close()
+    thread.join(1.0)
+    assert not thread.is_alive() and rec._watchdog is None

@@ -53,6 +53,7 @@ from aivoicecontrol.wake.vad import FRAME
 
 if TYPE_CHECKING:
     from aivoicecontrol.dictation.postprocess import DictationFormatter
+    from aivoicecontrol.dictation.trace import StreamTrace
     from aivoicecontrol.i18n import LanguageRules
     from aivoicecontrol.platform.base import TextInjector
 
@@ -171,7 +172,9 @@ class StreamingDictation:
         on_typed: Callable[[Piece], None] = lambda piece: None,
         on_end: Callable[[DictationEnd], None] = lambda reason: None,
         options: StreamOptions | None = None,
+        trace: StreamTrace | None = None,
     ) -> None:
+        """``trace``: a diagnostic recording of the dictation (dictation/trace.py)."""
         self.transcribe = transcribe
         self.formatter = formatter
         self.injector = injector
@@ -179,6 +182,7 @@ class StreamingDictation:
         self.on_typed = on_typed
         self.on_end = on_end
         self.options = options or StreamOptions()
+        self.trace = trace
         self.done = False
         self._commands = _commands(rules)
         self._time = 0.0
@@ -206,6 +210,8 @@ class StreamingDictation:
         o = self.options
         self._time += FRAME_S
         self._frames.append(frame)
+        if self.trace is not None:
+            self.trace.frame(frame, prob)
         self._speaking = prob >= (o.neg_threshold if self._speaking else o.threshold)
         if self._speaking:
             self._last_speech = self._time
@@ -243,22 +249,30 @@ class StreamingDictation:
                 self._type_words(len(self._s.pending))
         self.done = True
         log.info("Dictation over (%s)", reason.value)
+        self.end_trace(reason)
         self.on_end(reason)
+
+    def end_trace(self, reason: DictationEnd) -> None:
+        if self.trace is not None:
+            self.trace.end(self._time, reason)
 
     # --- transcription passes ----------------------------------------------------------
 
-    def _run(self, upto: float) -> list[Word] | None:
+    def _run(self, upto: float, kind: str) -> list[Word] | None:
         """The pending words heard in the buffer up to ``upto``; None if it is too short."""
         n = round((upto - self._buf_start) / FRAME_S)
         if n * FRAME_S < self.options.min_pass_s:
             return None
         audio = np.concatenate(self._frames[:n])
         self._last_pass = self._time
+        prompt = self._prompt()
         try:
-            found = self.transcribe(audio, self._prompt())
+            found = self.transcribe(audio, prompt)
         except Exception:
             log.exception("Streaming dictation: transcription failed")
             return None
+        if self.trace is not None:
+            self.trace.transcribed(self._time, kind, self._buf_start, upto, prompt, found)
         words: list[Word] = []
         for text, start, end in found:
             if not text.strip():
@@ -273,7 +287,7 @@ class StreamingDictation:
 
     def _pause_pass(self) -> None:
         """At a pause: the sentence transcribed whole, every word stable."""
-        words = self._run(self._time)
+        words = self._run(self._time, "pause")
         self._finalized, self._seg_start, self._prev = self._last_speech, self._time, []
         if words is None:
             return
@@ -282,7 +296,7 @@ class StreamingDictation:
         self._commands_in_pending()
 
     def _slide_pass(self) -> None:
-        words = self._run(self._time)
+        words = self._run(self._time, "slide")
         if words is None:
             return
         strict = self.formatter.punctuation == "auto"  # Whisper's punctuation kept: it must agree
@@ -432,7 +446,10 @@ class StreamingDictation:
             self.formatter.reset()  # what is before the cursor is now unknown
             log.exception("Streaming dictation: typing failed")
             return
-        self.on_typed(Piece(edit.text.rstrip(" "), raw, edit.backspaces, edit.message))
+        piece = Piece(edit.text.rstrip(" "), raw, edit.backspaces, edit.message)
+        if self.trace is not None:
+            self.trace.typed(self._time, piece)
+        self.on_typed(piece)
 
     def _deal(self, n: int) -> None:
         """The first ``n`` pending words are dealt with: the buffer may move past them."""
@@ -530,6 +547,7 @@ class StreamFeeder:
             log.exception("Dictation not finished")
             if not self.dictation.done:  # its end is still reported: the microphone is given back
                 self.dictation.done = True
+                self.dictation.end_trace(reason)
                 self.dictation.on_end(reason)
 
 

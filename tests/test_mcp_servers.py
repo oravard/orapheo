@@ -356,6 +356,7 @@ def test_builtin_tools_declare_their_risk():
         "network_status": False,
         "list_processes": False,
         "signal_process": True,
+        "list_emails": False,
         "session_info": False,
         "lock_screen": False,
         "power_action": True,

@@ -105,6 +105,8 @@ punctuation = "dictee"           # dictee | auto
 vocabulary = ["AIVoiceControl", "pytest", "Jean"]  # termes et noms propres, avec leur casse
 nonbreaking_spaces = true        # espaces insécables avant ; : ! ? % et dans « »
 typographic_apostrophe = true    # ’ au lieu de '
+record_streams = false           # diagnostic : son et transcription des dictées en flux gardés sur l'ordinateur
+                                 # (~/.local/state/aivoicecontrol/streams/, effacés après 14 jours)
 ```
 
 ## Commandes (étape 3, en cours)

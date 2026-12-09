@@ -16,6 +16,9 @@ from aivoicecontrol.config import DesktopConfig
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False)
 OPENS = ToolAnnotations(read_only_hint=False, destructive_hint=False)
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
+# A line of a result about its circumstances, not its content (« Thunderbird est fermé… »):
+# a scheduled watch (agent/tasks.py) leaves such lines out of its comparisons.
+REMARK = "Remarque : "
 
 
 def desktop_settings() -> DesktopConfig:

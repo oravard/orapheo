@@ -65,6 +65,8 @@ YES_MIN_CONFIDENCE = -0.7
 # A double tap this soon after a key press ended a streaming dictation does not start another
 # one: the press that stopped it was the double tap's first tap.
 RESTART_AFTER_STOP_S = 1.0
+# A scheduled task speaks while the user dictates or a request is under way: tried again later.
+ANNOUNCE_RETRY_S = 2.0
 
 
 @dataclass
@@ -131,6 +133,8 @@ class DictationService:
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
+        self._announcements: list[str] = []  # scheduled tasks' sentences waiting for silence
+        self._announce_timer: threading.Timer | None = None
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
         self.on_settings_changed: Callable[[], None] | None = None
 
@@ -204,6 +208,11 @@ class DictationService:
                 self._delayed_start.cancel()
                 self._delayed_start = None
         self._cancel_fillers()
+        with self._lock:
+            timer, self._announce_timer = self._announce_timer, None
+            self._announcements.clear()
+        if timer is not None:
+            timer.cancel()
         self._stop_feeder()
         self._stop_listener()
         if self.pipeline is not None:
@@ -382,6 +391,11 @@ class DictationService:
         engine = self.engine if hasattr(self.engine, "stream_words") else self._name_engine()
         if not hasattr(engine, "stream_words") or self._injector is None:
             return None
+        trace = None
+        if self.config.dictation.record_streams:
+            from aivoicecontrol.dictation.trace import StreamTrace
+
+            trace = StreamTrace.create(mode="wake" if wake else "key")
         return StreamingDictation(
             engine.stream_words,
             self.formatter,
@@ -391,6 +405,7 @@ class DictationService:
             on_typed=lambda piece: self._on_streamed(piece, wake),
             on_end=on_end,
             options=StreamOptions(idle_s=w.dictation_idle_s),
+            trace=trace,
         )
 
     def _on_streamed(self, piece, wake: bool = True) -> None:
@@ -707,6 +722,58 @@ class DictationService:
             return ""
         self.set_speech(False)
         return self.set_speech(True)
+
+    # --- scheduled tasks (agent/tasks.py) -----------------------------------------------
+
+    def announce_task(self, title: str, message: str, spoken: str) -> None:
+        """A scheduled task speaks (agent's thread): notified at once; read aloud once the user
+        is neither dictating nor waiting for an answer."""
+        self._on_status(Status(Stage.NOTICE, text=spoken, message=message, raw=title, command=True))
+        if not spoken or self.speaker is None:
+            return
+        with self._lock:
+            self._announcements.append(spoken)
+        self._say_announcements()
+
+    def _busy_speaking(self) -> bool:
+        """The voice would cut the user or another answer off."""
+        wake = self._wake
+        agent = self.agent
+        return (
+            self._capture is not None
+            or self._feeder is not None
+            or self._question is not None
+            or (wake is not None and wake.dictating)
+            or (agent is not None and agent.busy)
+        )
+
+    def _say_announcements(self) -> None:
+        with self._lock:
+            self._announce_timer = None
+            if not self._announcements:
+                return
+            if self._busy_speaking():
+                self._announce_timer = threading.Timer(ANNOUNCE_RETRY_S, self._say_announcements)
+                self._announce_timer.daemon = True
+                self._announce_timer.start()
+                return
+            sentences, self._announcements = self._announcements, []
+        speaker = self.speaker
+        if speaker is not None:
+            speaker.wake_output()
+            for sentence in sentences:
+                speaker.say(sentence)
+
+    def submit_task_request(self, request: str) -> None:
+        """A scheduled request, replayed through the model like a spoken one."""
+        if self.agent is not None:
+            self.agent.submit(request, self._on_answer, voice={"scheduled": True})
+
+    @property
+    def scheduler(self):
+        """The scheduled tasks, once the agent is open (None before, or without commands)."""
+        agent = getattr(self.agent, "agent", None)
+        return getattr(agent, "scheduler", None)
 
     def settings_changed(self) -> None:
         if self.on_settings_changed is not None:

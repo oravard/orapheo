@@ -69,6 +69,7 @@ class FakeRunner:
 
     hold = False  # keep the requests: the test answers them (or takes them back)
     pending = 0
+    busy = False
 
     def cancel(self):
         """« Laisse tomber »: the held request is answered as cancelled."""
@@ -258,6 +259,30 @@ def test_answers_are_read_aloud(fakes, speakers):
     assert speaker.stops == stops + 3
     service.stop()
     assert speaker.closed
+
+
+def test_scheduled_task_waits_for_the_end_of_a_dictation(fakes, speakers, monkeypatch):
+    monkeypatch.setattr(service_module, "ANNOUNCE_RETRY_S", 0.02)
+    statuses = []
+    service = loaded(statuses)
+    (speaker,) = speakers
+    fakes["hotkey"].on_start()  # the user dictates
+    service.announce_task("Rappel", "Sortir le linge.", "Sortir le linge.")
+    notice = statuses[-1]
+    assert (notice.stage, notice.raw, notice.message) == (Stage.NOTICE, "Rappel", "Sortir le linge.")
+    time.sleep(0.1)
+    assert speaker.said == []  # notified at once, not read over the dictation
+    fakes["hotkey"].on_finish()
+    service.pipeline.stop()
+    for _ in range(50):
+        if speaker.said:
+            break
+        time.sleep(0.02)
+    assert speaker.said == ["Sortir le linge."]
+    service.submit_task_request("résume la page")
+    assert FakeRunner.instances[0].submitted[-1] == "résume la page" and speaker.said[-1] == "C'est ouvert."
+    assert service.scheduler is None  # the fake runner opens no agent
+    service.stop()
 
 
 def late_answers(monkeypatch, delay=0.05):

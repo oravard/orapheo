@@ -139,6 +139,14 @@ class FasterWhisperEngine(SttEngine):
         """The words of a streaming dictation's buffer with their times (dictation/stream.py):
         greedy search, decoded again hotter only on a repetition loop, not on a low confidence
         (a pass must stay short: spike 4.5)."""
+        return [
+            (w.word, w.start, w.end) for seg in self.stream_segments(audio, prompt) for w in seg.words or []
+        ]
+
+    def stream_segments(self, audio: np.ndarray, prompt: str | None = None) -> list:
+        """Whisper's segments for :meth:`stream_words`, with their scores (``avg_logprob``,
+        ``no_speech_prob``, ``compression_ratio``, ``temperature``, each word's
+        ``probability``): for the diagnostics."""
         if audio.size == 0:
             return []
         self.load()
@@ -153,7 +161,7 @@ class FasterWhisperEngine(SttEngine):
             temperature=(0.0, 0.4, 0.8),
             log_prob_threshold=None,
         )
-        return [(w.word, w.start, w.end) for seg in segments for w in (seg.words or [])]
+        return list(segments)
 
 
 def _is_missing_model(exc: Exception) -> bool:

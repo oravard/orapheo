@@ -1,4 +1,5 @@
-"""Mail tools: find a contact's address, open a message ready to be written (never sent here).
+"""Mail tools: find a contact's address, open a message ready to be written (never sent here),
+list the messages received (Thunderbird's copy on this computer: no password, see mailstore.py).
 
 Addresses are dictated badly (« olivier point ravart gmail point com »): the model gives a
 name, looked up in the user's address books (Thunderbird). The message opens in the mail
@@ -16,12 +17,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from aivoicecontrol.contacts import EMAIL, Contact, all_contacts, find_contacts
+from aivoicecontrol import mailstore
+from aivoicecontrol.contacts import EMAIL, Contact, all_contacts, find_contacts, thunderbird_profile
 from aivoicecontrol.mcp_servers import apps
-from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, desktop_settings
+from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK, desktop_settings
 
 server = MCPServer("mail", log_level="WARNING")  # expected tool errors are not logged
 
+MAX_LISTED = 30
 SURE = 0.95  # a name matching one contact this well is used without asking…
 MARGIN = 0.08  # …unless another one comes this close (« Ravard »: two people of the family)
 
@@ -96,6 +99,58 @@ l'envoi (bouton « Envoyer » de la fenêtre avec act)."""
     apps.launch_with(app, url)
     seen = apps._observe_launch(app, before)
     return f"Message ouvert dans {app.name} pour {', '.join(recipients)}, non envoyé.{seen}"
+
+
+def message_line(message: mailstore.Message, *, unread_mark: bool) -> str:
+    """One message per line, nothing in it changing over time (a watch compares the lines):
+    an absolute date, never « aujourd'hui »."""
+    date = f"{message.date.day}/{message.date.month} {message.date:%H:%M}"
+    mark = " (non lu)" if unread_mark and message.unread else ""
+    return f"- {date} · {message.sender} · {message.subject}{mark}"
+
+
+@server.tool(annotations=READ_ONLY)
+def list_emails(
+    unread_only: Annotated[bool, Field(description="true : seulement les messages non lus")] = False,
+    folder: Annotated[
+        str | None, Field(description="Dossier de messagerie ; par défaut la boîte de réception")
+    ] = None,
+    count: Annotated[int, Field(description="Nombre de messages, les plus récents d'abord", ge=1)] = 10,
+) -> str:
+    """Messages reçus (date, expéditeur, objet), d'après Thunderbird sur cet ordinateur : \
+« ai-je des mails ? », « qui m'a écrit ? ». Pour être prévenu des nouveaux messages, \
+schedule_tool avec unread_only=true et report=new. Pour lire un message, l'ouvrir dans \
+Thunderbird puis read_window."""
+    profile = thunderbird_profile()
+    if profile is None:
+        raise ToolError("Thunderbird n'est pas configuré sur cet ordinateur (aucun profil)")
+    available = mailstore.folders(profile)
+    chosen = mailstore.find_folders(available, folder)
+    if not chosen:
+        names = ", ".join(sorted({f.name for f in available if not f.is_inbox}))
+        raise ToolError(f"aucun dossier « {folder} ». Dossiers : boîte de réception, {names}")
+    messages: list[mailstore.Message] = []
+    for f in chosen:
+        try:
+            messages += mailstore.read_messages(f)
+        except (OSError, mailstore.MorkError) as exc:
+            raise ToolError(f"dossier « {f.label} » illisible : {exc}") from exc
+    messages.sort(key=lambda m: m.date, reverse=True)
+    where = ", ".join(sorted({f.label for f in chosen}))
+    if unread_only:
+        messages = [m for m in messages if m.unread]
+    shown = messages[: min(count, MAX_LISTED)]
+    kind = "non lus" if unread_only else ""
+    if not shown:
+        lines = [f"Aucun message {'non lu' if unread_only else 'reçu'} ({where})."]
+    else:
+        lines = [f"Messages {kind + ' ' if kind else ''}les plus récents ({where}) :"]
+        lines += [message_line(m, unread_mark=not unread_only) for m in shown]
+    if not mailstore.thunderbird_running():
+        when = mailstore.updated_at(chosen)
+        since = f" (le {when.day}/{when.month} à {when:%H:%M})" if when else ""
+        lines.append(f"{REMARK}Thunderbird est fermé, liste telle qu'il l'a laissée{since}.")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

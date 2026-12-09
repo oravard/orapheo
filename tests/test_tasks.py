@@ -1,0 +1,391 @@
+"""Deferred and repeated commands (agent/tasks.py): times, the scheduler, its tools, and the
+permission of a scheduled call."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import datetime
+
+import pytest
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from aivoicecontrol.agent import tasks
+from aivoicecontrol.agent.agent import Agent
+from aivoicecontrol.agent.journal import ActionJournal, action_request, read_journal
+from aivoicecontrol.agent.llm import LlmReply, ToolCall
+from aivoicecontrol.agent.permissions import Policy
+from aivoicecontrol.agent.tasks import Scheduler, Task, parse_time
+from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub, ToolResult
+from aivoicecontrol.config import PermissionsConfig
+
+NOW = datetime(2026, 12, 8, 16, 0).timestamp()
+
+
+def test_times_said_by_the_model():
+    now = datetime(2026, 12, 8, 16, 0)
+    assert parse_time("17:30", now) == datetime(2026, 12, 8, 17, 30)
+    assert parse_time("17h30", now) == datetime(2026, 12, 8, 17, 30)
+    assert parse_time("9h", now) == datetime(2026, 12, 9, 9, 0)  # past today: tomorrow
+    assert parse_time("demain 9:00", now) == datetime(2026, 12, 9, 9, 0)
+    assert parse_time("demain à 18h", now) == datetime(2026, 12, 9, 18, 0)
+    assert parse_time("2026-12-24 18:00", now) == datetime(2026, 12, 24, 18, 0)
+    for bad in ("bientôt", "25:00", "", "2026-13-01 10:00"):
+        with pytest.raises(ToolError):
+            parse_time(bad, now)
+
+
+def test_wording():
+    task = Task(1, "reminder", next_run=NOW + 3600, created=NOW, message="Sortir le linge.")
+    assert tasks.describe(task, NOW) == "rappel « Sortir le linge. » à 17:00"
+    task.next_run = NOW + 86400
+    assert tasks.describe(task, NOW).endswith("demain à 16:00")
+    check = Task(2, "tool", next_run=NOW, created=NOW, tool="list_processes", arguments={"name": "firefox"})
+    check.every_s, check.until, check.report = 300, NOW + 7200, "change"
+    assert tasks.describe(check, NOW) == (
+        "liste des programmes « firefox », prévient au premier changement du résultat toutes les 5 minutes "
+        "jusqu'à 18:00"
+    )
+    assert tasks.every_text(60) == "chaque minute" and tasks.every_text(3600) == "chaque heure"
+    action = {
+        "tool": "schedule_tool",
+        "arguments": {"tool": "trash_path", "arguments": {"path": "~/a.txt"}, "in_minutes": 10},
+    }
+    assert action_request(action) == "dans 10 minutes : mettre à la corbeille « ~/a.txt »"
+
+
+# --- the scheduler, with a fake clock and fake tools -----------------------------------------
+
+
+class Clock:
+    def __init__(self):
+        self.now = NOW
+
+    def __call__(self):
+        return self.now
+
+
+class FakeHub:
+    def __init__(self, results):
+        self.results = list(results)  # ToolResult or text, one per call
+        self.calls = []
+
+    def get(self, name):
+        return Tool(name, "", {}, "test", risky=name == "wipe", read_only=name != "wipe")
+
+    async def call(self, name, arguments):
+        self.calls.append((name, arguments))
+        result = self.results.pop(0)
+        return result if isinstance(result, ToolResult) else ToolResult(result)
+
+
+def scheduler(tmp_path, *results, level="allow"):
+    said, requests = [], []
+    clock = Clock()
+    s = Scheduler(
+        announce=lambda title, message, spoken: said.append((title, message, spoken)),
+        submit=requests.append,
+        path=tmp_path / "tasks.json",
+        clock=clock,
+    )
+    hub = FakeHub(results)
+    s.attach(hub, lambda tool: level, ActionJournal(tmp_path / "actions.jsonl"))
+    return s, clock, hub, said, requests
+
+
+def tick(s, clock, seconds):
+    clock.now += seconds
+    asyncio.run(s.run_due())
+
+
+def test_reminder_said_once_then_gone(tmp_path):
+    s, clock, _, said, _ = scheduler(tmp_path)
+    s.add(Task(0, "reminder", next_run=NOW + 600, created=NOW, message="Sortir le linge."))
+    tick(s, clock, 599)
+    assert said == []
+    tick(s, clock, 2)
+    assert said == [("Rappel", "Sortir le linge.", "Sortir le linge.")]
+    assert s.tasks() == [] and json.loads((tmp_path / "tasks.json").read_text()) == {"tasks": []}
+
+
+def test_tasks_survive_a_restart_and_a_missed_reminder_says_its_time(tmp_path):
+    s, _clock, *_ = scheduler(tmp_path)
+    s.add(Task(0, "reminder", next_run=NOW + 600, created=NOW, message="Appeler Paul."))
+    s.add(
+        Task(
+            0,
+            "request",
+            next_run=NOW + 60,
+            created=NOW,
+            request="résume la page",
+            every_s=900,
+            until=NOW + 3600,
+        )
+    )
+    assert [t.id for t in s.tasks()] == [1, 2]
+    # Stopped, started again 20 minutes later
+    s2, clock2, _, said, requests = scheduler(tmp_path)
+    clock2.now = NOW + 1200
+    asyncio.run(s2.run_due())
+    assert said == [
+        ("Rappel", "Rappel prévu à 16:10 : Appeler Paul.", "Rappel prévu à 16:10 : Appeler Paul.")
+    ]
+    assert requests == ["résume la page"]
+    (left,) = s2.tasks()
+    assert left.id == 2 and left.next_run == clock2.now + 1  # missed runs are not caught up
+
+
+def test_repeated_check_reports_what_is_new_and_stops_at_its_end(tmp_path):
+    s, clock, hub, said, _ = scheduler(tmp_path, "a\nb", "a\nb", "a\nb\nc", "c")
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="mails", report="new", every_s=300, until=NOW + 900,
+               message="Nouveau message.", keep=True))  # fmt: skip
+    tick(s, clock, 0)  # first run: the reference, nothing said
+    tick(s, clock, 300)
+    assert said == []
+    tick(s, clock, 300)
+    assert said == [("Tâche n° 1", "Nouveau message.\nc", "Nouveau message.")]
+    tick(s, clock, 300)  # the last run, at its end time
+    assert len(hub.calls) == 4 and s.tasks() == []
+    journal = read_journal(tmp_path / "actions.jsonl")
+    assert len(journal) == 4 and journal[0]["actions"][0]["decision"] == "scheduled"
+
+
+def test_a_watch_ends_once_it_has_reported_unless_kept(tmp_path):
+    """« Dis-moi quand Firefox est ouvert », scheduled as "new": one notice, then the task ends;
+    only a watch asked to go on (« à chaque nouveau mail ») keeps reporting."""
+    gone = "Aucun programme en cours ne s'appelle « firefox »."
+    running = "firefox : (12 processus)\n  pid 1\n  pid 2"
+    more = "firefox : (13 processus)\n  pid 1\n  pid 2\n  pid 3"
+    s, clock, hub, said, _ = scheduler(tmp_path, gone, running, more)
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_processes", arguments={"name": "firefox"},
+               report="new", every_s=60, until=NOW + 3600, message="Firefox est ouvert."))  # fmt: skip
+    assert "prévient à la première nouveauté" in tasks.describe(s.tasks()[0], NOW)
+    for _ in range(3):
+        tick(s, clock, 60)
+    assert [x[2] for x in said] == ["Firefox est ouvert."] and s.tasks() == [] and len(hub.calls) == 2
+
+    s, clock, hub, said, _ = scheduler(tmp_path / "kept", gone, running, more)
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_processes", arguments={"name": "firefox"},
+               report="change", every_s=60, until=NOW + 3600, keep=True))  # fmt: skip
+    assert "prévient à chaque changement" in tasks.describe(s.tasks()[0], NOW)
+    for _ in range(3):
+        tick(s, clock, 60)
+    assert len(said) == 2 and s.tasks()
+
+
+def test_remarks_are_not_news(tmp_path):
+    """« Remarque : Thunderbird est fermé… » appearing is not a new message."""
+    first = "Messages non lus :\n- 9/12 08:42 · Paul · Réunion"
+    closed = first + "\nRemarque : Thunderbird est fermé, liste telle qu'il l'a laissée."
+    s, clock, _, said, _ = scheduler(tmp_path, first, closed, closed + "\n- 9/12 10:05 · Jeanne · Devoirs")
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_emails", report="new", every_s=300,
+               until=NOW + 3600, keep=True))  # fmt: skip
+    for _ in range(3):
+        tick(s, clock, 300)
+    assert said == [("Tâche n° 1", "- 9/12 10:05 · Jeanne · Devoirs", "9/12 10:05 · Jeanne · Devoirs")]
+
+
+def test_check_until_a_text_appears(tmp_path):
+    s, clock, _, said, _ = scheduler(tmp_path, "en cours 40 %", "terminé")
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="status", report="contains", text="Terminé",
+               every_s=60, until=NOW + 3600))  # fmt: skip
+    tick(s, clock, 0)
+    assert said == [] and s.tasks()
+    tick(s, clock, 60)
+    assert said == [("Tâche n° 1", "terminé", "terminé")] and s.tasks() == []
+
+
+def test_the_name_asked_for_is_not_the_text_looked_for(tmp_path):
+    """« Préviens-moi quand Firefox se ferme »: the tool says « Aucun programme en cours ne
+    s'appelle « firefox » », which must not count as Firefox still there (nor as started)."""
+    running = "firefox : 8,4 Go de mémoire (25 processus)\n  pid 11714 : /usr/lib64/firefox/firefox"
+    gone = "Aucun programme en cours ne s'appelle « firefox »."
+    s, clock, _, said, _ = scheduler(tmp_path, running, gone)
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_processes", arguments={"name": "Firefox"},
+               report="absent", text="firefox", every_s=60, until=NOW + 3600,
+               message="Firefox est fermé."))  # fmt: skip
+    tick(s, clock, 0)
+    assert said == []
+    tick(s, clock, 60)
+    assert said == [("Tâche n° 1", f"Firefox est fermé.\n{gone}", "Firefox est fermé.")] and s.tasks() == []
+
+    s, clock, _, said, _ = scheduler(tmp_path / "2", gone, running)
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="list_processes", arguments={"name": "firefox"},
+               report="contains", text="firefox", every_s=60, until=NOW + 3600))  # fmt: skip
+    tick(s, clock, 0)
+    assert said == [] and s.tasks()
+    tick(s, clock, 60)
+    assert len(said) == 1 and s.tasks() == []
+
+
+def test_failing_or_forbidden_tool_ends_the_task(tmp_path):
+    error = ToolResult("injoignable", is_error=True)
+    s, clock, _, said, _ = scheduler(tmp_path, error, error, error)
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="status", every_s=60, until=NOW + 3600))
+    for _ in range(3):
+        tick(s, clock, 60)
+    assert s.tasks() == [] and said[-1][1].endswith("Tâche arrêtée.") and all(not x[2] for x in said)
+
+    s, clock, hub, said, _ = scheduler(tmp_path / "2", level="deny")
+    s.add(Task(0, "tool", next_run=NOW, created=NOW, tool="status", every_s=60, until=NOW + 3600))
+    tick(s, clock, 0)
+    assert hub.calls == [] and s.tasks() == [] and "interdit" in said[0][1]
+
+
+def test_cancel_from_any_thread_and_numbers_reused(tmp_path):
+    s, *_ = scheduler(tmp_path)
+    for message in ("a", "b", "c"):
+        s.add(Task(0, "reminder", next_run=NOW + 60, created=NOW, message=message))
+    assert s.cancel(2).message == "b" and s.cancel(2) is None
+    assert s.add(Task(0, "reminder", next_run=NOW + 60, created=NOW, message="d")).id == 2
+    assert s.cancel_all() == 3 and s.tasks() == []
+
+
+def test_run_loop_wakes_up_for_a_new_task(tmp_path):
+    said = []
+    s = Scheduler(announce=lambda *a: said.append(a), path=tmp_path / "tasks.json")
+
+    async def main():
+        running = asyncio.create_task(s.run())
+        await asyncio.sleep(0.05)
+        import time
+
+        s.add(Task(0, "reminder", next_run=time.time() + 0.1, created=0, message="Hop."))
+        for _ in range(50):
+            if said:
+                break
+            await asyncio.sleep(0.05)
+        running.cancel()
+
+    asyncio.run(main())
+    assert said == [("Rappel", "Hop.", "Hop.")]
+
+
+# --- the tools, through a real tool hub ------------------------------------------------------
+
+other = MCPServer("test", log_level="WARNING")
+
+
+@other.tool(annotations=ToolAnnotations(read_only_hint=True))
+def status(name: str) -> str:
+    """Lire un état."""
+    return f"{name} : en cours"
+
+
+@other.tool()
+def wipe(target: str) -> str:
+    """Effacer."""
+    return f"{target} effacé"
+
+
+def call_tools(tmp_path, calls, clock=None):
+    s = Scheduler(announce=lambda *a: None, path=tmp_path / "tasks.json", clock=clock or Clock())
+
+    async def main():
+        specs = [
+            ServerSpec("test", "", instance=other),
+            ServerSpec("tasks", "", instance=tasks.build_server(s)),
+        ]
+        async with ToolHub(specs) as hub:
+            s.attach(hub, lambda tool: "allow")
+            return [await hub.call(name, args) for name, args in calls]
+
+    return s, asyncio.run(main())
+
+
+def test_scheduling_tools(tmp_path):
+    _s, results = call_tools(tmp_path, [
+        ("schedule_reminder", {"message": "Sortir le linge.", "in_minutes": 10}),
+        ("schedule_tool", {"tool": "status", "arguments": {"name": "copie"}, "report": "contains",
+                           "text": "fini", "every_minutes": 2}),
+        ("schedule_tool", {"tool": "wipe", "arguments": {"target": "x"}, "every_minutes": 5}),
+        ("schedule_tool", {"tool": "wipe", "arguments": '{"target": "x"}', "at": "17:30"}),
+        ("schedule_tool", {"tool": "status", "arguments": {}, "in_minutes": 1}),
+        ("schedule_tool", {"tool": "cancel_task", "arguments": {"number": 1}, "in_minutes": 1}),
+        ("schedule_request", {"request": "résume la page", "every_minutes": 5}),
+        ("schedule_request", {"request": "résume la page", "at": "demain 8h"}),
+        ("schedule_reminder", {"message": "x"}),
+        ("list_tasks", {}),
+        ("cancel_task", {"number": 2}),
+        ("cancel_task", {"number": 9}),
+    ])  # fmt: skip
+    (reminder, check, repeat_wipe, wipe_later, missing, scheduler_itself, too_often, request, no_time,
+     listing, cancelled, unknown) = results  # fmt: skip
+    assert reminder.text == "Tâche n° 1 programmée : rappel « Sortir le linge. » à 16:10."
+    assert check.text.startswith("Tâche n° 2 programmée : ") and check.text.endswith(
+        "toutes les 2 minutes jusqu'à demain à 0:00. Sans fin donnée, elle s'arrête au bout de 8 heures."
+    )
+    assert repeat_wipe.is_error and "ne peut pas être répété" in repeat_wipe.text
+    assert not wipe_later.is_error and "à 17:30" in wipe_later.text
+    assert missing.is_error and "manquants" in missing.text
+    assert scheduler_itself.is_error
+    assert too_often.is_error and "15 minutes" in too_often.text
+    assert "demain à 8:00" in request.text
+    assert no_time.is_error and "quand" in no_time.text
+    assert listing.text.splitlines()[0] == "1. rappel « Sortir le linge. » à 16:10"
+    assert "Tâche n° 2 annulée" in cancelled.text and unknown.is_error
+    kept = json.loads((tmp_path / "tasks.json").read_text())["tasks"]
+    assert [t["id"] for t in kept] == [1, 3, 4]
+    assert kept[1]["arguments"] == {"target": "x"}  # given as a JSON string
+
+
+# --- the permission of a scheduled call is that of the tool it runs ------------------------
+
+
+def reply(*calls, content=""):
+    return LlmReply(content, list(calls), "m", 0.1, {"role": "assistant", "content": content})
+
+
+class ScriptedLlm:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+
+    async def chat(self, messages, tools, tool_choice="auto"):
+        return self.replies.pop(0)
+
+
+def run_agent(tmp_path, call, policy, answers=()):
+    s = Scheduler(announce=lambda *a: None, path=tmp_path / "tasks.json", clock=Clock())
+    asked = []
+
+    async def confirm(action, tool):
+        asked.append(action_request(action))
+        return answers[len(asked) - 1]
+
+    async def main():
+        specs = [
+            ServerSpec("test", "", instance=other),
+            ServerSpec("tasks", "", instance=tasks.build_server(s)),
+        ]
+        async with ToolHub(specs) as hub:
+            s.attach(hub, lambda tool: "allow")
+            agent = Agent(ScriptedLlm(reply(call), reply(content="ok")), hub, policy=policy, confirm=confirm)
+            return await agent.run("plus tard", prompt="système")
+
+    result = asyncio.run(main())
+    return result.actions[0], asked, s.tasks()
+
+
+def test_scheduled_action_confirmed_when_created(tmp_path):
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm", "safe": "allow"}}))
+    later = {"tool": "wipe", "arguments": {"target": "x"}, "in_minutes": 10}
+    action, asked, kept = run_agent(tmp_path, ToolCall("1", "schedule_tool", later), policy, ["session"])
+    assert asked == ["dans 10 minutes : wipe"]
+    assert action.decision == "confirmed" and action.ok and len(kept) == 1
+
+    action, asked, kept = run_agent(tmp_path / "no", ToolCall("1", "schedule_tool", later), policy, ["no"])
+    assert action.decision == "refused" and kept == []
+
+    deny = Policy(PermissionsConfig(models={"m": {"risky": "deny", "safe": "allow"}}))
+    action, asked, kept = run_agent(tmp_path / "deny", ToolCall("1", "schedule_tool", later), deny)
+    assert action.decision == "denied" and asked == [] and kept == []
+
+    repeated = {"tool": "wipe", "arguments": {"target": "x"}, "every_minutes": 5}
+    action, asked, kept = run_agent(tmp_path / "rep", ToolCall("1", "schedule_tool", repeated), policy)
+    assert action.decision == "invalid" and asked == [] and "répété" in action.result
+
+    reading = {"tool": "status", "arguments": {"name": "a"}, "every_minutes": 5}
+    action, asked, kept = run_agent(tmp_path / "read", ToolCall("1", "schedule_tool", reading), policy)
+    assert action.decision == "auto" and asked == [] and len(kept) == 1

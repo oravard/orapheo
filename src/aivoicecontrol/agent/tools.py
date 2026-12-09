@@ -45,6 +45,7 @@ class Tool:
     input_schema: dict[str, Any]
     server: str  # also the tool's category for permissions
     risky: bool = True
+    read_only: bool = False  # only reads: may be repeated by a scheduled task (agent/tasks.py)
 
     def as_openai(self) -> dict[str, Any]:
         return {
@@ -128,6 +129,7 @@ class ToolHub:
                             dict(t.input_schema),
                             spec.name,
                             is_risky(t.annotations),
+                            bool(t.annotations and t.annotations.read_only_hint),
                         )
                     )
         except BaseException:

@@ -1,0 +1,1046 @@
+[
+ {
+  "server": "web",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "web_search",
+   "description": "Lancer une recherche web dans le navigateur de l'utilisateur. La page s'affiche à l'écran et son texte est renvoyé une fois chargée (résultats, extraits, encadrés comme la météo).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "description": "Termes de la recherche",
+      "title": "Query",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "web_searchArguments"
+   }
+  }
+ },
+ {
+  "server": "files",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "search_files",
+   "description": "Rechercher des fichiers ou des dossiers selon leur nom, leur type, leur date de modification, leur taille ou leur contenu. Renvoie les chemins, dossiers d'abord puis les plus récents. Les dossiers cachés ne sont pas parcourus.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Nom ou partie du nom ; motif accepté, ex. *.pdf",
+      "title": "Name"
+     },
+     "kind": {
+      "default": "any",
+      "description": "Type de fichier, ou folder pour les dossiers seulement",
+      "enum": [
+       "document",
+       "image",
+       "video",
+       "audio",
+       "archive",
+       "code",
+       "folder",
+       "any"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "folder": {
+      "default": "~",
+      "description": "Dossier où chercher, ex. ~/Documents (défaut : dossier personnel)",
+      "title": "Folder",
+      "type": "string"
+     },
+     "modified_after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Modifiés à partir de cette date (AAAA-MM-JJ)",
+      "title": "Modified After"
+     },
+     "modified_before": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Modifiés avant cette date (AAAA-MM-JJ)",
+      "title": "Modified Before"
+     },
+     "min_size_mb": {
+      "default": 0,
+      "description": "Taille minimale en mégaoctets",
+      "title": "Min Size Mb",
+      "type": "number"
+     },
+     "contains_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Texte contenu (fichiers texte et code seulement)",
+      "title": "Contains Text"
+     },
+     "max_results": {
+      "default": 20,
+      "description": "Nombre maximal de résultats",
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Max Results",
+      "type": "integer"
+     }
+    },
+    "title": "search_filesArguments"
+   }
+  }
+ },
+ {
+  "server": "files",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "open_path",
+   "description": "Ouvrir un fichier ou un dossier avec l'application choisie pour lui. Un dossier s'ouvre dans la fenêtre du gestionnaire de fichiers si elle est au premier plan, sinon dans une nouvelle.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "description": "Chemin du fichier ou du dossier, ex. ~/Documents/a.pdf",
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "open_pathArguments"
+   }
+  }
+ },
+ {
+  "server": "files",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "move_path",
+   "description": "Déplacer ou renommer un fichier ou un dossier (dans le dossier personnel). N'écrase jamais.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "description": "Chemin actuel, ex. ~/Documents/rapport.odt",
+      "title": "Source",
+      "type": "string"
+     },
+     "destination": {
+      "description": "Nouveau nom (renommage sur place), nouveau chemin, ou dossier de destination",
+      "title": "Destination",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "destination"
+    ],
+    "title": "move_pathArguments"
+   }
+  }
+ },
+ {
+  "server": "files",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "trash_path",
+   "description": "Mettre un fichier ou un dossier à la corbeille (récupérable).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "description": "Chemin du fichier ou du dossier",
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "trash_pathArguments"
+   }
+  }
+ },
+ {
+  "server": "apps",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "launch_app",
+   "description": "Lancer une application installée. Une demande générique (navigateur, traitement de texte, tableur, présentation, messagerie, éditeur de texte, gestionnaire de fichiers, terminal) lance l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "description": "Nom de l'application, ex. Firefox, terminal",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "launch_appArguments"
+   }
+  }
+ },
+ {
+  "server": "apps",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "open_project",
+   "description": "Ouvrir un projet de développement dans un éditeur de code. Le nom peut être approximatif (transcription vocale) : le projet le plus proche est choisi, sinon la liste des projets est renvoyée.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "description": "Nom du projet (dossier de code), même approximatif",
+      "title": "Project",
+      "type": "string"
+     },
+     "editor": {
+      "anyOf": [
+       {
+        "enum": [
+         "vscode",
+         "vscodium"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Éditeur ; si absent, celui par défaut",
+      "title": "Editor"
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "title": "open_projectArguments"
+   }
+  }
+ },
+ {
+  "server": "system",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "system_status",
+   "description": "État de l'ordinateur : depuis quand il est allumé, charge du processeur, mémoire, batterie, carte graphique, et les programmes qui consomment le plus de processeur et de mémoire.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "system_statusArguments"
+   }
+  }
+ },
+ {
+  "server": "system",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "disk_usage",
+   "description": "Espace disque : sans dossier, l'espace libre et utilisé de chaque disque ; avec un dossier, ce qui y prend le plus de place (dossiers cachés compris).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Dossier dont on veut savoir ce qui prend de la place, ex. ~ ou ~/Téléchargements ; sans dossier : l'espace libre de chaque disque",
+      "title": "Folder"
+     }
+    },
+    "title": "disk_usageArguments"
+   }
+  }
+ },
+ {
+  "server": "system",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "service_status",
+   "description": "État d'un service du système (systemd) : actif ou arrêté, démarrage automatique, derniers messages en cas d'arrêt ou d'échec. Sans nom : la liste des services en échec.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Nom du service, ex. bluetooth, docker, sshd, cups ; sans nom : les services en échec",
+      "title": "Name"
+     }
+    },
+    "title": "service_statusArguments"
+   }
+  }
+ },
+ {
+  "server": "system",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "network_status",
+   "description": "État du réseau : accès à Internet, connexions actives (câble, Wi-Fi et signal, VPN), adresses, passerelle, serveurs DNS. Avec ports=true : les programmes qui écoutent sur le réseau.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "ports": {
+      "default": false,
+      "description": "true : aussi les programmes à l'écoute sur le réseau et ceux qui ont des connexions ouvertes",
+      "title": "Ports",
+      "type": "boolean"
+     }
+    },
+    "title": "network_statusArguments"
+   }
+  }
+ },
+ {
+  "server": "processes",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "list_processes",
+   "description": "Lister les programmes en cours (processus regroupés par nom) qui utilisent le plus de mémoire ou de processeur, ou ceux d'un nom donné avec le détail de leurs processus (pid, état, commande). Indique les programmes suspendus.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "sort_by": {
+      "default": "memory",
+      "description": "memory : mémoire ; cpu : processeur",
+      "enum": [
+       "memory",
+       "cpu"
+      ],
+      "title": "Sort By",
+      "type": "string"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Programme cherché (détaille ses processus avec leur pid)",
+      "title": "Name"
+     },
+     "limit": {
+      "default": 8,
+      "description": "Nombre de programmes",
+      "maximum": 30,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+     }
+    },
+    "title": "list_processesArguments"
+   }
+  }
+ },
+ {
+  "server": "processes",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "signal_process",
+   "description": "Arrêter, forcer l'arrêt, suspendre ou reprendre un programme (tous ses processus) ou un processus précis (pid, vu avec list_processes). Préférer terminate ; kill seulement si le programme ne répond plus. Seulement les programmes de l'utilisateur, jamais ceux de la session.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "target": {
+      "description": "Nom du programme (ex. firefox) ou pid d'un processus",
+      "title": "Target",
+      "type": "string"
+     },
+     "action": {
+      "description": "terminate : demander l'arrêt (le programme peut enregistrer) ; kill : forcer l'arrêt (travail non enregistré perdu) ; suspend : figer ; resume : reprendre",
+      "enum": [
+       "terminate",
+       "kill",
+       "suspend",
+       "resume"
+      ],
+      "title": "Action",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target",
+     "action"
+    ],
+    "title": "signal_processArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "session_info",
+   "description": "État de la session : type, écran verrouillé ou non, ce qui empêche la mise en veille (programmes qui la bloquent), action programmée (extinction, veille…), maintien éveillé en cours, et ce que l'ordinateur permet (veille, hibernation).",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "session_infoArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "lock_screen",
+   "description": "Verrouiller l'écran (la session continue, le mot de passe sera demandé).",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "lock_screenArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "power_action",
+   "description": "Mettre l'ordinateur en veille, l'éteindre, le redémarrer ou fermer la session, maintenant ou plus tard (« éteins dans une heure »). Remplace une action déjà programmée ; cancel_power_action l'annule. Les programmes ouverts sont fermés à l'extinction, au redémarrage et à la déconnexion (travail non enregistré perdu).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "description": "suspend : mise en veille ; hibernate : veille prolongée ; poweroff : extinction ; reboot : redémarrage ; logout : déconnexion de la session",
+      "enum": [
+       "suspend",
+       "hibernate",
+       "poweroff",
+       "reboot",
+       "logout"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "delay_minutes": {
+      "default": 0,
+      "description": "Dans combien de minutes (0 : maintenant)",
+      "maximum": 1440,
+      "minimum": 0,
+      "title": "Delay Minutes",
+      "type": "number"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "power_actionArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "cancel_power_action",
+   "description": "Annuler la mise en veille, l'extinction, le redémarrage ou la déconnexion programmés.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "cancel_power_actionArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "keep_awake",
+   "description": "Empêcher la mise en veille automatique de l'ordinateur pendant un moment (téléchargement, film, présentation), ou arrêter de l'empêcher. L'écran peut encore s'éteindre selon le bureau.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "minutes": {
+      "description": "Pendant combien de minutes (0 : arrêter de le maintenir éveillé)",
+      "maximum": 1440,
+      "minimum": 0,
+      "title": "Minutes",
+      "type": "number"
+     }
+    },
+    "required": [
+     "minutes"
+    ],
+    "title": "keep_awakeArguments"
+   }
+  }
+ },
+ {
+  "server": "session",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "volume",
+   "description": "Volume du son de l'ordinateur (sortie par défaut) : le connaître, le régler, le monter, le baisser, couper le son ou le remettre. La sourdine coupe aussi la voix de l'assistant.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "default": "get",
+      "description": "get : connaître le volume ; set : le régler ; up / down : monter / baisser ; mute / unmute : couper / remettre le son",
+      "enum": [
+       "get",
+       "set",
+       "up",
+       "down",
+       "mute",
+       "unmute"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "percent": {
+      "anyOf": [
+       {
+        "maximum": 150,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "set : volume voulu en % ; up / down : de combien (10 par défaut)",
+      "title": "Percent"
+     }
+    },
+    "title": "volumeArguments"
+   }
+  }
+ },
+ {
+  "server": "desktop",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "list_windows",
+   "description": "Lister les fenêtres ouvertes : programme, titre, celle au premier plan, et si leur contenu est lisible avec read_window.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "list_windowsArguments"
+   }
+  }
+ },
+ {
+  "server": "desktop",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "focus_window",
+   "description": "Mettre une fenêtre au premier plan (elle sort aussi de la réduction).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "window": {
+      "description": "Programme ou partie du titre de la fenêtre",
+      "title": "Window",
+      "type": "string"
+     }
+    },
+    "required": [
+     "window"
+    ],
+    "title": "focus_windowArguments"
+   }
+  }
+ },
+ {
+  "server": "desktop",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "read_window",
+   "description": "Lire le contenu d'une fenêtre : boutons, champs, liens, menus, onglets et textes, numérotés et indentés. Une page web est lue en entier, même hors de l'écran (en plusieurs parties si elle est longue) ; un document LibreOffice seulement pour la partie affichée : faire défiler avec press_keys « page suivante » puis relire. Sert à trouver une information affichée ou à vérifier le résultat d'une action.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "window": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Programme ou partie du titre ; si absent, la fenêtre au premier plan",
+      "title": "Window"
+     },
+     "query": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Ne garder que les éléments contenant ces mots (onglet, bouton…)",
+      "title": "Query"
+     },
+     "part": {
+      "default": 1,
+      "description": "Partie à lire quand la fenêtre est longue (1, 2…)",
+      "title": "Part",
+      "type": "integer"
+     }
+    },
+    "title": "read_windowArguments"
+   }
+  }
+ },
+ {
+  "server": "desktop",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "act",
+   "description": "Agir sur un élément d'une fenêtre lue avec read_window, désigné par son numéro et son nom. Le résultat dit ce qui a changé dans la fenêtre (éléments apparus avec leurs numéros, disparus) ou quelle nouvelle fenêtre s'est ouverte. Dans un document (éditeur de texte), modifier avec remplacer ou inserer plutôt que saisir : seul le passage change. Une nouvelle ligne s'insère après une ligne avec un texte qui commence par un saut de ligne.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "element": {
+      "description": "Numéro de l'élément dans la dernière lecture",
+      "title": "Element",
+      "type": "integer"
+     },
+     "label": {
+      "description": "Nom de l'élément tel qu'il apparaît dans la lecture",
+      "title": "Label",
+      "type": "string"
+     },
+     "action": {
+      "default": "cliquer",
+      "description": "cliquer (bouton, lien, menu, onglet…) ; saisir dans un champ (remplace tout son texte) ; remplacer un passage ou inserer du texte dans un champ ou un document ; cocher, decocher",
+      "enum": [
+       "cliquer",
+       "saisir",
+       "remplacer",
+       "inserer",
+       "cocher",
+       "decocher"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Pour saisir : le texte du champ ; remplacer : le nouveau passage ; inserer : le texte ajouté",
+      "title": "Text"
+     },
+     "find": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Pour remplacer : le passage à changer, recopié de la lecture ; inserer : le passage après lequel (ou avant lequel) insérer, absent pour la fin. Il doit être unique dans le texte.",
+      "title": "Find"
+     },
+     "position": {
+      "default": "apres",
+      "description": "Pour inserer : après ou avant le passage find",
+      "enum": [
+       "apres",
+       "avant"
+      ],
+      "title": "Position",
+      "type": "string"
+     },
+     "submit": {
+      "default": false,
+      "description": "Pour saisir : valider ensuite avec Entrée",
+      "title": "Submit",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "element",
+     "label"
+    ],
+    "title": "actArguments"
+   }
+  }
+ },
+ {
+  "server": "desktop",
+  "risky": true,
+  "type": "function",
+  "function": {
+   "name": "press_keys",
+   "description": "Appuyer sur des touches du clavier dans la fenêtre au premier plan (raccourcis, validation).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "keys": {
+      "description": "Touches, ex. « Entrée », « ctrl+s », « Tab Tab », « Échap »",
+      "title": "Keys",
+      "type": "string"
+     },
+     "window": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Fenêtre à mettre d'abord au premier plan ; si absent, celle qui y est",
+      "title": "Window"
+     }
+    },
+    "required": [
+     "keys"
+    ],
+    "title": "press_keysArguments"
+   }
+  }
+ },
+ {
+  "server": "mail",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "find_contact",
+   "description": "Chercher l'adresse e-mail d'une personne dans les contacts de l'utilisateur (carnets d'adresses de Thunderbird). À utiliser au lieu d'une adresse dictée.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "description": "Nom de la personne, même approximatif",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "find_contactArguments"
+   }
+  }
+ },
+ {
+  "server": "mail",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "compose_email",
+   "description": "Ouvrir un nouveau message prêt à envoyer dans l'application de messagerie, rempli (destinataires, objet, texte). Le message n'est PAS envoyé : l'utilisateur relit, ou demande l'envoi (bouton « Envoyer » de la fenêtre avec act).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "description": "Destinataires : noms (cherchés dans les contacts) ou adresses",
+      "items": {
+       "type": "string"
+      },
+      "title": "To",
+      "type": "array"
+     },
+     "subject": {
+      "default": "",
+      "description": "Objet",
+      "title": "Subject",
+      "type": "string"
+     },
+     "body": {
+      "default": "",
+      "description": "Texte du message",
+      "title": "Body",
+      "type": "string"
+     },
+     "cc": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Copie : noms ou adresses",
+      "title": "Cc"
+     }
+    },
+    "required": [
+     "to"
+    ],
+    "title": "compose_emailArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "assistant_settings",
+   "description": "Réglages actuels de l'assistant : ponctuation de la dictée, réponses à voix haute, voix (et voix disponibles), modèles de langage numérotés (le premier est utilisé), actions à risque permises au modèle en cours, applications choisies par usage.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "title": "assistant_settingsArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_punctuation",
+   "description": "Changer la ponctuation de la dictée.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "description": "dictee : ponctuation dite (« virgule », « point ») ; auto : ajoutée seule",
+      "enum": [
+       "dictee",
+       "auto"
+      ],
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "title": "set_punctuationArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_speech",
+   "description": "Lire ou non les réponses à voix haute (sinon, seulement en notification).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "description": "true : lire les réponses à voix haute",
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "set_speechArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_voice",
+   "description": "Changer la voix de l'assistant (voix disponibles : voir assistant_settings).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "voice": {
+      "description": "Nom de la voix, ex. Estelle",
+      "title": "Voice",
+      "type": "string"
+     }
+    },
+    "required": [
+     "voice"
+    ],
+    "title": "set_voiceArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_model",
+   "description": "Utiliser un autre modèle de langage, désigné par son numéro (les autres restent en secours). Toujours confirmé : les autorisations dépendent du modèle. Prend effet à la demande suivante.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "number": {
+      "description": "Numéro du modèle dans la liste de assistant_settings",
+      "minimum": 1,
+      "title": "Number",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "title": "set_modelArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_model_permission",
+   "description": "Changer ce que le modèle en cours (le n° 1) peut faire des actions à risque (déplacer, mettre à la corbeille, agir dans une fenêtre…). Toujours confirmé. Les actions toujours confirmées (extinction, arrêt de programmes) le restent.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "description": "deny : interdites ; confirm : avec confirmation ; allow : sans confirmation",
+      "enum": [
+       "deny",
+       "confirm",
+       "allow"
+      ],
+      "title": "Level",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "title": "set_model_permissionArguments"
+   }
+  }
+ },
+ {
+  "server": "assistant",
+  "risky": false,
+  "type": "function",
+  "function": {
+   "name": "set_default_app",
+   "description": "Choisir l'application qui répond aux demandes génériques d'un usage (« ouvre le navigateur », un dossier, une adresse web…) : une application installée, celle du système, ou la recommandée (lisible par l'assistant).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "description": "Usage : navigateur, traitement de texte, tableur, présentation, messagerie, éditeur de texte, gestionnaire de fichiers",
+      "enum": [
+       "browser",
+       "word_processor",
+       "spreadsheet",
+       "presentation",
+       "mail",
+       "text_editor",
+       "file_manager"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "app": {
+      "description": "Application installée (ex. Chromium), « système » ou « recommandée »",
+      "title": "App",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "app"
+    ],
+    "title": "set_default_appArguments"
+   }
+  }
+ }
+]

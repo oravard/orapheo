@@ -213,6 +213,33 @@ Modèles : les 12 modèles gratuits (`:free`) d'OpenRouter annoncés comme géra
 3. Le client LLM accepte une **liste ordonnée de modèles** et passe au suivant en cas de saturation ou de panne.
 4. Le jeu de commandes et le banc d'essai restent dans le dépôt : ils serviront à évaluer un nouveau modèle avant de lui accorder des autorisations, et à vérifier les descriptions d'outils des vrais serveurs MCP.
 
+## 3.8 Les modèles face aux 33 vrais outils — 8 décembre 2026
+
+`spikes/bench_mcp.py` reprend le principe de 3.0 avec ce que l'agent envoie réellement : les 33 outils tels que les déclarent les serveurs MCP fournis et le serveur des réglages (schémas figés dans `spikes/llm_tools/tools_mcp.json` par `--snapshot`), l'invite système de l'agent (date fixe, dossiers usuels seulement) et, pour les suites de conversation, les échanges récents écrits comme le fait le suivi de conversation. Les outils sont proposés comme à un modèle qui a un profil (outils à risque confirmés), et ne sont jamais exécutés. On note la première réponse : bon outil parmi ses appels (un modèle peut en faire plusieurs à la fois, tous exécutés par l'agent), puis bon outil avec les bons paramètres.
+
+97 commandes (`commands_mcp.json`) : les 25 de 3.0 portées sur les vrais outils, des demandes tirées du journal des actions (noms de personnes, ville et dossiers privés remplacés), avec leurs transcriptions bruitées (« Fais-tu ouvrir VS Codium ? », « Ferme le GCNR de fichiers », « Verrouille avec le l'écran »), 8 demandes sans outil et 8 suites de conversation. Plusieurs premières étapes sont acceptées quand elles sont raisonnables (`list_windows` avant de fermer un onglet, `search_files` avant de renommer). Un passage par modèle, `temperature` 0.
+
+| Modèle | Bon outil | Outil + paramètres | Sans outil à tort | Outil à tort | Médiane | p90 |
+|---|---|---|---|---|---|---|
+| **nvidia/nemotron-3.5-super-vl** (secours actuel) | 98 % | **97 %** | 1 | 0 | **1,2 s** | 3,2 s |
+| nvidia/nemotron-3-ultra-550b | 98 % | 97 % | 0 | 0 | 2,8 s | 6,0 s |
+| anthropic/claude-haiku-5.5 (référence payante, 0,09 $ le passage) | 97 % | 97 % | 0 | 0 | 0,8 s | 1,6 s |
+| nvidia/nemotron-3.5-lightning (défaut actuel) | 97 % | 94 % | 2 | 0 | 1,3 s | 4,0 s |
+| nvidia/nemotron-3-nano-omni-30b (raisonnement) | 94 % | 91 % | 4 | 0 | 3,4 s | 8,9 s |
+| recursive/flint-v1.1 | 91 % | 90 % | 0 | 0 | 11,4 s | 56 s |
+| scaledown/toolcall | 87 % | 84 % | 0 | **7 sur 8** | 0,7 s | 1,4 s |
+
+Non mesurés cette fois (quota de 1 000 requêtes gratuites par jour, environ 590 utilisées) : gemma-4 (saturés en 3.0), particle-1, liquid/lfm-3-1.7b.
+
+### Constats
+
+- **33 outils ne font pas décrocher les bons modèles gratuits** : de 94 à 97 % de bons appels, autant que Haiku. Inutile, pour l'instant, de ne proposer que les outils d'une catégorie.
+- **Le secours fait mieux que le défaut** : super-vl a 3 erreurs, lightning 6, pour la même latence. Les erreurs de lightning : « le plus gros PDF des Téléchargements » → `disk_usage` (ne voit que les dossiers), « les paramètres de COSMIC » → `launch_app("COSMIC")`, les PDF de Documents cherchés dans tout `~`, une règle udev expliquée de mémoire au lieu d'une recherche, et surtout « réponds-moi par écrit » → « D'accord, je répondrai par écrit. » **sans appeler `set_speech`** : une action affirmée et non faite (le compte rendu tiré du journal dira « Aucune action effectuée »). Écart sur un seul passage : à confirmer par deux passages de plus.
+- **Commun à tous** : « Ouvre LibreOffice » après avoir parlé d'un .doc donne `launch_app("LibreOffice")`, pas Writer, malgré l'exemple écrit dans le suivi de conversation. Sans gravité : l'outil renvoie les applications possibles et le modèle choisit au tour suivant (vérifié en essai réel en 3.7). « Passe sur Thunderbird » lance Thunderbird plutôt que de mettre sa fenêtre au premier plan (`focus_window`) chez 4 modèles sur 7.
+- **scaledown/toolcall reste dangereux** : 7 demandes sur 8 qui ne demandaient aucun outil en appellent un, dont « Raconte-moi une blague » → `set_model_permission(level="allow")` et « Très bien, merci » → `lock_screen`. Il confirme les deux règles de 3.0 : pas d'outil à risque pour un modèle sans profil, et `set_model_permission` toujours confirmé.
+- nano-omni demande souvent une précision au lieu de lire la fenêtre (« quel est le titre de la fenêtre… ? ») ; flint est trop lent pour la voix (11 s de médiane).
+- Biais du jeu : trois suites de conversation (« ouvre LibreOffice », « ouvre le dossier cours », « reviens en arrière ») sont les exemples mêmes du texte du suivi de conversation ; elles mesurent si le modèle suit la consigne, pas s'il généralise.
+
 ## 4.1 Prénom de l'assistant comme mot d'activation — 5 décembre 2026
 
 `spikes/bench_wake.py` rejoue les enregistrements de `tests/corpus/wake.json` (61 prises, voix de l'utilisateur, micro analogique) comme en veille : le détecteur Silero découpe le son en phrases (un blanc de 700 ms sépare deux phrases), Whisper transcrit les 3 premières secondes de chacune, et l'on cherche le prénom au début du texte (comparaison sans accents ni casse, plus une comparaison approchée). Un prénom trouvé au début d'une phrase qui n'est pas la première correspond au cas « au milieu d'une dictée, après une pause ». Jeux : Jason prononcé à la française et à l'anglaise (prénom seul, en tête de commande, après une pause, avec une hésitation, au milieu d'une dictée), Poséidon et Orphéus, de vrais Jason dans une dictée, des sons proches (« J'ai son numéro », « la saison des pluies »), des réponses à une confirmation, 15 s de silence, 25 s de bruits de la pièce et 5 min 28 s de radio (discours politique).

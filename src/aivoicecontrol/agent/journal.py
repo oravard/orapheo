@@ -22,7 +22,17 @@ from typing import Any
 
 from platformdirs import user_state_path
 
-from aivoicecontrol.agent.agent import AUTO, CONFIRMED, DENIED, INVALID, REFUSED, SESSION, Action, AgentResult
+from aivoicecontrol.agent.agent import (
+    AUTO,
+    CONFIRMED,
+    DENIED,
+    INVALID,
+    REFUSED,
+    SCHEDULED,
+    SESSION,
+    Action,
+    AgentResult,
+)
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +45,7 @@ DECISION_LABELS = {
     REFUSED: "refusé par l'utilisateur",
     DENIED: "interdit à ce modèle",
     INVALID: "appel invalide",
+    SCHEDULED: "tâche programmée",
 }
 
 # Short French descriptions of the built-in tools, for accounts and the journal window
@@ -72,6 +83,12 @@ TOOL_LABELS = {
     "press_keys": "touches",
     "find_contact": "recherche de contact",
     "compose_email": "rédaction de message",
+    "list_emails": "liste des messages reçus",
+    "schedule_reminder": "rappel programmé",
+    "schedule_tool": "tâche programmée",
+    "schedule_request": "demande programmée",
+    "list_tasks": "liste des tâches programmées",
+    "cancel_task": "annulation de tâche programmée",
 }
 ACT_VERBS = {
     "cliquer": "cliquer sur", "saisir": "saisir", "remplacer": "remplacer", "inserer": "insérer",
@@ -181,7 +198,13 @@ def action_label(action: Action | dict[str, Any]) -> str:
     if a["tool"] == "press_keys" and args.get("keys"):
         where = f" dans « {args['window']} »" if args.get("window") else ""
         return f"appuyer sur « {args['keys']} »{where}"
-    keys = ("path", "source", "project", "name", "window", "query", "folder", "to")
+    if a["tool"] == "schedule_tool" and args.get("tool"):
+        from aivoicecontrol.agent.tasks import scheduled_request
+
+        return f"{label} : {scheduled_request(args)}"
+    if a["tool"] == "cancel_task" and args.get("number") is not None:
+        return f"{label} n° {args['number']}" if args["number"] else f"{label} : toutes"
+    keys = ("message", "request", "path", "source", "project", "name", "window", "query", "folder", "to")
     value = next((args[k] for k in keys if args.get(k)), "")
     target = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
     return f"{label} « {target} »" if target else label
@@ -241,6 +264,10 @@ def action_request(action: Action | dict[str, Any]) -> str:
     tool = a["tool"]
     if tool == "press_keys" and args.get("keys"):
         return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
+    if tool == "schedule_tool" and args.get("tool"):
+        from aivoicecontrol.agent.tasks import scheduled_request
+
+        return scheduled_request(args)
     if tool == "trash_path" and args.get("path"):
         return f"mettre à la corbeille « {args['path']} »"
     if tool == "signal_process" and args.get("target"):

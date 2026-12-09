@@ -12,6 +12,11 @@ Two ways of working:
 
 A *listener* (standby listening, :mod:`aivoicecontrol.wake`) may receive the audio outside the
 captures; it must return at once (it runs on the audio thread).
+
+An open stream is watched: one that delivers nothing, or only exact zeros (a real microphone
+always has some noise), is opened again. After a suspend, the stream opened through PipeWire's
+JACK still says it is active but only receives zeros: its input is no longer connected to the
+microphone, and only a new stream is.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from __future__ import annotations
 import collections
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -26,6 +32,10 @@ import numpy as np
 from aivoicecontrol.audio.wav import SAMPLE_RATE, resample
 
 log = logging.getLogger(__name__)
+
+DEAF_S = 2.0  # an open stream without any sound for this long is opened again
+MAX_RETRY_S = 60.0  # reopening did not help (microphone muted…): tried again less and less often
+WATCH_INTERVAL_S = 1.0
 
 
 class CaptureError(RuntimeError):
@@ -41,7 +51,10 @@ class Recorder:
         max_duration_s: float = 300,
         keep_open: bool = False,
         preroll_s: float = 0.0,
+        watchdog: bool = True,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """``watchdog``: a thread reopens a stream gone deaf (see :meth:`check`)."""
         self.device = device
         self.sample_rate = sample_rate
         self.max_duration_s = max_duration_s
@@ -59,6 +72,13 @@ class Recorder:
         self._listener: Callable[[np.ndarray, int], None] | None = None
         self._lock = threading.Lock()  # stream opening and closing
         self._audio_lock = threading.Lock()  # buffers, shared with the audio callback
+        self._clock = clock
+        self._watchdog_enabled = watchdog
+        self._watchdog: threading.Thread | None = None
+        self._opened_at = 0.0
+        self._last_block = 0.0  # clock time of the last audio block
+        self._last_sound = 0.0  # ... of the last block that was not only zeros
+        self._retry_s = DEAF_S
 
     @property
     def recording(self) -> bool:
@@ -108,6 +128,10 @@ class Recorder:
             except Exception as exc2:
                 raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc2}") from exc2
         self._stream = stream
+        self._opened_at = self._clock()
+        if self._watchdog_enabled and self._watchdog is None:
+            self._watchdog = threading.Thread(target=self._watch, name="mic-watchdog", daemon=True)
+            self._watchdog.start()
 
     def _open(self, sd, rate: int):
         self.max_samples = int(self.max_duration_s * rate)
@@ -133,6 +157,48 @@ class Recorder:
         except Exception:
             return None
 
+    def _watch(self) -> None:
+        """Watchdog thread: runs while a stream is open."""
+        while True:
+            time.sleep(WATCH_INTERVAL_S)
+            with self._lock:
+                if self._stream is None:
+                    self._watchdog = None
+                    return
+                self._check()
+
+    def check(self) -> bool:
+        """Open the stream again if it has delivered nothing, or only zeros, for ``DEAF_S``
+        seconds. True when it was reopened. A capture in progress goes on in the new stream."""
+        with self._lock:
+            return self._check()
+
+    def _check(self) -> bool:
+        if self._stream is None:
+            return False
+        now = self._clock()
+        if self._last_sound > self._opened_at:  # this stream has delivered sound
+            self._retry_s = DEAF_S
+        silent_s = now - max(self._last_sound, self._opened_at)
+        if silent_s < DEAF_S:
+            return False
+        if now - self._opened_at < self._retry_s:  # just reopened, without effect yet
+            return False
+        stalled = now - max(self._last_block, self._opened_at) >= DEAF_S
+        log.warning(
+            "Microphone stream delivers %s for %.0f s (after a suspend?): opening it again",
+            "nothing" if stalled else "only silence",
+            silent_s,
+        )
+        self._close_stream()
+        self._retry_s = min(self._retry_s * 2, MAX_RETRY_S)
+        try:
+            self._ensure_open()
+        except CaptureError as exc:  # tried again at the next capture or opening
+            log.warning("%s", exc)
+            return False
+        return True
+
     def set_listener(self, listener: Callable[[np.ndarray, int], None] | None) -> None:
         """Give the audio received outside the captures to ``listener(chunk, sample_rate)``."""
         self._listener = listener
@@ -141,6 +207,9 @@ class Recorder:
         if status:
             log.debug("Audio status: %s", status)
         chunk = indata[:, 0].copy()
+        self._last_block = now = self._clock()
+        if chunk.any():
+            self._last_sound = now
         listener = self._listener
         if listener is not None and not self._capturing:
             listener(chunk, self._stream_rate)

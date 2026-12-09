@@ -46,6 +46,7 @@ class Stage(Enum):
     REQUEST = "request"  # voice command transcribed and handed to the agent (text = request)
     RETRACTED = "retracted"  # hands-free request taken back before any effect (text = request)
     ANSWER = "answer"  # agent done (text = its answer, message = what was really done)
+    NOTICE = "notice"  # a scheduled task speaks (raw = title, message = notification, text = spoken)
     ERROR = "error"
     # Hands-free mode
     FOLLOW_UP = "follow_up"  # after an answer, a request may follow without the name

@@ -8,6 +8,8 @@ Usage::
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import dataclasses
 import json
 import shutil
@@ -56,7 +58,8 @@ async def open_agent(
     """Start the tool servers and connect to the language model, for one or more requests.
 
     ``confirm`` asks the user about calls needing a confirmation (refused without it).
-    ``controls``: the running service, whose settings can then be changed by voice.
+    ``controls``: the running service, whose settings can then be changed by voice, and which
+    announces the scheduled tasks (agent/tasks.py): these exist only with it.
     """
     llm = create_llm(config)
     folder = Path(tempfile.mkdtemp(prefix="aivc-"))
@@ -68,18 +71,44 @@ async def open_agent(
             "AIVC_DESKTOP_FILE": str(desktop_file),
         }
         specs = server_specs(config.mcp, env)
+        scheduler = None
         if controls is not None:
             specs.append(ServerSpec("assistant", "", instance=build_server(controls, llm, desktop_file)))
+            if hasattr(controls, "announce_task"):
+                from aivoicecontrol.agent import tasks
+
+                scheduler = tasks.Scheduler(
+                    announce=controls.announce_task, submit=getattr(controls, "submit_task_request", None)
+                )
+                specs.append(ServerSpec(tasks.SERVER, "", instance=tasks.build_server(scheduler)))
         async with ToolHub(specs, call_timeout_s=config.mcp.call_timeout_s) as hub:
-            yield Agent(
+            policy = Policy(config.permissions)
+            agent = Agent(
                 llm,
                 hub,
-                policy=Policy(config.permissions),
+                policy=policy,
                 confirm=confirm,
                 journal=ActionJournal(),
                 max_turns=config.llm.max_turns,
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
             )
+            if scheduler is None:
+                yield agent
+                return
+
+            def level(tool):  # the model in use when the task runs
+                model = llm.models[0] if llm.models else ""
+                return policy.level(model, tool.name, tool.server, tool.risky)
+
+            scheduler.attach(hub, level, agent.journal)
+            agent.scheduler = scheduler
+            running = asyncio.create_task(scheduler.run(), name="scheduled-tasks")
+            try:
+                yield agent
+            finally:
+                running.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await running
     finally:
         await llm.aclose()
         shutil.rmtree(folder, ignore_errors=True)
