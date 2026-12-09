@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import random
+from datetime import datetime
 
 from aivoicecontrol.config import Config
 from aivoicecontrol.tts.speaker import Speaker
 
-__all__ = ["Speaker", "create_engine", "create_speaker", "filler", "spoken_answer", "unavailable", "voices"]
+__all__ = [
+    "Speaker",
+    "create_engine",
+    "create_speaker",
+    "filler",
+    "preview_speaker",
+    "sample_sentence",
+    "spoken_answer",
+    "unavailable",
+    "voices",
+]
 
 # Said when the answer takes a while: the user knows the request is being worked on.
 FILLERS = {
@@ -31,6 +42,41 @@ def create_speaker(config: Config) -> Speaker:
     return Speaker(
         engine, prepare=prepare, output_device=config.tts.output_device, wake_signal=wake_signal(config)
     )
+
+
+def preview_speaker(config: Config, key: str | None = None) -> Speaker:
+    """The speaker of the voice test (settings window): the chosen voice alone, an online one
+    without the local voice behind it, whose reading would hide its errors. ``key``: an Azure
+    key typed in the window, not stored yet."""
+    from aivoicecontrol.tts.azure import is_azure_voice
+
+    if not is_azure_voice(config.tts.voice):
+        return create_speaker(config)
+    from aivoicecontrol.config import resolve_tts_api_key
+    from aivoicecontrol.tts.azure import AzureEngine
+
+    if not key:
+        try:
+            key = resolve_tts_api_key(config.tts)
+        except OSError:
+            key = None
+    engine = AzureEngine(voice=config.tts.voice, region=config.tts.azure_region, key=key)
+    prepare = (lambda text: text) if config.language != "fr" else _french
+    return Speaker(
+        engine, prepare=prepare, output_device=config.tts.output_device, wake_signal=wake_signal(config)
+    )
+
+
+TEST_SENTENCES = {
+    "fr": "Bonjour, voici ma voix. Il est {time}, et le fichier rapport.pdf vous attend dans Documents.",
+    "en": "Hello, this is my voice. It is {time}, and the file report.pdf is waiting in Documents.",
+}
+
+
+def sample_sentence(language: str, now: datetime | None = None) -> str:
+    """What the voice test reads: like an answer (an hour, a file name), prepared the same way."""
+    now = now or datetime.now()
+    return TEST_SENTENCES.get(language, TEST_SENTENCES["en"]).format(time=f"{now:%H:%M}")
 
 
 def create_engine(config: Config):

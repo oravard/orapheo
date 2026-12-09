@@ -353,7 +353,9 @@ class TrayApp(QObject):
             self._settings.raise_()
             self._settings.activateWindow()
             return
-        dialog = SettingsDialog(self.config, on_voice_recording=self._voice_recording)
+        dialog = SettingsDialog(
+            self.config, on_voice_recording=self._voice_recording, transcribe=self._transcribe_sample
+        )
         self._settings = dialog
 
         def done(result: int) -> None:
@@ -371,6 +373,13 @@ class TrayApp(QObject):
 
         dialog.finished.connect(done)
         dialog.show()
+
+    def _transcribe_sample(self, audio) -> str:
+        """The microphone test of the settings: what the running dictation hears (any thread)."""
+        service = self.service
+        if service is None:
+            raise RuntimeError("l'assistant n'est pas lancé")
+        return service.transcribe_sample(audio)
 
     def _voice_recording(self, active: bool) -> None:
         """The user records the name: the listening pauses (it would wake up), then starts again

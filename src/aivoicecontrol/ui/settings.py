@@ -7,6 +7,7 @@ import os
 import threading
 from collections.abc import Callable
 
+import numpy as np
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -113,12 +114,15 @@ class SettingsDialog(QDialog):
         applications: list[App] | None = None,
         system_defaults: dict[str, str | None] | None = None,
         on_voice_recording: Callable[[bool], None] | None = None,
+        transcribe: Callable[[np.ndarray], str] | None = None,
         parent: QWidget | None = None,
     ):
-        """``on_voice_recording(True/False)``: the user starts or ends recording the name (the
-        hands-free listening must pause meanwhile)."""
+        """``on_voice_recording(True/False)``: the user starts or ends recording the name or
+        testing the microphone (the hands-free listening must pause meanwhile);
+        ``transcribe``: the running dictation's transcription, for the microphone test."""
         super().__init__(parent)
         self._on_voice_recording = on_voice_recording
+        self._transcribe = transcribe
         self.setWindowTitle("AIVoiceControl — Configuration")
         self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
@@ -146,6 +150,12 @@ class SettingsDialog(QDialog):
         layout.addWidget(tabs)
         layout.addWidget(buttons)
         self._load(self._config)
+        self.microphone.currentIndexChanged.connect(self.mic_test.restart)
+        self.finished.connect(self._release_tests)
+
+    def _release_tests(self, _result: int = 0) -> None:
+        self.mic_test.stop()
+        self.voice_test.close_voices()
 
     # --- tabs --------------------------------------------------------------------------
 
@@ -247,6 +257,15 @@ class SettingsDialog(QDialog):
         for name in self._microphones:
             self.microphone.addItem(name, name)
         form.addRow("Micro :", self.microphone)
+        from aivoicecontrol.ui.audio_test import MicTester
+
+        self.mic_test = MicTester(
+            self.microphone.currentData,
+            on_listening=self._on_voice_recording,
+            transcribe=self._transcribe,
+            output_device=self._config.tts.output_device,
+        )
+        form.addRow("", self.mic_test)
         self.keep_mic_open = QCheckBox("Garder le micro ouvert tant que la dictée est active")
         self.keep_mic_open.setToolTip(
             "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-"
@@ -376,9 +395,10 @@ class SettingsDialog(QDialog):
     def _record_voice(self) -> None:
         from aivoicecontrol.ui.voice import VoiceDialog
 
+        self.mic_test.stop()  # both would pause and resume the listening
         dialog = VoiceDialog(
             self._wake_name(),
-            device=self._config.audio.input_device,
+            device=self.microphone.currentData(),
             on_recording=self._on_voice_recording,
             parent=self,
         )
@@ -430,6 +450,10 @@ class SettingsDialog(QDialog):
             "réponses est envoyé à Microsoft. Pocket TTS lit la réponse si Azure ne répond pas."
         )
         form.addRow("Voix :", self.voice)
+        from aivoicecontrol.ui.audio_test import VoiceTester
+
+        self.voice_test = VoiceTester(lambda: (self.result_config(), self.new_tts_api_key()))
+        form.addRow("", self.voice_test)
         self.azure_region = QLineEdit()
         self.azure_region.setPlaceholderText("ex. francecentral")
         form.addRow("Région Azure Speech :", self.azure_region)

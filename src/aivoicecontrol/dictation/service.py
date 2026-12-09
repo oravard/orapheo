@@ -34,6 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from aivoicecontrol.audio.wav import SAMPLE_RATE
 from aivoicecontrol.config import Config, key_label
 from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage, Status, StatusCallback
 from aivoicecontrol.dictation.postprocess import DictationFormatter, Punctuation
@@ -43,6 +44,8 @@ from aivoicecontrol.stt.base import SttEngine
 from aivoicecontrol.wake.names import is_phrase, name_prompt
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
     from aivoicecontrol.agent.ticket import Ticket
@@ -262,6 +265,17 @@ class DictationService:
     def wake_active(self) -> bool:
         """Listening for the assistant's name."""
         return self._wake is not None
+
+    def transcribe_sample(self, audio: np.ndarray) -> str:
+        """What the dictation's transcription hears in ``audio`` (16 kHz), as Whisper writes it,
+        without typing anything nor touching the dictation's state: the microphone test of the
+        settings window. "" when there is no speech. Raises when the engine is not ready."""
+        if self.pipeline is None or self.engine is None:
+            raise RuntimeError("transcription pas encore prête")
+        speech = self.pipeline.vad(audio)
+        if speech.size / SAMPLE_RATE < 0.2:
+            return ""
+        return self.engine.transcribe(speech, prompt=self.formatter.prompt).strip()
 
     def set_wake(self, enabled: bool, *, close_mic: bool = False) -> str:
         """Listen for the name or not. ``close_mic``: the microphone closes outside the

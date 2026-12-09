@@ -968,3 +968,16 @@ def test_keyboard_dictation_needs_a_local_whisper(fakes, monkeypatch):
     double_tap(fakes["hotkey"])
     assert statuses[-1].stage is Stage.ERROR and "Whisper" in statuses[-1].error
     service.stop()
+
+
+def test_a_sample_is_transcribed_without_typing(fakes):
+    """The microphone test of the settings: what Whisper hears, nothing typed nor remembered."""
+    service = DictationService(Config(), lambda status: None)
+    with pytest.raises(RuntimeError):
+        service.transcribe_sample(np.ones(16000, dtype=np.float32))
+    service.load()
+    service.pipeline.vad = lambda a: a
+    fakes["engine"].text = " bonjour point "
+    assert service.transcribe_sample(np.ones(16000, dtype=np.float32)) == "bonjour point"
+    assert service.transcribe_sample(np.ones(1600, dtype=np.float32)) == ""  # 0.1 s: no speech
+    assert fakes["injector"].typed == []
