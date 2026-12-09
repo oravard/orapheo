@@ -191,6 +191,8 @@ class Speaker:
                 self._close_if_quiet()
                 continue
             if job is None:
+                if (close := getattr(self.engine, "close", None)) is not None:
+                    close()  # an online voice's connection
                 break
             text, filler = job
             with self._jobs_lock:

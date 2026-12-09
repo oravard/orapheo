@@ -37,15 +37,17 @@ from aivoicecontrol.config import (
     API_KEY_ENV,
     HOTKEYS,
     LLM_API_KEY_ENV,
+    TTS_API_KEY_ENV,
     Config,
     PermissionsConfig,
     key_label,
     resolve_api_key,
     resolve_llm_api_key,
+    resolve_tts_api_key,
 )
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
 from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
-from aivoicecontrol.tts.pocket import VOICES
+from aivoicecontrol.tts import azure, pocket
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -422,8 +424,23 @@ class SettingsDialog(QDialog):
             "La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
         )
         form.addRow("", self.speech)
-        self.voice = _combo(list(VOICES.items()))
+        self.voice = _combo([*pocket.VOICES.items(), *azure.VOICES.items()])
+        self.voice.setToolTip(
+            "Voix « en ligne » : synthèse par Azure Speech (Microsoft), plus naturelle ; le texte des "
+            "réponses est envoyé à Microsoft. Pocket TTS lit la réponse si Azure ne répond pas."
+        )
         form.addRow("Voix :", self.voice)
+        self.azure_region = QLineEdit()
+        self.azure_region.setPlaceholderText("ex. francecentral")
+        form.addRow("Région Azure Speech :", self.azure_region)
+        self.tts_api_key = QLineEdit()
+        self.tts_api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("Clé Azure Speech :", self.tts_api_key)
+        self.tts_api_key_note = QLabel()
+        self.tts_api_key_note.setWordWrap(True)
+        form.addRow("", self.tts_api_key_note)
+        self.voice.currentIndexChanged.connect(self._update_voice_widgets)
+        self.speech.toggled.connect(self._update_voice_widgets)
         self.filler_delay = QSpinBox()
         self.filler_delay.setRange(0, 30)
         self.filler_delay.setSuffix(" s sans réponse")
@@ -684,6 +701,8 @@ class SettingsDialog(QDialog):
         self.context_minutes.setValue(round(c.llm.context_minutes))
         self.speech.setChecked(c.tts.enabled)
         _select(self.voice, c.tts.voice)
+        self.azure_region.setText(c.tts.azure_region)
+        self._update_voice_widgets()
         self.filler_delay.setValue(round(c.tts.filler_delay_s))
         self.filler_delay.setEnabled(c.tts.enabled)
         _select(self.perm_safe, c.permissions.safe)
@@ -738,6 +757,7 @@ class SettingsDialog(QDialog):
         c.llm.context_minutes = float(self.context_minutes.value())
         c.tts.enabled = self.speech.isChecked()
         c.tts.voice = self.voice.currentData()
+        c.tts.azure_region = self.azure_region.text().strip().lower()
         if self.filler_delay.value() != round(c.tts.filler_delay_s):  # keeps a fractional value
             c.tts.filler_delay_s = float(self.filler_delay.value())
         c.permissions.safe = self.perm_safe.currentData()
@@ -761,6 +781,10 @@ class SettingsDialog(QDialog):
         """The language model's API key typed in the window, if any."""
         return self.llm_api_key.text().strip() or None
 
+    def new_tts_api_key(self) -> str | None:
+        """The online voice's API key typed in the window, if any."""
+        return self.tts_api_key.text().strip() or None
+
     # --- behaviour -----------------------------------------------------------------------
 
     def _update_engine_page(self) -> None:
@@ -779,6 +803,27 @@ class SettingsDialog(QDialog):
         else:
             text = "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
         self.llm_api_key_note.setText(text)
+
+    def _update_voice_widgets(self) -> None:
+        online = azure.is_azure_voice(self.voice.currentData() or "")
+        for widget in (self.azure_region, self.tts_api_key, self.tts_api_key_note):
+            widget.setEnabled(online and self.speech.isChecked())
+        if os.environ.get(TTS_API_KEY_ENV):
+            text = f"La variable d'environnement {TTS_API_KEY_ENV} est définie : elle est prioritaire."
+        elif self._has_stored_tts_key():
+            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+        else:
+            text = "Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure)."
+        self.tts_api_key_note.setText(
+            text + " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; "
+            "le texte des réponses est envoyé à Microsoft."
+        )
+
+    def _has_stored_tts_key(self) -> bool:
+        try:
+            return bool(resolve_tts_api_key(self._config.tts))
+        except OSError:
+            return False
 
     def _has_stored_key(self) -> bool:
         try:

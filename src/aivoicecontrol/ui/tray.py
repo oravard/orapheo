@@ -27,6 +27,7 @@ from aivoicecontrol.config import (
     save_config,
     store_api_key,
     store_llm_api_key,
+    store_tts_api_key,
 )
 from aivoicecontrol.dictation.pipeline import Stage, Status
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
@@ -363,6 +364,8 @@ class TrayApp(QObject):
                     store_api_key(config.stt, key)
                 if key := dialog.new_llm_api_key():
                     store_llm_api_key(config.llm, key)
+                if key := dialog.new_tts_api_key():
+                    store_tts_api_key(config.tts, key)
                 self.apply_config(config)
             dialog.deleteLater()
 

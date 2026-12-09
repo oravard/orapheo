@@ -339,12 +339,14 @@ def cmd_say(args: argparse.Namespace) -> int:
         speaker.wake_output()
         time.sleep(args.wake)
     speaker.say(args.text)
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 15  # online voice failing: the local one is loaded, then reads
     while not speaker.speaking and time.monotonic() < deadline:  # synthesis starting
         time.sleep(0.02)
     while speaker.speaking:
         time.sleep(0.1)
     speaker.close()
+    if problem := getattr(speaker.engine, "problem", ""):
+        print(f"Voix en ligne non utilisée : {problem}", file=sys.stderr)
     return 0
 
 
@@ -479,7 +481,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("say", help="read text aloud, as the answers to voice commands")
     p.add_argument("text", help='e.g. "Il te reste 52 Go libres."')
-    p.add_argument("--voice", help="voice of the catalogue (default: configuration)")
+    p.add_argument(
+        "--voice", help="Pocket TTS (estelle) or Azure voice (fr-FR-DeniseNeural…); default: configuration"
+    )
     p.add_argument(
         "--wake", type=float, default=2.0, metavar="S",
         help="wake the audio output up this long before speaking, as for a request (default: 2)",

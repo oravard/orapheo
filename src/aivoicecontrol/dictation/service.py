@@ -707,11 +707,10 @@ class DictationService:
                 self.speaker = None
             return ""
         if self.speaker is None:
-            from aivoicecontrol.tts import create_speaker
-            from aivoicecontrol.tts.pocket import available
+            from aivoicecontrol.tts import create_speaker, unavailable
 
-            if not available():
-                return "Lecture à voix haute non installée (option « tts »)."
+            if problem := unavailable(self.config):
+                return problem
             self.speaker = create_speaker(self.config)
             self.speaker.start()  # the voice loads in the background
         return ""

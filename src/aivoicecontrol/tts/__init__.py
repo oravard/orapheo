@@ -7,7 +7,7 @@ import random
 from aivoicecontrol.config import Config
 from aivoicecontrol.tts.speaker import Speaker
 
-__all__ = ["Speaker", "create_speaker", "filler", "spoken_answer"]
+__all__ = ["Speaker", "create_engine", "create_speaker", "filler", "spoken_answer", "unavailable", "voices"]
 
 # Said when the answer takes a while: the user knows the request is being worked on.
 FILLERS = {
@@ -26,13 +26,69 @@ FILLERS = {
 
 def create_speaker(config: Config) -> Speaker:
     """The speaker described by the configuration (not started: call ``start()``)."""
-    from aivoicecontrol.tts.pocket import PocketEngine
-
-    engine = PocketEngine(voice=config.tts.voice, language=config.language, threads=config.tts.threads)
     prepare = (lambda text: text) if config.language != "fr" else _french
+    engine = create_engine(config)
     return Speaker(
         engine, prepare=prepare, output_device=config.tts.output_device, wake_signal=wake_signal(config)
     )
+
+
+def create_engine(config: Config):
+    """Pocket TTS, or an online voice (Azure) with Pocket TTS behind it when installed."""
+    from aivoicecontrol.tts.azure import is_azure_voice
+    from aivoicecontrol.tts.pocket import PocketEngine, available
+
+    tts = config.tts
+    if not is_azure_voice(tts.voice):
+        return PocketEngine(voice=tts.voice, language=config.language, threads=tts.threads)
+    from aivoicecontrol.config import resolve_tts_api_key
+    from aivoicecontrol.tts.azure import AzureEngine
+    from aivoicecontrol.tts.fallback import FallbackEngine
+
+    try:
+        key = resolve_tts_api_key(tts)
+    except OSError:
+        key = None
+    online = AzureEngine(voice=tts.voice, region=tts.azure_region, key=key)
+    local = None
+    if available():
+        local = PocketEngine(voice=tts.fallback_voice, language=config.language, threads=tts.threads)
+    return FallbackEngine(online, local)
+
+
+def voices(config: Config | None = None) -> dict[str, str]:
+    """Voices to choose from: Pocket TTS's when installed, Azure's when set up (all of them
+    without configuration: the settings window, where they are set up)."""
+    from aivoicecontrol.tts import azure, pocket
+
+    result = dict(pocket.VOICES) if pocket.available() else {}
+    if config is None or online_ready(config):
+        result.update(azure.VOICES)
+    return result
+
+
+def online_ready(config: Config) -> bool:
+    """An Azure region and key are set (not checked with Azure)."""
+    from aivoicecontrol.config import resolve_tts_api_key
+
+    try:
+        return bool(config.tts.azure_region.strip() and resolve_tts_api_key(config.tts))
+    except OSError:
+        return False
+
+
+def unavailable(config: Config) -> str:
+    """Why the answers cannot be read aloud with this configuration ("" when they can)."""
+    from aivoicecontrol.tts.azure import is_azure_voice
+    from aivoicecontrol.tts.pocket import available
+
+    if is_azure_voice(config.tts.voice):
+        if online_ready(config) or available():
+            return ""
+        return (
+            "Voix en ligne non réglée (région et clé Azure), lecture locale non installée (option « tts »)."
+        )
+    return "" if available() else "Lecture à voix haute non installée (option « tts »)."
 
 
 def wake_signal(config: Config) -> tuple[float, float] | None:

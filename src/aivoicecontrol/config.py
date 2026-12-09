@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 API_KEY_ENV = "AIVC_API_KEY"  # transcription API key
 LLM_API_KEY_ENV = "AIVC_LLM_API_KEY"
+TTS_API_KEY_ENV = "AIVC_TTS_API_KEY"  # online voices (Azure Speech)
 
 
 @dataclass
@@ -154,7 +155,11 @@ class TtsConfig:
     """Answers to voice commands read aloud (the ``tts`` extra must be installed)."""
 
     enabled: bool = True
-    voice: str = "estelle"  # Pocket TTS catalogue; the only native French voice
+    voice: str = "estelle"  # Pocket TTS catalogue (the only native French voice), or an Azure voice
+    # Azure Speech voices (« fr-FR-DeniseNeural »): the text of the answers is sent to Microsoft.
+    azure_region: str = ""  # region of the Speech resource, e.g. « francecentral »
+    api_key_file: str | None = None  # its key (default: « tts-api-key » next to the config)
+    fallback_voice: str = "estelle"  # Pocket TTS voice reading when the online voice fails
     output_device: str | None = None  # name (or part of it) of the speakers; None = system default
     threads: int = 4  # processor threads for the synthesis
     filler_delay_s: float = 3.0  # a waiting sentence (« Voyons voir… ») if no answer by then; 0: never
@@ -333,6 +338,12 @@ def store_llm_api_key(llm: LlmConfig, key: str) -> Path:
     return Path(llm.api_key_file)
 
 
+def store_tts_api_key(tts: TtsConfig, key: str) -> Path:
+    """Write the online voice's API key to ``tts.api_key_file`` (default: next to the config)."""
+    tts.api_key_file = str(_write_key(tts.api_key_file, "tts-api-key", key))
+    return Path(tts.api_key_file)
+
+
 def _write_key(file: str | None, default_name: str, key: str) -> Path:
     """Write a key to a file readable by the user only."""
     path = Path(file).expanduser() if file else default_config_path().with_name(default_name)
@@ -352,6 +363,11 @@ def resolve_api_key(stt: SttConfig) -> str | None:
 def resolve_llm_api_key(llm: LlmConfig) -> str | None:
     """API key from the AIVC_LLM_API_KEY environment variable, else from ``llm.api_key_file``."""
     return _read_key(LLM_API_KEY_ENV, llm.api_key_file)
+
+
+def resolve_tts_api_key(tts: TtsConfig) -> str | None:
+    """API key from the AIVC_TTS_API_KEY environment variable, else from ``tts.api_key_file``."""
+    return _read_key(TTS_API_KEY_ENV, tts.api_key_file)
 
 
 def _read_key(env: str, file: str | None) -> str | None:

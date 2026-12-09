@@ -57,10 +57,10 @@ def write_desktop_settings(config: Config, path: Path) -> None:
     path.write_text(json.dumps(dataclasses.asdict(config.desktop)), encoding="utf-8")
 
 
-def _voices() -> dict[str, str]:
-    from aivoicecontrol.tts.pocket import VOICES
+def _voices(config: Config) -> dict[str, str]:
+    from aivoicecontrol.tts import voices
 
-    return VOICES
+    return voices(config)
 
 
 def _chosen_name(config: Config, role_key: str) -> str:
@@ -97,7 +97,7 @@ def build_server(
 permises au modèle en cours, applications choisies par usage."""
         from aivoicecontrol.desktop.recommended import ROLES
 
-        voices = _voices()
+        voices = _voices(config)
         punctuation = config.dictation.punctuation
         lines = [
             f"Ponctuation de la dictée : {PUNCTUATION.get(punctuation, punctuation)}.",
@@ -142,7 +142,7 @@ permises au modèle en cours, applications choisies par usage."""
     @server.tool(annotations=OPENS)
     def set_voice(voice: Annotated[str, Field(description="Nom de la voix, ex. Estelle")]) -> str:
         """Changer la voix de l'assistant (voix disponibles : voir assistant_settings)."""
-        voices = _voices()
+        voices = _voices(config)
         wanted = normalize(voice).split(" (")[0].strip()
         key = next((k for k, label in voices.items() if wanted in (k, normalize(label).split(" (")[0])), None)
         if key is None:
