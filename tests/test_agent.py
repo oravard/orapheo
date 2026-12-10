@@ -142,7 +142,7 @@ def test_agent_calls_tools_then_answers():
     assert [m["role"] for m in second_call] == ["system", "user", "assistant", "tool", "tool"]
     assert second_call[3] == {"role": "tool", "tool_call_id": "1", "content": "5"}
     offered = llm.received[0][1]("m")  # tools offered per model: the risky one is denied without profile
-    assert sorted(t["function"]["name"] for t in offered) == ["add", "refuse"]
+    assert sorted(t["function"]["name"] for t in offered) == ["add", "plan_steps", "refuse", "step_done"]
 
 
 def test_agent_records_model_fallbacks():

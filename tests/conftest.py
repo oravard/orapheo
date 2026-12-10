@@ -17,6 +17,8 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     # Nor the user's data: their recording of the assistant's name (wake/voice.py).
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    # Nor the running service's local channel (control.py): a started service would take it.
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
 
 
 class FakeSpeaker:

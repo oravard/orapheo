@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import AgentResult, EventCallback
     from aivoicecontrol.agent.runner import AgentRunner, ConfirmRequest
     from aivoicecontrol.agent.ticket import Ticket
-    from aivoicecontrol.dictation.stream import DictationEnd, StreamFeeder, StreamingDictation
+    from aivoicecontrol.dictation.stream import DictationEnd, Piece, StreamFeeder, StreamingDictation
     from aivoicecontrol.tts import Speaker
     from aivoicecontrol.wake.listener import WakeEvent, WakeListener
 
@@ -68,6 +68,7 @@ YES_MIN_CONFIDENCE = -0.7
 # A double tap this soon after a key press ended a streaming dictation does not start another
 # one: the press that stopped it was the double tap's first tap.
 RESTART_AFTER_STOP_S = 1.0
+AGENT_DICTATION_START_S = 30.0  # « que je vais te dicter », then nothing said: given up
 # A scheduled task speaks while the user dictates or a request is under way: tried again later.
 ANNOUNCE_RETRY_S = 2.0
 
@@ -80,6 +81,19 @@ class Question:
     text: str
     tries: int = 0
     by_voice: bool = False  # answered by voice (not a click): its reading needs no stopping
+
+
+def confirm_sentence(rules, action, label: str) -> str:
+    """The question read aloud: a planned request is asked once, for its whole plan."""
+    from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
+
+    args = action.arguments or {}
+    if action.tool == PLAN_TOOL and args.get("steps"):
+        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        if args.get("need"):
+            return rules.plan_need_question.format(need=args["need"], plan=plan)
+        return rules.plan_question.format(plan=plan)
+    return rules.confirm_question.format(action=label[:1].upper() + label[1:])
 
 
 def make_formatter(config: Config) -> DictationFormatter:
@@ -143,6 +157,8 @@ class DictationService:
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
         self.on_settings_changed: Callable[[], None] | None = None
         self.on_open_help: Callable[[], None] | None = None  # the cheat sheet asked by voice
+        self._control = None  # ControlServer: commands given as text (control.py)
+        self._watchers: list[Callable[[dict], None]] = []  # their clients, following a request
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -208,8 +224,20 @@ class DictationService:
             )
         if self.config.wake.enabled and (problem := self.set_wake(True)):
             log.warning("Hands-free mode unavailable: %s", problem)
+        if self.agent is not None:
+            from aivoicecontrol.control import ControlServer
+
+            control = ControlServer(self.control_request)
+            try:
+                control.start()
+                self._control = control
+            except OSError as exc:
+                log.warning("Control channel unavailable: %s", exc)
 
     def stop(self) -> None:
+        if self._control is not None:
+            self._control.stop()
+            self._control = None
         for hotkey in (self._hotkey, self._command_hotkey):
             if hotkey is not None:
                 hotkey.stop()
@@ -405,7 +433,11 @@ class DictationService:
         return stream
 
     def _make_stream(
-        self, on_end: Callable[[DictationEnd], None], *, wake: bool
+        self,
+        on_end: Callable[[DictationEnd], None],
+        *,
+        wake: bool,
+        collect: Callable[[Piece], None] | None = None,
     ) -> StreamingDictation | None:
         """A streaming dictation, typed like the key's dictation; None without Whisper on this
         computer (cost and quotas in the cloud): the dictation's own model when local, else the
@@ -428,7 +460,7 @@ class DictationService:
             self._injector,
             get_rules(self.config.language),
             w.name,
-            on_typed=lambda piece: self._on_streamed(piece, wake),
+            on_typed=lambda piece: (self._on_streamed(piece, wake), collect and collect(piece)),
             on_end=on_end,
             options=StreamOptions(idle_s=w.dictation_idle_s),
             trace=trace,
@@ -516,6 +548,10 @@ class DictationService:
     def _on_feeder_end(self, reason: DictationEnd) -> None:
         """The keyboard's streaming dictation is over (its own thread): the microphone goes back
         to the hands-free listening, or closes."""
+        self._release_feeder(reason)
+        self._on_stream_end(reason, wake=False)
+
+    def _release_feeder(self, reason: DictationEnd) -> None:
         from aivoicecontrol.audio import tones
         from aivoicecontrol.dictation.stream import DictationEnd
 
@@ -530,7 +566,73 @@ class DictationService:
                 recorder.close()
         if self.config.wake.wake_tone and reason is not DictationEnd.STOPPED:
             tones.play("end", self.config.tts.output_device)
-        self._on_stream_end(reason, wake=False)
+
+    # --- dictation asked by the agent (« … que je vais te dicter ») -------------------------
+
+    def dictate_for_agent(self, start_timeout_s: float = AGENT_DICTATION_START_S) -> tuple[str, str]:
+        """A streaming dictation in the middle of a request (agent's thread, blocks until it
+        ends): typed into the window in front as it is said, never through the model, with the
+        usual dictation commands; ended by « <name>, c'est fini », the dictation key or a long
+        silence. Returns (the text typed, how it ended: finished, cancelled, idle, key,
+        stopped, silent — nothing said in time —, busy, unavailable)."""
+        from aivoicecontrol.dictation.stream import DictationEnd, StreamFeeder
+
+        rules = get_rules(self.config.language)
+        name = self.config.wake.name.capitalize()
+        self._cancel_fillers()
+        if self.speaker is not None:  # said before listening: it must not be typed
+            self.speaker.say(rules.agent_dictation_intro.format(name=name))
+            deadline = time.monotonic() + 20
+            time.sleep(0.3)
+            while self.speaker.busy and time.monotonic() < deadline:
+                time.sleep(0.1)
+        typed: list[str] = [""]
+        ended = threading.Event()
+        outcome: dict[str, str] = {}
+
+        def collect(piece: Piece) -> None:
+            text = typed[0]
+            if piece.backspaces:
+                text = text[: max(0, len(text) - piece.backspaces)]
+            typed[0] = text + (piece.typed if piece.typed is not None else piece.text)
+
+        def on_end(reason: DictationEnd) -> None:
+            outcome.setdefault("reason", reason.value)
+            self._release_feeder(reason)
+            ended.set()
+
+        with self._lock:
+            if self.paused or self.pipeline is None or self._capture is not None or self._feeder is not None:
+                return "", "busy"
+            if self._wake is not None and self._wake.dictating:
+                return "", "busy"
+            stream = self._make_stream(on_end, wake=False, collect=collect)
+            if stream is None:
+                return "", "unavailable"
+            busy = lambda: self.speaker is not None and self.speaker.busy  # noqa: E731
+            feeder = StreamFeeder(stream, busy=busy)
+            self._feeder = feeder
+        recorder = self.pipeline.recorder
+        feeder.start()
+        self._route_audio()
+        recorder.keep_open = True
+        try:
+            recorder.open()
+        except Exception as exc:
+            log.warning("Microphone not opened: %s", exc)
+            feeder.stop()
+            return "", "unavailable"
+        log.info("Streaming dictation asked by the agent")
+        message = f"Dictée pour la commande en cours. Pour finir : « {name}, c'est fini »."
+        self._on_status(Status(Stage.DICTATING, message=message))
+        if not ended.wait(start_timeout_s) and not typed[0].strip():
+            outcome["reason"] = "silent"  # nothing said: the request goes on without it
+            feeder.stop(DictationEnd.IDLE)
+            feeder.join(timeout=5)
+        ended.wait()
+        feeder.join(timeout=5)
+        self._on_status(Status(Stage.PROCESSING, message="Dictée terminée : la commande continue."))
+        return typed[0].strip(), outcome.get("reason", "stopped")
 
     def _stop_feeder(self) -> None:
         feeder = self._feeder
@@ -843,6 +945,41 @@ class DictationService:
             for sentence in sentences:
                 speaker.say(sentence)
 
+    def control_request(self, request: str, emit: Callable[[dict], None]) -> None:
+        """A command given as text through the local channel (control.py; its thread): handled as
+        if said with the command key — confirmation, answer read aloud, journal —, its progress
+        and its answer sent to ``emit``. Returns once it is over."""
+        if self.agent is None:
+            emit({"event": "answer", "error": "les commandes vocales ne sont pas actives"})
+            return
+        done = threading.Event()
+        request_id = next(self._request_ids)
+
+        def answered(result: AgentResult) -> None:
+            try:
+                self._on_answer(result, request_id)
+            finally:
+                emit({
+                    "event": "answer", "answer": result.answer, "error": result.error,
+                    "turns": result.turns, "duration_s": round(result.duration_s, 1),
+                    "models": list(dict.fromkeys(result.models)), "plan": result.plan,
+                    "actions": [
+                        {"tool": a.tool, "arguments": a.arguments, "ok": a.ok, "decision": a.decision,
+                         "result": a.result[:2000]}
+                        for a in result.actions
+                    ],
+                })  # fmt: skip
+                done.set()
+
+        self._watchers.append(emit)
+        try:
+            self._wake_output()
+            self._on_status(Status(Stage.REQUEST, text=request, raw=request, command=True))
+            self.agent.submit(request, answered, voice={"control": True}, desktop=self._desktop_context())
+            done.wait()
+        finally:
+            self._watchers.remove(emit)
+
     def submit_task_request(self, request: str) -> None:
         """A scheduled request, replayed through the model like a spoken one."""
         if self.agent is not None:
@@ -869,6 +1006,15 @@ class DictationService:
         if self._timings is not None:
             self._timings.record(status)
         self.on_status(status)
+        for watch in list(self._watchers):
+            watch(
+                {
+                    "event": "status",
+                    "stage": status.stage.value,
+                    "message": status.message,
+                    "text": status.text,
+                }
+            )
         if status.stage is Stage.NO_SPEECH and status.wake:
             self._not_understood()
 
@@ -1089,7 +1235,9 @@ class DictationService:
         future = self._confirm(request, action, tool)
         label = action_request(action)
         rules = get_rules(self.config.language)
-        question = Question(future, rules.confirm_question.format(action=label[:1].upper() + label[1:]))
+        question = Question(future, confirm_sentence(rules, action, label))
+        for watch in list(self._watchers):
+            watch({"event": "question", "text": question.text})
         with self._lock:
             self._question = question
         future.add_done_callback(lambda _future: self._question_closed(question))

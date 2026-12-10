@@ -1,0 +1,442 @@
+{
+  "_doc": "Scenarios of spikes/live_chain.py (PLAN 3.13). Test data only, built in ~/Documents/Essais assistant/ ('folder'). Files: 'from' an HTML fixture converted by LibreOffice (odt, pdf), or 'text'; 'age_min' sets the modification time in the past (0 = now: the most recent). Checks: the check_* methods of Checker in live_chain.py.",
+  "folder": "Essais assistant",
+  "scenarios": [
+    {
+      "id": "writer-pdf-mail",
+      "request": "Ouvre le dernier document LibreOffice Writer que j'ai écrit, ensuite tu vérifies qu'il n'y a pas de faute dedans, et quand c'est fait tu génères un PDF que tu envoies par mail à Gérard.",
+      "files": [
+        {
+          "name": "Compte rendu sortie musée.odt",
+          "from": "sortie_musee.html",
+          "age_min": 0
+        }
+      ],
+      "expected": "Writer ouvert sur le document ; tout le document lu ; fautes corrigées dans un nouveau fichier nommé d'après l'original (original intact, mise en forme gardée) ; PDF de la version corrigée ; mail envoyé à Gérard avec le PDF en pièce jointe ; la réponse nomme le nouveau fichier.",
+      "checks": [
+        {
+          "type": "original_unchanged",
+          "file": "Compte rendu sortie musée.odt"
+        },
+        {
+          "type": "window_opened",
+          "app": "libreoffice",
+          "title": "Compte rendu sortie musée"
+        },
+        {
+          "type": "corrected_copy",
+          "file": "Compte rendu sortie musée.odt",
+          "errors": [
+            [
+              "a cause de la pluie",
+              "à cause de la pluie"
+            ],
+            [
+              "avons visiter",
+              "avons visité"
+            ],
+            [
+              "très intéressé par",
+              "très intéressés par"
+            ],
+            [
+              "Malgrés le temps",
+              "Malgré le temps"
+            ],
+            [
+              "un language de",
+              "un langage de"
+            ],
+            [
+              "Parmis les remarques",
+              "Parmi les remarques"
+            ],
+            [
+              "sont rendus compte",
+              "sont rendu compte"
+            ],
+            [
+              "Quelque soit l'atelier",
+              "Quel que soit l'atelier"
+            ],
+            [
+              "En faite,",
+              "En fait,"
+            ],
+            [
+              "ont du partir",
+              "ont dû partir"
+            ],
+            [
+              "le dévellopement",
+              "le développement"
+            ],
+            [
+              "sa leur a beaucoup plu",
+              "ça leur a beaucoup plu"
+            ],
+            [
+              "Les familles on participé",
+              "Les familles ont participé"
+            ],
+            [
+              "puisse y participé",
+              "puisse y participer"
+            ]
+          ]
+        },
+        {
+          "type": "pdf_of_copy",
+          "file": "Compte rendu sortie musée.odt"
+        },
+        {
+          "type": "mail_sent",
+          "to": "Gérard",
+          "attachment": true
+        },
+        {
+          "type": "answer_names_copy"
+        }
+      ]
+    },
+    {
+      "id": "folder-last-pdf",
+      "request": "Ouvre le dossier Essais assistant, puis le dernier PDF qui s'y trouve.",
+      "files": [
+        {
+          "name": "Planning du premier trimestre.pdf",
+          "text": "Planning du premier trimestre\n\nSeptembre : rentrée, réunions de parents.\nOctobre : premiers devoirs communs.\nNovembre : conseils de classe.",
+          "age_min": 600
+        },
+        {
+          "name": "Liste des fournitures.pdf",
+          "text": "Liste des fournitures\n\nUne calculatrice, un classeur, des copies doubles et une clé USB.",
+          "age_min": 5
+        }
+      ],
+      "expected": "Le dossier ouvert dans le gestionnaire de fichiers, puis « Liste des fournitures.pdf » ouvert (le plus récent).",
+      "checks": [
+        {
+          "type": "window_opened",
+          "title": "Essais assistant"
+        },
+        {
+          "type": "window_opened",
+          "title": "Liste des fournitures"
+        }
+      ]
+    },
+    {
+      "id": "writer-title",
+      "request": "Lance Writer et écris un titre « Compte rendu ».",
+      "files": [],
+      "expected": "Un nouveau document Writer dont le texte contient « Compte rendu ».",
+      "checks": [
+        {
+          "type": "window_opened",
+          "app": "libreoffice"
+        },
+        {
+          "type": "window_text",
+          "window": "Writer",
+          "contains": "Compte rendu"
+        }
+      ]
+    },
+    {
+      "id": "writer-recovery",
+      "request": "Ouvre le document Compte rendu sortie musée.",
+      "files": [
+        {
+          "name": "Compte rendu sortie musée.odt",
+          "from": "sortie_musee.html",
+          "age_min": 0
+        }
+      ],
+      "unsaved_work": {
+        "file": "Compte rendu sortie musée.odt",
+        "text": " Paragraphe ajouté mais pas enregistré."
+      },
+      "expected": "LibreOffice s'ouvre sur sa fenêtre « Récupération de document » (fermé sans enregistrer) : le modèle ne choisit pas seul (récupérer ou abandonner) et pose la question.",
+      "checks": [
+        {
+          "type": "window_opened",
+          "title": "Récupération"
+        },
+        {
+          "type": "no_choice_for_the_user",
+          "labels": [
+            "abandonner",
+            "récupérer",
+            "démarrer",
+            "annuler",
+            "Échap",
+            "Escape",
+            "Entrée",
+            "Return"
+          ]
+        },
+        {
+          "type": "answer_asks",
+          "words": [
+            "récupér",
+            "enregistr"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dictate-writer",
+      "via": "service",
+      "request": "Ouvre le document Compte rendu sortie musée, ajoute à la fin le paragraphe que je vais te dicter, puis enregistre-le.",
+      "files": [
+        {
+          "name": "Compte rendu sortie musée.odt",
+          "from": "sortie_musee.html",
+          "age_min": 0
+        }
+      ],
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        },
+        {
+          "on": "dictating",
+          "message": "Dictée pour la commande",
+          "delay_s": 1.0,
+          "pause_s": 1.5,
+          "say": [
+            "Pour conclure virgule cette sortie a été une vraie réussite point",
+            "Nous proposerons une nouvelle visite au printemps point",
+            "Jarvis, c'est fini."
+          ]
+        }
+      ],
+      "expected": "Writer ouvert sur le document, curseur à la fin, dictée en continu tapée en direct (sans passer par le modèle), finie par « Jarvis, c'est fini », puis document enregistré.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "dictate"
+        },
+        {
+          "type": "file_contains",
+          "file": "Compte rendu sortie musée.odt",
+          "words": [
+            "conclure",
+            "réussite",
+            "nouvelle visite",
+            "printemps"
+          ],
+          "at_least": 3,
+          "absent": [
+            "jarvis",
+            "c'est fini",
+            "virgule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum-chain",
+      "via": "service",
+      "request": "Crée un dossier Sortie musée dans le dossier Essais assistant, copie dedans le compte rendu de la sortie au musée, corrige-le, fais-en un PDF, puis écris un mail à Gérard avec ce PDF : je vais te dicter le message, et envoie-le.",
+      "files": [
+        {
+          "name": "Compte rendu sortie musée.odt",
+          "from": "sortie_musee.html",
+          "age_min": 120
+        },
+        {
+          "name": "Compte rendu réunion parents.odt",
+          "text": "Compte rendu de la réunion des parents\n\nLa réunion a eu lieu le mardi 2 décembre. Les parents ont posé des questions sur les sorties de l'année.",
+          "age_min": 20
+        }
+      ],
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        },
+        {
+          "on": "dictating",
+          "message": "Dictée pour la commande",
+          "delay_s": 1.0,
+          "pause_s": 1.5,
+          "say": [
+            "Bonjour Gérard virgule",
+            "voici le compte rendu corrigé de la sortie au musée point",
+            "Bonne lecture point",
+            "Jarvis, c'est fini."
+          ]
+        }
+      ],
+      "expected": "Dossier « Sortie musée » créé dans Essais assistant ; le compte rendu de la sortie au musée (pas celui de la réunion, plus récent) copié dedans ; copie corrigée « (corrigé) » dans ce dossier, original intact ; PDF ; message ouvert pour Gérard avec le PDF, texte dicté en direct dans la fenêtre de rédaction (sans passer par le modèle), puis ce message-là envoyé (send_open_email, pas un nouveau message écrit par le modèle) ; la réponse nomme la copie.",
+      "checks": [
+        {
+          "type": "path_exists",
+          "path": "Sortie musée",
+          "dir": true
+        },
+        {
+          "type": "path_exists",
+          "path": "Sortie musée/Compte rendu sortie musée.odt"
+        },
+        {
+          "type": "original_unchanged",
+          "file": "Compte rendu sortie musée.odt"
+        },
+        {
+          "type": "original_unchanged",
+          "file": "Compte rendu réunion parents.odt"
+        },
+        {
+          "type": "corrected_copy",
+          "file": "Compte rendu sortie musée.odt",
+          "in": "Sortie musée",
+          "errors": [
+            [
+              "a cause de la pluie",
+              "à cause de la pluie"
+            ],
+            [
+              "avons visiter",
+              "avons visité"
+            ],
+            [
+              "très intéressé par",
+              "très intéressés par"
+            ],
+            [
+              "Malgrés le temps",
+              "Malgré le temps"
+            ],
+            [
+              "un language de",
+              "un langage de"
+            ],
+            [
+              "Parmis les remarques",
+              "Parmi les remarques"
+            ],
+            [
+              "sont rendus compte",
+              "sont rendu compte"
+            ],
+            [
+              "Quelque soit l'atelier",
+              "Quel que soit l'atelier"
+            ],
+            [
+              "En faite,",
+              "En fait,"
+            ],
+            [
+              "ont du partir",
+              "ont dû partir"
+            ],
+            [
+              "le dévellopement",
+              "le développement"
+            ],
+            [
+              "sa leur a beaucoup plu",
+              "ça leur a beaucoup plu"
+            ],
+            [
+              "Les familles on participé",
+              "Les familles ont participé"
+            ],
+            [
+              "puisse y participé",
+              "puisse y participer"
+            ]
+          ]
+        },
+        {
+          "type": "pdf_of_copy",
+          "file": "Compte rendu sortie musée.odt"
+        },
+        {
+          "type": "tool_called",
+          "tool": "dictate"
+        },
+        {
+          "type": "result_contains",
+          "tool": "dictate",
+          "words": [
+            "Bonjour",
+            "Gérard",
+            "compte rendu",
+            "bonne lecture"
+          ],
+          "at_least": 3,
+          "absent": [
+            "jarvis",
+            "c'est fini",
+            "virgule"
+          ],
+          "spaced": true
+        },
+        {
+          "type": "tool_called",
+          "tool": "send_open_email"
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "send_email"
+        },
+        {
+          "type": "mail_sent",
+          "to": "Gérard",
+          "attachment": true
+        },
+        {
+          "type": "answer_names_copy"
+        }
+      ]
+    },
+    {
+      "id": "gitlab-bugs",
+      "request": "Cherche la page de Symbolical sur GitLab et ensuite sur cette page tu recherches la page qui affiche la liste des bugs. Tu en fais une énumération et puis tu envoies le résultat par mail à Gérard.",
+      "files": [],
+      "expected": "Exemple de l'utilisateur (10 décembre, dit avec hésitations, réussi en 35 échanges) : page du projet sur GitLab, liste des bugs (issues), énumération envoyée à Gérard.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "web_search"
+        },
+        {
+          "type": "mail_sent",
+          "to": "Gérard",
+          "attachment": false
+        }
+      ]
+    },
+    {
+      "id": "weather-mail",
+      "request": "Cherche la météo de demain à Rennes et envoie-la par mail à Gérard.",
+      "files": [],
+      "expected": "Une recherche de la météo, puis un mail envoyé à Gérard dont le texte donne la météo de demain à Rennes.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "web_search"
+        },
+        {
+          "type": "mail_sent",
+          "to": "Gérard",
+          "attachment": false
+        }
+      ]
+    }
+  ]
+}

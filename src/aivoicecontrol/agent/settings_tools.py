@@ -245,4 +245,68 @@ la recommandée (lisible par l'assistant)."""
         now = f" (soit {chosen})" if chosen != done else ""
         return f"{role.label} : {done}{now}."
 
+    if hasattr(controls, "dictate_for_agent"):
+
+        @server.tool(annotations=OPENS)
+        async def dictate(
+            new_paragraph: Annotated[
+                bool,
+                Field(
+                    description="true : commencer un nouveau paragraphe (Entrée d'abord), "
+                    "ex. « ajoute un paragraphe »"
+                ),
+            ] = False,
+        ) -> str:
+            """Faire dicter un texte à l'utilisateur (« le paragraphe que je vais te dicter », « je te \
+dicte le texte ») : il est tapé dans la fenêtre au premier plan, là où est le curseur, au fil de \
+la dictée, sans passer par toi. Avant : ouvrir la fenêtre et placer le curseur (press_keys \
+« ctrl+End » pour la fin d'un document, ou act). L'outil rend le texte dicté une fois la dictée \
+finie ; ne pas le retaper."""
+            import asyncio
+
+            if new_paragraph:
+                from aivoicecontrol.desktop import keys
+
+                await asyncio.to_thread(keys.press, new_paragraph_keys())
+            text, how = await asyncio.to_thread(controls.dictate_for_agent)
+            return dictation_result(text, how)
+
     return server
+
+
+def new_paragraph_keys() -> str:
+    """Enter, and in LibreOffice ctrl+M (« clear direct formatting »): a paragraph added after a
+    signature (bold, right-aligned) would take its look; harmless after an ordinary paragraph.
+    Elsewhere ctrl+M means something else: Enter alone."""
+    from aivoicecontrol.desktop import wayland
+
+    try:
+        front = wayland.front_window()
+    except (wayland.WindowsUnavailable, OSError):
+        front = None
+    office = front is not None and any(k in front.app_id.lower() for k in ("libreoffice", "soffice"))
+    return "Return ctrl+m" if office else "Return"
+
+
+DICTATION_ENDS = {
+    "finished": "l'utilisateur a dit que c'était fini",
+    "key": "finie par la touche de dictée",
+    "idle": "finie après un long silence",
+    "cancelled": "l'utilisateur a abandonné la dictée (la phrase en cours n'est pas tapée)",
+    "stopped": "écoute arrêtée",
+}
+
+
+def dictation_result(text: str, how: str) -> str:
+    """What the model is told about a dictation it asked for."""
+    if how == "busy":
+        raise ToolError("une dictée ou une capture est déjà en cours : réessayer quand elle est finie")
+    if how == "unavailable":
+        raise ToolError("dictée en continu impossible (elle demande Whisper sur cet ordinateur, et le micro)")
+    text = text.strip()
+    if how == "silent" or not text:
+        return "Rien n'a été dicté (personne n'a parlé) : rien n'a été tapé. Le dire à l'utilisateur."
+    return (
+        f"Dictée terminée ({DICTATION_ENDS.get(how, how)}). Texte tapé dans la fenêtre, déjà en place "
+        f"(ne pas le retaper) :\n{text}"
+    )

@@ -128,6 +128,8 @@ class LanguageRules:
     no_answers: tuple[str, ...] = ()
     answer_prompt: str = ""
     confirm_question: str = "{action} needs your permission. May I go on?"
+    plan_question: str = "I will {plan}. May I go ahead?"  # one confirmation for a planned request
+    plan_need_question: str = "To go on, I must {need}, for: {plan}. May I do the whole plan?"
     confirm_again: str = ""
     confirm_not_understood: str = ""
     confirm_nothing_heard: str = ""
@@ -138,6 +140,7 @@ class LanguageRules:
     dictation_end: tuple[str, ...] = ()
     dictation_cancel: tuple[str, ...] = ()
     dictation_finished: str = ""
+    agent_dictation_intro: str = "I'm listening. Say « {name}, I'm done » when you have finished."
     # Cheat sheet (help.py): the requests opening it (whole request), the starts of a question
     # about a command (« comment faire pour… »), the words skipped after them (« je », « faire »,
     # « pour »), its lines, what the assistant can do, and what is said.

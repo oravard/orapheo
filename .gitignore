@@ -16,3 +16,6 @@ __pycache__/
 .history/
 voxtype/
 .lh/
+
+# Live trials on the real desktop: window titles, addresses, file names (private)
+spikes/results/live/

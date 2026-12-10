@@ -20,6 +20,16 @@ from typing import TYPE_CHECKING, Any
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
+from aivoicecontrol.agent.plan import (
+    PLAN_SPEC,
+    PLAN_STILL_CONFIRMS,
+    PLAN_TOOL,
+    PLAN_TOOLS,
+    STEP_TOOL,
+    Plan,
+    mark_step,
+    new_plan,
+)
 from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
@@ -74,6 +84,36 @@ TASKS_RULE = (
 )
 
 
+PLAN_RULE = (
+    "\nUne demande en plusieurs actions (« ouvre…, puis…, ensuite…, et quand c'est fait… ») dont l'une "
+    "modifie, crée ou envoie quelque chose, ou en trois actions ou plus : appelle d'abord plan_steps avec "
+    "ses étapes, puis fais-les une à une avec les outils, et step_done à la fin de chacune (dans le même "
+    "tour que l'outil de l'étape suivante). Deux actions sans risque (ouvrir, chercher) : sans plan. "
+    "Une étape impossible : step_done avec ok=false et la raison, et continue si la suite a encore un "
+    "sens. À la fin, dis ce qui a été fait, les fichiers créés (leur nom) et ce qui ne l'a pas été."
+)
+
+
+DOCUMENT_RULE = (
+    "\nRelire, corriger ou résumer un document : read_document (tout son texte, depuis le fichier ; le "
+    "titre de sa fenêtre donne son nom). Le corriger : save_corrected_copy avec toutes les fautes "
+    "trouvées (orthographe, grammaire, accords, conjugaison, ponctuation ; sans reformuler), jamais "
+    "dans sa fenêtre ni en écrasant l'original ; la copie « (corrigé) » sert pour la suite (PDF, "
+    "envoi) et tu dis son nom. Un PDF : export_pdf. « Envoie … par mail » : send_email (attachments "
+    "pour joindre un fichier) ; compose_email seulement pour préparer un message sans l'envoyer. Un "
+    "fichier à mettre ailleurs sans changer l'original : copy_path (create_folder pour un nouveau dossier)."
+)
+
+
+DICTATE_RULE = (
+    "\n« Que je vais te dicter », « je te dicte » : place le curseur (ouvrir la fenêtre, press_keys "
+    "« ctrl+End » pour la fin d'un document), puis dictate (new_paragraph=true pour un nouveau "
+    "paragraphe) : l'utilisateur dicte lui-même, le texte s'écrit sans toi ; n'écris jamais ce texte "
+    "toi-même. Un mail dicté : compose_email (destinataires, objet, pièces jointes, sans texte ; le "
+    "curseur est alors dans le texte du message), dictate, puis send_open_email si l'envoi est demandé."
+)
+
+
 HELP_RULE = (
     "\nÀ une question sur la façon de faire (« comment faire pour… », « quelle est la commande "
     "pour… »), n'agis pas : donne la phrase à te dire, puis propose de le faire. Commandes "
@@ -89,11 +129,15 @@ def system_prompt(
     tasks: bool = False,
     selection: bool = False,
     commands: str = "",
+    plan: bool = False,
+    documents: bool = False,
+    dictate: bool = False,
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
     it can read the selected text and the clipboard; ``commands``: the assistant's own voice
-    commands (help.commands_for_model), for questions about them."""
+    commands (help.commands_for_model), for questions about them; ``plan``: it can plan a request
+    in several steps (agent/plan.py); ``documents``: it can read, correct and convert documents."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
@@ -101,6 +145,9 @@ def system_prompt(
         (SCREEN_RULE if screen else "")
         + (SELECTION_RULE if selection else "")
         + (TASKS_RULE if tasks else "")
+        + (PLAN_RULE if plan else "")
+        + (DOCUMENT_RULE if documents else "")
+        + (DICTATE_RULE if dictate else "")
         + (HELP_RULE.format(commands=commands) if commands else "")
     )
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
@@ -161,6 +208,7 @@ REFUSED = "refused"  # the user said no (or could not be asked)
 DENIED = "denied"  # forbidden to this model
 INVALID = "invalid"  # unknown tool or invalid arguments
 SCHEDULED = "scheduled"  # run later by a scheduled task, decided when it was created
+PLANNED = "plan"  # approved with the plan of the request (agent/plan.py)
 
 
 @dataclass
@@ -191,6 +239,7 @@ class AgentResult:
     context: int = 0  # previous exchanges given to the model
     desktop: str = ""  # the window in front when it was said, as given to the model
     cancelled: bool = False  # stopped by the user (« laisse tomber »): no answer
+    plan: list[dict[str, Any]] = field(default_factory=list)  # steps and their status (agent/plan.py)
 
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
@@ -211,6 +260,7 @@ class Agent:
         max_turns: int = 6,
         conversation: Conversation | None = None,
         commands: str = "",
+        plan_max_turns: int = 40,
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -221,6 +271,8 @@ class Agent:
         self.confirm = confirm
         self.journal = journal
         self.max_turns = max_turns
+        self.plan_max_turns = max(plan_max_turns, max_turns)  # a request with a plan (agent/plan.py)
+        self.plan: Plan | None = None  # of the request being run
         self.conversation = conversation or Conversation(size=0)
         self.commands = commands  # the assistant's own voice commands, for the prompt
         self._serial = 0  # requests run, for their identifier
@@ -229,7 +281,8 @@ class Agent:
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny."""
-        return [t.as_openai() for t in self.hub.tools if self._level(model, t) != "deny"]
+        offered = [t.as_openai() for t in self.hub.tools if self._level(model, t) != "deny"]
+        return offered + [t.as_openai() for t in PLAN_TOOLS] if offered else offered
 
     def _level(self, model: str, tool: Tool) -> Level:
         return self.policy.level(model, tool.name, tool.server, tool.risky)
@@ -253,6 +306,7 @@ class Agent:
         ``desktop``: the window in front when the request was said (desktop/context.py)."""
         start = time.perf_counter()
         result = AgentResult(request, voice=voice, desktop=desktop)
+        self.plan = None
         self._serial += 1
         request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
@@ -273,6 +327,9 @@ class Agent:
                     tasks=self.hub.get(SCHEDULE_TOOL) is not None,
                     selection=self.hub.get("get_selection") is not None,
                     commands=self.commands,
+                    plan=bool(self.hub.tools),
+                    documents=self.hub.get("read_document") is not None,
+                    dictate=self.hub.get("dictate") is not None,
                 ),
             },
             {"role": "user", "content": content},
@@ -280,7 +337,8 @@ class Agent:
         tools = self.offered_tools
         try:
             while True:
-                last = result.turns >= self.max_turns - 1
+                limit = self.plan_max_turns if self.plan is not None else self.max_turns
+                last = result.turns >= limit - 1
                 if last:  # no more tool calls: the model must conclude with what it has
                     messages.append({"role": "user", "content": FINAL_TURN})
                 reply = await self._chat(messages, tools, "none" if last else "auto", withdrawn)
@@ -290,6 +348,20 @@ class Agent:
                 result.models.append(reply.model)
                 result.llm_s.append(round(reply.latency_s, 2))
                 result.fallbacks += [f for f in reply.failures if f not in result.fallbacks]
+                plan = self.plan
+                if (
+                    not reply.tool_calls
+                    and not last
+                    and plan
+                    and plan.left
+                    and not plan.refused
+                    and not plan.reminded
+                ):
+                    plan.reminded = True  # answered with steps left: sent back once
+                    messages.append(reply.message)
+                    messages.append({"role": "user", "content": plan.unfinished()})
+                    log.info("Plan unfinished (steps %s): sent back to the model", plan.left)
+                    continue
                 if not reply.tool_calls or last:
                     result.answer = reply.content
                     if not result.answer:
@@ -301,7 +373,10 @@ class Agent:
                         raise RequestWithdrawn
                     action = await self._execute(call, reply.model, on_event, commit, request_id)
                     result.actions.append(action)
-                    messages.append({"role": "tool", "tool_call_id": call.id, "content": action.result})
+                    reminder = self.plan.reminder() if self.plan and call.name != PLAN_TOOL else ""
+                    messages.append(
+                        {"role": "tool", "tool_call_id": call.id, "content": action.result + reminder}
+                    )
         except LlmError as exc:
             if not commit():
                 raise self._stopped(result, start) from None
@@ -336,6 +411,8 @@ class Agent:
 
     def _finish(self, result: AgentResult, start: float) -> AgentResult:
         result.duration_s = time.perf_counter() - start
+        if self.plan is not None:
+            result.plan = self.plan.record()
         if self.journal is not None:
             self.journal.record(result)
         return result
@@ -348,6 +425,8 @@ class Agent:
         commit: Callable[[], bool] = lambda: True,
         request_id: str | None = None,
     ) -> Action:
+        if call.name in (PLAN_TOOL, STEP_TOOL):
+            return await self._plan_call(call, model, on_event)
         tool = self.hub.get(call.name)
         if tool is not None and call.arguments is not None:
             call.arguments = clean_arguments(call.arguments, tool.input_schema)
@@ -382,6 +461,62 @@ class Agent:
         on_event("result", action)
         return action
 
+    async def _plan_call(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+        """``plan_steps`` and ``step_done``: the plan is kept here (agent/plan.py)."""
+        action = Action(call.name, call.arguments, model=model)
+        on_event("tool", action)
+        if call.arguments is None:
+            action.decision = INVALID
+            action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"
+        elif call.name == STEP_TOOL:
+            action.decision, action.result = AUTO, mark_step(self.plan, call.arguments)
+            action.ok = self.plan is not None and not action.result.startswith(("Pas d'", "Numéro"))
+        elif isinstance(plan := new_plan(call.arguments), str):
+            action.decision, action.result = INVALID, plan
+        else:
+            if self.plan is not None and self.plan.approved:  # planned again: already approved
+                plan.approved = True
+            self.plan = plan
+            action.decision = AUTO
+            if plan.changes and not plan.approved and self._plan_needs_approval(model):
+                answer = await self._ask(action, PLAN_SPEC)
+                plan.approved = answer in ("yes", "session")
+                plan.refused = not plan.approved
+                action.decision = CONFIRMED if plan.approved else REFUSED
+            if plan.refused:
+                action.result = "Plan refusé par l'utilisateur : ne rien faire ; le lui dire simplement."
+            else:
+                action.ok = True
+                approved = ", approuvé par l'utilisateur" if plan.approved else ""
+                action.result = (
+                    f"Plan noté ({len(plan.steps)} étapes{approved}). Commence l'étape 1 : {plan.steps[0]}. "
+                    "Appelle step_done à la fin de chaque étape."
+                )
+        log.info(
+            "Plan %s(%s) -> %s",
+            call.name,
+            json.dumps(call.arguments, ensure_ascii=False),
+            action.result[:200],
+        )
+        on_event("result", action)
+        return action
+
+    def _plan_needs_approval(self, model: str) -> bool:
+        """A risky action of the plan would be confirmed one by one: the plan is asked instead."""
+        return any(
+            t.risky and t.name not in PLAN_STILL_CONFIRMS and self._level(model, t) == "confirm"
+            for t in self.hub.tools
+        )
+
+    async def _ask(self, action: Action, tool: Tool) -> str:
+        if self.confirm is None:
+            return "no"
+        try:
+            return await self.confirm(action, tool)
+        except Exception:
+            log.exception("Confirmation failed")
+            return "no"
+
     def _target(self, tool: Tool, arguments: dict[str, Any]) -> Tool | str | None:
         """The tool a scheduling call will run later (its permission applies now), or why it
         cannot be scheduled; None for any other call."""
@@ -398,6 +533,19 @@ class Agent:
         always = tool.name in ALWAYS_CONFIRM or target is not None
         if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
+        plan = self.plan
+        if plan is not None and not always and tool.name not in PLAN_STILL_CONFIRMS:
+            if plan.refused:
+                return REFUSED
+            if not plan.approved:  # not announced as changing anything: the plan is asked now
+                from aivoicecontrol.agent.journal import action_request  # the journal imports this module
+
+                need = action_request(action)
+                request = Action(PLAN_TOOL, {"steps": plan.steps, "need": need}, model=action.model)
+                plan.approved = await self._ask(request, PLAN_SPEC) in ("yes", "session")
+                plan.refused = not plan.approved
+                return CONFIRMED if plan.approved else REFUSED
+            return PLANNED
         if self.confirm is None:
             return REFUSED
         try:

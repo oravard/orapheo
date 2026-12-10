@@ -161,10 +161,11 @@ class _Found:
 class Piece:
     """A piece typed in the focused window."""
 
-    text: str  # typed (after the backspaces)
+    text: str  # typed (after the backspaces), without the space left for the next words
     raw: str  # Whisper's words
     backspaces: int = 0
     message: str = ""  # command applied
+    typed: str | None = None  # exactly what was typed, that space included (the backspaces count it)
 
 
 @dataclass
@@ -559,7 +560,7 @@ class StreamingDictation:
             self.formatter.reset()  # what is before the cursor is now unknown
             log.exception("Streaming dictation: typing failed")
             return
-        piece = Piece(edit.text.rstrip(" "), raw, edit.backspaces, edit.message)
+        piece = Piece(edit.text.rstrip(" "), raw, edit.backspaces, edit.message, typed=edit.text)
         if self.trace is not None:
             self.trace.typed(self._time, piece)
         self.on_typed(piece)

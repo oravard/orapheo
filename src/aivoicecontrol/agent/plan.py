@@ -1,0 +1,176 @@
+"""The plan of a request made of several steps (« ouvre…, ensuite vérifie…, puis envoie… »).
+
+The model writes the steps first (``plan_steps``), then marks each one done (``step_done``).
+The agent keeps the plan, not the model:
+
+- the plan is repeated after each tool result (« étape 3/5 : … »): small models lose the thread
+  of a long chain, forget a step or stop half-way;
+- an answer given while steps remain is sent back once: do them, or say why they cannot be;
+- one confirmation for the whole plan, asked at the start when it changes something (the user can
+  then walk away, hands free): the plan's actions needing a confirmation are then approved,
+  except the few always asked (PLAN_STILL_CONFIRMS);
+- a plan gives the request more exchanges (``[llm] plan_max_turns``).
+
+Built into the agent, not an MCP server: it acts on the agent's own loop.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM
+from aivoicecontrol.agent.tools import Tool
+
+PLAN_TOOL = "plan_steps"
+STEP_TOOL = "step_done"
+PLAN_SERVER = "agent"
+MAX_STEPS = 12
+
+# Asked each time even in an approved plan: unsaved work may be lost (stopping a program,
+# shutting down), or the assistant's own rights would change.
+PLAN_STILL_CONFIRMS = ALWAYS_CONFIRM | {"signal_process", "power_action"}
+
+DONE, FAILED = "fait", "échec"
+
+PLAN_SPEC = Tool(
+    PLAN_TOOL,
+    "Annoncer les étapes d'une demande qui en a plusieurs (« ouvre…, puis…, ensuite…, et quand c'est "
+    "fait… »), AVANT d'agir. Les étapes sont courtes et dans l'ordre. Ensuite, faire chaque étape avec "
+    "les outils, et appeler step_done à la fin de chacune.",
+    {
+        "type": "object",
+        "properties": {
+            "steps": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Les étapes, à l'infinitif, ex. « ouvrir le document », « corriger les fautes "
+                "dans une copie », « créer le PDF », « l'envoyer à Gérard »",
+            },
+            "changes": {
+                "type": "boolean",
+                "description": "true seulement si une étape crée, modifie, envoie, déplace ou supprime "
+                "un fichier ou un message, ou tape / clique dans une fenêtre (l'utilisateur approuve alors "
+                "le plan une fois) ; ouvrir, chercher, lire : false",
+            },
+        },
+        "required": ["steps", "changes"],
+    },
+    PLAN_SERVER,
+    risky=False,
+)
+
+STEP_SPEC = Tool(
+    STEP_TOOL,
+    "Noter qu'une étape du plan est finie (ok=true), ou impossible (ok=false, avec la raison dans note). "
+    "L'appeler dans le même tour que l'outil de l'étape suivante, pour aller plus vite.",
+    {
+        "type": "object",
+        "properties": {
+            "step": {"type": "integer", "description": "Numéro de l'étape (1, 2…)"},
+            "ok": {"type": "boolean", "description": "true : faite ; false : impossible"},
+            "note": {
+                "type": "string",
+                "description": "Résultat utile pour la suite (fichier créé…), ou la raison de l'échec",
+            },
+        },
+        "required": ["step"],
+    },
+    PLAN_SERVER,
+    risky=False,
+)
+
+PLAN_TOOLS = (PLAN_SPEC, STEP_SPEC)
+
+
+@dataclass
+class Plan:
+    steps: list[str]
+    changes: bool = False
+    status: list[str] = field(default_factory=list)  # "" (to do), DONE, FAILED
+    notes: list[str] = field(default_factory=list)
+    approved: bool = False  # the user said yes to the plan: its confirmations are given
+    refused: bool = False
+    reminded: bool = False  # an answer was sent back once for the steps left
+
+    def __post_init__(self) -> None:
+        self.status = self.status or [""] * len(self.steps)
+        self.notes = self.notes or [""] * len(self.steps)
+
+    @property
+    def left(self) -> list[int]:
+        """Numbers (from 1) of the steps neither done nor failed."""
+        return [i + 1 for i, s in enumerate(self.status) if not s]
+
+    @property
+    def finished(self) -> bool:
+        return not self.left
+
+    def listing(self) -> str:
+        """« 1. ouvrir le document (fait) ; 2. corriger… »."""
+        marks = {DONE: " (fait)", FAILED: " (impossible)"}
+        return " ; ".join(f"{i}. {s}{marks.get(self.status[i - 1], '')}" for i, s in enumerate(self.steps, 1))
+
+    def spoken(self) -> str:
+        """For the confirmation: « ouvrir le document, corriger…, puis l'envoyer à Gérard »."""
+        steps = [s.rstrip(" .") for s in self.steps]
+        return steps[0] if len(steps) == 1 else ", ".join(steps[:-1]) + ", puis " + steps[-1]
+
+    def reminder(self) -> str:
+        """Joined to each tool result while steps are left."""
+        if self.refused or self.finished:
+            return ""
+        current = self.left[0]
+        return (
+            f"\n\n[Plan : étape {current}/{len(self.steps)} : {self.steps[current - 1]}. "
+            f"Étapes : {self.listing()}. Appeler step_done à la fin de chaque étape, avec l'outil "
+            "de l'étape suivante.]"
+        )
+
+    def unfinished(self) -> str:
+        """Sent back once when the model answers with steps left."""
+        left = " ; ".join(f"{i}. {self.steps[i - 1]}" for i in self.left)
+        return (
+            f"Étapes du plan pas encore faites : {left}. Fais-les maintenant avec les outils. Si c'est "
+            "impossible, appelle step_done avec ok=false et la raison, puis réponds en disant ce qui a "
+            "été fait (fichiers créés : leur nom) et ce qui ne l'a pas été."
+        )
+
+    def record(self) -> list[dict[str, Any]]:
+        return [
+            {"step": s, "status": st, "note": n}
+            for s, st, n in zip(self.steps, self.status, self.notes, strict=True)
+        ]
+
+
+def new_plan(arguments: dict[str, Any]) -> Plan | str:
+    """The plan asked by the model, or why it is refused."""
+    steps = arguments.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return "Plan vide : donner les étapes (steps)."
+    steps = [" ".join(str(s).split()) for s in steps if str(s).strip()]
+    if len(steps) > MAX_STEPS:
+        return f"Trop d'étapes ({len(steps)}) : {MAX_STEPS} au plus, regrouper les petites."
+    return Plan(steps, changes=bool(arguments.get("changes", True)))
+
+
+def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
+    if plan is None:
+        return "Aucun plan en cours : step_done ne sert qu'après plan_steps."
+    try:
+        n = int(arguments.get("step"))
+    except (TypeError, ValueError):
+        return "Numéro d'étape manquant (step)."
+    if not 1 <= n <= len(plan.steps):
+        return f"Pas d'étape n° {n} : le plan en a {len(plan.steps)}."
+    ok = arguments.get("ok", True) is not False
+    plan.status[n - 1] = DONE if ok else FAILED
+    plan.notes[n - 1] = str(arguments.get("note") or "")
+    said = f"Étape {n}/{len(plan.steps)} notée {'faite' if ok else 'impossible'}."
+    if plan.finished:
+        return (
+            f"{said} Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, "
+            "fichiers créés avec leur nom, ce qui a échoué)."
+        )
+    following = plan.left[0]
+    return f"{said} Suite : étape {following} : {plan.steps[following - 1]}."

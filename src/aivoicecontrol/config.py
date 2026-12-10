@@ -147,6 +147,7 @@ class LlmConfig:
     api_key_file: str | None = None
     timeout_s: float = 30.0  # per request
     max_turns: int = 15  # model calls per command (each may call tools: reading, acting, checking…)
+    plan_max_turns: int = 40  # for a command the model planned in several steps (agent/plan.py)
     context_exchanges: int = 5  # recent exchanges given to the model (0: each request on its own)
     context_minutes: float = 10.0  # the conversation is forgotten after this long without requests
 
@@ -196,11 +197,13 @@ class McpConfig:
     """Tool servers (Model Context Protocol)."""
 
     builtin: list[str] = field(
-        default_factory=lambda: ["web", "files", "apps", "system", "processes", "session", "desktop", "mail"]
-    )  # servers shipped with the application
+        default_factory=lambda: [
+            "web", "files", "documents", "apps", "system", "processes", "session", "desktop", "mail",
+        ]
+    )  # fmt: skip  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table).
     servers: list[dict[str, Any]] = field(default_factory=list)
-    call_timeout_s: float = 30.0
+    call_timeout_s: float = 60.0  # a PDF made by LibreOffice, a mail sent and checked
 
 
 def _default_model_profiles() -> dict[str, dict[str, Any]]:

@@ -125,11 +125,31 @@ def test_search_time_budget(home):
 def test_open_path(home, monkeypatch):
     opened = []
     monkeypatch.setattr(files, "open_with_desktop", opened.append)
+    monkeypatch.setattr(apps, "_window_ids", lambda: None)  # no compositor: nothing observed
     touch(home / "Documents" / "a.pdf")
     assert files.open_path("documents/a.pdf") == "Ouvert : ~/Documents/a.pdf"
     assert opened == [str(home / "Documents" / "a.pdf")]
     with pytest.raises(ToolError, match="introuvable"):
         files.open_path("~/Documents/b.pdf")
+
+
+def test_opening_tells_the_window_and_libreoffice_recovery(monkeypatch):
+    from aivoicecontrol.desktop import wayland
+
+    title = "Récupération de document LibreOffice 26.2"
+    shown = [wayland.Window("1", "Firefox"), wayland.Window("2", title, "soffice", {wayland.ACTIVATED})]
+    monkeypatch.setattr(wayland, "list_windows", lambda: shown)
+    monkeypatch.setattr(apps.time, "sleep", lambda s: None)
+    seen = apps.observe_opening({"1"}, "rapport.odt", wait_s=1)
+    assert seen.startswith(" Fenêtre « Récupération de document LibreOffice 26.2 » ouverte au premier plan.")
+    assert "Ne jamais choisir seul" in seen  # the user's unsaved work: asked, never discarded
+    shown[1] = wayland.Window(
+        "2", "rapport.odt — LibreOffice Writer", "libreoffice-writer", {wayland.ACTIVATED}
+    )
+    assert apps.observe_opening({"1"}, "rapport.odt", wait_s=1) == (
+        " Fenêtre « rapport.odt — LibreOffice Writer » ouverte au premier plan."
+    )
+    assert apps.observe_opening(None, "rapport.odt") == ""
 
 
 def test_open_path_suggests_near_names(home, monkeypatch):
@@ -236,6 +256,16 @@ def test_launch_app(desktop):
         apps.launch_app("photoshop")
 
 
+def test_launch_app_prefers_the_usual_application(desktop, tmp_path, monkeypatch):
+    (tmp_path / "system" / "writer.desktop").unlink()  # as on Fedora:
+    write_desktop(tmp_path / "system", "libreoffice-writer.desktop", Name="LibreOffice Writer")
+    write_desktop(tmp_path / "system", "org.fedoraproject.MediaWriter.desktop", Name="Fedora Media Writer")
+    assert apps.launch_app("Writer") == "Lancé : LibreOffice Writer."  # the word processor in use
+    monkeypatch.setattr(apps, "_usual_ids", lambda installed: set())
+    with pytest.raises(ToolError, match="plusieurs applications"):
+        apps.launch_app("Writer")
+
+
 def test_open_with_the_chosen_application(desktop, tmp_path, monkeypatch):
     system = tmp_path / "system"
     write_desktop(system, "org.gnome.Nautilus.desktop", Name="Fichiers")
@@ -299,6 +329,60 @@ def test_move_and_rename(home):
         files.move_path("~/Documents/rapport-final.odt", "~/Nulle/part.odt")
 
 
+def test_create_folder(home):
+    assert files.create_folder("documents/Sortie musée") == "Dossier créé : ~/Documents/Sortie musée"
+    assert (home / "Documents" / "Sortie musée").is_dir()
+    assert (
+        files.create_folder("~/Documents/Sortie musée") == "Le dossier existe déjà : ~/Documents/Sortie musée"
+    )
+    files.create_folder("~/Documents/Cours/2026/Mars")  # the missing folders above too
+    assert (home / "Documents" / "Cours" / "2026" / "Mars").is_dir()
+    touch(home / "Documents" / "notes")
+    with pytest.raises(ToolError, match="un fichier porte déjà ce nom"):
+        files.create_folder("~/Documents/notes")
+    with pytest.raises(ToolError, match="caché"):
+        files.create_folder("~/.config/x")
+    with pytest.raises(ToolError, match="dossier personnel lui-même"):
+        files.create_folder("~")
+
+
+def test_copy_file_or_folder(home, tmp_path):
+    original = touch(home / "Documents" / "Compte rendu.odt", text="v1")
+    (home / "Documents" / "Sortie musée").mkdir()
+    out = files.copy_path("~/Documents/Compte rendu.odt", "~/Documents/Sortie musée")
+    assert out == "Copié : ~/Documents/Compte rendu.odt → ~/Documents/Sortie musée/Compte rendu.odt"
+    assert (home / "Documents" / "Sortie musée" / "Compte rendu.odt").read_text() == "v1"
+    assert original.read_text() == "v1"  # the original stays
+    files.copy_path("~/Documents/Compte rendu.odt", "Compte rendu 2.odt")  # a bare name: beside it
+    assert (home / "Documents" / "Compte rendu 2.odt").exists()
+    with pytest.raises(ToolError, match="existe déjà"):
+        files.copy_path("~/Documents/Compte rendu.odt", "~/Documents/Sortie musée")
+    with pytest.raises(ToolError, match=r"introuvable.*Compte rendu\.odt"):  # near names given
+        files.copy_path("~/Documents/Conte rendu.odt", "~/Images")
+    with pytest.raises(ToolError, match="destination introuvable"):
+        files.copy_path("~/Documents/Compte rendu.odt", "~/Nulle/part.odt")
+    files.copy_path("~/Documents/Sortie musée", "~/Images")  # a whole folder
+    assert (home / "Images" / "Sortie musée" / "Compte rendu.odt").exists()
+    with pytest.raises(ToolError, match="dans lui-même"):
+        files.copy_path("~/Documents", "~/Documents/Sortie musée/Documents")
+    touch(home / ".ssh" / "id_rsa")
+    with pytest.raises(ToolError, match="caché, non copiable"):  # never where a mail could take it
+        files.copy_path("~/.ssh/id_rsa", "~/Documents")
+    with pytest.raises(ToolError, match="hors du dossier personnel"):
+        files.copy_path("~/Documents/Compte rendu.odt", str(tmp_path))
+    touch(tmp_path / "clé" / "photo.jpg")  # from outside (a USB key): allowed
+    files.copy_path(str(tmp_path / "clé" / "photo.jpg"), "~/Images")
+    assert (home / "Images" / "photo.jpg").exists()
+
+
+def test_copy_refuses_what_is_too_big(home, monkeypatch):
+    touch(home / "Documents" / "film.mkv", size=100)
+    monkeypatch.setattr(files, "MAX_COPY_BYTES", 50)
+    with pytest.raises(ToolError, match="trop gros"):
+        files.copy_path("~/Documents/film.mkv", "~/Images")
+    assert not (home / "Images" / "film.mkv").exists()
+
+
 def test_modifications_stay_in_the_home_folder(home, tmp_path):
     touch(home / ".ssh" / "id_rsa")
     touch(tmp_path / "outside.txt")
@@ -342,12 +426,18 @@ def test_builtin_tools_declare_their_risk():
 
     tools = asyncio.run(main())
     assert tools.pop("press_keys", True) is True  # offered when wtype is installed
+    assert tools.pop("type_text", True) is True
     assert tools.pop("replace_selection", True) is True
     assert tools == {
         "web_search": False,
         "open_url": False,
         "search_files": False,
         "open_path": False,
+        "read_document": False,
+        "save_corrected_copy": False,  # a new file next to the original, never overwritten
+        "export_pdf": False,
+        "create_folder": False,  # something new, nothing overwritten
+        "copy_path": False,
         "move_path": True,
         "trash_path": True,
         "launch_app": False,
@@ -374,6 +464,8 @@ def test_builtin_tools_declare_their_risk():
         "copy_to_clipboard": False,
         "find_contact": False,
         "compose_email": False,
+        "send_email": True,  # leaves the computer, cannot be taken back
+        "send_open_email": True,
     }
 
 

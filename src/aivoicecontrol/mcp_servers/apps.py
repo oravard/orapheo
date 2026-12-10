@@ -123,6 +123,14 @@ def generic_app(query: str, apps: list[App], choices: dict[str, str] | None = No
     return None
 
 
+def _usual_ids(apps: list[App]) -> set[str]:
+    """The applications chosen for a usage (word processor, browser…): among names that match
+    equally, the one the user works with."""
+    installed = {a.id for a in apps}
+    choices = desktop_settings().apps
+    return {chosen_app(r, choices, installed, lambda r=r: default_app_id(r.mime)) for r in ROLES} - {None}
+
+
 def _desktop_own(candidates: list[App]) -> App | None:
     """The only candidate belonging to the current desktop (its id names it), if exactly one does."""
     desktops = current_desktops()
@@ -157,6 +165,8 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
         tied = [a for s, a in matches[:6] if s >= best_score - 0.02]
         if len(tied) > 1 and (own := _desktop_own(tied)):  # e.g. COSMIC's settings among several
             app, tied = own, [own]
+        if len(tied) > 1 and len(usual := [a for a in tied if a.id in _usual_ids(apps)]) == 1:
+            app, tied = usual[0], usual  # « Writer »: LibreOffice Writer, not Fedora Media Writer
         close = [a.name for a in tied if a.id != app.id]
     if close:
         names = ", ".join([app.name, *close])
@@ -181,6 +191,12 @@ def launch_with(app: App, uri: str) -> None:
     Not through ``gio launch``: it turns the URI into a file, ``mailto:a@b.fr`` becoming
     ``mailto:///a@b.fr`` (the mail application then shows « ///a@b.fr » as recipient).
     """
+    launch_args(app, [uri])
+
+
+def launch_args(app: App, given: list[str]) -> None:
+    """Start an application from its launcher's command, ``given`` in place of its file or URI
+    (``%u``): « thunderbird -compose … »."""
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         parser.read(app.path, encoding="utf-8")
@@ -188,20 +204,20 @@ def launch_with(app: App, uri: str) -> None:
         args = shlex.split(command)
     except (configparser.Error, KeyError, ValueError, OSError) as exc:
         raise ToolError(f"lanceur de {app.name} illisible : {exc}") from exc
-    result, given = [], False
+    result, placed = [], False
     for arg in args:
         if arg in ("%u", "%U", "%f", "%F"):
-            if not given:
-                result.append(uri)
-                given = True
+            if not placed:
+                result += given
+                placed = True
         elif arg in ("@@u", "@@", "@@U"):  # Flatpak file forwarding: not for a URI
             continue
         elif re.fullmatch(r"%[a-zA-Z]", arg):
             continue  # %i, %c, %k…
         else:
             result.append(arg.replace("%%", "%"))
-    if not given:
-        result.append(uri)
+    if not placed:
+        result += given
     _detached(result)
 
 
@@ -240,6 +256,45 @@ def open_chosen(target: str) -> bool:
 
 
 WINDOW_WAIT_S = 8.0
+RECOVERY_TITLES = ("récupération de document", "recuperation de document", "document recovery")
+RECOVERY = (
+    " ATTENTION : LibreOffice propose de récupérer des documents non enregistrés (il a été fermé sans "
+    "enregistrer). Ne jamais choisir seul (récupérer ou abandonner) : demander d'abord à l'utilisateur."
+)
+
+
+def recovery_notice(title: str) -> str:
+    """LibreOffice starting with its « document recovery » window: the user's unsaved work,
+    never thrown away without asking (a model once clicked « Tout abandonner » by itself)."""
+    return RECOVERY if any(t in title.lower() for t in RECOVERY_TITLES) else ""
+
+
+def observe_opening(before: set[str] | None, name: str = "", wait_s: float = WINDOW_WAIT_S) -> str:
+    """The window that opened for a file (or the one showing it, raised), told to the model."""
+    from aivoicecontrol.desktop.wayland import WindowsUnavailable, list_windows
+
+    if before is None:
+        return ""
+    key = normalize(name)
+    start = time.monotonic()
+    while time.monotonic() - start < wait_s:
+        time.sleep(0.25)
+        try:
+            windows = list_windows()
+        except (WindowsUnavailable, OSError):
+            return ""
+        new = [w for w in windows if w.id not in before]
+        shown = [w for w in new if key and key in normalize(w.title)]
+        window = next(iter(shown), None) or next((w for w in new if w.active), None)
+        if window is None and new and time.monotonic() - start > 2:
+            window = new[0]  # another title (a dialog, a window still being named)
+        if window is not None:
+            where = "au premier plan" if window.active else "en arrière-plan"
+            return f" Fenêtre « {window.title} » ouverte {where}.{recovery_notice(window.title)}"
+        raised = [w for w in windows if w.active and key and key in normalize(w.title)]
+        if raised and time.monotonic() - start > 1:  # already open: brought to the front
+            return f" Déjà ouvert, au premier plan : « {raised[0].title} »."
+    return ""
 
 
 def _window_ids() -> set[str] | None:
@@ -270,7 +325,7 @@ def _observe_launch(app: App, before: set[str] | None, wait_s: float = WINDOW_WA
         if new:
             window = next((w for w in new if w.active), new[0])
             where = "au premier plan" if window.active else "en arrière-plan"
-            return f" Fenêtre « {window.title} » ouverte {where}."
+            return f" Fenêtre « {window.title} » ouverte {where}.{recovery_notice(window.title)}"
         mine = [w for w in windows if w.active and w.app_id and normalize(w.app_id) in stem]
         if mine and time.monotonic() - start > 2:  # single-instance program: its window raised
             return f" Fenêtre déjà ouverte, au premier plan : « {mine[0].title} »."

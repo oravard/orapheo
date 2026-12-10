@@ -92,6 +92,7 @@ async def open_agent(
                 confirm=confirm,
                 journal=ActionJournal(),
                 max_turns=config.llm.max_turns,
+                plan_max_turns=config.llm.plan_max_turns,
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
                 commands=commands_for_model(get_rules(config.language)),
             )

@@ -610,6 +610,25 @@ def test_untitled_frame_matched_on_its_program(screen):
     assert "- wordcraft « analyse - WordCraft » (contenu non lisible)" in asyncio.run(screen.list_windows())
 
 
+def test_a_programs_only_untitled_window_is_read(screen):
+    """LibreOffice's « vérification terminée » box: untitled, beside the document's window."""
+    windows = screen._compositor_windows()
+    for w in windows:
+        w.states = set()
+    windows.append(wayland.Window("doc2", "lettre.odt — LibreOffice Writer", "soffice"))
+    windows.append(wayland.Window("box", "", "soffice", {wayland.ACTIVATED}))
+    box = window(
+        node("label", "La vérification orthographique est terminée."), node("push button", "OK"), name=""
+    )
+    FakeAccessibility.published.append(AppWindow("soffice", "", box.ref, True))
+    FakeAccessibility.trees[box.ref] = box
+    out = asyncio.run(screen.read_window())
+    assert "vérification orthographique est terminée" in out and "« OK »" in out
+    windows.append(wayland.Window("box2", "", "soffice"))  # two untitled windows: which one? unknown
+    with pytest.raises(ToolError, match="ne publie pas son contenu"):
+        asyncio.run(screen.read_window())
+
+
 def test_untitled_window_never_taken_for_another(screen):
     """A COSMIC file dialog has no title and publishes nothing: it is not another window."""
     windows = screen._compositor_windows()

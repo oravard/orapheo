@@ -27,12 +27,14 @@ from aivoicecontrol.agent.agent import (
     CONFIRMED,
     DENIED,
     INVALID,
+    PLANNED,
     REFUSED,
     SCHEDULED,
     SESSION,
     Action,
     AgentResult,
 )
+from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +48,7 @@ DECISION_LABELS = {
     DENIED: "interdit à ce modèle",
     INVALID: "appel invalide",
     SCHEDULED: "tâche programmée",
+    PLANNED: "approuvé avec le plan",
 }
 
 # Short French descriptions of the built-in tools, for accounts and the journal window
@@ -53,6 +56,8 @@ TOOL_LABELS = {
     "web_search": "recherche web",
     "search_files": "recherche de fichiers",
     "open_path": "ouverture",
+    "create_folder": "création de dossier",
+    "copy_path": "copie",
     "move_path": "déplacement",
     "trash_path": "mise à la corbeille",
     "launch_app": "lancement d'application",
@@ -81,12 +86,21 @@ TOOL_LABELS = {
     "focus_window": "passage à la fenêtre",
     "act": "action dans une fenêtre",
     "press_keys": "touches",
+    "type_text": "texte tapé",
+    "dictate": "dictée",
     "get_selection": "lecture de la sélection",
     "replace_selection": "remplacement de la sélection",
     "get_clipboard": "lecture du presse-papiers",
     "copy_to_clipboard": "copie dans le presse-papiers",
     "find_contact": "recherche de contact",
     "compose_email": "rédaction de message",
+    "send_email": "envoi de message",
+    "send_open_email": "envoi du message en cours de rédaction",
+    "read_document": "lecture de document",
+    "save_corrected_copy": "copie corrigée",
+    "export_pdf": "création de PDF",
+    "plan_steps": "plan",
+    "step_done": "étape du plan",
     "list_emails": "liste des messages reçus",
     "schedule_reminder": "rappel programmé",
     "schedule_tool": "tâche programmée",
@@ -126,6 +140,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         **({"voice": result.voice} if result.voice else {}),
         **({"context": result.context} if result.context else {}),
         **({"desktop": result.desktop} if result.desktop else {}),
+        **({"plan": result.plan} if result.plan else {}),
     }
 
 
@@ -203,6 +218,11 @@ def action_label(action: Action | dict[str, Any]) -> str:
     if a["tool"] == "press_keys" and args.get("keys"):
         where = f" dans « {args['window']} »" if args.get("window") else ""
         return f"appuyer sur « {args['keys']} »{where}"
+    if a["tool"] == "type_text" and args.get("text"):
+        text = str(args["text"])
+        shown = text if len(text) <= 80 else text[:80] + "…"
+        where = f" dans « {args['window']} »" if args.get("window") else ""
+        return f"taper « {shown} »{where}"
     if a["tool"] == "schedule_tool" and args.get("tool"):
         from aivoicecontrol.agent.tasks import scheduled_request
 
@@ -241,6 +261,8 @@ TOOL_VERBS = {
     "open_path": "ouvrir", "launch_app": "lancer", "open_project": "ouvrir le projet",
     "focus_window": "passer à la fenêtre", "read_window": "lire la fenêtre",
     "compose_email": "écrire un message à", "web_search": "chercher sur le web",
+    "send_email": "envoyer un message à", "export_pdf": "créer le PDF de",
+    "save_corrected_copy": "enregistrer une copie corrigée de", "read_document": "lire le document",
     "search_files": "chercher les fichiers",
 }  # fmt: skip
 
@@ -267,6 +289,11 @@ def action_request(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     args = a.get("arguments") or {}
     tool = a["tool"]
+    if tool == PLAN_TOOL and args.get("steps"):
+        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        if args.get("need"):  # a step needs it: the whole plan is asked
+            return f"{args['need']} (pour : {plan})"
+        return f"suivre ce plan : {plan}"
     if tool == "press_keys" and args.get("keys"):
         return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
     if tool == "schedule_tool" and args.get("tool"):
@@ -289,6 +316,14 @@ def action_request(action: Action | dict[str, Any]) -> str:
         return f"utiliser le modèle de langage n° {args['number']}"
     if tool == "set_model_permission" and args.get("level") in PERMISSION_VERBS:
         return PERMISSION_VERBS[args["level"]] + " les actions à risque du modèle en cours"
+    if tool == "send_open_email":
+        return "envoyer le message en cours de rédaction" + (
+            f" « {args['window']} »" if args.get("window") else ""
+        )
+    if tool == "copy_path" and args.get("source") and args.get("destination"):
+        return f"copier « {args['source']} » vers « {args['destination']} »"
+    if tool == "create_folder" and args.get("path"):
+        return f"créer le dossier « {args['path']} »"
     if tool == "move_path" and args.get("source") and args.get("destination"):
         source, dest = args["source"], str(args["destination"])
         if "/" not in dest and not dest.startswith("~"):

@@ -95,6 +95,10 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
     return specs
 
 
+# Tools waiting for the user, not for a program: a dictation lasts as long as the user speaks
+LONG_TOOLS = {"dictate": 30 * 60.0}
+
+
 class ToolHub:
     def __init__(self, specs: list[ServerSpec], *, call_timeout_s: float = 30.0) -> None:
         self.specs = specs
@@ -151,12 +155,13 @@ class ToolHub:
         server = self._by_tool.get(name)
         if server is None:
             return ToolResult(f"Outil inconnu : {name}", is_error=True)
+        timeout = LONG_TOOLS.get(name, self.call_timeout_s)
         try:
-            with anyio.fail_after(self.call_timeout_s):
+            with anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None
                 result = await self._clients[server].call_tool(name, arguments, meta=meta)
         except TimeoutError:
-            return ToolResult(f"L'outil {name} n'a pas répondu en {self.call_timeout_s:.0f} s", is_error=True)
+            return ToolResult(f"L'outil {name} n'a pas répondu en {timeout:.0f} s", is_error=True)
         except Exception as exc:
             return ToolResult(f"Échec de l'outil {name} : {exc}", is_error=True)
         texts = [block.text for block in result.content if getattr(block, "type", "") == "text"]

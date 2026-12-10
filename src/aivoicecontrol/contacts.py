@@ -15,6 +15,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from aivoicecontrol.userdirs import normalize
+
 THUNDERBIRD_HOMES = [
     "~/.thunderbird",
     "~/.var/app/net.thunderbird.Thunderbird/.thunderbird",
@@ -58,8 +60,10 @@ def thunderbird_profile(homes: list[str] | None = None) -> Path | None:
 
 
 def thunderbird_contacts(profile: Path) -> list[Contact]:
-    """Every contact with an address, from all the address books of the profile."""
-    contacts: dict[str, Contact] = {}
+    """Every contact with an address, from all the address books of the profile. One address
+    can bear several names (« Gérard », a test contact, has the user's own address): each is
+    kept; an entry without a name only when the address has none."""
+    contacts: dict[tuple[str, str], Contact] = {}
     books = [*sorted(profile.glob("abook*.sqlite")), profile / "history.sqlite"]
     with tempfile.TemporaryDirectory(prefix="aivc-abook-") as tmp:
         for book in books:
@@ -72,12 +76,11 @@ def thunderbird_contacts(profile: Path) -> list[Contact]:
                 if wal.is_file():
                     shutil.copyfile(wal, copy.with_name(copy.name + "-wal"))
                 for contact in _read_book(copy):
-                    known = contacts.get(contact.email.lower())
-                    if known is None or (not known.name and contact.name):
-                        contacts[contact.email.lower()] = contact
+                    contacts.setdefault((contact.email.lower(), normalize(contact.name)), contact)
             except (OSError, sqlite3.Error):
                 continue
-    return list(contacts.values())
+    named = {email for email, name in contacts if name}
+    return [c for (email, name), c in contacts.items() if name or email not in named]
 
 
 def _read_book(path: Path) -> list[Contact]:

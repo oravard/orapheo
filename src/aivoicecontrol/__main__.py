@@ -242,8 +242,36 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ask_service(request: str) -> int:
+    """The command handled by the running service (control.py): its progress, then its answer."""
+    from aivoicecontrol.control import send
+
+    try:
+        for event in send(request):
+            kind = event.get("event")
+            if kind == "status" and event.get("message"):
+                print(f"… {event['message']}", file=sys.stderr, flush=True)
+            elif kind == "question":
+                print(f"? {event['text']}", file=sys.stderr, flush=True)
+            elif kind == "answer":
+                if event.get("answer"):
+                    print(event["answer"], flush=True)
+                if event.get("error"):
+                    print(f"⚠ {event['error']}", file=sys.stderr)
+                    return 1
+                return 0
+    except ConnectionError as exc:
+        print(f"⚠ {exc}", file=sys.stderr)
+        return 2
+    print("⚠ le service n'a pas répondu jusqu'au bout", file=sys.stderr)
+    return 1
+
+
 def cmd_ask(args: argparse.Namespace) -> int:
     import asyncio
+
+    if args.service:
+        return cmd_ask_service(args.request)
 
     from aivoicecontrol.agent import Action, open_agent
 
@@ -463,6 +491,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("ask", help="run a command through the language model and its tools")
     p.add_argument("request", help='e.g. "cherche la météo à Lyon"')
     p.add_argument("--model", action="append", help="model to use (repeatable: fallback order)")
+    p.add_argument(
+        "--service",
+        action="store_true",
+        help="give it to the running service, as if said (its confirmations, voice and dictation)",
+    )
     p.set_defaults(func=cmd_ask)
 
     p = sub.add_parser("journal", help="show the journal of voice commands and their actions")

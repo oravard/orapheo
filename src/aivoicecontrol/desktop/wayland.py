@@ -302,6 +302,17 @@ def activate(window_id: str, path: str | None = None) -> None:
         conn.roundtrip()
 
 
+def close(window_id: str, path: str | None = None) -> None:
+    """Ask a window to close, as its close button does (the program may still ask to save)."""
+    with Connection(path) as conn:
+        session = _Session(conn, manage=True)
+        window = next((w for w in session.windows.values() if w.id == window_id), None)
+        if window is None:
+            raise WindowsUnavailable("this window is closed")
+        conn.send(session.manager, 1, _uint(window._cosmic))  # close
+        conn.roundtrip()
+
+
 class WindowWatcher:
     """The open windows, followed on one connection kept open: the window in front is known
     at once (a single query waits 0.2 to 0.3 s for COSMIC's next update), as it was when a

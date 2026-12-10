@@ -92,8 +92,16 @@ def _published(window: Window, published: list[AppWindow], windows: list[Window]
     if found is not None:
         return found
     untitled = [p for p in published if not p.title.strip() and _same_app(p.app, window)]
+    if len(untitled) != 1:
+        return None
     alone = sum(w.app_id == window.app_id for w in windows) == 1
-    return untitled[0] if len(untitled) == 1 and alone else None
+    # a program's only untitled window on both sides (LibreOffice's « vérification terminée »
+    # beside its document): the same window
+    only_untitled = (
+        not window.title.strip()
+        and sum(w.app_id == window.app_id and not w.title.strip() for w in windows) == 1
+    )
+    return untitled[0] if alone or only_untitled else None
 
 
 def _same_app(app: str, window: Window) -> bool:
@@ -829,6 +837,34 @@ async def press_keys(
         return done
 
 
+@_masked
+async def type_text(
+    text: Annotated[str, Field(description="Texte à taper tel quel")],
+    window: Annotated[
+        str | None, Field(description="Fenêtre à mettre d'abord au premier plan ; si absent, celle qui y est")
+    ] = None,
+) -> str:
+    """Taper du texte au clavier dans la fenêtre au premier plan, là où est le curseur : « écris … » \
+dans un document neuf, un champ déjà sélectionné, un terminal. Pour changer un passage précis \
+d'un document lu, act (remplacer, inserer)."""
+    if not text:
+        raise ToolError("aucun texte à taper")
+    target = None
+    if window:
+        focus_window(window)
+        target = _pick(_compositor_windows() or [], window)
+    await asyncio.sleep(0.3)  # the confirmation window has just closed: the focus comes back
+    active = next((w for w in _compositor_windows() or [] if w.active), None)
+    if target is not None and (active is None or active.id != target.id):
+        raise ToolError(f"la fenêtre « {target.title} » n'est pas au premier plan : rien n'a été tapé")
+    try:
+        await asyncio.to_thread(keyboard.type_text, text)
+    except (RuntimeError, OSError) as exc:
+        raise ToolError(f"texte non tapé : {exc}") from exc
+    where = f" dans « {active.title} »" if active else ""
+    return f"Texte tapé{where} ({len(text)} caractères)."
+
+
 # --- selection and clipboard ------------------------------------------------------------------
 
 MAX_SELECTION = 20000  # characters given to the model
@@ -1143,6 +1179,7 @@ if desktop_settings().read_windows:  # otherwise not offered to the model at all
     server.tool(annotations=DESTRUCTIVE)(act)
 if keyboard.available():
     server.tool(annotations=DESTRUCTIVE)(press_keys)
+    server.tool(annotations=DESTRUCTIVE)(type_text)
     server.tool(annotations=DESTRUCTIVE)(replace_selection)
 
 

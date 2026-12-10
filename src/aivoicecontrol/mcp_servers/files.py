@@ -1,4 +1,4 @@
-"""File tools: search, open, move or rename, move to the trash.
+"""File tools: search, open, create a folder, copy, move or rename, move to the trash.
 
 Hidden folders (``.cache``, ``.local``…) and bulky build folders are not searched. Paths are
 shown with ``~`` for the home folder. Whatever the model asks, modifications stay inside the
@@ -8,6 +8,7 @@ trash.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import fnmatch
 import os
@@ -28,7 +29,14 @@ from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
 from aivoicecontrol.desktop.recommended import ROLES_BY_KEY
 from aivoicecontrol.mcp_servers import apps
-from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, human_size, open_with_desktop
+from aivoicecontrol.mcp_servers._common import (
+    CREATES,
+    DESTRUCTIVE,
+    OPENS,
+    READ_ONLY,
+    human_size,
+    open_with_desktop,
+)
 from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
 
 server = MCPServer("files", log_level="WARNING")  # expected tool errors are not logged
@@ -52,6 +60,7 @@ SEARCH_BUDGET_S = 5.0  # a voice command must not wait longer
 NEAR_RATIO = 0.75  # a name the transcription may have deformed: « court » for « cours »
 MAX_NEAR = 5
 NEAR_MARGIN = 0.1  # near names kept: almost as close as the closest
+MAX_COPY_BYTES = 2_000_000_000  # beyond, the file manager shows the progress (tool delay: 60 s)
 
 
 @dataclass
@@ -270,8 +279,9 @@ dans la fenêtre du gestionnaire de fichiers si elle est au premier plan, sinon 
         raise ToolError(f"introuvable : {display_path(target)}{_near_names(target)}")
     if target.is_dir() and (title := show_in_front_file_manager(target)) is not None:
         return f"Ouvert dans la fenêtre du gestionnaire de fichiers (« {title} ») : {display_path(target)}"
+    before = apps._window_ids()
     open_with_desktop(str(target))
-    return f"Ouvert : {display_path(target)}"
+    return f"Ouvert : {display_path(target)}{apps.observe_opening(before, target.name)}"
 
 
 def _near_names(target: Path) -> str:
@@ -332,6 +342,97 @@ def modifiable(path: Path, home: Path | None = None) -> Path:
     return resolved
 
 
+def _destination(src: Path, destination: str) -> Path:
+    """Where ``src`` goes: a bare name stays in its folder (renaming), a folder receives it
+    under its own name, anything else is the new path. Checked: modifiable, free, its folder
+    exists."""
+    if "/" not in destination and not destination.startswith("~"):
+        dest = src.with_name(destination.strip())
+    else:
+        dest = resolve_user_path(destination)
+    if dest.is_dir():
+        dest = dest / src.name
+    dest = modifiable(dest)
+    if dest.exists():
+        raise ToolError(f"existe déjà, rien n'est écrasé : {display_path(dest)}")
+    if not dest.parent.is_dir():
+        raise ToolError(
+            f"dossier de destination introuvable : {display_path(dest.parent)}{_near_names(dest.parent)}"
+        )
+    return dest
+
+
+def readable_source(path: Path, home: Path | None = None) -> Path:
+    """``path`` if it may be copied: never a hidden file or folder (keys, passwords,
+    settings), which a copy would bring where the other tools see it (and a mail attach it)."""
+    resolved = path.parent.resolve() / path.name
+    home = (home or Path.home()).resolve()
+    try:
+        parts = resolved.relative_to(home).parts
+    except ValueError:
+        parts = resolved.parts
+    if any(part.startswith(".") for part in parts):
+        raise ToolError(f"fichier ou dossier caché, non copiable : {display_path(resolved)}")
+    return resolved
+
+
+def _tree_size(folder: Path) -> int:
+    total = 0
+    for root, _dirs, names in os.walk(folder):
+        for name in names:
+            with contextlib.suppress(OSError):
+                total += (Path(root) / name).lstat().st_size
+        if total > MAX_COPY_BYTES:
+            break
+    return total
+
+
+@server.tool(annotations=CREATES)
+def create_folder(
+    path: Annotated[str, Field(description="Chemin du nouveau dossier, ex. ~/Documents/Sortie musée")],
+) -> str:
+    """Créer un dossier (dans le dossier personnel), avec les dossiers qui manquent au-dessus."""
+    target = modifiable(resolve_user_path(path))
+    if target.is_dir():
+        return f"Le dossier existe déjà : {display_path(target)}"
+    if target.exists():
+        raise ToolError(f"un fichier porte déjà ce nom : {display_path(target)}")
+    target.mkdir(parents=True)
+    return f"Dossier créé : {display_path(target)}"
+
+
+@server.tool(annotations=CREATES)
+def copy_path(
+    source: Annotated[str, Field(description="Fichier ou dossier à copier, ex. ~/Documents/rapport.odt")],
+    destination: Annotated[
+        str,
+        Field(description="Dossier où le copier (même nom), nouveau nom (copie à côté), ou nouveau chemin"),
+    ],
+) -> str:
+    """Copier un fichier ou un dossier (la copie va dans le dossier personnel). L'original ne \
+change pas ; n'écrase jamais."""
+    src = resolve_user_path(source)
+    if not src.exists():
+        raise ToolError(f"introuvable : {display_path(src)}{_near_names(src)}")
+    src = readable_source(src)
+    dest = _destination(src, destination)
+    if src.is_dir() and dest.is_relative_to(src):
+        raise ToolError("un dossier ne peut pas être copié dans lui-même")
+    size = _tree_size(src) if src.is_dir() else src.stat().st_size
+    if size > MAX_COPY_BYTES:
+        raise ToolError(
+            f"trop gros pour être copié ici ({human_size(size)}) : le faire avec le gestionnaire de fichiers"
+        )
+    try:
+        if src.is_dir():
+            shutil.copytree(src, dest, symlinks=True)
+        else:
+            shutil.copy2(src, dest)
+    except OSError as exc:
+        raise ToolError(f"copie impossible : {exc}") from exc
+    return f"Copié : {display_path(src)} → {display_path(dest)}"
+
+
 @server.tool(annotations=DESTRUCTIVE)
 def move_path(
     source: Annotated[str, Field(description="Chemin actuel, ex. ~/Documents/rapport.odt")],
@@ -344,17 +445,7 @@ def move_path(
     if not src.exists():
         raise ToolError(f"introuvable : {display_path(src)}")
     src = modifiable(src)
-    if "/" not in destination and not destination.startswith("~"):
-        dest = src.with_name(destination.strip())  # a bare name: rename in place
-    else:
-        dest = resolve_user_path(destination)
-    if dest.is_dir():
-        dest = dest / src.name
-    dest = modifiable(dest)
-    if dest.exists():
-        raise ToolError(f"existe déjà, rien n'est écrasé : {display_path(dest)}")
-    if not dest.parent.is_dir():
-        raise ToolError(f"dossier de destination introuvable : {display_path(dest.parent)}")
+    dest = _destination(src, destination)
     shutil.move(src, dest)
     return f"Déplacé : {display_path(src)} → {display_path(dest)}"
 

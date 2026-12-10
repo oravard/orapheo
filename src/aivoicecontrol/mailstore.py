@@ -26,6 +26,8 @@ log = logging.getLogger(__name__)
 
 MSGS_TABLE = "ns:msg:db:table:kind:msgs"
 READ, EXPUNGED, HAS_RE = 0x1, 0x8, 0x10  # nsMsgMessageFlags
+ATTACHMENT = 0x10000000
+SENT_WORDS = ("sent", "envoy", "gesendet", "enviad", "inviat")  # « [Gmail]/Messages envoyés », « Sent »
 INBOX_WORDS = {"inbox", "boite de reception", "reception", "boite", "courrier entrant", "boite mail"}
 
 
@@ -104,6 +106,44 @@ def read_messages(folder: Folder) -> list[Message]:
     return messages
 
 
+@dataclass(frozen=True)
+class SentMessage:
+    date: datetime
+    recipients: str  # as written: « Gérard <g@example.org>, … »
+    subject: str
+    attachment: bool
+
+
+def sent_messages(profile: Path, since: datetime) -> list[SentMessage]:
+    """Messages of the « sent » folders dated from ``since`` (to the minute: the Date header),
+    most recent first; an index being rewritten is skipped."""
+    found = []
+    for folder in folders(profile):
+        if not any(word in normalize(folder.name) for word in SENT_WORDS):
+            continue
+        try:
+            rows = Mork.read(folder.index).table_rows(MSGS_TABLE)
+        except (OSError, MorkError):
+            continue
+        for row in rows:
+            try:
+                stamp = int(row.get("date") or "0", 16)
+                flags = int(row.get("flags") or "0", 16)
+            except ValueError:
+                continue
+            date = datetime.fromtimestamp(stamp)
+            if flags & EXPUNGED or date.timestamp() < since.timestamp() - 60:
+                continue
+            subject = _text(row.get("subject", ""))
+            if flags & HAS_RE:
+                subject = f"Re: {subject}"
+            found.append(
+                SentMessage(date, _text(row.get("recipients", "")), subject, bool(flags & ATTACHMENT))
+            )
+    found.sort(key=lambda m: m.date, reverse=True)
+    return found
+
+
 def thunderbird_running() -> bool:
     for proc in Path("/proc").glob("[0-9]*"):
         try:
@@ -126,9 +166,11 @@ __all__ = [
     "Folder",
     "Message",
     "MorkError",
+    "SentMessage",
     "find_folders",
     "folders",
     "read_messages",
+    "sent_messages",
     "thunderbird_running",
     "updated_at",
 ]

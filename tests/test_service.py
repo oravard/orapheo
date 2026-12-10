@@ -1123,3 +1123,47 @@ def test_help_during_a_dictation_is_said_not_opened(fakes, speakers):
     assert notice.stage is Stage.NOTICE and notice.raw == "Aide-mémoire" and opened == []
     assert speakers[0].said[-1].startswith("Pour finir : Jason, fin de dictée.")
     service.stop()
+
+
+def test_dictation_asked_by_the_agent(hands_free, fakes, feeders, speakers):
+    """« …le paragraphe que je vais te dicter »: typed as said, the text given back to the model."""
+    import threading
+    import time
+
+    from aivoicecontrol.dictation.stream import DictationEnd, Piece
+
+    service, wake, statuses = hands_free
+    recorder = service.pipeline.recorder
+    out = {}
+    worker = threading.Thread(
+        target=lambda: out.setdefault("r", service.dictate_for_agent(start_timeout_s=5))
+    )
+    worker.start()
+    while not feeders:
+        time.sleep(0.01)
+    (feeder,) = feeders
+    assert recorder.listener == feeder.push  # the microphone goes to the dictation
+    assert speakers[0].said == ["Je t'écoute. Dis « Jason, c'est fini » quand tu as terminé."]
+    dictation = feeder.dictation
+    first = "Pour conclure, une réussite."
+    dictation.on_typed(Piece(first, "pour conclure virgule une réussite point", typed=first + " "))
+    dictation.on_typed(Piece("Bonne lecture.", "bonne lecture point", typed="Bonne lecture. "))
+    # « virgule » after it: the point and the space left for the next words taken back
+    dictation.on_typed(Piece(", fin.", "virgule fin point", backspaces=2, typed=", fin. "))
+    dictation.finish(DictationEnd.FINISHED)  # « Jason, c'est fini »
+    worker.join(5)
+    # the space typed between two sentences kept (« musée.Bonne lecture. » given to the model, live)
+    assert out["r"] == ("Pour conclure, une réussite. Bonne lecture, fin.", "finished")
+    assert recorder.listener == wake.push  # back to the hands-free listening
+    stages = [s.stage for s in statuses]
+    assert Stage.DICTATING in stages and statuses[-1].stage is Stage.PROCESSING
+    assert "c'est fini" in next(s.message for s in statuses if s.stage is Stage.DICTATING and s.message)
+
+
+def test_dictation_asked_by_the_agent_given_up_when_nobody_speaks(fakes, feeders, speakers):
+    from aivoicecontrol.dictation.stream import DictationEnd
+
+    service = loaded([])
+    assert service.dictate_for_agent(start_timeout_s=0.05) == ("", "silent")
+    assert feeders[0].stops == [DictationEnd.IDLE]
+    assert service.dictate_for_agent(start_timeout_s=0.05)[1] == "silent"  # the microphone free again
