@@ -60,6 +60,8 @@ def test_corpus(raw, mode, expected):
     [
         ("bonjour virgule ça va point d'interrogation", "Bonjour, ça va ?"),
         ("fin point nouveau paragraphe suite", "Fin.\n\nSuite"),
+        ("si tu es d'accord virgule point", "Si tu es d'accord."),  # changed their mind
+        ("bon virgule point d'interrogation", "Bon ?"),
         ("fin retour à la ligne suite", "Fin\nSuite"),
         ("voici point-virgule voilà", "Voici ; voilà"),
         ("attention point d'exclamation", "Attention !"),
@@ -175,6 +177,13 @@ def test_dictations_continue_each_other():
     edit = f.format("point")  # attached to the previous word: its trailing separator is erased
     assert (edit.backspaces, edit.text) == (1, ". ")
     assert f.format("au revoir").text == "Au revoir "
+
+
+def test_sentence_end_replaces_the_comma_of_the_previous_dictation():
+    f = DictationFormatter()
+    f.format("si tu es d'accord virgule")
+    edit = f.format("point")
+    assert (edit.backspaces, edit.text) == (2, ". ")
 
 
 def test_punctuation_at_start_erases_the_separator():

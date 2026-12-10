@@ -65,6 +65,10 @@ class Formatter(Protocol):
 
     def reset(self) -> None: ...
 
+    def moved(self) -> None:
+        """The cursor may have moved (the user typed a key, another window is in front): the
+        text before it is forgotten at the next dictation. Called from any thread."""
+
     @property
     def command_prompt(self) -> str | None:
         """Prompt for voice commands: vocabulary only, Whisper's own punctuation."""
@@ -93,6 +97,9 @@ class PlainFormatter:
         return False
 
     def reset(self) -> None:
+        pass
+
+    def moved(self) -> None:
         pass
 
 
@@ -139,6 +146,7 @@ class DictationFormatter:
         self._context = ""  # text typed before the cursor during this session
         self._history: list[tuple[str, str]] = []  # (deleted, typed) for each edit, for "annule"
         self._last_use = float("-inf")
+        self._moved = False  # set from another thread: applied at the next dictation
 
     @property
     def prompt(self) -> str | None:
@@ -155,6 +163,9 @@ class DictationFormatter:
         probe = copy.copy(self)
         probe._history = list(self._history)
         return probe
+
+    def moved(self) -> None:
+        self._moved = True
 
     def reset(self) -> None:
         """Forget the text before the cursor (it moved, or typing failed)."""
@@ -180,7 +191,8 @@ class DictationFormatter:
 
     def format(self, raw: str) -> Edit:
         now = self._clock()
-        if now - self._last_use > CONTEXT_TIMEOUT_S:
+        if self._moved or now - self._last_use > CONTEXT_TIMEOUT_S:
+            self._moved = False
             self.reset()
         self._last_use = now
 
@@ -408,6 +420,9 @@ class DictationFormatter:
         for item in items:
             spacing = self._spacing(item)
             if prev_after is None:  # first item: the context already ends with a space, or not
+                if item.symbol and item.text in _SENTENCE_STOPS and before.endswith(_PAUSES):
+                    view.delete(len(view.text) - len(before) + 1)  # « virgule » then « point »
+                    before = view.text
                 if spacing.before is not None and view.text and view.text[-1] in _SPACES:
                     view.delete(1)
                 gap = spacing.before if spacing.before is not None and view.text else ""
@@ -538,8 +553,14 @@ def _context_at(tokens: list[_Item], i: int, pattern: tuple[str, ...]) -> bool:
     return True
 
 
+_SENTENCE_STOPS = (".", "?", "!", "…")
+_PAUSES = (",", ";")
+
+
 def _dedupe(items: list[_Item]) -> list[_Item]:
-    """Drop a repeated , . ; : (spoken and also guessed by Whisper, said twice…)."""
+    """Drop a repeated , . ; : (spoken and also guessed by Whisper, said twice…). A sentence
+    end right after a comma replaces it: the user changed their mind (« d'accord virgule
+    point »)."""
     out: list[_Item] = []
     for item in items:
         if (
@@ -550,6 +571,14 @@ def _dedupe(items: list[_Item]) -> list[_Item]:
             and item.text in (",", ".", ";", ":")
         ):
             continue
+        if (
+            item.symbol
+            and item.text in _SENTENCE_STOPS
+            and out
+            and out[-1].symbol
+            and out[-1].text in _PAUSES
+        ):
+            out.pop()
         out.append(item)
     return out
 

@@ -23,6 +23,22 @@ from aivoicecontrol.platform.ptt import PttEvent, PushToTalkFilter
 log = logging.getLogger(__name__)
 
 RESCAN_INTERVAL_S = 2.0  # hot-plugged keyboards are picked up within this delay
+# Pressed alone, these keys do not move the text cursor (``on_other_key`` ignores them).
+MODIFIERS = frozenset(
+    ecodes.ecodes[name]
+    for name in (
+        "KEY_LEFTCTRL",
+        "KEY_RIGHTCTRL",
+        "KEY_LEFTSHIFT",
+        "KEY_RIGHTSHIFT",
+        "KEY_LEFTALT",
+        "KEY_RIGHTALT",
+        "KEY_LEFTMETA",
+        "KEY_RIGHTMETA",
+        "KEY_CAPSLOCK",
+        "KEY_NUMLOCK",
+    )
+)
 
 
 def _is_keyboard(dev: evdev.InputDevice) -> bool:
@@ -56,6 +72,7 @@ class EvdevHotkey(HotkeyBackend):
         self._filter = PushToTalkFilter(code, min_hold_s)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._on_other_key: Callback | None = None
 
     def start(
         self,
@@ -63,6 +80,7 @@ class EvdevHotkey(HotkeyBackend):
         on_finish: Callback,
         on_cancel: Callback,
         on_double_tap: Callback | None = None,
+        on_other_key: Callback | None = None,
     ) -> None:
         if self._thread is not None:
             return
@@ -78,6 +96,7 @@ class EvdevHotkey(HotkeyBackend):
                 "Is the user a member of the 'input' group (and logged in again since)?"
             )
         self._stop.clear()
+        self._on_other_key = on_other_key
         self._thread = threading.Thread(target=self._run, args=(handlers,), name="evdev-hotkey", daemon=True)
         self._thread.start()
 
@@ -126,6 +145,16 @@ class EvdevHotkey(HotkeyBackend):
                     for ev in events:
                         if ev.type != ecodes.EV_KEY:
                             continue
+                        if (
+                            self._on_other_key is not None
+                            and ev.value == 1  # pressed (not released nor repeated)
+                            and ev.code != self._filter.key
+                            and ev.code not in MODIFIERS
+                        ):
+                            try:
+                                self._on_other_key()  # which key is neither kept nor logged
+                            except Exception:
+                                log.exception("Key callback failed")
                         result = self._filter.feed(ev.code, ev.value, ev.timestamp())
                         if result is not None:
                             try:

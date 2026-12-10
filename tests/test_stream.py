@@ -178,6 +178,67 @@ def test_end_said_last_inside_a_sentence():
     assert d.text == "Je te rappelle demain matin "
 
 
+def test_end_said_twice_is_not_typed():
+    """The first « Jason, fin de dictée » was not heard as a command: said again, both are in
+    the next pass; the first ends the dictation, the second is not typed (10 December 2026)."""
+    d = Dictation()
+    d.feed("bonjour point", silence(1.5), "Jason fin de dictée Jason fin de dictée", silence(0.6))
+    assert d.ends == [DictationEnd.FINISHED]
+    assert d.text == "Bonjour. "
+
+
+@pytest.mark.parametrize("attempt", ["fin de dictée", "j'ai son fin de dictée"])
+def test_a_failed_first_attempt_is_not_typed(attempt):
+    """The name lost or misheard (« j'arrête vis » for « Jarvis »), then the command again."""
+    d = Dictation()
+    d.feed("bonjour point", silence(1.5), attempt, silence(1.5), "Jason fin de dictée", silence(0.6))
+    assert d.ends == [DictationEnd.FINISHED]
+    assert d.text == "Bonjour. "
+
+
+def test_a_failed_edit_attempt_is_not_typed():
+    """« Jason efface… » heard « j'efface… »: said again, the last sentence is erased, not the
+    attempt."""
+    d = Dictation()
+    d.feed("je pars demain point", silence(1.5), "j'efface la dernière phrase", silence(1.5))
+    d.feed("Jason efface la dernière phrase", silence(0.6))
+    assert d.text == ""
+    assert not d.stream.done
+
+
+def test_words_before_a_command_are_typed():
+    d = Dictation()
+    d.feed("bonjour point", silence(1.5), "merci beaucoup", silence(1.5), "Jason fin de dictée", silence(0.6))
+    assert d.text == "Bonjour. Merci beaucoup "
+
+
+def test_a_long_silence_is_not_kept_in_the_buffer():
+    """37 s of silence after a sentence: the next one is not heard after it (Whisper invented
+    « 1 … » on 38 s of nearly mute audio) nor typed whole as a 28 s sentence."""
+    d = Dictation()
+    sizes = []
+    transcribe = d.voice.transcribe
+    d.stream.transcribe = lambda audio, prompt: (
+        sizes.append(len(audio) / SAMPLE_RATE) or transcribe(audio, prompt)
+    )
+    d.feed("si tu es d'accord point", silence(37), "que je compte présenter point", silence(1.5))
+    assert d.text == "Si tu es d'accord. Que je compte présenter. "
+    assert max(sizes[1:]) < 6
+
+
+def test_a_word_cut_by_the_buffer_is_not_awaited_again():
+    """« …comme ceci virgule » then « mais il aurait… »: the buffer starts inside « virgule »
+    (dealt with), Whisper does not hear it again: « mais » is not skipped in its place."""
+    d = Dictation()
+    s = d.stream
+    s._heard = [Word(" ceci", 114.8, 115.0), Word(" virgule", 115.5, 117.2)]  # end stretched over the pause
+    s._buf_heard, s._buf_start = 1, 116.1
+    words = [Word(" mais", 116.1, 117.6), Word(" il", 117.6, 117.8)]
+    assert s._skip_heard(words) == 0
+    s._buf_start = 115.4  # « virgule » whole in the buffer, written differently
+    assert s._skip_heard([Word(" virgules", 115.5, 116.0), *words]) == 1
+
+
 def test_command_words_spelled_close():
     d = Dictation()
     d.feed("bonjour point", silence(1.5), "Jason fin de dicté", silence(0.6))

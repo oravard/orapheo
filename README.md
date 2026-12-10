@@ -84,7 +84,7 @@ key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des 
 
 [llm]                            # commandes vocales (étape 3, en cours)
 api_base_url = "https://openrouter.ai/api/v1"
-models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
+models = ["nvidia/nemotron-3.5-super-vl:free", "meta/muse-ember-1.1:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
 api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
 
 [mcp]

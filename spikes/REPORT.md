@@ -259,6 +259,21 @@ L'agent propose maintenant 39 outils : `list_emails` (serveur `mail`) et le serv
 - Toujours commun : « Passe sur Thunderbird » lance Thunderbird au lieu de `focus_window`.
 - **Décisions de l'utilisateur (9 décembre 2026)** : modèles par défaut des nouvelles installations **super-vl, puis ultra, puis lightning** (réponse rapide d'abord ; ultra, plus sûr mais plus lent, quand super-vl est saturé) ; une surveillance programmée sans heure ni fréquence **vérifie chaque minute** au lieu d'être refusée. Rescoré sans nouvelle requête (une surveillance sans `every_minutes` est maintenant juste) : **super-vl 97 %**, lightning 92 %, ultra 98 %, Haiku 98 %.
 
+### Complément du 10 décembre 2026 : les autres petits modèles, même banc
+
+Même banc que le 9 décembre (39 outils, 114 commandes, invite système identique), un passage, sur les modèles gratuits avec outils pas encore mesurés à 39 outils ; environ 250 requêtes.
+
+| Modèle | Bon outil | Outil + paramètres | Sans outil à tort | Médiane | p90 |
+|---|---|---|---|---|---|
+| **meta/muse-ember-1.1** (nouveau sur OpenRouter) | **100 %** | **100 %** | 0 | 1,7 s | 4,6 s |
+| liquid/lfm-3-1.7b | 87 % | 82 % | 6 | 1,7 s | 6,1 s |
+| google/gemma-4-26b et 31b | — | — | — | fournisseur saturé : erreur 429, abandonnés après 6 erreurs de suite | |
+
+- **muse-ember-1.1, contre toute attente, fait le meilleur score** (aucune faute, pas même « Passe sur Thunderbird »), à la latence de super-vl. Un seul passage : à confirmer.
+- lfm-3-1.7b décroche : il demande des précisions au lieu d'agir (6 fois), « les paramètres de COSMIC » → `web_search`, « remets le son » → `volume(mute)`, « ouvre YouTube » → `set_default_app`.
+- particle-1 n'est plus proposé gratuitement avec des outils.
+- **Décision de l'utilisateur (10 décembre 2026)** : muse-ember ajouté aux modèles par défaut, en 2ᵉ position (super-vl, muse-ember, ultra, lightning). Prochaine étape : un banc plus difficile pour départager super-vl, muse-ember, ultra et Haiku.
+
 ## 4.1 Prénom de l'assistant comme mot d'activation — 5 décembre 2026
 
 `spikes/bench_wake.py` rejoue les enregistrements de `tests/corpus/wake.json` (61 prises, voix de l'utilisateur, micro analogique) comme en veille : le détecteur Silero découpe le son en phrases (un blanc de 700 ms sépare deux phrases), Whisper transcrit les 3 premières secondes de chacune, et l'on cherche le prénom au début du texte (comparaison sans accents ni casse, plus une comparaison approchée). Un prénom trouvé au début d'une phrase qui n'est pas la première correspond au cas « au milieu d'une dictée, après une pause ». Jeux : Jason prononcé à la française et à l'anglaise (prénom seul, en tête de commande, après une pause, avec une hésitation, au milieu d'une dictée), Poséidon et Orphéus, de vrais Jason dans une dictée, des sons proches (« J'ai son numéro », « la saison des pluies »), des réponses à une confirmation, 15 s de silence, 25 s de bruits de la pièce et 5 min 28 s de radio (discours politique).

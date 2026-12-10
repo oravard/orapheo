@@ -248,6 +248,11 @@ def list_windows(path: str | None = None) -> list[Window]:
     return sorted(windows, key=lambda w: not w.active)
 
 
+def active_window_id(path: str | None = None) -> str | None:
+    """The compositor's identifier of the window in front; None if none is (0.2 to 0.3 s)."""
+    return next((w.id for w in list_windows(path) if w.active), None)
+
+
 def activate(window_id: str, path: str | None = None) -> None:
     """Bring a window to the front (and out of minimization)."""
     with Connection(path) as conn:

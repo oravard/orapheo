@@ -136,6 +136,7 @@ class DictationService:
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
+        self._dictation_window: str | None = None  # window in front at the last dictation's start
         self._announcements: list[str] = []  # scheduled tasks' sentences waiting for silence
         self._announce_timer: threading.Timer | None = None
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
@@ -193,6 +194,7 @@ class DictationService:
             lambda: self._on_finish(False),
             lambda: self._on_cancel(False),
             self._on_double_tap,
+            on_other_key=self.formatter.moved,  # the user typed: the text before the cursor changed
         )
         if self._command_hotkey is not None:
             self._command_hotkey.start(
@@ -405,6 +407,7 @@ class DictationService:
         engine = self.engine if hasattr(self.engine, "stream_words") else self._name_engine()
         if not hasattr(engine, "stream_words") or self._injector is None:
             return None
+        self._check_window()
         trace = None
         if self.config.dictation.record_streams:
             from aivoicecontrol.dictation.trace import StreamTrace
@@ -831,6 +834,8 @@ class DictationService:
             elif self._wake is not None and not self._wake.dictating:
                 self._wake.reset()
             self._capture = command
+            if not command:
+                self._check_window()
             # The user speaks over the answer: stop reading it, and keep it out of the capture.
             if self.speaker is not None and self.speaker.stop():
                 self.pipeline.recorder.drop_preroll()
@@ -842,6 +847,28 @@ class DictationService:
                 self._delayed_start.start()
                 return
         self.pipeline.on_start(command)
+
+    def _check_window(self) -> None:
+        """A dictation starts: if another window is in front than at the previous one, the
+        formatter forgets the text typed (no capital at a new message's start, or a space left
+        before a « point »). Asked in the background (0.2 to 0.3 s): ready by the first words
+        typed."""
+
+        def check() -> None:
+            from aivoicecontrol.desktop.wayland import active_window_id
+
+            try:
+                window = active_window_id()
+            except Exception as exc:  # another desktop than COSMIC, no compositor
+                log.debug("Window in front unknown: %s", exc)
+                return
+            if window is None:
+                return
+            previous, self._dictation_window = self._dictation_window, window
+            if previous is not None and window != previous:
+                self.formatter.moved()
+
+        threading.Thread(target=check, name="window-check", daemon=True).start()
 
     def _start_delayed(self) -> None:
         # Under the lock: a release at the same moment must see the microphone open.

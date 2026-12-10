@@ -65,6 +65,19 @@ _SENTENCE_END = ".?!…\n"
 # The name after a pause this long starts a command even inside a sentence (« je serai en
 # retard [pause] Jason, laisse tomber »); without a pause or a sentence end: a real person.
 PAUSE_BEFORE_NAME_S = 0.3
+# A command said again because the first attempt was not recognized (« j'arrête vis fin de
+# dictée », then « Jarvis, fin de dictée »): the attempt is not typed when what precedes the
+# command's words sounds like the name (this similarity), is a short piece (« j' » of « j'efface »
+# for « Jason, efface ») or is nothing (the name lost by Whisper).
+RETRY_NAME_SIMILARITY = 0.6
+RETRY_MAX_EXTRA = 3  # tokens before the command's words in a failed attempt
+# Silence after the last word dealt with: the buffer keeps only this much of it (a long
+# silence made Whisper invent « 1 … » on 38 s of nearly mute audio, 10 December 2026).
+SILENCE_KEPT_S = 3.0
+# A word of a pass starting this soon after a word already dealt with is that word heard again
+# (not aligned on the text: Whisper wrote it differently). Starts only: Whisper stretches a
+# word's end over the pause after it.
+HEARD_AGAIN_S = 0.5
 
 # Whisper on a buffer: [(word with its leading space, start, end)], times in the buffer.
 Transcribe = Callable[[np.ndarray, "str | None"], list[tuple[str, float, float]]]
@@ -233,14 +246,17 @@ class StreamingDictation:
         if self.done:
             return
         self._type(silence)
+        if not self._s.pending and silence > SILENCE_KEPT_S and self._last_speech <= self._finalized:
+            self._drop_silence()
         if o.idle_s > 0 and silence >= o.idle_s:
             self.finish(DictationEnd.IDLE)
 
-    def finish(self, reason: DictationEnd) -> None:
-        """End the dictation: what was said and not typed yet is typed (dropped when cancelled)."""
+    def finish(self, reason: DictationEnd, *, flush: bool = True) -> None:
+        """End the dictation: what was said and not typed yet is typed (dropped when cancelled,
+        or without ``flush``: after « Jason, c'est fini », nothing more is dictation)."""
         if self.done:
             return
-        if reason is not DictationEnd.CANCELLED:
+        if reason is not DictationEnd.CANCELLED and flush:
             if self._last_speech > max(self._seg_start, self._finalized):
                 self._pause_pass()  # may itself end the dictation (« Jason, c'est fini »)
             if self.done:
@@ -313,17 +329,41 @@ class StreamingDictation:
     def _skip_heard(self, words: list[Word]) -> int:
         """Index of the first word of ``words`` (the whole buffer) not dealt with yet: the words
         dealt with that the buffer still holds start it (aligned on the text, near the start:
-        otherwise a « de » or a « la » further on is caught)."""
-        done = [w.key for w in self._heard[self._buf_heard :]]
-        if not done:
+        otherwise a « de » or a « la » further on is caught). Dealt words left after the text
+        found are skipped by time only, and never for a word the buffer's start cuts: Whisper
+        does not hear it again (« …comme ceci virgule » then « mais il aurait été… »: the
+        « mais » was skipped for the cut « virgule », 8 December 2026)."""
+        heard = self._heard[self._buf_heard :]
+        if not heard:
             return 0
+        done = [w.key for w in heard]
         keys = [w.key for w in words][: len(done) + 3]
         matcher = difflib.SequenceMatcher(None, done, keys, autojunk=False)
         blocks = [b for b in matcher.get_matching_blocks() if b.size]
-        if not blocks:
-            return min(len(words), len(done))
-        last = blocks[-1]
-        return min(len(words), last.b + last.size + (len(done) - last.a - last.size))
+        skip, rest = (
+            (blocks[-1].b + blocks[-1].size, len(done) - blocks[-1].a - blocks[-1].size)
+            if blocks
+            else (0, len(done))
+        )
+        for word in heard[len(heard) - rest :]:
+            if word.start < self._buf_start:
+                continue
+            if skip >= len(words) or words[skip].start > word.start + HEARD_AGAIN_S:
+                break
+            skip += 1
+        return min(skip, len(words))
+
+    def _drop_silence(self) -> None:
+        """Every word heard is dealt with and the speaker is silent: the buffer keeps only the
+        last :data:`SILENCE_KEPT_S` of audio, so the next sentence is not heard after a long
+        silence (nor counted in its length)."""
+        drop = len(self._frames) - round(SILENCE_KEPT_S / FRAME_S)
+        if drop <= 0:
+            return
+        del self._frames[:drop]
+        self._buf_start += drop * FRAME_S
+        self._buf_heard = len(self._heard)
+        self._pauses.clear()
 
     def _prompt(self) -> str | None:
         tail = "".join(self._typed_raw).strip()
@@ -348,13 +388,42 @@ class StreamingDictation:
                 self.finish(DictationEnd.CANCELLED)
                 return
             if before:
-                self._type_words(found.start)
+                keep = self._before_retry(found.start, command)
+                if keep < found.start:
+                    log.info("« %s » said again: the first attempt is not typed", command.phrase)
+                if keep:
+                    self._type_words(keep)
+                self._deal(found.start - keep)
                 found = _Found(0, found.stop - found.start, command)
-            self._deal(found.stop)
             if command.kind == "end":
-                self.finish(DictationEnd.FINISHED)
+                self._deal(len(self._s.pending))  # what follows the end is not dictation
+                self.finish(DictationEnd.FINISHED, flush=False)
                 return
+            self._deal(found.stop)
             self._edit(command.phrase)
+
+    def _before_retry(self, n: int, command: _Command) -> int:
+        """How many of the first ``n`` pending words to type before ``command``: not a first
+        attempt at the same command that ends them (see :data:`RETRY_NAME_SIMILARITY`)."""
+        pending, name = self._s.pending[:n], "".join(tokens(self.name))
+        keep = n
+        for j in range(n - 1, -1, -1):
+            said = tokens(join(pending[j:]))
+            n_extra = len(said) - len(command.words)
+            if n_extra > RETRY_MAX_EXTRA:
+                break
+            if n_extra < 0:
+                continue
+            extra = said[:n_extra]
+            if not _same_words(said[n_extra:], command.words):
+                continue
+            joined = "".join(extra)
+            if (
+                len(joined) <= 2
+                or difflib.SequenceMatcher(None, joined, name).ratio() >= RETRY_NAME_SIMILARITY
+            ):
+                keep = j
+        return keep
 
     def _find_command(self) -> _Found | None:
         """The name followed by a command, among the stable words. The name must start a

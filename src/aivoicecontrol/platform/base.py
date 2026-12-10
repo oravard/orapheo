@@ -33,8 +33,10 @@ class HotkeyBackend(ABC):
         on_finish: Callback,
         on_cancel: Callback,
         on_double_tap: Callback | None = None,
+        on_other_key: Callback | None = None,
     ) -> None:
-        """Start listening in the background (non-blocking)."""
+        """Start listening in the background (non-blocking). ``on_other_key``: the user pressed
+        a key that is neither the hotkey nor a modifier (the text cursor may have moved)."""
 
     @abstractmethod
     def stop(self) -> None:

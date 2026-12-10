@@ -1,4 +1,5 @@
 import concurrent.futures
+import threading
 import time
 from typing import ClassVar
 
@@ -7,6 +8,7 @@ import pytest
 
 import aivoicecontrol.agent.runner as runner
 import aivoicecontrol.audio.capture as capture
+import aivoicecontrol.desktop.wayland as wayland
 import aivoicecontrol.dictation.service as service_module
 import aivoicecontrol.dictation.vad as vad
 import aivoicecontrol.platform as platform
@@ -33,9 +35,9 @@ class FakeEngine:
 
 
 class FakeHotkey:
-    def start(self, on_start, on_finish, on_cancel, on_double_tap=None):
+    def start(self, on_start, on_finish, on_cancel, on_double_tap=None, on_other_key=None):
         self.on_start, self.on_finish, self.on_cancel = on_start, on_finish, on_cancel
-        self.on_double_tap = on_double_tap
+        self.on_double_tap, self.on_other_key = on_double_tap, on_other_key
 
     def stop(self):
         pass
@@ -141,6 +143,7 @@ def fakes(monkeypatch):
     monkeypatch.setattr(platform, "create_text_injector", lambda config: made["injector"])
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
     monkeypatch.setattr(vad, "warm_up", lambda: None)
+    monkeypatch.setattr(wayland, "active_window_id", lambda: None)  # never the user's desktop
     return made
 
 
@@ -163,6 +166,60 @@ def test_service_types_formatted_text(fakes):
     assert fakes["injector"].closed
     (row,) = read_log()  # timings logged, without the text
     assert row["chars"] == "8" and "Bonjour" not in str(row)
+
+
+def dictations(service, hotkey, injector, texts):
+    """One dictation per text, each typed before the next starts (the window checked first)."""
+    engine = service.engine
+    for text in texts:
+        engine.text = text
+        hotkey.on_start()
+        for thread in threading.enumerate():
+            if thread.name == "window-check":
+                thread.join(2)
+        before = len(injector.typed)
+        hotkey.on_finish()
+        wait_for(lambda before=before: len(injector.typed) > before)
+        yield
+
+
+def wait_for(condition, timeout=5.0):
+    end = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.01)
+
+
+@pytest.mark.parametrize("typed_by_hand", [False, True])
+def test_a_key_typed_by_the_user_forgets_the_text_before_the_cursor(fakes, typed_by_hand):
+    """« …je pense que » without a « point », then the user presses Enter to send the message:
+    the next dictation starts a new sentence."""
+    service = DictationService(Config(), lambda status: None)
+    service.load()
+    service.pipeline.vad = lambda a: a
+    service.start()
+    steps = dictations(service, fakes["hotkey"], fakes["injector"], ["je pense que", "il pleut"])
+    next(steps)
+    if typed_by_hand:
+        fakes["hotkey"].on_other_key()
+    next(steps)
+    service.pipeline.stop()
+    assert fakes["injector"].typed == ["Je pense que ", "Il pleut " if typed_by_hand else "il pleut "]
+
+
+def test_another_window_forgets_the_text_before_the_cursor(fakes, monkeypatch):
+    windows = iter(["w1", "w1", "w2"])
+    monkeypatch.setattr(wayland, "active_window_id", lambda: next(windows))
+    service = DictationService(Config(), lambda status: None)
+    service.load()
+    service.pipeline.vad = lambda a: a
+    service.start()
+    for _ in dictations(
+        service, fakes["hotkey"], fakes["injector"], ["je pense que", "il pleut", "et voilà"]
+    ):
+        pass
+    service.pipeline.stop()
+    assert fakes["injector"].typed == ["Je pense que ", "il pleut ", "Et voilà "]
 
 
 def test_paused_service_ignores_the_hotkey(fakes):
