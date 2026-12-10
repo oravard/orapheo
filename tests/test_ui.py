@@ -386,9 +386,12 @@ def test_settings_desktop(qapp):
     dialog.confirm_reading.setChecked(False)
     dialog.never_read.setText("keepassxc, , Bitwarden ")
     dialog.read_windows.setChecked(False)
+    assert dialog.never_read.isEnabled()  # also for the window in front given with a request
+    dialog.window_context.setChecked(False)
     assert not dialog.never_read.isEnabled()
     r = dialog.result_config()
     assert r.desktop.apps == {"browser": "system"} and not r.desktop.read_windows
+    assert not r.desktop.window_context
     assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
     assert r.permissions.tools["read_window"] == "allow"
     box = dialog.recommended_label.text()

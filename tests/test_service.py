@@ -81,12 +81,22 @@ class FakeRunner:
         self.done(AgentResult(self.submitted[-1], cancelled=True, voice=self.voice))
         return 1
 
-    def submit(self, request, done, voice=None, ticket=None):
+    def submit(self, request, done, voice=None, ticket=None, desktop=""):
         self.submitted.append(request)
-        self.voice, self.ticket, self.done = voice, ticket, done
+        self.voice, self.ticket, self.done, self.desktop = voice, ticket, done, desktop
         self.pending += self.hold
         if not self.hold:
             done(AgentResult(request, answer="C'est ouvert.", voice=voice))
+
+
+class FakeWatcher:
+    ready = False
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
 
 
 class FakeRecorder:
@@ -143,7 +153,9 @@ def fakes(monkeypatch):
     monkeypatch.setattr(platform, "create_text_injector", lambda config: made["injector"])
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
     monkeypatch.setattr(vad, "warm_up", lambda: None)
-    monkeypatch.setattr(wayland, "active_window_id", lambda: None)  # never the user's desktop
+    # never the user's desktop
+    monkeypatch.setattr(wayland, "WindowWatcher", FakeWatcher)
+    monkeypatch.setattr(wayland, "front_window", lambda watcher=None: None)
     return made
 
 
@@ -208,8 +220,8 @@ def test_a_key_typed_by_the_user_forgets_the_text_before_the_cursor(fakes, typed
 
 
 def test_another_window_forgets_the_text_before_the_cursor(fakes, monkeypatch):
-    windows = iter(["w1", "w1", "w2"])
-    monkeypatch.setattr(wayland, "active_window_id", lambda: next(windows))
+    windows = iter([wayland.Window(w, "", "app", {wayland.ACTIVATED}) for w in ["w1", "w1", "w2"]])
+    monkeypatch.setattr(wayland, "front_window", lambda watcher=None: next(windows))
     service = DictationService(Config(), lambda status: None)
     service.load()
     service.pipeline.vad = lambda a: a
@@ -291,8 +303,33 @@ def test_voice_command_goes_to_the_agent(fakes):
     assert answer.message == "C'est ouvert.\nAucune action effectuée."
     assert answer.raw == "Ouvre le projet AIVoiceControl."
     assert read_log() == []  # commands are not in the dictation latency log
+    assert agent.desktop == "Fenêtre au premier plan : aucune (le bureau)."
     service.stop()
     assert agent.stopped
+
+
+def test_the_window_in_front_goes_with_a_command(fakes, monkeypatch):
+    vault = wayland.Window("k", "Banque.kdbx — KeePassXC", "org.keepassxc.KeePassXC", {wayland.ACTIVATED})
+    monkeypatch.setattr(wayland, "front_window", lambda watcher=None: vault)
+    service = loaded([])
+    service.config.desktop.never_read = ["KeePassXC"]
+    run_dictation(service, fakes["command_hotkey"])
+    (agent,) = FakeRunner.instances
+    assert agent.desktop == "Fenêtre au premier plan : KeePassXC (titre non transmis)."
+    service.config.desktop.window_context = False
+    service.pipeline.start()
+    run_dictation(service, fakes["command_hotkey"])
+    assert agent.desktop == ""
+
+    def unavailable(watcher=None):
+        raise wayland.WindowsUnavailable("another desktop")
+
+    service.config.desktop.window_context = True
+    monkeypatch.setattr(wayland, "front_window", unavailable)
+    service.pipeline.start()
+    run_dictation(service, fakes["command_hotkey"])
+    assert agent.desktop == "" and len(agent.submitted) == 3
+    service.stop()
 
 
 def test_answers_are_read_aloud(fakes, speakers):
@@ -344,9 +381,11 @@ def test_scheduled_task_waits_for_the_end_of_a_dictation(fakes, speakers, monkey
 
 def late_answers(monkeypatch, delay=0.05):
     pending = []
-    monkeypatch.setattr(
-        FakeRunner, "submit", lambda self, request, done, voice=None, ticket=None: pending.append(done)
-    )
+
+    def submit(self, request, done, voice=None, ticket=None, desktop=""):
+        pending.append(done)
+
+    monkeypatch.setattr(FakeRunner, "submit", submit)
     config = Config()
     config.tts.filler_delay_s = delay
     return pending, config

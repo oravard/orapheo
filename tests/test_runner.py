@@ -26,8 +26,9 @@ class FakeAgent:
         self.hub = SimpleNamespace(tools=[TRASH])
         self.threads = set()
 
-    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None, desktop=""):
         self.threads.add(threading.current_thread().name)
+        self.desktop = desktop
         if request == "risky":
             action = Action("trash_path", {"path": "~/a.txt"}, model="m")
             on_event("tool", action)
@@ -73,9 +74,10 @@ def test_requests_are_answered_in_order_on_the_agent_thread():
     runner = started(opener)
     results = queue.Queue()
     for request in ("un", "deux", "trois"):
-        runner.submit(request, results.put)
+        runner.submit(request, results.put, desktop=f"fenêtre {request}")
     assert [results.get(timeout=5).answer for _ in range(3)] == ["ok un", "ok deux", "ok trois"]
     assert opener.agent.threads == {"agent"}
+    assert opener.agent.desktop == "fenêtre trois"  # each request with its own window
     runner.stop()
     assert (opener.opened, opener.closed) == (1, 1)
 
@@ -145,7 +147,7 @@ def test_submit_when_stopped():
 
 
 class WithdrawableAgent(FakeAgent):
-    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None, desktop=""):
         if withdrawn is not None:  # the model takes its time; the user may go on speaking
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(withdrawn.wait(), 0.3)
@@ -183,7 +185,7 @@ def test_request_taken_back_is_never_answered():
 class CancellableAgent(FakeAgent):
     """« slow »: waits for the model until stopped; « risky »: asks a question first."""
 
-    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None):
+    async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None, desktop=""):
         from aivoicecontrol.agent.ticket import RequestWithdrawn
 
         if request == "risky":

@@ -79,8 +79,10 @@ def _compositor_windows() -> list[Window] | None:
 
 
 def _same_title(a: str, b: str) -> bool:
+    """Two titles of one window (one may be cut). An empty title matches none: every title
+    « starts with » it (a COSMIC file dialog, untitled, was taken for VSCodium)."""
     a, b = " ".join(a.split()), " ".join(b.split())
-    return bool(a) and (a == b or a.startswith(b) or b.startswith(a))
+    return bool(a and b) and (a == b or a.startswith(b) or b.startswith(a))
 
 
 def _published(window: Window, published: list[AppWindow], windows: list[Window]) -> AppWindow | None:
@@ -103,7 +105,7 @@ def _same_app(app: str, window: Window) -> bool:
 
 
 def _app_label(window: Window) -> str:
-    return window.app_id.removesuffix(".desktop").split(".")[-1] or "?"
+    return window.label
 
 
 def _pick(windows: list[Window], name: str) -> Window:
@@ -377,11 +379,12 @@ async def act(
     element: Annotated[int, Field(description="Numéro de l'élément dans la dernière lecture")],
     label: Annotated[str, Field(description="Nom de l'élément tel qu'il apparaît dans la lecture")],
     action: Annotated[
-        Literal["cliquer", "saisir", "remplacer", "inserer", "cocher", "decocher"],
+        Literal["cliquer", "ouvrir", "saisir", "remplacer", "inserer", "cocher", "decocher"],
         Field(
-            description="cliquer (bouton, lien, menu, onglet…) ; saisir dans un champ (remplace tout "
-            "son texte) ; remplacer un passage ou inserer du texte dans un champ ou un document ; "
-            "cocher, decocher"
+            description="cliquer (bouton, lien, menu, onglet…) ; ouvrir, comme un double-clic (pièce "
+            "jointe d'un mail, fichier ou élément d'une liste : un clic ne fait que le sélectionner) ; "
+            "saisir dans un champ (remplace tout son texte) ; remplacer un passage ou inserer du texte "
+            "dans un champ ou un document ; cocher, decocher"
         ),
     ] = "cliquer",
     text: Annotated[
@@ -460,6 +463,13 @@ async def _do(
         await a11y.grab_focus(node.ref)
         await asyncio.to_thread(keyboard.press, "Entrée")
         return f"{typed} et validé.", True
+    if action == "ouvrir":  # no double-click through accessibility: Enter on the element, focused
+        if not await _bring_to_front(reading):  # the key goes to the window in front
+            raise ToolError(f"{what} non ouvert : la fenêtre n'a pas pu passer au premier plan")
+        if await _focus(a11y, node) is None:
+            raise ToolError(f"{what} ne prend pas le focus : essayer cliquer")
+        await asyncio.to_thread(keyboard.press, "Entrée")
+        return f"Ouvert {what} (Entrée sur l'élément).", True
     if action in ("cocher", "decocher"):
         want = action == "cocher"
         if (node.has(CHECKED) or node.has(PRESSED)) == want:

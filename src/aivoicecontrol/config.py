@@ -187,6 +187,8 @@ class DesktopConfig:
     apps: dict[str, str] = field(default_factory=dict)
     never_read: list[str] = field(default_factory=_never_read)  # programs never read (name or id)
     hide_background_tabs: bool = True  # titles of the tabs not shown are not sent to the model
+    # Each request goes with the program and title of the window in front (desktop/context.py).
+    window_context: bool = True
 
 
 @dataclass

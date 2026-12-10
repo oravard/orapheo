@@ -11,11 +11,17 @@ A minimal client of the Wayland wire protocol, written for these few messages: n
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import logging
 import os
 import socket
 import struct
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+
+log = logging.getLogger(__name__)
 
 TIMEOUT_S = 2.0
 
@@ -25,6 +31,10 @@ MAXIMIZED, MINIMIZED, ACTIVATED, FULLSCREEN = 0, 1, 2, 3
 
 class WindowsUnavailable(RuntimeError):
     """No compositor, or one without these protocols (another desktop than COSMIC)."""
+
+
+class NotOffered(WindowsUnavailable):
+    """The compositor does not publish its windows (another desktop than COSMIC)."""
 
 
 @dataclass
@@ -43,6 +53,11 @@ class Window:
     @property
     def minimized(self) -> bool:
         return MINIMIZED in self.states
+
+    @property
+    def label(self) -> str:
+        """The program, short: « firefox » for org.mozilla.firefox."""
+        return self.app_id.removesuffix(".desktop").split(".")[-1] or "?"
 
 
 def socket_path() -> str:
@@ -140,15 +155,23 @@ class Connection:
             self.dispatch_one()
         self.handlers.pop(callback, None)
 
+    def pending(self) -> bool:
+        """A whole message has been received and not handled yet."""
+        return len(self._buffer) >= 8 and len(self._buffer) >= self._size()
+
+    def receive(self) -> None:
+        """Wait for what the compositor sends next (at most ``timeout``, if the socket has one)."""
+        try:
+            chunk = self.sock.recv(65536)
+        except TimeoutError as exc:
+            raise WindowsUnavailable("the compositor did not answer") from exc
+        if not chunk:
+            raise WindowsUnavailable("connection to the compositor closed")
+        self._buffer += chunk
+
     def dispatch_one(self) -> None:
-        while len(self._buffer) < 8 or len(self._buffer) < self._size():
-            try:
-                chunk = self.sock.recv(65536)
-            except TimeoutError as exc:
-                raise WindowsUnavailable("the compositor did not answer") from exc
-            if not chunk:
-                raise WindowsUnavailable("connection to the compositor closed")
-            self._buffer += chunk
+        while not self.pending():
+            self.receive()
         oid, word = struct.unpack_from("=II", self._buffer)
         size, opcode = word >> 16, word & 0xFFFF
         payload, self._buffer = self._buffer[8:size], self._buffer[size:]
@@ -170,6 +193,7 @@ class _Session:
         self.conn = conn
         self.globals: dict[str, tuple[int, int]] = {}
         self.windows: dict[int, Window] = {}  # by foreign handle id
+        self.watching = False  # kept open: the windows opened later are followed too
         registry = conn.new_id(self._registry_event)
         self.registry = registry
         conn.send(1, 1, _uint(registry))  # wl_display.get_registry
@@ -179,7 +203,7 @@ class _Session:
             needed += ["zcosmic_toplevel_manager_v1", "wl_seat"]
         missing = [name for name in needed if name not in self.globals]
         if missing or self.globals["zcosmic_toplevel_info_v1"][1] < 2:
-            raise WindowsUnavailable(f"window list not offered by this compositor ({', '.join(missing)})")
+            raise NotOffered(f"window list not offered by this compositor ({', '.join(missing)})")
         self.toplevels = self._bind("ext_foreign_toplevel_list_v1", 1, self._list_event)
         self._info_done = False
         self.info = self._bind("zcosmic_toplevel_info_v1", 2, self._info_event)
@@ -188,13 +212,17 @@ class _Session:
             self.seat = self._bind("wl_seat", 1, None)
         conn.roundtrip()  # the toplevels and their title, app id…
         for window in self.windows.values():
-            cosmic = conn.new_id(self._cosmic_handler(window))
-            window._cosmic = cosmic
-            conn.send(self.info, 1, _uint(cosmic) + _uint(window._foreign))  # get_cosmic_toplevel
+            self._follow(window)
         # COSMIC sends the states with its next update (~0.1 s later, not before a roundtrip
         # answers), then ``done``.
         while self.windows and not self._info_done:
             conn.dispatch_one()
+
+    def _follow(self, window: Window) -> None:
+        """Ask for the window's states (active, minimized)."""
+        cosmic = self.conn.new_id(self._cosmic_handler(window))
+        window._cosmic = cosmic
+        self.conn.send(self.info, 1, _uint(cosmic) + _uint(window._foreign))  # get_cosmic_toplevel
 
     def _info_event(self, opcode: int, args: _Reader) -> None:
         if opcode == 2:  # done
@@ -218,11 +246,19 @@ class _Session:
             window = Window(id="", _foreign=handle)
             self.windows[handle] = window
             self.conn.handlers[handle] = self._foreign_handler(window)
+            if self.watching:
+                self._follow(window)
 
     def _foreign_handler(self, window: Window) -> Handler:
         def handle(opcode: int, args: _Reader) -> None:
             if opcode == 0:  # closed
                 self.windows.pop(window._foreign, None)
+                if self.watching:  # the handles are destroyed, as the protocol asks
+                    self.conn.handlers.pop(window._foreign, None)
+                    self.conn.send(window._foreign, 0)  # ext_foreign_toplevel_handle_v1.destroy
+                    if window._cosmic:
+                        self.conn.handlers.pop(window._cosmic, None)
+                        self.conn.send(window._cosmic, 0)  # zcosmic_toplevel_handle_v1.destroy
             elif opcode == 2:
                 window.title = args.string()
             elif opcode == 3:
@@ -264,3 +300,107 @@ def activate(window_id: str, path: str | None = None) -> None:
             conn.send(session.manager, 6, _uint(window._cosmic))  # unset_minimized
         conn.send(session.manager, 2, _uint(window._cosmic) + _uint(session.seat))  # activate
         conn.roundtrip()
+
+
+class WindowWatcher:
+    """The open windows, followed on one connection kept open: the window in front is known
+    at once (a single query waits 0.2 to 0.3 s for COSMIC's next update), as it was when a
+    request was said. The compositor sends only what changes: nothing to do while idle.
+
+    Started again after a lost connection (compositor restarted); given up on a desktop that
+    does not publish its windows."""
+
+    RETRY_S = (1.0, 5.0, 30.0)
+
+    def __init__(self, path: str | None = None) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        self._session: _Session | None = None  # None until the first states are known
+        self._conn: Connection | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run, name="windows", daemon=True)
+            self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        conn = self._conn
+        if conn is not None:
+            with contextlib.suppress(OSError):
+                conn.sock.shutdown(socket.SHUT_RDWR)  # wakes the thread up from recv()
+        if self._thread is not None:
+            self._thread.join(2.0)
+            self._thread = None
+
+    @property
+    def ready(self) -> bool:
+        return self._session is not None
+
+    def windows(self) -> list[Window] | None:
+        """Copies of the open windows, the active one first; None while unknown."""
+        with self._lock:
+            if self._session is None:
+                return None
+            windows = [copy.copy(w) for w in self._session.windows.values() if w.id]
+        return sorted(windows, key=lambda w: not w.active)
+
+    def front(self) -> Window | None:
+        """The window in front; None if none is, or while unknown."""
+        return next((w for w in self.windows() or [] if w.active), None)
+
+    def _run(self) -> None:
+        try:
+            self._follow()
+        finally:
+            with self._lock:
+                self._session = None
+
+    def _follow(self) -> None:
+        failures = 0
+        while not self._stop.is_set():
+            try:
+                self._watch()
+                failures = 0
+            except NotOffered as exc:
+                log.debug("Windows not followed: %s", exc)
+                return
+            except (WindowsUnavailable, OSError) as exc:
+                if self._stop.is_set():
+                    return
+                log.debug("Windows no longer followed: %s", exc)
+            with self._lock:
+                self._session = None
+            delay = self.RETRY_S[min(failures, len(self.RETRY_S) - 1)]
+            failures += 1
+            if self._stop.wait(delay):
+                return
+
+    def _watch(self) -> None:
+        with Connection(self._path) as conn:
+            self._conn = conn
+            try:
+                if self._stop.is_set():
+                    return
+                session = _Session(conn)
+                session.watching = True
+                conn.sock.settimeout(None)  # the compositor speaks when something changes
+                with self._lock:
+                    self._session = session
+                while not self._stop.is_set():
+                    conn.receive()
+                    with self._lock:
+                        while conn.pending():
+                            conn.dispatch_one()
+            finally:
+                self._conn = None
+
+
+def front_window(watcher: WindowWatcher | None = None) -> Window | None:
+    """The window in front: from ``watcher`` when it follows them, else asked (0.2 to 0.3 s).
+    Raises WindowsUnavailable without a compositor publishing its windows."""
+    if watcher is not None and watcher.ready:
+        return watcher.front()
+    return next((w for w in list_windows() if w.active), None)

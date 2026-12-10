@@ -2,10 +2,12 @@
 trees built by hand), recommended applications and the desktop tools."""
 
 import asyncio
+import contextlib
 import json
 import socket
 import struct
 import threading
+import time
 import types
 from typing import ClassVar
 
@@ -25,6 +27,7 @@ from aivoicecontrol.desktop.atspi import (
     AppWindow,
     Node,
 )
+from aivoicecontrol.desktop.context import describe_front
 from aivoicecontrol.desktop.recommended import ROLES_BY_KEY, SYSTEM, chosen_app
 from aivoicecontrol.desktop.tree import Numbers, changes, render
 
@@ -46,6 +49,7 @@ class FakeCompositor:
     def __init__(self, path, windows):
         self.windows = windows  # (identifier, title, app_id, states)
         self.requests = []
+        self.clients = []  # connections: what changes is sent to them
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(str(path))
         self.server.listen()
@@ -63,13 +67,19 @@ class FakeCompositor:
         objects, buffer, later = {1: "wl_display"}, b"", []
         handles = {}  # cosmic handle -> window index
         lock = threading.Lock()
+        client = types.SimpleNamespace(handles=handles, info=None, toplevels=None)
 
         def send(oid, opcode, payload=b""):
-            with lock:
+            with lock, contextlib.suppress(OSError):  # the client may have gone
                 conn.sendall(struct.pack("=II", oid, (8 + len(payload)) << 16 | opcode) + payload)
 
+        client.send = send
+        self.clients.append(client)
         while True:
-            data = conn.recv(4096)
+            try:
+                data = conn.recv(4096)
+            except OSError:
+                return
             if not data:
                 return
             buffer += data
@@ -94,14 +104,12 @@ class FakeCompositor:
                     interface = payload[8 : 8 + length - 1].decode()
                     (new_id,) = struct.unpack_from("=I", payload, 8 + length + (-length % 4) + 4)
                     objects[new_id] = interface
+                    if interface == "zcosmic_toplevel_info_v1":
+                        client.info = new_id
                     if interface == "ext_foreign_toplevel_list_v1":
-                        for i, (ident, title, app_id, _states) in enumerate(self.windows):
-                            handle = 0xFF000000 + i
-                            send(new_id, 0, struct.pack("=I", handle))
-                            send(handle, 2, _string(title))
-                            send(handle, 3, _string(app_id))
-                            send(handle, 4, _string(ident))
-                            send(handle, 1)
+                        client.toplevels = new_id
+                        for i in range(len(self.windows)):
+                            self._announce(send, new_id, i)
                 elif iface == "zcosmic_toplevel_info_v1" and opcode == 1:  # get_cosmic_toplevel
                     cosmic, handle = struct.unpack("=II", payload)
                     index = handle - 0xFF000000
@@ -116,6 +124,39 @@ class FakeCompositor:
                 elif iface == "zcosmic_toplevel_manager_v1":
                     cosmic = struct.unpack_from("=I", payload)[0]
                     self.requests.append((opcode, self.windows[handles[cosmic]][0]))
+                elif oid >= 0xFF000000 or oid in handles:  # destroy a handle
+                    self.requests.append(("destroy", oid))
+
+    def _announce(self, send, toplevels, index):
+        ident, title, app_id, _states = self.windows[index]
+        handle = 0xFF000000 + index
+        send(toplevels, 0, struct.pack("=I", handle))
+        send(handle, 2, _string(title))
+        send(handle, 3, _string(app_id))
+        send(handle, 4, _string(ident))
+        send(handle, 1)
+
+    def update(self, states):
+        """COSMIC's next update to every connection: the new states (index -> states), then done."""
+        for index, new in states.items():
+            ident, title, app_id, _ = self.windows[index]
+            self.windows[index] = (ident, title, app_id, new)
+        for client in self.clients:
+            for cosmic, index in list(client.handles.items()):
+                if index in states:
+                    array = struct.pack(f"={len(states[index])}I", *states[index])
+                    client.send(cosmic, 8, struct.pack("=I", len(array)) + array)
+            client.send(client.info, 2)
+
+    def open(self, window):
+        self.windows.append(window)
+        for client in self.clients:
+            if client.toplevels:
+                self._announce(client.send, client.toplevels, len(self.windows) - 1)
+
+    def close_window(self, index):
+        for client in self.clients:
+            client.send(0xFF000000 + index, 0)  # closed
 
     def close(self):
         self.server.close()
@@ -152,6 +193,75 @@ def test_activating_a_window(compositor):
     assert compositor.requests == [(6, "w3"), (2, "w3")]  # out of minimization, then activated
     with pytest.raises(wayland.WindowsUnavailable, match="closed"):
         wayland.activate("w9")
+
+
+def wait_for(condition, timeout=2.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "not in time"
+        time.sleep(0.01)
+
+
+def test_windows_followed_on_one_connection(compositor):
+    watcher = wayland.WindowWatcher()
+    assert watcher.front() is None and not watcher.ready
+    watcher.start()
+    try:
+        wait_for(lambda: watcher.ready)
+        assert watcher.front().id == "w2"
+        assert wayland.front_window(watcher).id == "w2"
+        compositor.update({1: [], 0: [wayland.ACTIVATED]})  # the user clicks Firefox
+        wait_for(lambda: watcher.front() is not None and watcher.front().id == "w1")
+        assert len(compositor.clients) == 1  # nothing asked again
+        compositor.open(("w4", "Coffre — KeePassXC", "org.keepassxc.KeePassXC", []))
+        wait_for(lambda: len(watcher.windows()) == 4)
+        compositor.update({0: [], 3: [wayland.ACTIVATED]})  # states of a window opened later
+        wait_for(lambda: watcher.front().title == "Coffre — KeePassXC")
+        compositor.close_window(3)
+        wait_for(lambda: len(watcher.windows()) == 3)
+        assert watcher.front() is None  # none in front until the compositor says which
+        wait_for(lambda: ("destroy", 0xFF000003) in compositor.requests)
+    finally:
+        watcher.stop()
+    assert not watcher.ready
+
+
+def test_windows_followed_again_after_a_lost_connection(compositor, monkeypatch):
+    monkeypatch.setattr(wayland.WindowWatcher, "RETRY_S", (0.05,))
+    watcher = wayland.WindowWatcher()
+    watcher.start()
+    try:
+        wait_for(lambda: watcher.ready)
+        compositor.clients[0].send(1, 0, struct.pack("=I", 0) * 2 + _string("restart"))  # error
+        wait_for(lambda: len(compositor.clients) == 2 and watcher.ready)
+        assert watcher.front().id == "w2"
+    finally:
+        watcher.stop()
+
+
+def test_no_window_followed_without_a_compositor(monkeypatch, tmp_path):
+    monkeypatch.setenv("WAYLAND_DISPLAY", str(tmp_path / "none"))
+    watcher = wayland.WindowWatcher()
+    watcher.start()
+    watcher.stop()
+    assert watcher.windows() is None
+    with pytest.raises(wayland.WindowsUnavailable):
+        wayland.front_window(watcher)  # asked: no compositor either
+
+
+def test_the_window_in_front_described_for_the_model(monkeypatch):
+    monkeypatch.setattr("getpass.getuser", lambda: "olivia")
+    monkeypatch.setattr("socket.gethostname", lambda: "portable.home")
+    term = wayland.Window("t", "olivia@portable:~/projets", "com.system76.CosmicTerm", {wayland.ACTIVATED})
+    expected = "Fenêtre au premier plan : CosmicTerm « utilisateur@ordinateur:~/projets »."
+    assert describe_front(term, []) == expected
+    vault = wayland.Window("k", "Banque.kdbx — KeePassXC", "org.keepassxc.KeePassXC")
+    assert describe_front(vault, ["keepassxc"]) == "Fenêtre au premier plan : KeePassXC (titre non transmis)."
+    assert describe_front(None, []) == "Fenêtre au premier plan : aucune (le bureau)."
+    untitled = wayland.Window("u", "  ", "wordcraft")
+    assert describe_front(untitled, []) == "Fenêtre au premier plan : wordcraft."
+    long = wayland.Window("l", "x" * 500, "firefox")
+    assert describe_front(long, []).endswith("x […] ».")
 
 
 def test_no_compositor(monkeypatch, tmp_path):
@@ -500,6 +610,20 @@ def test_untitled_frame_matched_on_its_program(screen):
     assert "- wordcraft « analyse - WordCraft » (contenu non lisible)" in asyncio.run(screen.list_windows())
 
 
+def test_untitled_window_never_taken_for_another(screen):
+    """A COSMIC file dialog has no title and publishes nothing: it is not another window."""
+    windows = screen._compositor_windows()
+    for w in windows:
+        w.states = set()
+    windows.append(wayland.Window("d", "", "CosmicFilesDialog", {wayland.ACTIVATED}))
+    with pytest.raises(ToolError, match="ne publie pas son contenu"):
+        asyncio.run(screen.read_window("CosmicFilesDialog"))
+    with pytest.raises(ToolError, match="ne publie pas son contenu"):
+        asyncio.run(screen.read_window())  # the one in front
+    listed = asyncio.run(screen.list_windows())
+    assert "- CosmicFilesDialog «  » (au premier plan, contenu non lisible)" in listed
+
+
 def test_code_editor_without_screen_reader_mode_is_reported(screen, monkeypatch):
     """VSCodium started outside the assistant may stay out of its screen reader mode: the editor
     holds a sentence instead of the file, and the model is told how to turn the mode on."""
@@ -742,6 +866,61 @@ def test_typing_then_enter_only_in_the_window_in_front(screen, monkeypatch):
     f.windows[0].states = {wayland.ACTIVATED}
     out = asyncio.run(screen.act(2, "Nom", "saisir", "Marie", submit=True))
     assert out.startswith("Saisi « Marie » dans text « Nom » et validé.") and pressed == ["Entrée"]
+
+
+def test_open_an_element_with_enter(screen, monkeypatch):
+    """A mail's attachment opens on a double click: Enter on the focused element instead."""
+    f = form(screen, monkeypatch)
+    pressed = []
+    monkeypatch.setattr(screen.keyboard, "press", pressed.append)
+    out = asyncio.run(screen.act(4, "Valider", "ouvrir"))
+    assert out.startswith("Ouvert push button « Valider » (Entrée sur l'élément).") and pressed == ["Entrée"]
+    monkeypatch.setattr(screen, "activate", lambda window_id: None)  # the compositor refuses
+    f.windows[0].states = set()
+    with pytest.raises(ToolError, match="pas pu passer au premier plan"):
+        asyncio.run(screen.act(4, "Valider", "ouvrir"))
+    assert pressed == ["Entrée"]
+
+
+def test_action_names_without_letters_are_asked_one_by_one():
+    """Thunderbird translates its action names as « ;; »: the real name (« click ») is asked."""
+    from aivoicecontrol.desktop.atspi import Accessibility
+
+    a11y = Accessibility.__new__(Accessibility)
+
+    async def call(ref, interface, method, signature=None, body=()):
+        return ([(";;", "", "")],) if method == "GetActions" else ("click",)
+
+    a11y.call = call
+    element = Node((":1.1", "/a"))
+    asyncio.run(a11y._read_actions(element))
+    assert element.actions == ["click"]
+
+
+def test_mail_written_in_sections_is_read_with_its_links():
+    """An HTML mail made of <div> (Thunderbird): its text and links are in sections."""
+    link = node("link", "lnkd.in/p/esAN")
+    body = node("section", text="Voici le lien : \ufffc", children=[link], actions=())
+    mail = node(
+        "document web", "bts ciel", children=[node("section", children=[body], actions=())], actions=()
+    )
+    sender = node("section", text="Natacha", actions=())
+    cell = node("table cell", "Natacha 26/11/2026 bts ciel", children=[sender])
+    root = window(cell, mail, name="Courrier entrant")
+    for n in (body, link, *mail.children):
+        n.in_document = True
+    out = render(root, max_chars=6000)
+    assert "[4] section : Voici le lien : [5 lnkd.in/p/esAN]" in out.text  # the link can be clicked
+    assert out.text.count("Natacha") == 1  # outside a document, a cell's sections are echoes
+    assert out.refs[5] == link.ref
+
+
+def test_empty_document_is_said(screen):
+    mail = window(node("document web", "trombi"), name="Courrier entrant")
+    FakeAccessibility.trees[mail.ref] = mail
+    FakeAccessibility.published.append(AppWindow("Thunderbird", "Courrier entrant", mail.ref, False))
+    screen._compositor_windows().append(wayland.Window("t", "Courrier entrant", "org.mozilla.Thunderbird"))
+    assert "document web « trombi » (vide)" in asyncio.run(screen.read_window("thunderbird"))
 
 
 def test_act_needs_a_reading_first(screen):

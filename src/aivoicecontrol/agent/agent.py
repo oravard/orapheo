@@ -24,6 +24,7 @@ from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
+from aivoicecontrol.desktop.context import FRONT_RULE
 from aivoicecontrol.userdirs import user_dirs
 
 if TYPE_CHECKING:
@@ -107,6 +108,21 @@ Date : {date}, {now:%H:%M}.
 Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"}).{screen_rule}"""
 
 
+def user_content(request: str, recent: str = "", desktop: str = "") -> str:
+    """The user's message: the recent exchanges (``recent``, Conversation.describe) and the
+    window in front (``desktop``), then the request. They go just before it: small models
+    overlook them at the end of the system prompt."""
+    sections = []
+    if recent:
+        sections.append(recent)
+    if desktop:
+        sections.append(f"{desktop} {FRONT_RULE}")
+    if not sections:
+        return request
+    label = "Nouvelle demande" if recent else "Demande"
+    return "\n\n".join([*sections, f"{label} : {request}"])
+
+
 FINAL_TURN = (
     "Limite d'actions atteinte. Réponds maintenant à l'utilisateur sans appeler d'outil : "
     "dis ce que tu as fait et trouvé, ou ce que tu n'as pas trouvé."
@@ -163,6 +179,7 @@ class AgentResult:
     error: str = ""
     voice: dict[str, Any] | None = None  # spoken request: what was heard, audio and transcription times
     context: int = 0  # previous exchanges given to the model
+    desktop: str = ""  # the window in front when it was said, as given to the model
     cancelled: bool = False  # stopped by the user (« laisse tomber »): no answer
 
 
@@ -214,14 +231,16 @@ class Agent:
         voice: dict[str, Any] | None = None,
         commit: Callable[[], bool] = lambda: True,
         withdrawn: asyncio.Event | None = None,
+        desktop: str = "",
     ) -> AgentResult:
         """``commit`` is asked before each step having an effect (a tool called, an answer
         given): False means the request was taken back or cancelled (agent/ticket.py), and
         RequestWithdrawn is raised with the result so far. Without any action done, it leaves
         no trace; actions already done are kept in the conversation and the journal.
-        ``withdrawn`` is set when it is stopped: the model's reply is then not waited for."""
+        ``withdrawn`` is set when it is stopped: the model's reply is then not waited for.
+        ``desktop``: the window in front when the request was said (desktop/context.py)."""
         start = time.perf_counter()
-        result = AgentResult(request, voice=voice)
+        result = AgentResult(request, voice=voice, desktop=desktop)
         self._serial += 1
         request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
@@ -232,11 +251,7 @@ class Agent:
             return self._finish(result, start)
         exchanges = self.conversation.recent()
         result.context = len(exchanges)
-        # The exchanges go just before the request: small models overlook them at the end of
-        # the system prompt.
-        content = request
-        if exchanges:
-            content = f"{self.conversation.describe(exchanges)}\n\nNouvelle demande : {request}"
+        content = user_content(request, self.conversation.describe(exchanges), desktop)
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",

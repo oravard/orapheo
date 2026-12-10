@@ -61,7 +61,7 @@ class AgentRunner:
         self._controls = controls  # the service: its settings can be changed by voice
         self.confirm_timeout_s = confirm_timeout_s
         self._loop = asyncio.new_event_loop()
-        self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None, Ticket | None] | None] | None = None
+        self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None, Ticket, str] | None] | None = None
         self._ready = threading.Event()  # the queue exists: requests can be submitted
         self._thread: threading.Thread | None = None
         self._main_task: asyncio.Task[None] | None = None
@@ -97,10 +97,17 @@ class AgentRunner:
         self._thread = None
 
     def submit(
-        self, request: str, done: DoneCallback, *, voice: dict | None = None, ticket: Ticket | None = None
+        self,
+        request: str,
+        done: DoneCallback,
+        *,
+        voice: dict | None = None,
+        ticket: Ticket | None = None,
+        desktop: str = "",
     ) -> None:
         """Queue a request; ``done`` is called with its result, on the agent's thread.
-        ``voice``: how the request was heard (recorded in the journal). ``ticket``: the request
+        ``voice``: how the request was heard (recorded in the journal). ``desktop``: the window
+        in front when it was said, for the model (desktop/context.py). ``ticket``: the request
         may be taken back before it has any effect; ``done`` is then never called. A cancelled
         request (cancel()) is answered with ``cancelled`` set."""
         if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
@@ -109,7 +116,7 @@ class AgentRunner:
         ticket = ticket or Ticket()
         with self._tickets_lock:
             self._tickets.add(ticket)
-        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice, ticket))
+        self._loop.call_soon_threadsafe(self._queue.put_nowait, (request, done, voice, ticket, desktop))
 
     @property
     def pending(self) -> int:
@@ -154,13 +161,13 @@ class AgentRunner:
         async with AsyncExitStack() as stack:
             await self._open(stack)
             while (job := await self._queue.get()) is not None:
-                request, done, voice, ticket = job
+                request, done, voice, ticket, desktop = job
                 self.busy, self._request = True, request
                 try:
                     if ticket.stopped:  # before it started
                         result = self._stopped(ticket, request, voice)
                     else:
-                        result = await self._handle(stack, request, voice, ticket)
+                        result = await self._handle(stack, request, voice, ticket, desktop)
                 finally:
                     self.busy = False
                     with self._tickets_lock:
@@ -191,7 +198,7 @@ class AgentRunner:
             self.open_error = str(exc) or type(exc).__name__
 
     async def _handle(
-        self, stack: AsyncExitStack, request: str, voice: dict | None, ticket: Ticket
+        self, stack: AsyncExitStack, request: str, voice: dict | None, ticket: Ticket, desktop: str = ""
     ) -> AgentResult | None:
         """The result; None if taken back; ``cancelled`` set if cancelled."""
         if self.agent is None:
@@ -205,7 +212,12 @@ class AgentRunner:
         ticket.on_stop(lambda: self._loop.call_soon_threadsafe(withdrawn.set))
         try:
             return await self.agent.run(
-                request, on_event=self._event, voice=voice, commit=ticket.commit, withdrawn=withdrawn
+                request,
+                on_event=self._event,
+                voice=voice,
+                commit=ticket.commit,
+                withdrawn=withdrawn,
+                desktop=desktop,
             )
         except RequestWithdrawn as exc:
             return self._stopped(ticket, request, voice, exc.args[0] if exc.args else None)

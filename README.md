@@ -94,6 +94,7 @@ builtin = ["web", "files", "apps", "system", "desktop", "mail"]  # serveurs d'ou
 read_windows = true              # l'assistant lit le contenu des fenêtres (accessibilité)
 hide_background_tabs = true      # titres des onglets non affichés non transmis
 never_read = ["keepassxc", "bitwarden"]  # programmes jamais lus
+window_context = true            # chaque demande accompagnée du programme et du titre de la fenêtre au premier plan
 # apps = { browser = "system" }  # demandes génériques : application choisie, ou celle du système
 # [[mcp.servers]]                # autres serveurs MCP (stdio)
 # name = "exemple"
@@ -140,6 +141,8 @@ Pour voir le résultat de ses actions et répondre aux questions sur ce qui est 
 Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore (Éditeur de texte COSMIC compris) ; OnlyOffice non plus, et WordCraft seulement pour ses boutons (pas le texte du document). Le texte d'un éditeur (Éditeur de texte de GNOME, KWrite, VSCodium par pages de 500 lignes autour du curseur, dans son mode « lecteur d'écran » : Maj+Alt+F4 s'il n'y est pas passé seul, l'assistant le propose) est lu ligne par ligne ; l'assistant y remplace, supprime ou insère un passage (le modèle n'envoie que le passage, et ne reçoit que les lignes changées). Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte de GNOME ou KWrite, Fichiers de GNOME), sinon celle du système ; le choix se règle dans la configuration (onglet « Bureau »). Cet onglet dit, en tête, quelles applications recommandées sont installées et lesquelles installer (ce sont des logiciels libres) : la vision du bureau fonctionne avec elles.
 
 Le contenu lu part chez le fournisseur du modèle : chaque lecture est confirmée (« Autoriser pour la session » évite de répondre à chaque fois ; réglable dans l'onglet « Bureau »), les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe ne sont jamais lus, ni les programmes de `never_read`. Les noms de l'utilisateur et de l'ordinateur sont masqués dans les titres (« utilisateur@ordinateur » pour un terminal).
+
+Chaque demande part avec le **programme et le titre de la fenêtre au premier plan** au moment où elle a été dite (relevés par le compositeur, suivis en continu : aucun délai) : « ferme ça », « enregistre », « résume cette page » ou « réponds-lui » sont compris sans chercher la fenêtre. Le titre passe par les mêmes masques ; pour un programme de `never_read`, seul son nom est donné ; le contenu de la fenêtre n'est jamais joint d'office. Case « Joindre à chaque demande la fenêtre au premier plan » de l'onglet « Bureau ».
 
 ### Pendant que l'assistant réfléchit
 

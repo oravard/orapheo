@@ -11,6 +11,11 @@ Commands: spikes/llm_tools/commands_mcp.json (the 3.0 commands on the real tools
 taken from real use with names and places changed, follow-ups with their context). Scores:
 right tool on the first call; right tool and arguments; no tool when none is needed.
 
+``--desktop`` (step 3.14): every request goes with the window in front, as the agent sends it
+— the command's own (``window``: program and title) or DEFAULT_WINDOW, which the request must
+not be drawn to; the commands having a ``window`` (group « fen ») are only run then. Results
+kept apart from those without it.
+
 Results are appended to spikes/results/llm_mcp.jsonl and reused (an interrupted run resumes).
 Free models (":free") only, plus the paid models of REFERENCE (a few cents per run).
 
@@ -19,6 +24,7 @@ Usage:
     uv run python spikes/bench_mcp.py --models nvidia/nemotron-3.5-lightning:free
     uv run python spikes/bench_mcp.py                       # every free model with tools
     uv run python spikes/bench_mcp.py --report [--details] [--by-group]
+    uv run python spikes/bench_mcp.py --desktop --models … # with the window in front
 """
 
 from __future__ import annotations
@@ -46,6 +52,11 @@ RESULTS = ROOT / "spikes" / "results" / "llm_mcp.jsonl"
 REFERENCE = {"anthropic/claude-haiku-5.5"}  # paid, accepted as a reference
 NOW = datetime(2026, 12, 8, 10, 0)  # a Tuesday
 FOLDERS = ["Bureau", "Documents", "Téléchargements", "Images", "Musique", "Vidéos"]
+# The window in front given with the commands that have none: an ordinary page, not a cue.
+DEFAULT_WINDOW = {
+    "app_id": "org.mozilla.firefox",
+    "title": "Wikipédia, l'encyclopédie libre — Mozilla Firefox",
+}
 MIN_INTERVAL_S = 3.2  # free models: 20 requests per minute
 GIVE_UP_AFTER = 6  # consecutive errors: the model is skipped (saturated provider)
 
@@ -108,14 +119,30 @@ def system_prompt(tools: list[dict]) -> str:
     )
 
 
-def user_message(command: dict) -> str:
-    """The request, after the recent exchanges as the agent writes them."""
+def front_window(command: dict) -> str:
+    """The window in front, as the agent describes it (desktop/context.py)."""
+    from aivoicecontrol.desktop.context import describe_front
+    from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+
+    window = command.get("window") or DEFAULT_WINDOW
+    return describe_front(Window("w", window["title"], window["app_id"], {ACTIVATED}), ["keepassxc"])
+
+
+def user_message(command: dict, desktop: bool = False) -> str:
+    """The request, after the recent exchanges and the window in front as the agent writes them."""
+    from aivoicecontrol.agent.agent import user_content
+
+    return user_content(command["text"], recent(command), front_window(command) if desktop else "")
+
+
+def recent(command: dict) -> str:
+    """The command's context: the recent exchanges, as the agent's conversation tracking writes them."""
     from aivoicecontrol.agent.agent import Action, AgentResult
     from aivoicecontrol.agent.conversation import Conversation
 
     context = command.get("context") or []
     if not context:
-        return command["text"]
+        return ""
     clock = [0.0]
     conversation = Conversation(size=5, clock=lambda: clock[0])
     for ex in context:
@@ -124,7 +151,7 @@ def user_message(command: dict) -> str:
         conversation.add(result)
         clock[0] += 40.0
     clock[0] += 20.0
-    return f"{conversation.describe(conversation.recent())}\n\nNouvelle demande : {command['text']}"
+    return conversation.describe(conversation.recent())
 
 
 # --- scoring --------------------------------------------------------------------------
@@ -255,16 +282,17 @@ def ask(client: httpx.Client, model: str, messages: list[dict], tools: list[dict
     return {"error": "HTTP 429: rate limited"}
 
 
-def load_results(n_tools: int) -> list[dict]:
-    """The results obtained with this many tools (before the tasks server: 33, unmarked)."""
+def load_results(n_tools: int, desktop: bool = False) -> list[dict]:
+    """The results obtained with this many tools (before the tasks server: 33, unmarked), with
+    the window in front or without it."""
     if not RESULTS.exists():
         return []
     rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line]
-    return [r for r in rows if r.get("tools", 33) == n_tools]
+    return [r for r in rows if r.get("tools", 33) == n_tools and r.get("desktop", False) == desktop]
 
 
-def run(models: list[str], commands: list[dict], tools: list[dict], runs: int) -> None:
-    done = {(r["model"], r["id"], r["run"]) for r in load_results(len(tools)) if not r.get("error")}
+def run(models: list[str], commands: list[dict], tools: list[dict], runs: int, desktop: bool = False) -> None:
+    done = {(r["model"], r["id"], r["run"]) for r in load_results(len(tools), desktop) if not r.get("error")}
     prompt = system_prompt(tools)
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {api_key()}", "X-Title": "AIVoiceControl spike"}
@@ -283,10 +311,12 @@ def run(models: list[str], commands: list[dict], tools: list[dict], runs: int) -
                     last = time.monotonic()
                     messages = [
                         {"role": "system", "content": prompt},
-                        {"role": "user", "content": user_message(cmd)},
+                        {"role": "user", "content": user_message(cmd, desktop)},
                     ]
                     result = ask(client, model, messages, tools)
                     record = {"model": model, "id": cmd["id"], "run": run_no, "tools": len(tools), **result}
+                    if desktop:
+                        record["desktop"] = True
                     out.write(json.dumps(record, ensure_ascii=False) + "\n")
                     out.flush()
                     k = kind(result, cmd)
@@ -313,10 +343,10 @@ def group(command_id: str) -> str:
     return command_id.split("-")[0]
 
 
-def report(commands: list[dict], n_tools: int, details: bool, by_group: bool) -> None:
+def report(commands: list[dict], n_tools: int, details: bool, by_group: bool, desktop: bool = False) -> None:
     by_id = {c["id"]: c for c in commands}
     rows: dict[str, list[dict]] = {}
-    for r in load_results(n_tools):  # the latest result of each (model, command, run) wins
+    for r in load_results(n_tools, desktop):  # the latest result of each (model, command, run) wins
         if r["id"] in by_id:
             rows.setdefault(r["model"], []).append(r)
     table = []
@@ -372,30 +402,33 @@ def main() -> None:
     parser.add_argument("--details", action="store_true", help="list the failures of each model")
     parser.add_argument("--by-group", action="store_true", help="scores per group of commands")
     parser.add_argument("--show-prompt", action="store_true", help="print what is sent for --only")
+    parser.add_argument("--desktop", action="store_true", help="each request with the window in front")
     args = parser.parse_args()
 
     if args.snapshot:
         snapshot()
         return
     commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
+    if not args.desktop:  # these need the window in front
+        commands = [c for c in commands if "window" not in c]
     tools = load_tools()
     if args.report and args.tools:
-        report(commands, args.tools, args.details, args.by_group)
+        report(commands, args.tools, args.details, args.by_group, args.desktop)
         return
     if args.only:
         commands = [c for c in commands if c["id"] in args.only or group(c["id"]) in args.only]
     if args.show_prompt:
         print(system_prompt(tools), "\n---")
         for c in commands:
-            print(user_message(c), "\n---")
+            print(user_message(c, args.desktop), "\n---")
         return
     if not args.report:
         with httpx.Client(timeout=30) as client:
             models = args.models or free_tool_models(client)
         print(f"{len(models)} modèles × {len(commands)} commandes × {args.runs}, {len(tools)} outils\n")
-        run(models, commands, tools, args.runs)
+        run(models, commands, tools, args.runs, args.desktop)
         print()
-    report(commands, len(tools), args.details, args.by_group)
+    report(commands, len(tools), args.details, args.by_group, args.desktop)
 
 
 if __name__ == "__main__":

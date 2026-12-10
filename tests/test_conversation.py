@@ -192,3 +192,24 @@ def test_notices_of_a_task_replace_each_other():
     request, notice = c.recent()
     assert request.request.startswith("Préviens") and notice.answer == "Nouveau mail n° 5"
     assert "il y a 5 min" in c.describe([request, notice])
+
+
+def test_the_window_in_front_goes_with_the_request(tmp_path):
+    llm = Llm("Fermé.", "C'est enregistré.")
+    journal = ActionJournal(tmp_path / "actions.jsonl")
+    agent = Agent(llm, Hub(), conversation=Conversation(5, 600), journal=journal)
+    front = "Fenêtre au premier plan : firefox « Météo — Mozilla Firefox »."
+
+    async def main():
+        await agent.run("ferme ça", prompt="système", desktop=front)
+        return await agent.run("enregistre", prompt="système", desktop=front)
+
+    result = asyncio.run(main())
+    first, second = llm.users
+    assert first.startswith(front + " « ça »") and first.endswith("\n\nDemande : ferme ça")
+    # after the recent exchanges, just before the request
+    assert second.index("Demande : « ferme ça »") < second.index(front)
+    assert second.endswith("\n\nNouvelle demande : enregistre")
+    assert result.desktop == front
+    records = [json.loads(line) for line in journal.path.read_text().splitlines()]
+    assert [r["desktop"] for r in records] == [front, front]

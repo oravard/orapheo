@@ -335,7 +335,8 @@ class Accessibility:
             (actions,) = await self.call(node.ref, ACTION, "GetActions")
         except Exception:
             return
-        names = [name for name, _description, _keys in actions]
+        # Thunderbird names them « ;; »: no letter is no name
+        names = [name if any(c.isalnum() for c in name) else "" for name, _description, _keys in actions]
         if names and not all(names):
             try:
                 found = await asyncio.gather(

@@ -137,6 +137,7 @@ class DictationService:
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
         self._dictation_window: str | None = None  # window in front at the last dictation's start
+        self._windows = None  # WindowWatcher: the window in front known at once
         self._announcements: list[str] = []  # scheduled tasks' sentences waiting for silence
         self._announce_timer: threading.Timer | None = None
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
@@ -188,6 +189,10 @@ class DictationService:
     def start(self) -> None:
         if self.pipeline is None or self._hotkey is None:
             raise RuntimeError("load() must be called first")
+        from aivoicecontrol.desktop import wayland
+
+        self._windows = wayland.WindowWatcher()
+        self._windows.start()  # gives up by itself on a desktop that does not publish its windows
         self.pipeline.start()
         self._hotkey.start(
             lambda: self._on_start(False),
@@ -225,6 +230,9 @@ class DictationService:
         if self.agent is not None:
             self.agent.stop()
             self.agent = None
+        if self._windows is not None:
+            self._windows.stop()
+            self._windows = None
         if self.speaker is not None:
             self.speaker.close()
             self.speaker = None
@@ -848,27 +856,49 @@ class DictationService:
                 return
         self.pipeline.on_start(command)
 
+    def _front_window(self):
+        """The window in front (desktop/wayland.py), else None; raises WindowsUnavailable
+        without a compositor publishing its windows."""
+        from aivoicecontrol.desktop import wayland
+
+        return wayland.front_window(self._windows)
+
     def _check_window(self) -> None:
         """A dictation starts: if another window is in front than at the previous one, the
         formatter forgets the text typed (no capital at a new message's start, or a space left
-        before a « point »). Asked in the background (0.2 to 0.3 s): ready by the first words
-        typed."""
+        before a « point »). Known at once when the windows are followed, else asked in the
+        background (0.2 to 0.3 s): ready by the first words typed."""
 
         def check() -> None:
-            from aivoicecontrol.desktop.wayland import active_window_id
-
             try:
-                window = active_window_id()
+                window = self._front_window()
             except Exception as exc:  # another desktop than COSMIC, no compositor
                 log.debug("Window in front unknown: %s", exc)
                 return
             if window is None:
                 return
-            previous, self._dictation_window = self._dictation_window, window
-            if previous is not None and window != previous:
+            previous, self._dictation_window = self._dictation_window, window.id
+            if previous is not None and window.id != previous:
                 self.formatter.moved()
 
-        threading.Thread(target=check, name="window-check", daemon=True).start()
+        if self._windows is not None and self._windows.ready:
+            check()
+        else:
+            threading.Thread(target=check, name="window-check", daemon=True).start()
+
+    def _desktop_context(self) -> str:
+        """The window in front as the request is handed over, for the model (desktop/context.py);
+        empty when turned off or unknown."""
+        if not self.config.desktop.window_context:
+            return ""
+        from aivoicecontrol.desktop.context import describe_front
+
+        try:
+            window = self._front_window()
+        except Exception as exc:  # another desktop than COSMIC, no compositor
+            log.debug("Window in front unknown: %s", exc)
+            return ""
+        return describe_front(window, self.config.desktop.never_read)
 
     def _start_delayed(self) -> None:
         # Under the lock: a release at the same moment must see the microphone open.
@@ -948,7 +978,11 @@ class DictationService:
         if ticket is not None:
             ticket.on_retract(lambda: self._withdrawn(status.text, request_id))
         self.agent.submit(
-            status.text, lambda result: self._on_answer(result, request_id, wake), voice=voice, ticket=ticket
+            status.text,
+            lambda result: self._on_answer(result, request_id, wake),
+            voice=voice,
+            ticket=ticket,
+            desktop=self._desktop_context(),
         )
 
     def _withdrawn(self, request: str, request_id: int = 0) -> None:

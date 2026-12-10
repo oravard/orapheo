@@ -53,6 +53,9 @@ NAMED_CONTAINERS = {
     "scroll pane", "split pane", "internal frame", "group",
 }  # fmt: skip
 WRAPPERS = {"list item", "table cell", "section", "panel", "grouping", "landmark", "group"}
+# Containers that may hold text of their own: an HTML mail written in <div> (Thunderbird) has
+# its text, links included, in sections, without any paragraph.
+TEXT_CONTAINERS = {"section", "panel", "grouping", "group", "landmark", "form"}
 EMPTY_WITHOUT_TEXT = {"text", "text box", "table cell", "list item", "image"}
 # Multi-line editable fields (the body of a text editor): their content is written line by line.
 FIELD_ROLES = {"text", "text box", "entry", "document text"}
@@ -147,6 +150,8 @@ class _Builder:
             return children
         item = self._item(node, depth, name, line_text, inline)
         children = self._drop_echoes(item, children)
+        if role.startswith("document") and lines is None and not line_text and not node.children:
+            item.parts.append(" (vide)")  # nothing published inside: said, not left to guess
         if lines:
             content = [Item(depth + 1, node.ref, [line], fold(line), content=True) for line in lines]
             return [item, *content, *children]
@@ -165,6 +170,8 @@ class _Builder:
             return bool(name or text)  # an element without a name cannot be designated
         if role in TEXTUAL:
             return bool(name or text)
+        if role in TEXT_CONTAINERS and text and node.in_document:  # outside: echoes (a mail list's cells)
+            return True
         return role in NAMED_CONTAINERS and bool(name)
 
     def _text(self, node: Node) -> tuple[str, list[str | tuple[Ref, str]], set[int]]:

@@ -567,8 +567,17 @@ class SettingsDialog(QDialog):
         )
         form.addRow("Programmes jamais lus :", self.never_read)
         layout.addLayout(form)
+        self.window_context = QCheckBox("Joindre à chaque demande la fenêtre au premier plan")
+        self.window_context.setToolTip(
+            "Le programme et le titre de la fenêtre active accompagnent la demande : « ferme ça », "
+            "« enregistre » ou « résume cette page » sont compris sans chercher la fenêtre. Le titre "
+            "est envoyé au fournisseur du modèle (noms de l'utilisateur et de l'ordinateur masqués ; "
+            "seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
+        )
+        layout.addWidget(self.window_context)
         layout.addWidget(self.confirm_clipboard)
         self.read_windows.toggled.connect(self._update_desktop_widgets)
+        self.window_context.toggled.connect(self._update_desktop_widgets)
 
         title = QLabel("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)")
         layout.addWidget(title)
@@ -643,8 +652,9 @@ class SettingsDialog(QDialog):
 
     def _update_desktop_widgets(self) -> None:
         on = self.read_windows.isChecked()
-        for widget in (self.confirm_reading, self.hide_tabs, self.never_read):
+        for widget in (self.confirm_reading, self.hide_tabs):
             widget.setEnabled(on)
+        self.never_read.setEnabled(on or self.window_context.isChecked())  # titles left out too
 
     def add_profile(self, model: str, profile: dict, *, edit: bool = False) -> int:
         """Add a row; the profile's other settings (categories, tools) are kept with it."""
@@ -743,6 +753,7 @@ class SettingsDialog(QDialog):
         self.confirm_reading.setChecked(c.permissions.tools.get("read_window", "allow") != "allow")
         self.confirm_clipboard.setChecked(c.permissions.tools.get("get_clipboard", "allow") != "allow")
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
+        self.window_context.setChecked(c.desktop.window_context)
         self.never_read.setText(", ".join(c.desktop.never_read))
         for key, combo in self.app_choices.items():
             _select(combo, c.desktop.apps.get(key, ""))
@@ -799,6 +810,7 @@ class SettingsDialog(QDialog):
         c.permissions.tools["read_window"] = "confirm" if self.confirm_reading.isChecked() else "allow"
         c.permissions.tools["get_clipboard"] = "confirm" if self.confirm_clipboard.isChecked() else "allow"
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
+        c.desktop.window_context = self.window_context.isChecked()
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
         c.desktop.apps = {
             key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
