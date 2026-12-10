@@ -1077,3 +1077,49 @@ def test_a_sample_is_transcribed_without_typing(fakes):
     assert service.transcribe_sample(np.ones(16000, dtype=np.float32)) == "bonjour point"
     assert service.transcribe_sample(np.ones(1600, dtype=np.float32)) == ""  # 0.1 s: no speech
     assert fakes["injector"].typed == []
+
+
+@pytest.mark.parametrize(
+    ("said", "message", "spoken", "opens"),
+    [
+        (
+            "Comment je fais pour effacer un mot ?",
+            "Jason, efface le dernier mot : efface le dernier mot tapé",
+            "Dites : Jason, efface le dernier mot.",
+            False,
+        ),
+        ("Qu'est-ce que je peux te dire ?", "Aide-mémoire ouvert.", "Voici l'aide-mémoire.", True),
+    ],
+)
+def test_help_is_answered_without_the_model(fakes, speakers, said, message, spoken, opens):
+    statuses = []
+    service = loaded(statuses)
+    opened = []
+    service.on_open_help = lambda: opened.append(True)
+    fakes["engine"].text = said
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == []  # handled here, not by the model
+    answer = statuses[-1]
+    assert (answer.stage, answer.raw, answer.message) == (Stage.ANSWER, said, message)
+    assert speakers[0].said == [spoken] and opened == ([True] if opens else [])
+    service.stop()
+
+
+def test_other_questions_go_to_the_model(fakes):
+    service = loaded([])
+    fakes["engine"].text = "Comment faire pour monter le son ?"  # not one of its commands
+    run_dictation(service, fakes["command_hotkey"])
+    assert FakeRunner.instances[0].submitted == ["Comment faire pour monter le son ?"]
+    service.stop()
+
+
+def test_help_during_a_dictation_is_said_not_opened(fakes, speakers):
+    statuses = []
+    service = loaded(statuses)
+    opened = []
+    service.on_open_help = lambda: opened.append(True)
+    service._help_in_dictation(service.help_catalog().request("Jason, aide", dictation=True))
+    notice = statuses[-1]
+    assert notice.stage is Stage.NOTICE and notice.raw == "Aide-mémoire" and opened == []
+    assert speakers[0].said[-1].startswith("Pour finir : Jason, fin de dictée.")
+    service.stop()

@@ -4,7 +4,17 @@ from __future__ import annotations
 
 import re
 
-from aivoicecontrol.i18n import DEFAULT_SPACING, HYPHEN, NBSP, NNBSP, LanguageRules, Spacing, SpokenSymbol
+from aivoicecontrol.i18n import (
+    DEFAULT_SPACING,
+    HYPHEN,
+    NBSP,
+    NNBSP,
+    HelpCapability,
+    HelpEntry,
+    LanguageRules,
+    Spacing,
+    SpokenSymbol,
+)
 
 
 def _words(text: str) -> frozenset[str]:
@@ -262,6 +272,118 @@ YES_ANSWERS = ("oui", "ouais", "vas-y", "d'accord", "ok", "okay", "confirme", "j
 NO_ANSWERS = ("non", "laisse tomber", "annule", "abandonne", "stop", "arrête", "attends", "pas",
               "surtout pas", "jamais", "oublie")  # fmt: skip
 
+# Cheat sheet (help.py). Phrases are taken from the lists above and below (tests check they
+# are recognized); keywords match « comment faire pour <…> ? » (see HelpEntry).
+_DICTATION, _REQUESTS, _KEYS = "Dictée", "Demandes", "Touches"
+_DELETE = "effac|supprim|enlev|retir|gomm|corrig"
+HELP_ENTRIES = (
+    HelpEntry(_DICTATION, "{name}, dictée", "tape ce que vous dites",
+              "dict|note ; commenc|demarr|lanc|activ|mode + ecri|tap|saisi|redig"),
+    HelpEntry(_DICTATION, "{name}, fin de dictée", "termine, la phrase en cours tapée",
+              "termin|fin|arret|stop|quitt|sort|ferm|clotur + dict|ecri|tap|note|saisi|redig ; "
+              "sort|quitt + mode", dictation=True),
+    HelpEntry(_DICTATION, "{name}, efface le dernier mot", "efface le dernier mot tapé",
+              f"{_DELETE}|annul + mot", dictation=True),
+    HelpEntry(_DICTATION, "{name}, efface la phrase", "efface la dernière phrase",
+              f"{_DELETE}|annul + phrase", dictation=True),
+    HelpEntry(_DICTATION, "{name}, laisse tomber", "arrête sans taper la phrase en cours",
+              "abandon|laiss|oubli|jet|annul + dict|cours|tout ; arret|stop + sans + tap|ecri",
+              dictation=True),
+    HelpEntry(_DICTATION, "{name}, annule", "retire le dernier morceau tapé",
+              f"{_DELETE}|annul|defai + dernier|derniere|viens|morceau|tape|ecrit|texte|dict",
+              dictation=True),
+    HelpEntry(_DICTATION, "{name}, ponctuation dictée", "« virgule », « point »… dits",
+              "ponctu + dict|dire|dis|prononc|voix|parl|manu", dictation=True),
+    HelpEntry(_DICTATION, "{name}, ponctuation automatique", "ponctuation mise toute seule",
+              "ponctu + auto|seul", dictation=True),
+    HelpEntry(_DICTATION, "Virgule, point, à la ligne…", "en ponctuation dictée",
+              "virgul|point|ligne|guillemet|parenth|tiret|interrog|exclam|paragraph|ponctu",
+              answer="En ponctuation dictée, dites le signe : virgule, point, à la ligne, "
+              "ouvrez les guillemets.", dictation=True),
+    HelpEntry(_REQUESTS, "{name}, … votre demande", "ex. : « {name}, ouvre le navigateur »",
+              "parl|appel|reveil|demand",
+              answer="Dites mon prénom, puis votre demande. Par exemple : {name}, quelle heure est-il ?"),
+    HelpEntry(_REQUESTS, "{name}, laisse tomber", "arrête la demande ou la lecture",
+              "arret|annul|stop|abandon|interromp|coup + demand|lectur|lire|parl|repons|recherch|voix ; "
+              "tais|tair",
+              answer="Dites : {name}, laisse tomber. Un appui sur {dictation_key} coupe aussi la lecture."),
+    HelpEntry(_REQUESTS, "Oui · Non", "répond à une confirmation",
+              "confirm|accept|autoris|valid|refus",
+              answer="Quand je demande une confirmation, répondez simplement oui ou non."),
+    HelpEntry(_REQUESTS, "{name}, nouvelle conversation", "oublie les échanges précédents",
+              "oubli|nouvel|recommenc|reinitialis|repart|vid|" + _DELETE
+              + " + conversation|discussion|echange|historique"),
+    HelpEntry(_REQUESTS, "{name}, arrête d'écouter", "ferme le micro",
+              "arret|coup|ferm|stop|desactiv|paus|eteind|ne + ecout|micro|entend"),
+    HelpEntry(_REQUESTS, "Reprends l'écoute", "avec la touche des commandes",
+              "repren|reactiv|rouvr|rallum|relanc|remet|ouvr|rebranch + ecout|micro",
+              answer="Maintenez {command_key} et dites : reprends l'écoute. "
+              "Ou cochez l'écoute dans le menu de l'icône.", needs="command_key"),
+    HelpEntry(_REQUESTS, "{name}, aide", "ouvre cet aide-mémoire",
+              "aide ; command + liste|tout|voir|affich|ouvr|montr",
+              answer="Dites : {name}, aide. Ou demandez-moi : comment faire pour, suivi de ce "
+              "que vous voulez faire.", dictation=True),
+    HelpEntry(_REQUESTS, "{name}, comment faire pour… ?", "trouve la commande"),
+    HelpEntry(_KEYS, "{dictation_key} maintenue", "dictée : parlez, puis relâchez",
+              "touch|clavier|raccourci|bouton + dict|ecri|tap",
+              answer="Maintenez {dictation_key} pendant que vous parlez, puis relâchez."),
+    HelpEntry(_KEYS, "{dictation_key} deux fois", "dictée continue, un appui l'arrête",
+              "continu|double|deux + dict|ecri|tap|touch",
+              answer="Appuyez deux fois sur {dictation_key} : la dictée continue jusqu'au prochain appui."),
+    HelpEntry(_KEYS, "{command_key} maintenue", "demande à l'assistant",
+              "touch|clavier|raccourci|bouton + demand|command|parl",
+              answer="Maintenez {command_key} pendant que vous parlez, puis relâchez.",
+              needs="command_key"),
+    HelpEntry(_KEYS, "{dictation_key} ou {command_key}", "un appui coupe la lecture d'une réponse"),
+    HelpEntry(_KEYS, "Efface la phrase, annule…", "à la touche : sans le prénom"),
+)  # fmt: skip
+
+HELP_CAPABILITIES = (
+    HelpCapability("fichiers", ("Cherche les PDF reçus cette semaine", "Ouvre le dossier Documents"),
+                   ("search_files", "open_path")),
+    HelpCapability("applications", ("Ouvre le navigateur",), ("launch_app",)),
+    HelpCapability("fenêtres", ("De quoi parle le document ouvert ?", "Clique sur Envoyer"),
+                   ("read_window", "act")),
+    HelpCapability("sélection", ("Traduis la sélection en anglais",), ("get_selection",)),
+    HelpCapability("mails", ("Ai-je reçu des mails aujourd'hui ?", "Écris un mail à Paul"),
+                   ("list_emails", "compose_email")),
+    HelpCapability("web", ("Quel temps fera-t-il demain ?",), ("web_search",)),
+    HelpCapability("ordinateur", ("Combien reste-t-il de place sur le disque ?",
+                                  "Quel programme ralentit l'ordinateur ?"),
+                   ("disk_usage", "system_status", "list_processes")),
+    HelpCapability("session", ("Monte le son", "Verrouille l'écran"), ("volume", "lock_screen")),
+    HelpCapability("rappels", ("Rappelle-moi dans 10 minutes de sortir le gâteau",
+                               "Préviens-moi à chaque nouveau mail"),
+                   ("schedule_reminder", "schedule_tool")),
+    HelpCapability("réglages", ("Réponds-moi par écrit", "Change de voix"), ("set_speech", "set_voice")),
+)  # fmt: skip
+
+HELP_REQUESTS = (
+    "aide", "à l'aide", "aide-moi", "de l'aide", "j'ai besoin d'aide", "au secours", "aide-mémoire",
+    "l'aide-mémoire", "ouvre l'aide", "ouvre l'aide-mémoire", "montre l'aide", "montre-moi l'aide",
+    "affiche l'aide", "affiche l'aide-mémoire", "qu'est-ce que je peux te dire",
+    "qu'est-ce que je peux dire", "que puis-je dire", "que puis-je te dire", "quelles sont les commandes",
+    "quelles sont tes commandes", "quelles commandes", "les commandes", "liste des commandes",
+    "la liste des commandes", "donne-moi la liste des commandes", "montre-moi les commandes",
+    "montre les commandes", "affiche les commandes", "qu'est-ce que tu sais faire", "que sais-tu faire",
+    "qu'est-ce que tu peux faire", "que peux-tu faire", "comment ça marche", "comment tu marches",
+    "comment tu fonctionnes",
+)  # fmt: skip
+# The longest first is not needed: help.py sorts them.
+HELP_LEAD_INS = (
+    "comment", "comment est-ce que", "quelle est la commande", "quelle commande", "c'est quoi la commande",
+    "c'est quelle commande", "quel est le mot", "quels sont les mots", "quel mot",
+    "qu'est-ce que je dis", "qu'est-ce que je dois dire", "qu'est-ce qu'il faut dire",
+    "qu'est-ce que je peux dire", "qu'est-ce qu'on dit", "que dois-je dire", "que faut-il dire",
+    "que dire", "je dis quoi", "on dit quoi", "dis-moi comment", "explique-moi comment",
+    "rappelle-moi comment", "tu peux me dire comment", "je voudrais savoir comment",
+    "je ne sais plus comment", "je sais plus comment", "j'ai oublié comment",
+)  # fmt: skip
+HELP_FILLERS = _words(
+    """est ce que qu je j on tu il faut faudrait faire fais fait peux peut puis pourrais dois doit
+    devrais dire dis dit pour te t me m moi vous demander savoir y a"""
+)
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -361,4 +483,15 @@ RULES = LanguageRules(
         "arrête-toi",
     ),
     dictation_finished="Dictée terminée.",
+    help_requests=HELP_REQUESTS,
+    help_lead_ins=HELP_LEAD_INS,
+    help_fillers=HELP_FILLERS,
+    help_entries=HELP_ENTRIES,
+    help_capabilities=HELP_CAPABILITIES,
+    help_opened="Voici l'aide-mémoire.",
+    help_in_dictation=(
+        "Pour finir : {name}, fin de dictée. Pour effacer : {name}, efface le dernier mot, ou efface "
+        "la phrase. Pour tout abandonner : {name}, laisse tomber."
+    ),
+    help_capabilities_title="Ce que je sais faire",
 )

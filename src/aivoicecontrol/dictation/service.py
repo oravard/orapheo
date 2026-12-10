@@ -142,6 +142,7 @@ class DictationService:
         self._announce_timer: threading.Timer | None = None
         # Settings changed by voice (agent/settings_tools.py): the interface saves them.
         self.on_settings_changed: Callable[[], None] | None = None
+        self.on_open_help: Callable[[], None] | None = None  # the cheat sheet asked by voice
 
     # --- lifecycle -----------------------------------------------------------------------
 
@@ -431,6 +432,8 @@ class DictationService:
             on_end=on_end,
             options=StreamOptions(idle_s=w.dictation_idle_s),
             trace=trace,
+            help=lambda question: self.help_catalog().request(question, dictation=True),
+            on_help=self._help_in_dictation,
         )
 
     def _on_streamed(self, piece, wake: bool = True) -> None:
@@ -714,6 +717,58 @@ class DictationService:
         self._on_status(Status(Stage.STANDBY, command=True, wake=True))
         return True
 
+    # --- help (help.py) ----------------------------------------------------------------
+
+    def help_catalog(self):
+        """The cheat sheet for this configuration: what the assistant can do is what the
+        first model is offered (all of it before the tools are known)."""
+        from aivoicecontrol.help import catalog_for
+
+        runner = self.agent
+        agent = getattr(runner, "agent", None)
+        available = None
+        if agent is not None:
+            models = self.config.llm.models
+            model = models[0] if models else ""
+
+            def available(names) -> bool:
+                tools = [t for t in (agent.hub.get(n) for n in names) if t is not None]
+                return any(agent.policy.level(model, t.name, t.server, t.risky) != "deny" for t in tools)
+
+        return catalog_for(self.config, available)
+
+    def _help_request(self, request: str, ticket=None) -> bool:
+        """« Aide », « comment je fais pour effacer un mot ? »: answered here, not by the
+        model. True if ``request`` was one; a question about anything else goes to the model."""
+        asked = self.help_catalog().request(request)
+        if asked is None:
+            return False
+        if ticket is not None and not ticket.commit():
+            self._withdrawn(request)
+            return True
+        if asked.general:
+            log.info("« %s »: cheat sheet", request)
+            if self.on_open_help is not None:
+                self.on_open_help()
+            self._answer_here(request, get_rules(self.config.language).help_opened, "Aide-mémoire ouvert.")
+        else:
+            item = asked.item
+            log.info("« %s »: help, « %s »", request, item.phrase)
+            self._answer_here(request, item.answer, f"{item.phrase} : {item.explain}")
+        return True
+
+    def _help_in_dictation(self, asked) -> None:
+        """Help asked during a hands-free dictation: said, and shown (no window: it would take
+        the keyboard from the dictation)."""
+        catalog = self.help_catalog()
+        if asked.general:
+            spoken = message = catalog.dictation_summary()
+        else:
+            spoken, message = asked.item.answer, f"{asked.item.phrase} : {asked.item.explain}"
+        self._on_status(Status(Stage.NOTICE, text=spoken, message=message, raw="Aide-mémoire", command=True))
+        if self.speaker is not None:
+            self.speaker.say(spoken)
+
     def _answer_here(self, request: str, spoken: str, message: str, *, error: str = "") -> None:
         """Answer a request without the agent: notification, and ``spoken`` read aloud."""
         self._on_status(
@@ -956,7 +1011,11 @@ class DictationService:
             )
             self._answer(question, status.text)
             return
-        if self._cancel_request(status.text, ticket) or self._listening_request(status.text, ticket):
+        if (
+            self._cancel_request(status.text, ticket)
+            or self._listening_request(status.text, ticket)
+            or self._help_request(status.text, ticket)
+        ):
             return
         voice = {  # for the journal: what Whisper heard, and the time it took
             "heard": status.raw.strip(),

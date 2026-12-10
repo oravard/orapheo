@@ -349,13 +349,15 @@ Piste proposée :
 - **Tester le micro et la voix** (demandé par l'utilisateur le 9 décembre 2026) : aujourd'hui, rien ne dit si le micro choisi est le bon ni si son niveau convient, et il faut passer une commande pour entendre une voix.
   - Onglet « Écoute », bouton **« Tester le micro »** : un **vumètre** montre en direct le niveau du micro choisi (sans le reste de la chaîne), avec le niveau du bruit de la pièce, une zone conseillée pour la voix, un signal de saturation (niveaux mesurés sans le décalage continu que certains micros ajoutent) et un message clair (« aucun son reçu : mauvais micro ou micro coupé », « niveau trop faible : rapprochez-vous ou montez le gain », « saturation »). Changer de micro dans la liste relance le test. Une courte phrase dite pendant le test peut être réécoutée, et transcrite par le moteur choisi pour juger de la qualité. Le réglage du gain reste celui du système (lien ou indication), l'assistant ne le modifie pas.
   - Onglet « Commandes vocales », bouton **« Tester la voix »** : la voix choisie dans la liste (locale ou en ligne, avant même d'enregistrer) lit une phrase type, préparée pour l'oral comme une vraie réponse (heure, nombre, nom de fichier) ; une erreur (clé, réseau, quota) est affichée sur place.
-- **Aide-mémoire des commandes** **[à faire]** (demandé le 8 décembre 2026, précisé le 9) : entrée « Aide-mémoire… » du menu de l'icône, aussi à la voix (« qu'est-ce que je peux te dire ? ») ; fenêtre en sections :
+- **Aide-mémoire des commandes** **[fait, validé le 10 décembre 2026]** (demandé le 8 décembre 2026, précisé le 9) : entrée « Aide-mémoire… » du menu de l'icône, aussi à la voix (« qu'est-ce que je peux te dire ? ») ; fenêtre en sections :
   - **commandes mains libres** et mots-clés (§4.3) avec le prénom choisi : dictée, fin, édition, ponctuation, « laisse tomber », arrêter et reprendre l'écoute, oui / non ;
   - **touches** configurées (dictée, double appui, commandes) ;
   - **ce que l'assistant sait faire**, par catégorie d'outils (§6.7), avec **des exemples de demandes** (« cherche les PDF reçus cette semaine », « rappelle-moi dans 10 minutes… », « préviens-moi à chaque nouveau mail ») ; les outils interdits au modèle en cours n'y figurent pas ;
   - les chemins rapides et les macros (§6.9, §6.10), une fois faits.
 
   Construite à partir des listes du code (`i18n/`, descriptions des outils) pour rester à jour.
+
+  Une ligne par commande, avec quelques mots d'explication seulement (ces aides sont rarement lues), et un champ de recherche. **Aide à la voix, sans le modèle** : « aide », « qu'est-ce que je peux te dire ? » ouvrent la fenêtre ; « comment faire pour… », « quelle est la commande pour… » suivis d'une commande de l'assistant font lire la phrase à dire, **même pendant une dictée mains libres** (« Jason, comment j'arrête la dictée ? », non tapé, aucune fenêtre ouverte). Une question sur autre chose va au modèle, qui connaît ces commandes et répond par la phrase à dire **sans agir** (« comment faire pour monter le son ? » ne monte pas le son), puis propose de le faire.
 - **Fenêtre du journal** des actions.
 - **Fenêtre de confirmation** pour les actions à valider (Autoriser, Pour la session, Refuser ; refus par défaut).
 - **Notifications** : réponse et compte rendu, « Je réfléchis… », annonces des tâches, erreurs.

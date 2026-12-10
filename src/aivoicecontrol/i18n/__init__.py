@@ -41,6 +41,36 @@ class Spacing:
 
 
 @dataclass(frozen=True)
+class HelpEntry:
+    """One line of the voice commands cheat sheet (help.py), also answered by voice.
+
+    Placeholders: ``{name}`` (the assistant's), ``{dictation_key}``, ``{command_key}``.
+    ``keywords`` match the end of « comment faire pour … ? »: alternatives separated by « ; »,
+    each one groups joined by « + », a group being word starts (folded: no accents) joined by
+    « | ». Every group of an alternative must be found; « effac|supprim + mot » matches
+    « effacer le dernier mot ».
+    """
+
+    section: str
+    phrase: str  # what to say (or press), shown in bold and said in the answer
+    explain: str  # a few words
+    keywords: str = ""  # "" : shown only, never the answer to a question
+    answer: str = ""  # spoken answer; "" : « Dites : <phrase>. »
+    dictation: bool = False  # also answered during a hands-free dictation
+    needs: str = ""  # a key that must be set ("command_key"): the line is left out otherwise
+
+
+@dataclass(frozen=True)
+class HelpCapability:
+    """What the assistant can do, shown with example requests; left out when none of
+    ``tools`` is offered to the model."""
+
+    label: str
+    examples: tuple[str, ...]
+    tools: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class LanguageRules:
     code: str
     # Lowercase example text with spelled-out punctuation, used as Whisper prompt in "dictee" mode.
@@ -108,6 +138,17 @@ class LanguageRules:
     dictation_end: tuple[str, ...] = ()
     dictation_cancel: tuple[str, ...] = ()
     dictation_finished: str = ""
+    # Cheat sheet (help.py): the requests opening it (whole request), the starts of a question
+    # about a command (« comment faire pour… »), the words skipped after them (« je », « faire »,
+    # « pour »), its lines, what the assistant can do, and what is said.
+    help_requests: tuple[str, ...] = ()
+    help_lead_ins: tuple[str, ...] = ()
+    help_fillers: frozenset[str] = frozenset()
+    help_entries: tuple[HelpEntry, ...] = ()
+    help_capabilities: tuple[HelpCapability, ...] = ()
+    help_opened: str = ""
+    help_in_dictation: str = ""  # the cheat sheet asked during a dictation: no window, said
+    help_capabilities_title: str = ""
 
 
 DEFAULT_SPACING = {

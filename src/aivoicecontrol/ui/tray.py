@@ -61,6 +61,7 @@ class _Signals(QObject):
     confirm = Signal(object, object, object, object)  # (request, action, tool, future), from the agent
     confirm_done = Signal(object)  # future answered or abandoned (timeout, stop)
     settings = Signal()  # settings changed by voice, from the agent
+    help = Signal()  # the cheat sheet asked by voice
 
 
 class TrayApp(QObject):
@@ -86,6 +87,7 @@ class TrayApp(QObject):
         self._paused = False
         self._settings = None
         self._journal = None
+        self._help = None
         self._thinking = 0  # voice commands handed to the agent and not answered yet
         self.last_command = ""
         self._notifier = notifier if notifier is not None else Notifier()
@@ -102,6 +104,7 @@ class TrayApp(QObject):
         self._signals.confirm.connect(self._on_confirm)
         self._signals.confirm_done.connect(self._on_confirm_done)
         self._signals.settings.connect(self._on_settings_changed)
+        self._signals.help.connect(self.open_help)
 
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self._build_menu())
@@ -134,6 +137,7 @@ class TrayApp(QObject):
 
         menu.addAction("Configuration…").triggered.connect(self.open_settings)
         menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
+        menu.addAction("Aide-mémoire…").triggered.connect(self.open_help)
         menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
         self.tasks_menu = menu.addMenu("Tâches programmées")
         self.tasks_menu.aboutToShow.connect(self._fill_tasks_menu)
@@ -185,6 +189,7 @@ class TrayApp(QObject):
             config, self._signals.status.emit, engine=engine, confirm=self.request_confirmation
         )
         service.on_settings_changed = self._signals.settings.emit
+        service.on_open_help = self._signals.help.emit
         self._loading = service
         if self._load_in_thread:
             threading.Thread(target=self._load, args=(service,), name="service-load", daemon=True).start()
@@ -405,6 +410,17 @@ class TrayApp(QObject):
         self._journal.show()
         self._journal.raise_()
         self._journal.activateWindow()
+
+    def open_help(self) -> None:
+        from aivoicecontrol.help import catalog_for
+        from aivoicecontrol.ui.help import HelpWindow
+
+        catalog = self.service.help_catalog() if self.service is not None else catalog_for(self.config)
+        if self._help is None:
+            self._help = HelpWindow(catalog)
+        else:
+            self._help.set_catalog(catalog)
+        self._help.present()
 
     # --- confirmations (asked by the agent's thread) -------------------------------------
 

@@ -111,11 +111,17 @@ def load_tools() -> list[dict]:
 
 def system_prompt(tools: list[dict]) -> str:
     from aivoicecontrol.agent import agent
+    from aivoicecontrol.help import commands_for_model
+    from aivoicecontrol.i18n import get_rules
 
     agent.standard_folders = lambda home=None: FOLDERS  # nothing personal is sent
     names = {t["function"]["name"] for t in tools}
     return agent.system_prompt(
-        NOW, screen="read_window" in names, tasks="schedule_tool" in names, selection="get_selection" in names
+        NOW,
+        screen="read_window" in names,
+        tasks="schedule_tool" in names,
+        selection="get_selection" in names,
+        commands=commands_for_model(get_rules("fr")),
     )
 
 

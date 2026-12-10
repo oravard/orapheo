@@ -415,3 +415,81 @@ def test_old_recordings_are_deleted(tmp_path):
     os.utime(old, (0, 0))
     prune(tmp_path, keep_days=14)
     assert not old.exists() and new.exists()
+
+
+def helped(**options):
+    """A dictation answering help questions: the questions answered, in ``d.helps``."""
+    from aivoicecontrol.help import HelpCatalog
+
+    d = Dictation(**options)
+    catalog = HelpCatalog(get_rules("fr"), "Jason")
+    d.helps = []
+    d.stream.help = lambda question: catalog.request(question, dictation=True)
+    d.stream.on_help = d.helps.append
+    return d
+
+
+def test_help_asked_during_the_dictation_is_not_typed():
+    """« Jason, comment j'arrête la dictée ? »: answered, not typed; the dictation goes on."""
+    d = helped()
+    d.feed("bonjour point", silence(1.5), "Jason comment j'arrête la dictée ?", silence(1.5))
+    d.feed("merci point", silence(1.5))
+    (asked,) = d.helps
+    assert asked.item.phrase == "Jason, fin de dictée"
+    assert d.text == "Bonjour. Merci. " and d.ends == []
+
+
+def test_help_question_ended_by_a_pause():
+    """No question mark written by Whisper: the pause ends the question."""
+    d = helped()
+    d.feed("bonjour point", silence(1.5), "Jason comment je fais pour effacer un mot", silence(1.5))
+    assert [a.item.phrase for a in d.helps] == ["Jason, efface le dernier mot"]
+    assert d.text == "Bonjour. "
+
+
+def test_whole_help_during_the_dictation():
+    d = helped()
+    d.feed("Jason aide", silence(1.5))
+    (asked,) = d.helps
+    assert asked.general and d.text == ""
+
+
+def test_a_question_to_a_real_jason_is_typed():
+    """Nothing the help knows: it is dictation (« Jason, comment vas-tu ? » in a letter)."""
+    d = helped()
+    d.feed("bonjour point", silence(1.5), "Jason comment vas-tu point d'interrogation", silence(1.5))
+    assert d.helps == [] and d.text.startswith("Bonjour. Jason") and "comment vas-tu ?" in d.text
+
+
+def test_help_question_with_its_spoken_question_mark():
+    d = helped()
+    d.feed("Jason comment j'arrête la dictée point d'interrogation", silence(1.5))
+    assert [a.item.phrase for a in d.helps] == ["Jason, fin de dictée"] and d.text == ""
+
+
+def test_help_after_words_of_the_same_pass():
+    """The words before the question are typed, the question answered, the dictation goes on
+    (the help was lost with them: the dictation ended, 10 December 2026)."""
+    d = helped()
+    d.feed(
+        "je suis content de vous voir", silence(0.35), "Jason comment faire pour effacer un mot", silence(1.5)
+    )
+    d.feed("merci point", silence(1.5))
+    assert [a.item.phrase for a in d.helps] == ["Jason, efface le dernier mot"]
+    assert d.text == "Je suis content de vous voir merci. " and d.ends == []
+
+
+def test_name_after_a_pause_stretched_over_by_whisper():
+    """No « point » before the pause, and Whisper starts the name where the word before it
+    ends: the pause seen by the earlier pass tells it starts a command (10 December 2026)."""
+    d = helped()
+    transcribe = d.stream.transcribe
+
+    def glued(audio, prompt):
+        found = transcribe(audio, prompt)
+        return [(w, found[i - 1][2] if i else s, e) for i, (w, s, e) in enumerate(found)]
+
+    d.stream.transcribe = glued
+    d.feed("je suis content de vous voir", silence(1.5), "Jason comment j'efface un mot", silence(1.5))
+    assert [a.item.phrase for a in d.helps] == ["Jason, efface le dernier mot"]
+    assert "efface" not in d.text and d.ends == []

@@ -43,7 +43,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -145,7 +145,7 @@ def drop_loops(words: list[Word], max_n: int = 8) -> list[Word]:
 @dataclass
 class _Command:
     words: list[str]  # folded tokens of the phrase
-    kind: str  # "end", "cancel", "edit"
+    kind: str  # "end", "cancel", "edit", "help"
     phrase: str  # given to the formatter ("edit")
 
 
@@ -154,6 +154,7 @@ class _Found:
     start: int  # index of the name in the pending words
     stop: int  # index after the command
     command: _Command
+    help: Any = None  # the help asked (help.HelpRequest), for « help »
 
 
 @dataclass
@@ -186,8 +187,12 @@ class StreamingDictation:
         on_end: Callable[[DictationEnd], None] = lambda reason: None,
         options: StreamOptions | None = None,
         trace: StreamTrace | None = None,
+        help: Callable[[str], Any] | None = None,
+        on_help: Callable[[Any], None] = lambda request: None,
     ) -> None:
-        """``trace``: a diagnostic recording of the dictation (dictation/trace.py)."""
+        """``trace``: a diagnostic recording of the dictation (dictation/trace.py). ``help``:
+        the help asked by a sentence starting with the name (« Jason, comment j'efface un
+        mot ? »), None if it asks none; such a sentence is not typed, and goes to ``on_help``."""
         self.transcribe = transcribe
         self.formatter = formatter
         self.injector = injector
@@ -196,6 +201,9 @@ class StreamingDictation:
         self.on_end = on_end
         self.options = options or StreamOptions()
         self.trace = trace
+        self.help = help
+        self.on_help = on_help
+        self._at_pause = False  # a pause pass: the last word heard ends the sentence
         self.done = False
         self._commands = _commands(rules)
         self._time = 0.0
@@ -309,7 +317,11 @@ class StreamingDictation:
             return
         self._set_pending(words, len(words))
         self._pauses.append((self._time, len(self._heard) + len(words)))
-        self._commands_in_pending()
+        self._at_pause = True
+        try:
+            self._commands_in_pending()
+        finally:
+            self._at_pause = False
 
     def _slide_pass(self) -> None:
         words = self._run(self._time, "slide")
@@ -388,18 +400,22 @@ class StreamingDictation:
                 self.finish(DictationEnd.CANCELLED)
                 return
             if before:
-                keep = self._before_retry(found.start, command)
+                keep = found.start if command.kind == "help" else self._before_retry(found.start, command)
                 if keep < found.start:
                     log.info("« %s » said again: the first attempt is not typed", command.phrase)
                 if keep:
                     self._type_words(keep)
                 self._deal(found.start - keep)
-                found = _Found(0, found.stop - found.start, command)
+                found = _Found(0, found.stop - found.start, command, found.help)
             if command.kind == "end":
                 self._deal(len(self._s.pending))  # what follows the end is not dictation
                 self.finish(DictationEnd.FINISHED, flush=False)
                 return
             self._deal(found.stop)
+            if command.kind == "help":
+                log.info("Help asked during the dictation: « %s »", command.phrase)
+                self.on_help(found.help)
+                continue
             self._edit(command.phrase)
 
     def _before_retry(self, n: int, command: _Command) -> int:
@@ -437,20 +453,48 @@ class StreamingDictation:
                 continue
             after = tokens(rest)[len(tokens(self.name)) :]
             command = next((c for c in self._commands if _same_words(after[: len(c.words)], c.words)), None)
-            if command is None:
-                continue
-            stop = _word_index(pending[i:], len(tokens(self.name)) + len(command.words))
-            if stop is None:
-                continue
             starts = (
                 not i
                 or self._ends_sentence(i)
                 or pending[i].start - pending[i - 1].end >= PAUSE_BEFORE_NAME_S
+                or self._after_pause(i)
             )
+            if command is None:
+                if starts and (found := self._help_at(i, pending)) is not None:
+                    return found
+                continue
+            stop = _word_index(pending[i:], len(tokens(self.name)) + len(command.words))
+            if stop is None:
+                continue
             said_last = command.kind in ("end", "cancel") and i + stop == len(self._s.pending)
             if starts or said_last:
                 return _Found(i, i + stop, command)
         return None
+
+    def _after_pause(self, i: int) -> bool:
+        """The ``i``-th pending word follows a pause seen by an earlier pass. Its start time
+        does not tell: Whisper often stretches the name back over the pause before it
+        (« voir » 5.68–6.36 s, « Jarvis » 6.36–10.02 s, said at 9.4 s; 10 December 2026)."""
+        return any(n == len(self._heard) + i for _, n in self._pauses)
+
+    def _help_at(self, i: int, pending: list[Word]) -> _Found | None:
+        """A question for the help starting with the name at ``i``, up to the end of its
+        sentence: a sentence end written by Whisper, or the last word heard before a pause."""
+        if self.help is None:
+            return None
+        stop = next(
+            (j + 1 for j in range(i + 1, len(pending)) if pending[j].text.rstrip()[-1:] in "?.!…"),
+            None,
+        )
+        if stop is None and self._at_pause and len(pending) == len(self._s.pending):
+            stop = len(pending)
+        if stop is None or stop <= i + 1:
+            return None
+        question = join(pending[i:stop])
+        request = self.help(question)
+        if request is None:
+            return None
+        return _Found(i, stop, _Command([], "help", question), request)
 
     def _edit(self, phrase: str) -> None:
         log.info("Dictation command: « %s »", phrase)

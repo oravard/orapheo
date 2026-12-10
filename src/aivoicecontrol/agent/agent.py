@@ -74,6 +74,13 @@ TASKS_RULE = (
 )
 
 
+HELP_RULE = (
+    "\nÀ une question sur la façon de faire (« comment faire pour… », « quelle est la commande "
+    "pour… »), n'agis pas : donne la phrase à te dire, puis propose de le faire. Commandes "
+    "traitées sans toi, dites après ton prénom : {commands}."
+)
+
+
 def system_prompt(
     now: datetime | None = None,
     home: Path | None = None,
@@ -81,10 +88,12 @@ def system_prompt(
     screen: bool = False,
     tasks: bool = False,
     selection: bool = False,
+    commands: str = "",
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
-    it can read the selected text and the clipboard."""
+    it can read the selected text and the clipboard; ``commands``: the assistant's own voice
+    commands (help.commands_for_model), for questions about them."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
@@ -92,6 +101,7 @@ def system_prompt(
         (SCREEN_RULE if screen else "")
         + (SELECTION_RULE if selection else "")
         + (TASKS_RULE if tasks else "")
+        + (HELP_RULE.format(commands=commands) if commands else "")
     )
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
 Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
@@ -200,6 +210,7 @@ class Agent:
         journal: ActionJournal | None = None,
         max_turns: int = 6,
         conversation: Conversation | None = None,
+        commands: str = "",
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -211,6 +222,7 @@ class Agent:
         self.journal = journal
         self.max_turns = max_turns
         self.conversation = conversation or Conversation(size=0)
+        self.commands = commands  # the assistant's own voice commands, for the prompt
         self._serial = 0  # requests run, for their identifier
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
@@ -260,6 +272,7 @@ class Agent:
                     screen=self.hub.get("read_window") is not None,
                     tasks=self.hub.get(SCHEDULE_TOOL) is not None,
                     selection=self.hub.get("get_selection") is not None,
+                    commands=self.commands,
                 ),
             },
             {"role": "user", "content": content},

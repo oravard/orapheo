@@ -26,6 +26,8 @@ from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
+from aivoicecontrol.help import commands_for_model
+from aivoicecontrol.i18n import get_rules
 
 __all__ = [
     "Action",
@@ -91,6 +93,7 @@ async def open_agent(
                 journal=ActionJournal(),
                 max_turns=config.llm.max_turns,
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
+                commands=commands_for_model(get_rules(config.language)),
             )
             if scheduler is None:
                 yield agent
