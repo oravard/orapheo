@@ -28,6 +28,7 @@ import concurrent.futures
 import contextlib
 import itertools
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -83,16 +84,44 @@ class Question:
     by_voice: bool = False  # answered by voice (not a click): its reading needs no stopping
 
 
+SPOKEN_STEPS = 4  # a longer plan is said in part (the window shows it all)
+# The folders before a name: only the name is said (« ~/Documents/Essais assistant/TP 4 »: « TP 4 »)
+FOLDERS = re.compile(r"(?:(?<=[\s«\"'(])|^)(?:~/(?:[^/«»,;\n]+/)*|/(?:[^/«»,;\n]+/)+)")
+EXTENSION = re.compile(r"\.(?!pdf\b)[a-z0-9]{2,4}\b(?=\s*(?:»|,|;|$|\s))", re.IGNORECASE)
+
+
+def for_speech(text: str) -> str:
+    """A question shortened to be heard: folders, extensions (but pdf) and braces left out."""
+    text = FOLDERS.sub("", text)
+    text = EXTENSION.sub("", text)
+    return re.sub(r"\{([^{}]+)\}", r"\1", text)
+
+
 def confirm_sentence(rules, action, label: str) -> str:
-    """The question read aloud: a planned request is asked once, for its whole plan."""
+    """The question read aloud: a planned request is asked once, for its whole plan; a macro
+    by its name only (the user made it)."""
+    return for_speech(_confirm_sentence(rules, action, label))
+
+
+def _confirm_sentence(rules, action, label: str) -> str:
     from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
 
     args = action.arguments or {}
     if action.tool == PLAN_TOOL and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        plan = Plan([str(step) for step in args["steps"]]).spoken(SPOKEN_STEPS)
         if args.get("need"):
             return rules.plan_need_question.format(need=args["need"], plan=plan)
+        if args.get("macro"):
+            values = args.get("values") or {}
+            said = "".join(f", {k} {v}" for k, v in values.items() if str(v).strip())
+            return rules.macro_question.format(name=args["macro"], values=said)
         return rules.plan_question.format(plan=plan)
+    if action.tool == "save_macro" and args.get("name") and args.get("steps"):
+        plan = Plan([str(step) for step in args["steps"]]).spoken(SPOKEN_STEPS)
+        asked = rules.macro_replace_question if args.get("replaces") else rules.macro_save_question
+        return asked.format(name=args["name"], plan=plan)
+    if action.tool == "delete_macro" and args.get("name"):
+        return rules.macro_delete_question.format(name=args["name"])
     return rules.confirm_question.format(action=label[:1].upper() + label[1:])
 
 

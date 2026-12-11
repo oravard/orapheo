@@ -152,9 +152,12 @@ class Plan:
         marks = {DONE: " (fait)", FAILED: " (impossible)"}
         return " ; ".join(f"{i}. {s}{marks.get(self.status[i - 1], '')}" for i, s in enumerate(self.steps, 1))
 
-    def spoken(self) -> str:
-        """For the confirmation: « ouvrir le document, corriger…, puis l'envoyer à Gérard »."""
+    def spoken(self, most: int = 0) -> str:
+        """For the confirmation: « ouvrir le document, corriger…, puis l'envoyer à Gérard ».
+        ``most``: no more steps said than this, the others counted (« et 3 autres étapes »)."""
         steps = [s.rstrip(" .") for s in self.steps]
+        if most and len(steps) > most + 1:
+            return ", ".join(steps[:most]) + f", et {len(steps) - most} autres étapes"
         return steps[0] if len(steps) == 1 else ", ".join(steps[:-1]) + ", puis " + steps[-1]
 
     def reminder(self) -> str:

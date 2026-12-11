@@ -873,7 +873,7 @@ def asking(fakes, monkeypatch):
 def test_confirmation_asked_aloud_and_answered_by_voice(asking, fakes, speakers):
     _, wake, ask, statuses = asking
     future = ask()
-    question = "Mettre à la corbeille « ~/a.txt » demande une autorisation. Je peux continuer ?"
+    question = "Mettre à la corbeille « a » demande une autorisation. Je peux continuer ?"
     assert speakers[0].said == [question]
     assert wake.answer_timeout == 15.0
     fakes["engine"].text = "Oui, vas-y."

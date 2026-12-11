@@ -22,6 +22,7 @@ from aivoicecontrol.agent.agent import Action, Agent, AgentResult, ConfirmCallba
 from aivoicecontrol.agent.conversation import Conversation
 from aivoicecontrol.agent.journal import ActionJournal, account, read_journal
 from aivoicecontrol.agent.llm import LlmClient, LlmError
+from aivoicecontrol.agent.macros import MacroBook
 from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
@@ -95,6 +96,7 @@ async def open_agent(
                 plan_max_turns=config.llm.plan_max_turns,
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
                 commands=commands_for_model(get_rules(config.language)),
+                macros=MacroBook(),
             )
             if scheduler is None:
                 yield agent

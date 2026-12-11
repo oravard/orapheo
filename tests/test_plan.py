@@ -238,5 +238,5 @@ def test_the_plan_question():
     )
     single = Action("trash_path", {"path": "~/a"})
     assert confirm_sentence(rules, single, action_request(single)) == (
-        "Mettre à la corbeille « ~/a » demande une autorisation. Je peux continuer ?"
+        "Mettre à la corbeille « a » demande une autorisation. Je peux continuer ?"
     )

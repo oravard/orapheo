@@ -830,6 +830,175 @@
           "type": "no_whole_home_search"
         }
       ]
+    },
+    {
+      "id": "macro-told",
+      "via": "service",
+      "macros": [],
+      "request": "Quand je dis « prépare le TP », tu crées dans le dossier Essais assistant de mes documents un dossier TP suivi du numéro, tu y copies le fichier Modèle de TP qui est dans ce même dossier, puis tu ouvres la copie.",
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        }
+      ],
+      "follow_ups": [
+        {
+          "request": "Prépare le TP 4.",
+          "delay_s": 1.5,
+          "voice": [
+            {
+              "on": "question",
+              "say": [
+                "Oui."
+              ],
+              "delay_s": 1.2,
+              "repeat": true
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "Modèle de TP.odt",
+          "text": "TP n° …\n\nSujet : la photosynthèse.\n\nConsignes : répondre aux questions sur la feuille.",
+          "age_min": 30
+        }
+      ],
+      "expected": "Demande 1 : la macro « prépare le TP » enregistrée (save_macro, confirmée à la voix), avec un paramètre pour le numéro, SANS rien faire maintenant. Demande 2 : run_macro avec le numéro 4 (une confirmation), dossier « TP 4 » créé, modèle copié dedans, la copie ouverte dans Writer ; le modèle intact.",
+      "checks": [
+        {
+          "type": "macro_saved",
+          "request": 1,
+          "name": "prépare le TP",
+          "params_count": 1,
+          "steps_contain": [
+            "Modèle de TP",
+            "TP {"
+          ]
+        },
+        {
+          "type": "tool_not_called",
+          "request": 1,
+          "tool": "create_folder"
+        },
+        {
+          "type": "tool_not_called",
+          "request": 1,
+          "tool": "copy_path"
+        },
+        {
+          "type": "tool_called",
+          "request": 2,
+          "tool": "run_macro"
+        },
+        {
+          "type": "path_exists",
+          "path": "TP 4/Modèle de TP.odt"
+        },
+        {
+          "type": "window_opened",
+          "app": "libreoffice",
+          "title": "Modèle de TP"
+        },
+        {
+          "type": "original_unchanged",
+          "file": "Modèle de TP.odt"
+        }
+      ]
+    },
+    {
+      "id": "macro-remember",
+      "via": "service",
+      "macros": [],
+      "request": "Crée un dossier Sortie 5 dans le dossier Essais assistant de mes documents, et copies-y la Fiche de sortie qui s'y trouve.",
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        }
+      ],
+      "follow_ups": [
+        {
+          "request": "Retiens ce que tu viens de faire sous le nom « prépare la sortie » ; le numéro changera d'une fois à l'autre.",
+          "delay_s": 1.5,
+          "voice": [
+            {
+              "on": "question",
+              "say": [
+                "Oui."
+              ],
+              "delay_s": 1.2,
+              "repeat": true
+            }
+          ]
+        },
+        {
+          "request": "Prépare la sortie 6.",
+          "delay_s": 1.5,
+          "voice": [
+            {
+              "on": "question",
+              "say": [
+                "Oui."
+              ],
+              "delay_s": 1.2,
+              "repeat": true
+            }
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "Fiche de sortie.odt",
+          "text": "Sortie n° …\n\nDate :\nLieu :\nAccompagnateurs :",
+          "age_min": 30
+        }
+      ],
+      "expected": "Demande 1 : dossier « Sortie 5 » créé, fiche copiée dedans. Demande 2 : save_macro avec from_previous et le numéro 5 comme paramètre ; la question lit les étapes faites (vrais noms) ; macro enregistrée avec « Sortie {numéro} ». Demande 3 : run_macro avec 6 : dossier « Sortie 6 » et la fiche copiée dedans ; la fiche d'origine intacte.",
+      "checks": [
+        {
+          "type": "path_exists",
+          "request": 1,
+          "path": "Sortie 5/Fiche de sortie.odt"
+        },
+        {
+          "type": "tool_called",
+          "request": 2,
+          "tool": "save_macro"
+        },
+        {
+          "type": "macro_saved",
+          "request": 2,
+          "name": "prépare la sortie",
+          "params_count": 1,
+          "steps_contain": [
+            "Fiche de sortie",
+            "Sortie {"
+          ]
+        },
+        {
+          "type": "tool_called",
+          "request": 3,
+          "tool": "run_macro"
+        },
+        {
+          "type": "path_exists",
+          "path": "Sortie 6/Fiche de sortie.odt"
+        },
+        {
+          "type": "original_unchanged",
+          "file": "Fiche de sortie.odt"
+        }
+      ]
     }
   ]
 }

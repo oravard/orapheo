@@ -38,7 +38,13 @@ WAKE_HOLD_S = 60.0  # woken up for a request: kept open this long for its answer
 QUIET_HOLD_S = 20.0  # ... and this long after the last sound (follow-up, next answer)
 SIGNAL_MAX_S = 15.0  # the wake-up tone stops after this, even without an answer
 SIGNAL_FADE_S = 0.05  # fade-in of the tone: no click
-ECHO_WINDOW_S = 0.8  # audio played this recently may still be in the microphone's buffer
+# Audio played this recently (plus the output's latency) may still reach the microphone: the
+# room's echo, the microphone's own latency (35 ms measured). It was 0.8 s, and with the silence
+# the online voice adds at the end (0.95 s measured), a « oui » said as soon as the question was
+# over was never heard (the user had to wait 2 to 3 s).
+ECHO_WINDOW_S = 0.4
+SILENT_LEVEL = 1e-3  # below this, the end of a reading is silence: not played (see above)
+TAIL_KEPT_S = 0.05  # ... except this much (the very end of the last sound)
 STALL_S = 1.5  # an open output not pulling audio for this long is opened again (once per answer)
 
 
@@ -82,6 +88,7 @@ class Speaker:
         self._output = None  # the open audio output (sounddevice OutputStream)
         self._output_lock = threading.Lock()
         self._opened_at = float("-inf")
+        self._latency = 0.0  # of the open output (s): what it was given is heard this much later
         self._last_pull = float("-inf")  # the output last asked for audio
         self._hold_until = float("-inf")  # the output stays open until then (and while in use)
         self.wake_signal = wake_signal
@@ -131,7 +138,7 @@ class Speaker:
     def stop(self) -> bool:
         """Interrupt the reading. True if audio was played just before: it may be in the
         microphone's buffer."""
-        recent = self._clock() - self._last_sound < ECHO_WINDOW_S
+        recent = self._clock() - self._last_sound < self._echo_s
         with self._jobs_lock:
             self._interrupt()
         with self._lock:  # no answer awaited any more: no wake-up tone
@@ -170,7 +177,11 @@ class Speaker:
         still hear it (hands-free listening ignores the audio meanwhile)."""
         if self.error:  # the voice never loaded: what is queued will never be read
             return False
-        return self._pending > 0 or self._clock() - self._last_sound < ECHO_WINDOW_S
+        return self._pending > 0 or self._clock() - self._last_sound < self._echo_s
+
+    @property
+    def _echo_s(self) -> float:
+        return ECHO_WINDOW_S + self._latency
 
     # --- worker ------------------------------------------------------------------------------
 
@@ -219,12 +230,24 @@ class Speaker:
         with self._lock:
             if self._clock() >= self._signal_until:  # no tone: a short silence first
                 self._buffer.append(np.zeros(int(LEAD_S * self.engine.sample_rate), dtype=np.float32))
+        quiet: list[np.ndarray] = []  # silence so far at the end: played only if sound follows
         for chunk in self.engine.stream(spoken, self._stop):
             if self._stop.is_set():
                 break
+            chunk = np.asarray(chunk, dtype=np.float32).reshape(-1)
+            loud = np.flatnonzero(np.abs(chunk) >= SILENT_LEVEL)
+            if not len(loud):
+                quiet.append(chunk)
+                continue
+            end = int(loud[-1]) + 1
             with self._lock:
-                self._buffer.append(np.asarray(chunk, dtype=np.float32).reshape(-1))
+                self._buffer.extend([*quiet, chunk[:end]])
                 self._signal_until = float("-inf")  # the speech follows the tone
+            quiet = [chunk[end:]] if end < len(chunk) else []
+        kept = int(TAIL_KEPT_S * self.engine.sample_rate)
+        if quiet and kept and not self._stop.is_set():
+            with self._lock:
+                self._buffer.append(np.concatenate(quiet)[:kept])
         revived = False
         while not self._stop.is_set() and self._buffered():
             time.sleep(0.02)
@@ -269,6 +292,7 @@ class Speaker:
                 )
                 stream.start()
                 self._output, self._opened_at = stream, self._clock()
+                self._latency = float(getattr(stream, "latency", 0.0) or 0.0)
                 self._last_pull = self._opened_at  # (its first request comes a little later)
                 log.debug("Audio output opened")
             return self._opened_at

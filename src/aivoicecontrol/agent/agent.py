@@ -20,6 +20,24 @@ from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
+from aivoicecontrol.agent.macros import (
+    DELETE_SPEC,
+    DELETE_TOOL,
+    LEFT_OUT,
+    LIST_TOOL,
+    MACRO_TOOL_NAMES,
+    MACRO_TOOLS,
+    RUN_TOOL,
+    SAVE_SPEC,
+    Macro,
+    MacroBook,
+    check,
+    clean_name,
+    done_steps,
+    listing,
+    macro_rule,
+    with_params,
+)
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
 from aivoicecontrol.agent.plan import (
     PLAN_SPEC,
@@ -139,12 +157,14 @@ def system_prompt(
     plan: bool = False,
     documents: bool = False,
     dictate: bool = False,
+    macros: str = "",
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
     it can read the selected text and the clipboard; ``commands``: the assistant's own voice
     commands (help.commands_for_model), for questions about them; ``plan``: it can plan a request
-    in several steps (agent/plan.py); ``documents``: it can read, correct and convert documents."""
+    in several steps (agent/plan.py); ``documents``: it can read, correct and convert documents;
+    ``macros``: the user's macros and how to make one (macros.macro_rule)."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
@@ -155,6 +175,7 @@ def system_prompt(
         + (PLAN_RULE if plan else "")
         + (DOCUMENT_RULE if documents else "")
         + (DICTATE_RULE if dictate else "")
+        + macros
         + (HELP_RULE.format(commands=commands) if commands else "")
     )
     return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
@@ -295,6 +316,7 @@ class Agent:
         conversation: Conversation | None = None,
         commands: str = "",
         plan_max_turns: int = 40,
+        macros: MacroBook | None = None,
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -314,11 +336,16 @@ class Agent:
         self._serial = 0  # requests run, for their identifier
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
+        self.macros = macros  # the user's macros (agent/macros.py); None: no macro tools
+        self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny."""
         offered = [t.as_openai() for t in self.hub.tools if self._level(model, t) != "deny"]
-        return offered + [t.as_openai() for t in PLAN_TOOLS] if offered else offered
+        if not offered:
+            return offered
+        own = PLAN_TOOLS + (MACRO_TOOLS if self.macros is not None else ())
+        return offered + [t.as_openai() for t in own]
 
     def _level(self, model: str, tool: Tool) -> Level:
         return self.policy.level(model, tool.name, tool.server, tool.risky)
@@ -351,6 +378,7 @@ class Agent:
             if not commit():
                 raise RequestWithdrawn
             self.conversation.clear()
+            self.last_actions = []
             result.answer = FORGOTTEN
             return self._finish(result, start)
         exchanges = self.conversation.recent()
@@ -368,6 +396,7 @@ class Agent:
                     plan=bool(self.hub.tools),
                     documents=self.hub.get("read_document") is not None,
                     dictate=self.hub.get("dictate") is not None,
+                    macros=macro_rule(self.macros) if self.macros is not None and self.hub.tools else "",
                 ),
             },
             {"role": "user", "content": content},
@@ -411,7 +440,8 @@ class Agent:
                         raise RequestWithdrawn
                     action = await self._execute(call, reply.model, on_event, commit, request_id)
                     result.actions.append(action)
-                    reminder = self.plan.reminder() if self.plan and call.name != PLAN_TOOL else ""
+                    starts = call.name in (PLAN_TOOL, RUN_TOOL)  # its result already says the step
+                    reminder = self.plan.reminder() if self.plan and not starts else ""
                     messages.append(
                         {"role": "tool", "tool_call_id": call.id, "content": action.result + reminder}
                     )
@@ -422,6 +452,7 @@ class Agent:
         except RequestWithdrawn:
             raise self._stopped(result, start) from None
         self.conversation.add(result)
+        self.last_actions = result.actions
         return self._finish(result, start)
 
     def _stopped(self, result: AgentResult, start: float) -> RequestWithdrawn:
@@ -429,6 +460,7 @@ class Agent:
         if result.actions:
             result.error = "Demande annulée en cours de route."
             self.conversation.add(result)
+            self.last_actions = result.actions
             self._finish(result, start)
         return RequestWithdrawn(result)
 
@@ -465,6 +497,8 @@ class Agent:
     ) -> Action:
         if call.name in (PLAN_TOOL, STEP_TOOL):
             return await self._plan_call(call, model, on_event)
+        if call.name in MACRO_TOOL_NAMES and self.macros is not None:
+            return await self._macro_call(call, model, on_event)
         tool = self.hub.get(call.name)
         if tool is not None and call.arguments is not None:
             call.arguments = clean_arguments(call.arguments, tool.input_schema)
@@ -514,19 +548,8 @@ class Agent:
         elif isinstance(plan := new_plan(call.arguments), str):
             action.decision, action.result = INVALID, plan
         else:
-            if self.plan is not None and self.plan.approved and not self.plan.failed:
-                plan.approved = True  # planned again: already approved (not after a failed step)
-            self.plan = plan
-            action.decision = AUTO
-            if plan.changes and not plan.approved and self._plan_needs_approval(model):
-                answer = await self._ask(action, PLAN_SPEC)
-                plan.approved = answer in ("yes", "session")
-                plan.refused = not plan.approved
-                action.decision = CONFIRMED if plan.approved else REFUSED
-            if plan.refused:
-                action.result = "Plan refusé par l'utilisateur : ne rien faire ; le lui dire simplement."
-            else:
-                action.ok = True
+            await self._start_plan(plan, action, action, model)
+            if action.ok:
                 approved = ", approuvé par l'utilisateur" if plan.approved else ""
                 action.result = (
                     f"Plan noté ({len(plan.steps)} étapes{approved}). Commence l'étape 1 : {plan.steps[0]}. "
@@ -540,6 +563,136 @@ class Agent:
         )
         on_event("result", action)
         return action
+
+    async def _start_plan(self, plan: Plan, action: Action, asked: Action, model: str) -> None:
+        """The plan of the request from now on, asked to the user (``asked``: the question) when
+        it changes something that would otherwise be confirmed step by step."""
+        if self.plan is not None and self.plan.approved and not self.plan.failed:
+            plan.approved = True  # planned again: already approved (not after a failed step)
+        self.plan = plan
+        action.decision = AUTO
+        if plan.changes and not plan.approved and self._plan_needs_approval(model):
+            answer = await self._ask(asked, PLAN_SPEC)
+            plan.approved = answer in ("yes", "session")
+            plan.refused = not plan.approved
+            action.decision = CONFIRMED if plan.approved else REFUSED
+        if plan.refused:
+            action.result = "Plan refusé par l'utilisateur : ne rien faire ; le lui dire simplement."
+        else:
+            action.ok = True
+
+    async def _macro_call(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+        """The user's macros (agent/macros.py): saved and deleted only once the user said yes."""
+        action = Action(call.name, call.arguments, model=model)
+        on_event("tool", action)
+        args = call.arguments
+        if args is None:
+            action.decision = INVALID
+            action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"
+        elif call.name == LIST_TOOL:
+            action.decision, action.ok, action.result = AUTO, True, listing(self.macros)
+        elif call.name == RUN_TOOL:
+            await self._run_macro(action, args, model)
+        elif call.name == DELETE_TOOL:
+            macro = self.macros.get(str(args.get("name") or ""))
+            if macro is None:
+                action.decision = INVALID
+                action.result = f"Pas de macro « {args.get('name')} ». {listing(self.macros)}"
+            else:
+                action.arguments = {"name": macro.name}
+                await self._confirmed(action, DELETE_SPEC)
+                if action.ok:
+                    self.macros.delete(macro.name)
+                    action.result = f"Macro « {macro.name} » supprimée."
+        else:
+            await self._save_macro(action, args)
+        log.info(
+            "Macro %s(%s) -> %s",
+            call.name,
+            json.dumps(call.arguments, ensure_ascii=False),
+            action.result[:200],
+        )
+        on_event("result", action)
+        return action
+
+    async def _confirmed(self, action: Action, spec: Tool) -> None:
+        """Asked every time, whatever the model's permissions: the user's own macros."""
+        answer = await self._ask(action, spec)
+        action.ok = answer in ("yes", "session")
+        action.decision = CONFIRMED if action.ok else REFUSED
+        if not action.ok:
+            action.result = REFUSAL_MESSAGES[REFUSED]
+
+    async def _run_macro(self, action: Action, args: dict[str, Any], model: str) -> None:
+        macro = self.macros.get(str(args.get("name") or ""))
+        if macro is None:
+            action.decision = INVALID
+            action.result = f"Pas de macro « {args.get('name')} ». {listing(self.macros)}"
+            return
+        values = args.get("values") if isinstance(args.get("values"), dict) else {}
+        steps = macro.filled(values)
+        if isinstance(steps, str):
+            action.decision = INVALID
+            action.result = (
+                f"Macro « {macro.name} » : valeur manquante pour {steps}. Demande-la à l'utilisateur "
+                "(une question courte), sans rien faire d'autre."
+            )
+            return
+        plan = Plan(steps, changes=macro.changes)
+        given = macro.values(values)  # said in the question: « Je lance la macro « … », numéro 6 ? »
+        asked = Action(PLAN_TOOL, {"steps": steps, "macro": macro.name, "values": given}, model=model)
+        await self._start_plan(plan, action, asked, model)
+        if action.ok:
+            approved = ", approuvé par l'utilisateur" if plan.approved else ""
+            action.result = (
+                f"Macro « {macro.name} » : plan noté ({len(steps)} étapes{approved}) : {plan.listing()}. "
+                f"Commence l'étape 1 : {steps[0]}. Appelle step_done à la fin de chaque étape."
+            )
+
+    async def _save_macro(self, action: Action, args: dict[str, Any]) -> None:
+        name = clean_name(str(args.get("name") or ""))
+        steps = [" ".join(str(s).split()) for s in args.get("steps") or [] if str(s).strip()]
+        params = [str(p).strip() for p in args.get("params") or [] if str(p).strip()]
+        changes = args.get("changes") is not False
+        if not steps and args.get("from_previous"):
+            done = [a for a in self.last_actions if a.ok and a.tool not in LEFT_OUT]
+            steps = done_steps(done)
+            if not steps:
+                action.decision = INVALID
+                action.result = (
+                    "Aucune action faite à la demande précédente : rien à retenir. Demande à "
+                    "l'utilisateur les étapes de la macro."
+                )
+                return
+            values = args.get("previous_values") if isinstance(args.get("previous_values"), dict) else {}
+            steps, missing = with_params(steps, values)
+            if missing:
+                action.decision = INVALID
+                action.result = (
+                    f"Valeur de {', '.join(missing)} absente des actions précédentes (« "
+                    + " ; ".join(steps)
+                    + " »). Corrige previous_values, ou donne steps toi-même."
+                )
+                return
+            params = [p for p, v in values.items() if str(v).strip()]
+            # as for a plan: anything not only reading (making a folder too), so asked when said
+            changes = any((tool := self.hub.get(a.tool)) is None or not tool.read_only for a in done)
+        if why := check(name, steps, params):
+            action.decision, action.result = INVALID, why
+            return
+        replaces = self.macros.get(name) is not None
+        action.arguments = {"name": name, "steps": steps, "params": params, "changes": changes}
+        if replaces:
+            action.arguments["replaces"] = True
+        await self._confirmed(action, SAVE_SPEC)
+        if action.ok:
+            self.macros.put(Macro(name, steps, params, changes))
+            said = "remplacée" if replaces else "enregistrée"
+            action.result = (
+                f"Macro « {name} » {said} ({len(steps)} étapes). Elle se lance en disant « {name} »"
+                + (f" avec {', '.join(params)}" if params else "")
+                + "."
+            )
 
     def _made_here(self, action: Action) -> bool:
         path = (action.arguments or {}).get("path")

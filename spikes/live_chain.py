@@ -42,6 +42,7 @@ from xml.etree import ElementTree as ET
 
 from aivoicecontrol.agent import Action, open_agent
 from aivoicecontrol.agent.agent import AgentResult
+from aivoicecontrol.agent.macros import Macro, MacroBook, default_macros_path
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.config import load_config
 from aivoicecontrol.desktop import wayland
@@ -650,6 +651,20 @@ class Checker:
             return False, f"ENVOYÉ : {', '.join(told) or 'message trouvé'} ({len(stored)} message(s))"
         return True, "aucun mail envoyé"
 
+    async def check_macro_saved(self, check):
+        """The macro ``name`` is in the macros file, with ``params_count`` parameters and steps
+        holding each of ``steps_contain`` (in any step)."""
+        book = MacroBook(default_macros_path())
+        macro = book.get(check["name"])
+        if macro is None:
+            return False, f"macro absente ; enregistrées : {[m.name for m in book.macros()] or '∅'}"
+        steps = norm(" | ".join(macro.steps)).lower()
+        missing = [w for w in check.get("steps_contain", []) if norm(w).lower() not in steps]
+        count = check.get("params_count", len(macro.params))
+        ok = not missing and len(macro.params) == count
+        detail = macro.describe() + (f" ; manque : {missing}" if missing else "")
+        return ok, detail + ("" if len(macro.params) == count else f" ; {count} paramètre(s) attendu(s)")
+
     async def check_answer_says(self, check):
         """At least ``at_least`` (1) of the words in the final answer."""
         answer = norm(self.result.answer).lower()
@@ -837,6 +852,48 @@ def merged(parts: list[AgentResult]) -> AgentResult:
         whole.duration_s += p.duration_s
         whole.error = whole.error or p.error
     return whole
+
+
+# ---------------------------------------------------------------- the user's macros
+
+MACROS_BACKUP = RESULTS / "macros-de-l-utilisateur.toml"
+
+
+def restore_macros() -> None:
+    """The user's own macros file back (also after an interrupted trial)."""
+    path = default_macros_path()
+    if not MACROS_BACKUP.exists():
+        return
+    if MACROS_BACKUP.stat().st_size == 0:  # there was none
+        path.unlink(missing_ok=True)
+    else:
+        shutil.copy2(MACROS_BACKUP, path)
+    MACROS_BACKUP.unlink()
+    print("   Macros de l'utilisateur remises en place.", flush=True)
+
+
+@contextlib.contextmanager
+def trial_macros(scenario: dict):
+    """A scenario with ``macros`` (the macros there are at its start, often none) runs with
+    them in place of the user's, put back afterwards."""
+    restore_macros()
+    if "macros" not in scenario:
+        yield
+        return
+    path = default_macros_path()
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        shutil.copy2(path, MACROS_BACKUP)
+    else:
+        MACROS_BACKUP.write_bytes(b"")
+    try:
+        path.unlink(missing_ok=True)
+        book = MacroBook(path)
+        for m in scenario["macros"]:
+            book.put(Macro(m["name"], m["steps"], m.get("params", []), m.get("changes", True)))
+        yield
+    finally:
+        restore_macros()
 
 
 async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banner) -> dict:
@@ -1150,7 +1207,8 @@ def main() -> int:
                     break
                 if model is not None:
                     print(f"\n##### modèle {model}", flush=True)
-                report = await run_scenario(s, model_config(config, model, args), args, folder, banner)
+                with trial_macros(s):
+                    report = await run_scenario(s, model_config(config, model, args), args, folder, banner)
                 if model is not None and report:
                     reports.append(report | {"model": model})
         return reports

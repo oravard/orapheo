@@ -370,6 +370,50 @@ def test_speaker_busy_while_reading_and_its_echo():
     assert not speaker.busy  # never loaded: nothing will be read
 
 
+def test_echo_window_counts_the_output_latency():
+    from aivoicecontrol.tts.speaker import ECHO_WINDOW_S, Speaker
+
+    now = [100.0]
+    speaker = Speaker(object(), clock=lambda: now[0])
+    speaker._latency, speaker._last_sound = 0.2, now[0]
+    now[0] += ECHO_WINDOW_S + 0.1
+    assert speaker.busy  # still being played by the sound card
+    now[0] += 0.2
+    assert not speaker.busy
+
+
+class SilentEndEngine(FakeEngine):
+    """Like the online voice: silence in the middle (kept) and about 1 s at the end."""
+
+    def stream(self, text, stop):
+        self.texts.append(text)
+        yield np.zeros(2400, dtype=np.float32)  # before the speech
+        yield np.full(480, 0.5, dtype=np.float32)
+        yield np.concatenate([np.zeros(4800, dtype=np.float32), np.full(480, 0.5, dtype=np.float32)])
+        yield np.concatenate([np.full(240, 0.5, dtype=np.float32), np.full(2400, 1e-4, dtype=np.float32)])
+        for _ in range(8):
+            yield np.zeros(2400, dtype=np.float32)
+
+
+def test_silence_at_the_end_is_not_played(card):
+    """The microphone listens again as soon as the voice is over: a « oui » said right after a
+    question is heard (the voice's final silence kept it deaf)."""
+    from aivoicecontrol.tts.speaker import TAIL_KEPT_S
+
+    speaker = Speaker(SilentEndEngine())
+    speaker.start()
+    assert speaker.ready.wait(2)
+    speaker.say("Je peux continuer ?")
+    assert wait_for(lambda: speaker._pending == 0 and not speaker._buffered())
+    played = np.concatenate(card.played)
+    loud = np.flatnonzero(played == 0.5)
+    assert len(loud) == 480 + 480 + 240  # all the speech
+    assert loud[-1] - loud[0] + 1 == 480 + 4800 + 480 + 240  # the pause in the middle kept
+    tail = played[loud[-1] + 1 :]
+    assert int((tail == np.float32(1e-4)).sum()) == int(TAIL_KEPT_S * 24000)  # only a little after
+    speaker.close()
+
+
 def test_wake_up_tone_until_the_answer(card):
     """A faint low tone from the request on (speakers falling asleep without signal), then the
     speech right after it; the tone is no echo for the microphone."""

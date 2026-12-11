@@ -130,6 +130,10 @@ class LanguageRules:
     confirm_question: str = "{action} needs your permission. May I go on?"
     plan_question: str = "I will {plan}. May I go ahead?"  # one confirmation for a planned request
     plan_need_question: str = "To go on, I must {need}, for: {plan}. May I do the whole plan?"
+    macro_question: str = "Shall I run the macro “{name}”{values}?"  # the user knows its steps
+    macro_save_question: str = "I save the macro “{name}”: {plan}. All right?"
+    macro_replace_question: str = "I replace the macro “{name}” with: {plan}. All right?"
+    macro_delete_question: str = "I delete the macro “{name}”. All right?"
     confirm_again: str = ""
     confirm_not_understood: str = ""
     confirm_nothing_heard: str = ""

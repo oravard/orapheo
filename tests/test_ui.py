@@ -27,6 +27,14 @@ def no_system_applications(monkeypatch):
     monkeypatch.setattr(settings, "default_app_id", lambda mime: None)
 
 
+@pytest.fixture(autouse=True)
+def no_user_macros(monkeypatch, tmp_path):
+    """The tray lists the macros: those of the test, never the user's file."""
+    from aivoicecontrol.agent import macros
+
+    monkeypatch.setattr(macros, "default_macros_path", lambda: tmp_path / "macros.toml")
+
+
 class FakeNotifier:
     def __init__(self):
         self.failed = False
@@ -532,3 +540,22 @@ def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
     assert "6 prises" in settings.voice_status.text()
     settings.wake_name.setText("Orphéus")
     assert "Pas encore" in settings.voice_status.text()
+
+
+def test_the_macros_menu_follows_the_file(qapp, tmp_path):
+    """Filled again when the main menu opens: COSMIC's tray never says a submenu opens."""
+    from aivoicecontrol.agent import macros
+
+    path = macros.default_macros_path()
+    FakeService.instances = []
+    app = TrayApp(tmp_path / "config.toml", service_factory=FakeService, load_in_thread=False)
+    app.start()
+    try:
+        assert app.macros_menu.actions()[0].text() == "Aucune macro"
+        macros.MacroBook(path).put(macros.Macro("prépare le TP", ["créer le dossier TP {n}"], ["n"]))
+        app.tray.contextMenu().aboutToShow.emit()
+        entry = app.macros_menu.actions()[0]
+        assert entry.text() == "« prépare le TP »"
+        assert entry.menu().actions()[0].text() == "1. créer le dossier TP {n}"
+    finally:
+        app.tray.hide()

@@ -102,6 +102,10 @@ TOOL_LABELS = {
     "export_pdf": "création de PDF",
     "plan_steps": "plan",
     "step_done": "étape du plan",
+    "run_macro": "macro",
+    "save_macro": "enregistrement de macro",
+    "list_macros": "liste des macros",
+    "delete_macro": "suppression de macro",
     "list_emails": "liste des messages reçus",
     "read_email": "lecture de message",
     "reply_email": "réponse à un message",
@@ -296,7 +300,17 @@ def action_request(action: Action | dict[str, Any]) -> str:
         plan = Plan([str(step) for step in args["steps"]]).spoken()
         if args.get("need"):  # a step needs it: the whole plan is asked
             return f"{args['need']} (pour : {plan})"
+        if args.get("macro"):
+            return f"lancer la macro « {args['macro']} » : {plan}"
         return f"suivre ce plan : {plan}"
+    if tool == "save_macro" and args.get("name") and args.get("steps"):
+        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        verb = "remplacer la macro « {} » par" if args.get("replaces") else "enregistrer la macro « {} » :"
+        return f"{verb.format(args['name'])} {plan}"
+    if tool == "delete_macro" and args.get("name"):
+        return f"supprimer la macro « {args['name']} »"
+    if tool == "run_macro" and args.get("name"):
+        return f"lancer la macro « {args['name']} »"
     if tool == "press_keys" and args.get("keys"):
         return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
     if tool == "schedule_tool" and args.get("tool"):
