@@ -139,7 +139,7 @@ def test_tuning_leaves_out_the_takes_like_the_rooms_noise():
         return np.concatenate(parts).astype(np.float32)
 
     recordings = {"near": recording(["name"] * 5), "far": recording(["name"] * 3 + ["noise"] * 3)}
-    model, tuning = v.build_voice("Jason", recordings, encoder)
+    model, tuning = v.build_voice("Jason", recordings, encoder, voice=lambda clip: 0.6)
     assert tuning.takes == {"near": 5, "far": 6}
     assert tuning.noisy == {"far": 3}
     assert [p for p, _ in model.templates] == ["near"] * 5 + ["far"] * 3
@@ -176,11 +176,16 @@ def test_takes_found_by_their_level():
             0.2 * rng.standard_normal(int(0.45 * SAMPLE_RATE)),
         ]
     parts.append(0.001 * rng.standard_normal(SAMPLE_RATE))
-    takes = v.find_takes(np.concatenate(parts).astype(np.float32))
+    audio = np.concatenate(parts).astype(np.float32)
+    takes = v.find_takes(audio, voice=lambda clip: 0.6)
     assert len(takes) == 5
     for k, (s, e) in enumerate(takes):
         start = 1.0 + k * 1.45
         assert abs(s - start) < 0.1 and 0.3 < e - s < 0.7
+    # Sounds in which Silero hears no voice: the room's surges, not names (9 takes for 5 names)
+    voiced = iter([0.6, 0.05, 0.6, 0.09, 0.6])
+    assert len(v.find_takes(audio, voice=lambda clip: next(voiced))) == 3
+    assert v.find_takes(audio) == []  # white noise bursts: no voice for the real Silero
 
 
 def test_encoder_layers_on_tiny_weights():

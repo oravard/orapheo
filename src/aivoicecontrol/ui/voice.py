@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from aivoicecontrol.wake.voice import POSITIONS
+from aivoicecontrol.wake.voice import POSITIONS, TAKES_ASKED
 
 MAX_RECORDING_S = 15.0
 CALIBRATION = (
@@ -30,7 +30,7 @@ CALIBRATION = (
 
 def _steps(name: str) -> list[tuple[str, str]]:
     say = (
-        f"Cliquez sur « Enregistrer », puis dites « {name} » cinq fois, avec une petite pause "
+        f"Cliquez sur « Enregistrer », puis dites « {name} » {TAKES_ASKED} fois, avec une petite pause "
         "entre chaque, en variant un peu le ton (neutre, appel, question, rapide, posé). "
         "Cliquez sur « Arrêter » à la fin."
     )
@@ -197,7 +197,13 @@ class VoiceDialog(QDialog):
             self.status.setText(f"Analyse impossible : {result}")
             return
         found = int(result)
-        if found >= 4:
+        if found > TAKES_ASKED + 1:  # sounds of the room taken for the name
+            self.status.setText(
+                f"{found} sons entendus pour {TAKES_ASKED} « {self.name} » : des bruits ont peut-être été "
+                "pris pour le prénom. Mieux vaut recommencer au calme ; sinon, ceux qui ressemblent au "
+                "bruit seront écartés."
+            )
+        elif found >= 4:
             self.status.setText(f"✓ {found} « {self.name} » entendus.")
         elif found == 3:
             self.status.setText(f"3 « {self.name} » entendus seulement : c'est suffisant, mais 5 font mieux.")

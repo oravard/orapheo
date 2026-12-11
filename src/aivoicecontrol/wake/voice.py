@@ -413,10 +413,29 @@ class VoiceModel:
 # --- the tuning: takes found in a recording, checked, made into templates -----------------
 
 
-def find_takes(audio: np.ndarray) -> list[tuple[float, float]]:
+TAKES_ASKED = 5  # the user says the name this many times per position (ui/voice.py)
+TAKE_MIN_VOICE = 0.15  # a sound Silero hears no voice in is not a take (see find_takes)
+
+
+def voice_in(clip: np.ndarray) -> float:
+    """Silero's highest speech probability in ``clip``, from a fresh state."""
+    from aivoicecontrol.wake.vad import FRAME, StreamingVad
+
+    clip = clip[: len(clip) // FRAME * FRAME]
+    if not len(clip):
+        return 0.0
+    return float(StreamingVad(reset_after_s=0)(clip).max())
+
+
+def find_takes(
+    audio: np.ndarray, voice: Callable[[np.ndarray], float] = voice_in
+) -> list[tuple[float, float]]:
     """The name said several times with pauses: each word's bounds (seconds). Found by the
     sound's level (Silero misses the name said from afar), then tightened by Silero when it
-    hears it."""
+    hears it. A sound in which Silero hears no voice at all (``voice`` under
+    ``TAKE_MIN_VOICE``) is left out: far from the microphone, the voice is barely above the
+    room, whose own surges were taken for names (9 takes for 5 names said, seen twice; on a
+    recording of the room alone, 5 « takes » at 0.03-0.09, names said from afar 0.31 or more)."""
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
     hop = 0.01
@@ -439,6 +458,9 @@ def find_takes(audio: np.ndarray) -> list[tuple[float, float]]:
         if 0.2 <= j * hop - s <= 1.5:  # a word, not a click nor a sentence
             a0 = max(0.0, s - 0.3)
             clip = audio[int(a0 * SAMPLE_RATE) : int((e + 0.3) * SAMPLE_RATE)]
+            if voice(clip) < TAKE_MIN_VOICE:
+                i = j
+                continue
             found = get_speech_timestamps(
                 clip, VadOptions(min_speech_duration_ms=100, min_silence_duration_ms=150, speech_pad_ms=30)
             )
@@ -499,6 +521,7 @@ def build_voice(
     recordings: dict[str, np.ndarray],
     encoder: Callable[[np.ndarray], np.ndarray],
     calibration: np.ndarray | None = None,
+    voice: Callable[[np.ndarray], float] = voice_in,
 ) -> tuple[VoiceModel, Tuning]:
     """Templates from ``recordings`` (position -> the name said ~5 times with pauses); each
     take is checked against the others; ``calibration``, a sentence without the name, tells
@@ -512,7 +535,7 @@ def build_voice(
         if audio is None:
             continue
         feats = stream_features(audio, encoder)
-        takes = find_takes(audio)
+        takes = find_takes(audio, voice)
         background += _background(audio, feats, takes)
         tuning.takes[position] = len(takes)
         for s, e in takes:
