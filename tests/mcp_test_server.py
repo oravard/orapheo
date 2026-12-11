@@ -38,5 +38,11 @@ def trash_path(path: str) -> str:
     return f"Mis à la corbeille : {path}"
 
 
+@server.tool(annotations=SAFE)
+def search_files(name: str, folder: str | None = None) -> str:
+    """Chercher des fichiers."""
+    return f"rien pour {name} dans {folder or 'les dossiers usuels'}"
+
+
 if __name__ == "__main__":
     server.run()

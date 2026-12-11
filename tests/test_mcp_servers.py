@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -70,7 +71,8 @@ def test_search_by_name_kind_date_size(home):
     touch(home / ".cache" / "caché.pdf")
     out = files.search_files(name="*.PDF")
     assert out.startswith(
-        "2 résultat(s) trouvé(s) dans les dossiers usuels (~/Documents, ~/Téléchargements, ~/Images) :"
+        "2 résultat(s) trouvé(s) dans les dossiers usuels (~/Documents, ~/Téléchargements, ~/Images), "
+        "dossiers d'abord, puis du plus récent au plus ancien :"
     )
     assert out.index("Rapport été.pdf") < out.index("facture-octobre.pdf")  # most recent first
     assert "caché" not in out and "jdupont" not in out
@@ -95,7 +97,9 @@ def test_search_finds_folders(home):
     )
     out = files.search_files(name="surveo", folder="~")  # the whole home folder, asked by name
     lines = out.splitlines()
-    assert lines[0] == "3 résultat(s) trouvé(s) dans ~ :"
+    assert (
+        lines[0] == "3 résultat(s) trouvé(s) dans ~, dossiers d'abord, puis du plus récent au plus ancien :"
+    )
     assert lines[1].startswith(("~/surveo/  (dossier", "~/workspace/surveo/  (dossier"))  # folders first
     assert "~/workspace/surveo/target/debug/surveo-agent" not in out
     assert "~/surveo/surveo-0.12.tar.gz  (" in out
@@ -104,7 +108,7 @@ def test_search_finds_folders(home):
         .splitlines()[1]
         .startswith("~/workspace/surveo/target/")
     )
-    assert "dossier" not in files.search_files(name="surveo", kind="archive", folder="~")
+    assert "(dossier," not in files.search_files(name="surveo", kind="archive", folder="~")
     # « workspace slash surveo slash target » transcribed without its slashes
     out = files.search_files(name="WorkspaceSurveoTarget", folder="~")
     assert out.splitlines()[1].startswith("~/workspace/surveo/target/  (dossier")
@@ -118,7 +122,8 @@ def test_search_content_and_limits(home):
     for i in range(5):
         touch(home / "Documents" / f"f{i}.txt", days_ago=i)
     out = files.search_files(name="*.txt", max_results=2)
-    assert "les 2 premiers" in out and "f0.txt" in out and "f4.txt" not in out
+    assert "; les 2 premiers :" in out and "f0.txt" in out and "f4.txt" not in out
+    assert re.search(r"f0\.txt  \(10 o, modifié le \d{4}-\d\d-\d\d à \d\d:\d\d\)", out)  # the time too
     with pytest.raises(ToolError, match="introuvable"):
         files.search_files(folder="~/nulle-part")
     with pytest.raises(ToolError, match="AAAA-MM-JJ"):

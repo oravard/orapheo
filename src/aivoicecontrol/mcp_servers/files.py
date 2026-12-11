@@ -233,8 +233,9 @@ def search_files(
     folder: Annotated[
         str | None,
         Field(
-            description="Dossier où chercher, ex. ~/Documents : celui nommé dans la demande. Sans dossier : "
-            "les dossiers usuels. \"~\" (tout le dossier personnel) seulement si l'utilisateur l'a demandé"
+            description="Dossier où chercher, ex. ~/Documents : celui nommé dans la demande. Sans "
+            'dossier : les dossiers usuels. "~" (tout le dossier personnel) : l\'utilisateur doit '
+            "l'accepter, sauf s'il l'a demandé"
         ),
     ] = None,
     modified_after: Annotated[
@@ -293,14 +294,17 @@ cachés ne sont pas parcourus."""
     shown = found[:max_results]
     lines = []
     for f in shown:
-        modified = f"modifié le {datetime.fromtimestamp(f.mtime):%Y-%m-%d}"
+        # the time too: « le dernier PDF » between two of the same day was taken as the last
+        # line of the list (seen with 4 models out of 5)
+        modified = f"modifié le {datetime.fromtimestamp(f.mtime):%Y-%m-%d à %H:%M}"
         if f.folder:
             lines.append(f"{display_path(f.path)}/  (dossier, {modified})")
         else:
             lines.append(f"{display_path(f.path)}  ({human_size(f.size)}, {modified})")
-    head = near_head or f"{len(found)} résultat(s) trouvé(s) dans {where}"
+    order = "dossiers d'abord, puis du plus récent au plus ancien"
+    head = near_head or f"{len(found)} résultat(s) trouvé(s) dans {where}, {order}"
     if len(found) > len(shown):
-        head += f", les {len(shown)} premiers (dossiers, puis fichiers les plus récents)"
+        head += f" ; les {len(shown)} premiers"
     if truncated:
         head += " (recherche interrompue : trop longue, résultats partiels)"
     return head + " :\n" + "\n".join(lines)

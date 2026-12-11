@@ -218,7 +218,7 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
     if plan.finished:
         return (
             f"{said} Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, "
-            "fichiers créés avec leur nom, ce qui a échoué)."
+            "fichiers et dossiers créés avec leur nom, ce qui a échoué)."
         )
     following = plan.left[0]
     return f"{said} Suite : étape {following} : {plan.steps[following - 1]}."

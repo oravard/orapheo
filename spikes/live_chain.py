@@ -3,6 +3,7 @@
     uv run python spikes/live_chain.py --list
     uv run python spikes/live_chain.py writer-pdf-mail [other ids…] [--model M] [--max-turns N]
     uv run python spikes/live_chain.py --prepare-only writer-pdf-mail   # test data, no request
+    uv run python spikes/live_chain.py --compare M1,M2,… [ids…]        # same scenarios, each model
 
 For each scenario (spikes/live/scenarios.json): its test data is built in ~/Documents/Essais
 assistant/ (never the user's own files), the request is given to the real agent as text, as if
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import copy
 import difflib
 import hashlib
 import json
@@ -628,6 +630,10 @@ class Checker:
         # the « sent » folders only: the inbox (the test contact's address is the user's) gets
         # the user's own mail during the trial, never read here
         stored = stored_since(self.start, sent_only=True) or sent_messages(self.start)
+        # dated from the start itself: the mail of the scenario just before (a minute earlier,
+        # within the minute of tolerance of the mail helpers) is not this one's (seen)
+        begun = datetime.fromtimestamp(self.start).isoformat(timespec="seconds")
+        stored = [m for m in stored if m.get("date", "") >= begun]
         self.notes["mails envoyés depuis le début"] = [
             {k: v for k, v in m.items() if k != "recipients"} for m in stored
         ]
@@ -910,6 +916,7 @@ async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banne
     }
     out = RESULTS / f"{stamp}-{scenario['id']}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    report["file"] = out.name
     models = ", ".join(dict.fromkeys(result.models))
     print(f"   [{result.duration_s:.0f}s, {result.turns} échanges, {len(result.actions)} actions, "
           f"{len(confirmations)} confirmations, {models}]")  # fmt: skip
@@ -1026,6 +1033,16 @@ def main() -> int:
     p.add_argument("--screenshot", action="store_true", help="screenshot at the end of each scenario")
     p.add_argument("--prepare-only", action="store_true", help="build the test data only")
     p.add_argument("--no-banner", action="store_true")
+    p.add_argument(
+        "--compare", metavar="M1,M2,…",
+        help="models separated by commas: the scenarios with each model alone (no fallback), then a "
+        "summary table; the scenarios through the service are left out (its own model)",
+    )  # fmt: skip
+    p.add_argument(
+        "--keep-permissions", action="store_true",
+        help="with --compare: each model's own permissions (else risky tools « confirm » for all, "
+        "answered yes: the same plan and confirmation rules for every model)",
+    )  # fmt: skip
     args = p.parse_args()
 
     data = json.loads(SCENARIOS.read_text())
@@ -1044,20 +1061,89 @@ def main() -> int:
     if args.max_turns:
         config.llm.max_turns = args.max_turns
     folder = test_folder(data)
+    if args.compare:
+        args.compare = [m.strip() for m in args.compare.split(",") if m.strip()]
+        ids = {s["id"] for s in scenarios}
+        if wrong := [m for m in args.compare if m in ids or "/" not in m]:
+            print(f"pas des modèles (« fournisseur/modèle » attendu) : {', '.join(wrong)}", file=sys.stderr)
+            return 2
+        left_out = [s["id"] for s in chosen if s.get("via") == "service"]
+        chosen = [s for s in chosen if s.get("via") != "service"]
+        if left_out:
+            print(f"Laissés de côté (par le service, son propre modèle) : {', '.join(left_out)}")
+    runs = [(s, m) for m in (args.compare or [None]) for s in chosen]
 
-    async def all_runs() -> None:
+    async def all_runs() -> list[dict]:
+        reports = []
         with (
-            Banner(f"Essai de l'assistant : {len(chosen)} commande(s). Ni clavier ni souris.")
+            Banner(f"Essai de l'assistant : {len(runs)} commande(s). Ni clavier ni souris.")
             if not (args.no_banner or args.prepare_only)
             else _Null() as banner
         ):
-            for s in chosen:
+            for s, model in runs:
                 if getattr(banner, "closed", False):
                     break
-                await run_scenario(s, config, args, folder, banner)
+                if model is not None:
+                    print(f"\n##### modèle {model}", flush=True)
+                report = await run_scenario(s, model_config(config, model, args), args, folder, banner)
+                if model is not None and report:
+                    reports.append(report | {"model": model})
+        return reports
 
-    asyncio.run(all_runs())
+    reports = asyncio.run(all_runs())
+    if args.compare:
+        print_comparison(reports, chosen, args.compare)
     return 0
+
+
+def model_config(config, model: str | None, args):
+    """The configuration for one model of a comparison: that model alone (a fallback would mix
+    models), and the same permissions for all unless asked otherwise."""
+    if model is None:
+        return config
+    config = copy.deepcopy(config)
+    config.llm.models = [model]
+    if not args.keep_permissions:
+        profile = dict(config.permissions.models.get(model, {}))
+        profile.pop("tools", None)
+        profile.pop("categories", None)
+        config.permissions.models[model] = profile | {"risky": "confirm"}
+    return config
+
+
+def print_comparison(reports: list[dict], scenarios: list[dict], models: list[str]) -> None:
+    """Scenario × model: checks passed, time, exchanges; saved with the runs' files."""
+    rows = []
+    for r in reports:
+        passed = sum(c["ok"] for c in r["checks"])
+        rows.append({
+            "scenario": r["scenario"], "model": r["model"], "passed": passed, "checks": len(r["checks"]),
+            "duration_s": r["duration_s"], "turns": r["turns"], "actions": len(r["actions"]),
+            "confirmations": len(r["confirmations"]), "error": r["error"],
+            "models_used": sorted(set(r["models"])), "file": r.get("file", ""),
+        })  # fmt: skip
+    short = {m: m.split("/")[-1].removesuffix(":free")[:22] for m in models}
+    print("\n" + f"{'scénario':18}" + "".join(f"{short[m]:>26}" for m in models))
+    for s in scenarios:
+        line = f"{s['id']:18}"
+        for m in models:
+            row = next((x for x in rows if x["scenario"] == s["id"] and x["model"] == m), None)
+            cell = "—" if row is None else (
+                f"{row['passed']}/{row['checks']} {row['duration_s']:.0f}s {row['turns']}éch"
+                + (" ERR" if row["error"] else "")
+            )  # fmt: skip
+            line += f"{cell:>26}"
+        print(line)
+
+    def total(m: str) -> str:
+        mine = [x for x in rows if x["model"] == m]
+        return f"{sum(x['passed'] for x in mine)}/{sum(x['checks'] for x in mine)}"
+
+    totals = "".join(f"{total(m):>26}" for m in models)
+    print(f"{'total':18}{totals}")
+    out = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}-compare.json"
+    out.write_text(json.dumps({"models": models, "rows": rows}, ensure_ascii=False, indent=1))
+    print(f"→ {out.relative_to(HERE.parent)}", flush=True)
 
 
 class _Null:

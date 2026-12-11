@@ -130,8 +130,22 @@ def test_agent_calls_tools_then_answers():
         reply("Ça fait 5."),
     )
     hub, result, events = run_agent(llm)
-    assert sorted(t.name for t in hub.tools) == ["add", "make", "refuse", "trash_path", "wipe"]
-    assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [False, True, False, True, True]
+    assert sorted(t.name for t in hub.tools) == [
+        "add",
+        "make",
+        "refuse",
+        "search_files",
+        "trash_path",
+        "wipe",
+    ]
+    assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [
+        False,
+        True,
+        False,
+        False,
+        True,
+        True,
+    ]
     assert result.answer == "Ça fait 5." and not result.error
     assert [(a.tool, a.ok, a.result) for a in result.actions] == [
         ("add", True, "5"),
@@ -142,7 +156,13 @@ def test_agent_calls_tools_then_answers():
     assert [m["role"] for m in second_call] == ["system", "user", "assistant", "tool", "tool"]
     assert second_call[3] == {"role": "tool", "tool_call_id": "1", "content": "5"}
     offered = llm.received[0][1]("m")  # tools offered per model: the risky one is denied without profile
-    assert sorted(t["function"]["name"] for t in offered) == ["add", "plan_steps", "refuse", "step_done"]
+    assert sorted(t["function"]["name"] for t in offered) == [
+        "add",
+        "plan_steps",
+        "refuse",
+        "search_files",
+        "step_done",
+    ]
 
 
 def test_agent_records_model_fallbacks():
@@ -196,7 +216,7 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "make", "refuse", "trash_path", "wipe"]
+    assert sorted(asyncio.run(main())) == ["add", "make", "refuse", "search_files", "trash_path", "wipe"]
 
 
 # --- configuration and prompt ----------------------------------------------------------------
@@ -596,3 +616,35 @@ def test_request_cancelled_during_a_confirmation_calls_nothing():
     with pytest.raises(RequestWithdrawn) as caught:
         run_agent(wipe_twice(), policy=policy, confirm=confirm, commit=ticket.commit)
     assert caught.value.args[0].actions == []
+
+
+def test_a_search_through_the_whole_home_folder_is_asked_unless_said(monkeypatch, tmp_path):
+    """The names found go to the model: only when the request says so, else asked, even for a
+    model allowed everything (models give folder="~" of themselves)."""
+    from aivoicecontrol.agent.journal import action_request
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    free = Policy(PermissionsConfig(models={"m": {"risky": "allow"}}))
+    asked = []
+
+    async def confirm(action, tool):
+        asked.append(action_request(action))
+        return "no"
+
+    def search(request, folder):
+        llm = ScriptedLlm(
+            reply("", ToolCall("1", "search_files", {"name": "*musée*", "folder": folder})), reply("ok")
+        )
+        return run_agent(llm, request=request, policy=free, confirm=confirm)[1].actions[0]
+
+    refused = search("cherche le compte rendu du musée", "~")
+    assert refused.decision == "refused" and not refused.ok
+    assert asked == ["chercher « *musée* » dans tout le dossier personnel"]
+    assert (
+        search("cherche le compte rendu du musée", str(tmp_path)).decision == "refused"
+    )  # the same, written out
+    assert search("cherche-le dans tout mon dossier personnel", "~").decision == "auto"
+    assert search("cherche partout le compte rendu", "~").decision == "auto"
+    assert search("cherche le compte rendu du musée", "~/Documents").decision == "auto"
+    assert search("cherche l'Homère", "~").decision == "refused"  # « home » as a word only
+    assert len(asked) == 3

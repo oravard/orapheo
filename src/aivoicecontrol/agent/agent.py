@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -37,7 +38,7 @@ from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.desktop.context import FRONT_RULE
-from aivoicecontrol.userdirs import resolve_user_path, user_dirs
+from aivoicecontrol.userdirs import normalize, resolve_user_path, user_dirs
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.journal import ActionJournal
@@ -94,7 +95,7 @@ PLAN_RULE = (
     "Une étape impossible (fichier, dossier ou contact introuvable…) : step_done avec ok=false et la "
     "raison, et continue seulement si la suite a encore un sens ; ne remplace jamais ce qui est demandé "
     "par un autre fichier, dossier ou contact sans le demander. À la fin, dis ce qui a été fait, les "
-    "fichiers créés (leur nom) et ce qui ne l'a pas été."
+    "fichiers et dossiers créés (leur nom) et ce qui ne l'a pas été."
 )
 
 
@@ -220,6 +221,29 @@ INVALID = "invalid"  # unknown tool or invalid arguments
 SCHEDULED = "scheduled"  # run later by a scheduled task, decided when it was created
 PLANNED = "plan"  # approved with the plan of the request (agent/plan.py)
 
+# A search through the whole home folder sends the names found to the model (online), and the
+# home folder holds the user's private files: only when the request says so, else asked (the
+# user's rule; models give folder="~" of themselves, seen with 4 models out of 5).
+WHOLE_HOME_WORDS = (
+    "dossier personnel", "repertoire personnel", "partout", "tout l'ordinateur", "tout mon ordinateur",
+    "tout le disque", "tout mon disque", "home",
+)  # fmt: skip
+
+
+def whole_home_search(action: Action) -> bool:
+    folder = (action.arguments or {}).get("folder")
+    return (
+        action.tool == "search_files"
+        and isinstance(folder, str)
+        and bool(folder.strip())
+        and resolve_user_path(folder) == Path.home()
+    )
+
+
+def asks_whole_home(request: str) -> bool:
+    said = normalize(request).replace("’", "'")
+    return any(re.search(rf"\b{re.escape(word)}\b", said) for word in WHOLE_HOME_WORDS)
+
 
 @dataclass
 class Action:
@@ -284,6 +308,7 @@ class Agent:
         self.plan_max_turns = max(plan_max_turns, max_turns)  # a request with a plan (agent/plan.py)
         self.plan: Plan | None = None  # of the request being run
         self.made = MadeHere(resolve_user_path)  # files made by the request being run
+        self.request = ""  # being run
         self.conversation = conversation or Conversation(size=0)
         self.commands = commands  # the assistant's own voice commands, for the prompt
         self._serial = 0  # requests run, for their identifier
@@ -319,6 +344,7 @@ class Agent:
         result = AgentResult(request, voice=voice, desktop=desktop)
         self.plan = None
         self.made = MadeHere(resolve_user_path)
+        self.request = request
         self._serial += 1
         request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
@@ -546,6 +572,9 @@ class Agent:
         levels = [self._level(action.model, t) for t in (tool, target) if t is not None]
         if "deny" in levels:
             return DENIED
+        if whole_home_search(action) and not asks_whole_home(self.request):
+            # asked even for a model allowed everything, even in an approved plan
+            return CONFIRMED if await self._ask(action, tool) in ("yes", "session") else REFUSED
         if all(level == "allow" for level in levels):
             return AUTO
         always = tool.name in ALWAYS_CONFIRM or target is not None

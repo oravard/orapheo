@@ -33,6 +33,7 @@ from aivoicecontrol.agent.agent import (
     SESSION,
     Action,
     AgentResult,
+    whole_home_search,
 )
 from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
 
@@ -302,6 +303,9 @@ def action_request(action: Action | dict[str, Any]) -> str:
         from aivoicecontrol.agent.tasks import scheduled_request
 
         return scheduled_request(args)
+    if tool == "search_files" and whole_home_search(Action(tool, args)):
+        what = args.get("name") or args.get("contains_text") or args.get("kind") or "des fichiers"
+        return f"chercher « {what} » dans tout le dossier personnel"
     if tool == "trash_path" and args.get("path"):
         return f"mettre à la corbeille « {args['path']} »"
     if tool == "signal_process" and args.get("target"):
