@@ -26,6 +26,8 @@ from aivoicecontrol.agent.plan import (
     PLAN_TOOL,
     PLAN_TOOLS,
     STEP_TOOL,
+    TRASH_TOOLS,
+    MadeHere,
     Plan,
     mark_step,
     new_plan,
@@ -35,7 +37,7 @@ from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.desktop.context import FRONT_RULE
-from aivoicecontrol.userdirs import user_dirs
+from aivoicecontrol.userdirs import resolve_user_path, user_dirs
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.journal import ActionJournal
@@ -89,8 +91,10 @@ PLAN_RULE = (
     "modifie, crée ou envoie quelque chose, ou en trois actions ou plus : appelle d'abord plan_steps avec "
     "ses étapes, puis fais-les une à une avec les outils, et step_done à la fin de chacune (dans le même "
     "tour que l'outil de l'étape suivante). Deux actions sans risque (ouvrir, chercher) : sans plan. "
-    "Une étape impossible : step_done avec ok=false et la raison, et continue si la suite a encore un "
-    "sens. À la fin, dis ce qui a été fait, les fichiers créés (leur nom) et ce qui ne l'a pas été."
+    "Une étape impossible (fichier, dossier ou contact introuvable…) : step_done avec ok=false et la "
+    "raison, et continue seulement si la suite a encore un sens ; ne remplace jamais ce qui est demandé "
+    "par un autre fichier, dossier ou contact sans le demander. À la fin, dis ce qui a été fait, les "
+    "fichiers créés (leur nom) et ce qui ne l'a pas été."
 )
 
 
@@ -164,7 +168,11 @@ de choisir, pose une seule question courte au lieu d'agir : l'utilisateur répon
 nouvelle demande.
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
 Date : {date}, {now:%H:%M}.
-Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"}).{screen_rule}"""
+Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"}).
+Chercher un fichier ou un dossier : dans le dossier nommé dans la demande s'il y en a un, sinon \
+search_files sans dossier (les dossiers usuels) ; tout le dossier personnel (folder="~") \
+seulement si l'utilisateur le demande ou l'accepte quand tu le proposes (les noms de ses fichiers \
+sont privés).{screen_rule}"""
 
 
 def user_content(request: str, recent: str = "", desktop: str = "") -> str:
@@ -275,6 +283,7 @@ class Agent:
         self.max_turns = max_turns
         self.plan_max_turns = max(plan_max_turns, max_turns)  # a request with a plan (agent/plan.py)
         self.plan: Plan | None = None  # of the request being run
+        self.made = MadeHere(resolve_user_path)  # files made by the request being run
         self.conversation = conversation or Conversation(size=0)
         self.commands = commands  # the assistant's own voice commands, for the prompt
         self._serial = 0  # requests run, for their identifier
@@ -309,6 +318,7 @@ class Agent:
         start = time.perf_counter()
         result = AgentResult(request, voice=voice, desktop=desktop)
         self.plan = None
+        self.made = MadeHere(resolve_user_path)
         self._serial += 1
         request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
@@ -451,6 +461,8 @@ class Agent:
             else:
                 outcome = await self.hub.call(call.name, call.arguments, request=request_id)
                 action.result, action.ok = outcome.text, not outcome.is_error
+                if action.ok:
+                    self.made.note(action.result)
         action.duration_s = time.perf_counter() - t
         log.info(
             "Tool %s(%s) [%s, %s] -> %s",
@@ -476,8 +488,8 @@ class Agent:
         elif isinstance(plan := new_plan(call.arguments), str):
             action.decision, action.result = INVALID, plan
         else:
-            if self.plan is not None and self.plan.approved:  # planned again: already approved
-                plan.approved = True
+            if self.plan is not None and self.plan.approved and not self.plan.failed:
+                plan.approved = True  # planned again: already approved (not after a failed step)
             self.plan = plan
             action.decision = AUTO
             if plan.changes and not plan.approved and self._plan_needs_approval(model):
@@ -502,6 +514,10 @@ class Agent:
         )
         on_event("result", action)
         return action
+
+    def _made_here(self, action: Action) -> bool:
+        path = (action.arguments or {}).get("path")
+        return isinstance(path, str) and path in self.made
 
     def _plan_needs_approval(self, model: str) -> bool:
         """A risky action of the plan would be confirmed one by one: the plan is asked instead."""
@@ -539,7 +555,11 @@ class Agent:
         if plan is not None and not always and tool.name not in PLAN_STILL_CONFIRMS:
             if plan.refused:
                 return REFUSED
-            if not plan.approved:  # not announced as changing anything: the plan is asked now
+            if plan.failed:  # no longer the plan approved: each change is asked (below)
+                pass
+            elif plan.approved and tool.name in TRASH_TOOLS and not self._made_here(action):
+                pass  # an existing file put in the trash: asked even in an approved plan
+            elif not plan.approved:  # not announced as changing anything: the plan is asked now
                 from aivoicecontrol.agent.journal import action_request  # the journal imports this module
 
                 need = action_request(action)
@@ -547,7 +567,8 @@ class Agent:
                 plan.approved = await self._ask(request, PLAN_SPEC) in ("yes", "session")
                 plan.refused = not plan.approved
                 return CONFIRMED if plan.approved else REFUSED
-            return PLANNED
+            else:
+                return PLANNED
         if self.confirm is None:
             return REFUSED
         try:

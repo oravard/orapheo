@@ -16,7 +16,9 @@ Built into the agent, not an MCP server: it acts on the agent's own loop.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM
@@ -32,6 +34,39 @@ MAX_STEPS = 12
 PLAN_STILL_CONFIRMS = ALWAYS_CONFIRM | {"signal_process", "power_action"}
 
 DONE, FAILED = "fait", "échec"
+
+# Put in the trash within an approved plan without a question only when the request itself made
+# it (a wrong copy redone, seen live): an existing file is asked even then (user's rule).
+TRASH_TOOLS = frozenset({"trash_path"})
+# What the file tools say when they make something new (mcp_servers/files.py, documents.py)
+MADE = re.compile(
+    r"^(?:Dossier créé|PDF créé) : (?P<one>.+)$"
+    r"|^Copié : .+ → (?P<copy>.+)$"
+    r"|^Copie corrigée enregistrée : (?P<fixed>.+?) \(\d+ correction",
+    re.MULTILINE,
+)
+MOVED = re.compile(r"^Déplacé : .+ → (?P<dest>.+)$", re.MULTILINE)
+
+
+class MadeHere:
+    """The files and folders made by the request being run, from its tools' results: those it
+    may put back in the trash within an approved plan. A folder into which something was moved
+    holds what was there before: no longer counted."""
+
+    def __init__(self, resolve) -> None:
+        self.resolve = resolve  # the model's path -> a real path (userdirs.resolve_user_path)
+        self.paths: set[Path] = set()
+
+    def note(self, result: str) -> None:
+        for m in MADE.finditer(result):
+            self.paths.add(self.resolve(m.group("one") or m.group("copy") or m.group("fixed")))
+        for m in MOVED.finditer(result):
+            dest = self.resolve(m.group("dest"))
+            self.paths -= {p for p in self.paths if dest.is_relative_to(p)}
+
+    def __contains__(self, path: str) -> bool:
+        return self.resolve(path) in self.paths
+
 
 PLAN_SPEC = Tool(
     PLAN_TOOL,
@@ -106,6 +141,12 @@ class Plan:
     def finished(self) -> bool:
         return not self.left
 
+    @property
+    def failed(self) -> bool:
+        """A step could not be done: the plan the user approved is no longer the one followed
+        (a file, folder or contact missing), so its approval covers nothing from then on."""
+        return FAILED in self.status
+
     def listing(self) -> str:
         """« 1. ouvrir le document (fait) ; 2. corriger… »."""
         marks = {DONE: " (fait)", FAILED: " (impossible)"}
@@ -167,6 +208,13 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
     plan.status[n - 1] = DONE if ok else FAILED
     plan.notes[n - 1] = str(arguments.get("note") or "")
     said = f"Étape {n}/{len(plan.steps)} notée {'faite' if ok else 'impossible'}."
+    if not ok:
+        said += (
+            " Les étapes qui en dépendent (le même fichier, dossier ou contact) sont impossibles aussi : "
+            "step_done ok=false pour elles, sans les faire. Ne prends jamais un autre fichier, dossier ou "
+            "contact que celui demandé sans le demander à l'utilisateur. Le plan n'est plus approuvé : "
+            "chaque action qui change quelque chose sera confirmée."
+        )
     if plan.finished:
         return (
             f"{said} Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, "

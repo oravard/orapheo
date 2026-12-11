@@ -69,7 +69,9 @@ def test_search_by_name_kind_date_size(home):
     touch(home / "Téléchargements" / "petit.mp4", size=10)
     touch(home / ".cache" / "caché.pdf")
     out = files.search_files(name="*.PDF")
-    assert out.startswith("2 résultat(s) trouvé(s) dans ~ :")
+    assert out.startswith(
+        "2 résultat(s) trouvé(s) dans les dossiers usuels (~/Documents, ~/Téléchargements, ~/Images) :"
+    )
     assert out.index("Rapport été.pdf") < out.index("facture-octobre.pdf")  # most recent first
     assert "caché" not in out and "jdupont" not in out
     assert "Rapport été.pdf" in files.search_files(name="ete")  # accents ignored
@@ -84,20 +86,27 @@ def test_search_finds_folders(home):
     target = home / "workspace" / "surveo" / "target"  # a skipped build folder: found, not searched
     touch(target / "debug" / "surveo-agent")
     touch(home / "surveo" / "surveo-0.12.tar.gz", days_ago=1)
-    out = files.search_files(name="surveo")
+    out = files.search_files(name="surveo")  # not in the usual folders: the rest is not searched
+    assert out == (
+        "Aucun fichier ni dossier trouvé dans les dossiers usuels (~/Documents, ~/Téléchargements, "
+        "~/Images). "
+        'Le reste du dossier personnel n\'a pas été parcouru : y chercher (folder="~") seulement si '
+        "l'utilisateur le demande ; le lui proposer."
+    )
+    out = files.search_files(name="surveo", folder="~")  # the whole home folder, asked by name
     lines = out.splitlines()
     assert lines[0] == "3 résultat(s) trouvé(s) dans ~ :"
     assert lines[1].startswith(("~/surveo/  (dossier", "~/workspace/surveo/  (dossier"))  # folders first
     assert "~/workspace/surveo/target/debug/surveo-agent" not in out
     assert "~/surveo/surveo-0.12.tar.gz  (" in out
     assert (
-        files.search_files(name="target", kind="folder")
+        files.search_files(name="target", kind="folder", folder="~")
         .splitlines()[1]
         .startswith("~/workspace/surveo/target/")
     )
-    assert "dossier" not in files.search_files(name="surveo", kind="archive")
+    assert "dossier" not in files.search_files(name="surveo", kind="archive", folder="~")
     # « workspace slash surveo slash target » transcribed without its slashes
-    out = files.search_files(name="WorkspaceSurveoTarget")
+    out = files.search_files(name="WorkspaceSurveoTarget", folder="~")
     assert out.splitlines()[1].startswith("~/workspace/surveo/target/  (dossier")
 
 
@@ -159,7 +168,10 @@ def test_open_path_suggests_near_names(home, monkeypatch):
     ):
         files.open_path("~/Documents/court")
     out = files.search_files(name="court", kind="folder")
-    assert out.startswith("Aucun nom contenant « court » dans ~. Noms proches")
+    assert out.startswith(
+        "Aucun nom contenant « court » dans les dossiers usuels (~/Documents, ~/Téléchargements, "
+        "~/Images). Noms proches"
+    )
     assert "~/Documents/cours/" in out
     assert files.search_files(name="photoshop").startswith("Aucun fichier ni dossier trouvé")
 
@@ -361,6 +373,16 @@ def test_copy_file_or_folder(home, tmp_path):
         files.copy_path("~/Documents/Conte rendu.odt", "~/Images")
     with pytest.raises(ToolError, match="destination introuvable"):
         files.copy_path("~/Documents/Compte rendu.odt", "~/Nulle/part.odt")
+    (home / "Documents" / "Classement 2023").mkdir()
+    with pytest.raises(
+        ToolError, match=r"dossier introuvable : ~/Documents/Classement 2024\. Noms proches.*2023/"
+    ):
+        files.copy_path(
+            "~/Documents/Compte rendu.odt", "~/Documents/Classement 2024"
+        )  # not a file « Classement 2024 »
+    with pytest.raises(ToolError, match="dossier introuvable"):
+        files.copy_path("~/Documents/Compte rendu.odt", "Archives/")
+    assert not (home / "Documents" / "Classement 2024").exists()
     files.copy_path("~/Documents/Sortie musée", "~/Images")  # a whole folder
     assert (home / "Images" / "Sortie musée" / "Compte rendu.odt").exists()
     with pytest.raises(ToolError, match="dans lui-même"):

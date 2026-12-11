@@ -26,5 +26,17 @@ def wipe(target: str) -> str:
     return f"{target} effacé"
 
 
+@server.tool()
+def make(path: str) -> str:
+    """Copier un fichier (dit comme copy_path)."""
+    return f"Copié : ~/a.odt → {path}"
+
+
+@server.tool()
+def trash_path(path: str) -> str:
+    """Mettre à la corbeille."""
+    return f"Mis à la corbeille : {path}"
+
+
 if __name__ == "__main__":
     server.run()

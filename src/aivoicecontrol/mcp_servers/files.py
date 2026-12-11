@@ -37,7 +37,7 @@ from aivoicecontrol.mcp_servers._common import (
     human_size,
     open_with_desktop,
 )
-from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
+from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path, user_dirs
 
 server = MCPServer("files", log_level="WARNING")  # expected tool errors are not logged
 
@@ -193,6 +193,36 @@ def search(
     return found, False
 
 
+def search_roots(folder: str | None) -> tuple[list[Path], str]:
+    """Where a search goes, and how it is said. Without a folder: the usual folders (Documents,
+    Téléchargements…), never the whole home folder: the names found go to the model (online),
+    and the rest of the home folder holds the user's private files (pupils' work, projects…).
+    The whole home folder only when asked by name (``~``), after the user asked for it."""
+    if folder is not None and folder.strip():
+        root = resolve_user_path(folder)
+        if not root.is_dir():
+            raise ToolError(f"dossier introuvable : {display_path(root)}")
+        return [root], display_path(root)
+    home = Path.home()
+    usual = [home / name for name in user_dirs(home).values()]
+    usual = [p for p in usual if p.is_dir() and not any(p.is_relative_to(q) for q in usual if q != p)]
+    if not usual:
+        return [home], display_path(home)
+    return usual, f"les dossiers usuels ({', '.join(display_path(p) for p in usual)})"
+
+
+def search_all(roots: list[Path], budget_s: float = SEARCH_BUDGET_S, **criteria) -> tuple[list[Found], bool]:
+    """``search`` in each folder, sharing the time budget."""
+    deadline = time.monotonic() + budget_s
+    found: list[Found] = []
+    truncated = False
+    for root in roots:
+        more, cut = search(root, budget_s=deadline - time.monotonic(), **criteria)
+        found += more
+        truncated |= cut
+    return found, truncated
+
+
 @server.tool(annotations=READ_ONLY)
 def search_files(
     name: Annotated[str | None, Field(description="Nom ou partie du nom ; motif accepté, ex. *.pdf")] = None,
@@ -201,8 +231,12 @@ def search_files(
         Field(description="Type de fichier, ou folder pour les dossiers seulement"),
     ] = "any",
     folder: Annotated[
-        str, Field(description="Dossier où chercher, ex. ~/Documents (défaut : dossier personnel)")
-    ] = "~",
+        str | None,
+        Field(
+            description="Dossier où chercher, ex. ~/Documents : celui nommé dans la demande. Sans dossier : "
+            "les dossiers usuels. \"~\" (tout le dossier personnel) seulement si l'utilisateur l'a demandé"
+        ),
+    ] = None,
     modified_after: Annotated[
         str | None, Field(description="Modifiés à partir de cette date (AAAA-MM-JJ)")
     ] = None,
@@ -218,11 +252,9 @@ def search_files(
     """Rechercher des fichiers ou des dossiers selon leur nom, leur type, leur date de modification, \
 leur taille ou leur contenu. Renvoie les chemins, dossiers d'abord puis les plus récents. Les dossiers \
 cachés ne sont pas parcourus."""
-    root = resolve_user_path(folder)
-    if not root.is_dir():
-        raise ToolError(f"dossier introuvable : {display_path(root)}")
-    found, truncated = search(
-        root,
+    roots, where = search_roots(folder)
+    found, truncated = search_all(
+        roots,
         name=name,
         kind=kind,
         after=_parse_date(modified_after, "modified_after"),
@@ -230,26 +262,32 @@ cachés ne sont pas parcourus."""
         min_size=int(min_size_mb * 1024 * 1024),
         contains_text=contains_text,
     )
-    where = display_path(root)
     if not found and name and not any(c in name for c in "*?["):
         # a path whose « slash » was lost in transcription: « WorkspaceSurveoTarget »
-        guess = resolve_user_path(str(root / name.strip()))
-        if guess.exists() and guess.parent != root:
-            st = guess.stat()
-            found = [Found(guess, st.st_size, st.st_mtime, folder=guess.is_dir())]
+        for root in roots:
+            guess = resolve_user_path(str(root / name.strip()))
+            if guess.exists() and guess.parent != root:
+                st = guess.stat()
+                found = [Found(guess, st.st_size, st.st_mtime, folder=guess.is_dir())]
+                break
     near_head = ""
     if not found and name and not any(c in name for c in "*?["):
         # a name deformed by the transcription: « court » for « cours »
-        found, truncated = search(root, name=name, kind=kind, near=True)
+        found, truncated = search_all(roots, name=name, kind=kind, near=True)
         scored = sorted(
             ((nearness(name, f.path.name), f) for f in found), key=lambda sf: (-sf[0], len(sf[1].path.parts))
         )
         found = [f for r, f in scored if r >= scored[0][0] - NEAR_MARGIN][:MAX_NEAR] if scored else []
         near_head = f"Aucun nom contenant « {name} » dans {where}. Noms proches (transcription déformée ?)"
     if not found:
-        return f"Aucun fichier ni dossier trouvé dans {where}." + (
-            " (recherche interrompue : trop longue)" if truncated else ""
+        whole = (
+            ' Le reste du dossier personnel n\'a pas été parcouru : y chercher (folder="~") seulement si '
+            "l'utilisateur le demande ; le lui proposer."
+            if folder is None or not folder.strip()
+            else ""
         )
+        cut = " (recherche interrompue : trop longue)" if truncated else ""
+        return f"Aucun fichier ni dossier trouvé dans {where}.{cut}{whole}"
     if not near_head:  # near names stay closest first
         found.sort(key=lambda f: (not f.folder, -f.mtime))
     shown = found[:max_results]
@@ -346,12 +384,21 @@ def _destination(src: Path, destination: str) -> Path:
     """Where ``src`` goes: a bare name stays in its folder (renaming), a folder receives it
     under its own name, anything else is the new path. Checked: modifiable, free, its folder
     exists."""
+    meant_folder = destination.rstrip().endswith("/")
     if "/" not in destination and not destination.startswith("~"):
         dest = src.with_name(destination.strip())
     else:
         dest = resolve_user_path(destination)
     if dest.is_dir():
         dest = dest / src.name
+    elif not dest.exists() and (meant_folder or (src.is_file() and src.suffix and not dest.suffix)):
+        # « dans le dossier Classement 2024 » which does not exist: a file named after the folder
+        # would be made (seen live), and a near folder taken by the model without asking
+        raise ToolError(
+            f"dossier introuvable : {display_path(dest)}{_near_names(dest)}. Si c'est bien un nouveau "
+            "dossier : create_folder, puis copier ; sinon demander à l'utilisateur. Pour un nouveau nom "
+            f"de fichier, le donner avec son extension ({src.suffix})"
+        )
     dest = modifiable(dest)
     if dest.exists():
         raise ToolError(f"existe déjà, rien n'est écrasé : {display_path(dest)}")

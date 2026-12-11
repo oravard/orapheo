@@ -130,8 +130,8 @@ def test_agent_calls_tools_then_answers():
         reply("Ça fait 5."),
     )
     hub, result, events = run_agent(llm)
-    assert sorted(t.name for t in hub.tools) == ["add", "refuse", "wipe"]
-    assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [False, False, True]
+    assert sorted(t.name for t in hub.tools) == ["add", "make", "refuse", "trash_path", "wipe"]
+    assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [False, True, False, True, True]
     assert result.answer == "Ça fait 5." and not result.error
     assert [(a.tool, a.ok, a.result) for a in result.actions] == [
         ("add", True, "5"),
@@ -196,7 +196,7 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "refuse", "wipe"]
+    assert sorted(asyncio.run(main())) == ["add", "make", "refuse", "trash_path", "wipe"]
 
 
 # --- configuration and prompt ----------------------------------------------------------------

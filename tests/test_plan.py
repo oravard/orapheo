@@ -1,12 +1,14 @@
 """The plan of a request in several steps (agent/plan.py) in the agent loop."""
 
+from pathlib import Path
+
 from test_agent import ScriptedLlm, reply, run_agent
 
 from aivoicecontrol.agent.agent import PLANNED
 from aivoicecontrol.agent.journal import action_request
 from aivoicecontrol.agent.llm import ToolCall
 from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.plan import Plan, mark_step, new_plan
+from aivoicecontrol.agent.plan import MadeHere, Plan, mark_step, new_plan
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.dictation.service import confirm_sentence
 from aivoicecontrol.i18n import get_rules
@@ -74,6 +76,78 @@ def test_a_refused_plan_does_nothing():
         ("wipe", "refused", False),
     ]
     assert "Plan refusé" in result.actions[0].result
+
+
+def test_after_a_failed_step_each_change_is_asked_again():
+    """The plan approved is no longer the one followed (a file missing): a substitute the model
+    would take instead is not covered by the yes given to the plan."""
+    llm = ScriptedLlm(
+        reply("", planned()),
+        reply("", ToolCall("1", "step_done", {"step": 1, "ok": False, "note": "a introuvable"})),
+        reply("", ToolCall("2", "wipe", {"target": "b"})),
+        reply("", ToolCall("3", "step_done", {"step": 2})),
+        reply("a introuvable ; b effacé."),
+    )
+    confirm, asked = asking("yes", "yes")
+    _, result, _ = run_agent(llm, policy=CONFIRMING, confirm=confirm)
+    assert asked == [("plan_steps", {"steps": STEPS, "changes": True}), ("wipe", {"target": "b"})]
+    assert [(a.tool, a.decision) for a in result.actions] == [
+        ("plan_steps", "confirmed"),
+        ("step_done", "auto"),
+        ("wipe", "confirmed"),
+        ("step_done", "auto"),
+    ]
+    said = result.actions[1].result
+    assert said.startswith("Étape 1/2 notée impossible. Les étapes qui en dépendent")
+    assert "sans le demander à l'utilisateur" in said and said.endswith("Suite : étape 2 : effacer b.")
+
+
+def test_in_an_approved_plan_only_what_the_request_made_goes_to_the_trash_unasked(tmp_path, monkeypatch):
+    """A wrong copy redone (seen live): put back in the trash without a question; an existing
+    file is asked even in an approved plan (the user's rule)."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    llm = ScriptedLlm(
+        reply("", planned()),
+        reply("", ToolCall("1", "make", {"path": "~/Classement 2024"})),
+        reply("", ToolCall("2", "trash_path", {"path": "~/Classement 2024"})),
+        reply("", ToolCall("3", "trash_path", {"path": "~/rapport.odt"})),
+        reply("", ToolCall("4", "step_done", {"step": 1}), ToolCall("5", "step_done", {"step": 2})),
+        reply("Fait."),
+    )
+    confirm, asked = asking("yes", "no")
+    _, result, _ = run_agent(llm, policy=CONFIRMING, confirm=confirm)
+    assert asked[1] == ("trash_path", {"path": "~/rapport.odt"})
+    assert [(a.tool, a.decision) for a in result.actions[1:4]] == [
+        ("make", PLANNED),
+        ("trash_path", PLANNED),
+        ("trash_path", "refused"),
+    ]
+
+
+def test_made_here():
+    made = MadeHere(lambda p: Path(p.replace("~", "/h")))
+    made.note("Dossier créé : ~/D/Sorties")
+    made.note("Copié : ~/D/a.odt → ~/D/Sorties/a.odt")
+    made.note("Copie corrigée enregistrée : ~/D/a (corrigé).odt (3 correction(s) ; mise en forme gardée)")
+    made.note("PDF créé : ~/D/a (corrigé).pdf")
+    made.note("Le dossier existe déjà : ~/D/Vieux")
+    assert "~/D/Sorties" in made and "~/D/Sorties/a.odt" in made
+    assert "~/D/a (corrigé).odt" in made and "~/D/a (corrigé).pdf" in made
+    assert "~/D/Vieux" not in made and "~/D/a.odt" not in made
+    made.note("Déplacé : ~/D/b.odt → ~/D/Sorties/b.odt")  # the user's file now inside: not ours
+    assert "~/D/Sorties" not in made and "~/D/Sorties/a.odt" in made
+
+
+def test_a_new_plan_after_a_failed_step_is_asked_again():
+    llm = ScriptedLlm(
+        reply("", planned()),
+        reply("", ToolCall("1", "step_done", {"step": 1, "ok": False, "note": "a introuvable"})),
+        reply("", planned(steps=["effacer c"])),
+        reply("Rien fait."),
+    )
+    confirm, asked = asking("yes", "no")
+    _, result, _ = run_agent(llm, policy=CONFIRMING, confirm=confirm)
+    assert len(asked) == 2 and result.actions[2].decision == "refused"
 
 
 def test_an_answer_with_steps_left_is_sent_back_once():
