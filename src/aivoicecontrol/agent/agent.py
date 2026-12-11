@@ -27,6 +27,7 @@ from aivoicecontrol.agent.macros import (
     LIST_TOOL,
     MACRO_TOOL_NAMES,
     MACRO_TOOLS,
+    PARAM,
     RUN_TOOL,
     SAVE_SPEC,
     Macro,
@@ -34,8 +35,10 @@ from aivoicecontrol.agent.macros import (
     check,
     clean_name,
     done_steps,
+    found_params,
     listing,
     macro_rule,
+    name_key,
     with_params,
 )
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
@@ -602,8 +605,11 @@ class Agent:
                 action.arguments = {"name": macro.name}
                 await self._confirmed(action, DELETE_SPEC)
                 if action.ok:
-                    self.macros.delete(macro.name)
-                    action.result = f"Macro « {macro.name} » supprimée."
+                    try:
+                        self.macros.delete(macro.name)
+                        action.result = f"Macro « {macro.name} » supprimée."
+                    except OSError as exc:
+                        action.ok, action.result = False, f"Macro non supprimée : {exc}"
         else:
             await self._save_macro(action, args)
         log.info(
@@ -639,8 +645,11 @@ class Agent:
             )
             return
         plan = Plan(steps, changes=macro.changes)
-        given = macro.values(values)  # said in the question: « Je lance la macro « … », numéro 6 ? »
-        asked = Action(PLAN_TOOL, {"steps": steps, "macro": macro.name, "values": given}, model=model)
+        # said in the question: « Je lance la macro « … », numéro 6 ? », those of its name in it
+        in_name = {name_key(p) for p in PARAM.findall(macro.name)}
+        given = {p: v for p, v in macro.values(values).items() if name_key(p) not in in_name}
+        said = macro.said(values)
+        asked = Action(PLAN_TOOL, {"steps": steps, "macro": said, "values": given}, model=model)
         await self._start_plan(plan, action, asked, model)
         if action.ok:
             approved = ", approuvé par l'utilisateur" if plan.approved else ""
@@ -654,6 +663,7 @@ class Agent:
         steps = [" ".join(str(s).split()) for s in args.get("steps") or [] if str(s).strip()]
         params = [str(p).strip() for p in args.get("params") or [] if str(p).strip()]
         changes = args.get("changes") is not False
+        params = params or found_params(name, steps)
         if not steps and args.get("from_previous"):
             done = [a for a in self.last_actions if a.ok and a.tool not in LEFT_OUT]
             steps = done_steps(done)
@@ -674,7 +684,9 @@ class Agent:
                     + " »). Corrige previous_values, ou donne steps toi-même."
                 )
                 return
-            params = [p for p, v in values.items() if str(v).strip()]
+            params = [p for p, v in values.items() if str(v).strip()] + [
+                p for p in found_params(name, []) if p not in values
+            ]
             # as for a plan: anything not only reading (making a folder too), so asked when said
             changes = any((tool := self.hub.get(a.tool)) is None or not tool.read_only for a in done)
         if why := check(name, steps, params):
@@ -686,7 +698,11 @@ class Agent:
             action.arguments["replaces"] = True
         await self._confirmed(action, SAVE_SPEC)
         if action.ok:
-            self.macros.put(Macro(name, steps, params, changes))
+            try:
+                self.macros.put(Macro(name, steps, params, changes))
+            except OSError as exc:
+                action.ok, action.result = False, f"Macro non enregistrée : {exc}"
+                return
             said = "remplacée" if replaces else "enregistrée"
             action.result = (
                 f"Macro « {name} » {said} ({len(steps)} étapes). Elle se lance en disant « {name} »"

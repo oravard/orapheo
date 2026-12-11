@@ -88,13 +88,22 @@ SPOKEN_STEPS = 4  # a longer plan is said in part (the window shows it all)
 # The folders before a name: only the name is said (« ~/Documents/Essais assistant/TP 4 »: « TP 4 »)
 FOLDERS = re.compile(r"(?:(?<=[\s«\"'(])|^)(?:~/(?:[^/«»,;\n]+/)*|/(?:[^/«»,;\n]+/)+)")
 EXTENSION = re.compile(r"\.(?!pdf\b)[a-z0-9]{2,4}\b(?=\s*(?:»|,|;|$|\s))", re.IGNORECASE)
+# What is deleted is said in full (« rapport.odt », not « rapport »): the user must know which
+DELETING = re.compile(r"\b(?:supprim|effac|corbeille|détrui|delet|trash|remov)", re.IGNORECASE)
 
 
 def for_speech(text: str) -> str:
-    """A question shortened to be heard: folders, extensions (but pdf) and braces left out."""
+    """A question shortened to be heard: folders, extensions (but pdf, and of what is deleted)
+    and braces left out."""
     text = FOLDERS.sub("", text)
-    text = EXTENSION.sub("", text)
+    if not DELETING.search(text):
+        text = EXTENSION.sub("", text)
     return re.sub(r"\{([^{}]+)\}", r"\1", text)
+
+
+def _steps_for_speech(steps) -> list[str]:
+    """Each step shortened on its own: a deletion among them keeps its extension."""
+    return [for_speech(str(step)) for step in steps]
 
 
 def confirm_sentence(rules, action, label: str) -> str:
@@ -108,7 +117,7 @@ def _confirm_sentence(rules, action, label: str) -> str:
 
     args = action.arguments or {}
     if action.tool == PLAN_TOOL and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken(SPOKEN_STEPS)
+        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         if args.get("need"):
             return rules.plan_need_question.format(need=args["need"], plan=plan)
         if args.get("macro"):
@@ -117,7 +126,7 @@ def _confirm_sentence(rules, action, label: str) -> str:
             return rules.macro_question.format(name=args["macro"], values=said)
         return rules.plan_question.format(plan=plan)
     if action.tool == "save_macro" and args.get("name") and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken(SPOKEN_STEPS)
+        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         asked = rules.macro_replace_question if args.get("replaces") else rules.macro_save_question
         return asked.format(name=args["name"], plan=plan)
     if action.tool == "delete_macro" and args.get("name"):

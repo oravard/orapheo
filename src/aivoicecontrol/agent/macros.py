@@ -54,7 +54,9 @@ PARAM = re.compile(r"\{([^{}]+)\}")
 HEADER = (
     "Macros de l'assistant vocal : une phrase (name) qui lance une suite d'étapes (steps).\n"
     "Ce qui change d'une fois à l'autre s'écrit entre accolades dans les étapes, ex. {numéro},\n"
-    "et se nomme dans params. changes = true si une étape crée, modifie, envoie ou supprime\n"
+    "et se nomme dans params (sans params : les noms entre accolades sont pris). Une phrase\n"
+    'entière dite à la suite du nom s\'écrit dans le nom : name = "demande à Paul {question}".\n'
+    "changes = true si une étape crée, modifie, envoie ou supprime\n"
     "quelque chose (une confirmation est alors demandée au lancement).\n"
     "Ce fichier peut être modifié à la main : il est relu à chaque changement.\n"
     "\n"
@@ -86,6 +88,12 @@ def name_key(name: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", normalize(name)).split())
 
 
+def macro_key(name: str) -> str:
+    """A macro's name compared without its parameters: « demande à Paul {question} » is also
+    « demande à Paul »."""
+    return name_key(PARAM.sub(" ", clean_name(name)))
+
+
 @dataclass
 class Macro:
     name: str
@@ -104,6 +112,11 @@ class Macro:
         steps = " ; ".join(f"{i}. {s}" for i, s in enumerate(self.steps, 1))
         return f"« {self.name} »{params} : {steps}"
 
+    def said(self, values: dict[str, Any]) -> str:
+        """The name with the values of its parameters (« demande à Paul l'heure qu'il est »)."""
+        given = {name_key(k): v for k, v in self.values(values).items()}
+        return PARAM.sub(lambda m: given.get(name_key(m.group(1)), m.group(0)), self.name)
+
     def values(self, values: dict[str, Any]) -> dict[str, str]:
         """The values given for this macro's parameters, by their own names."""
         given = {name_key(k): str(v).strip() for k, v in (values or {}).items() if str(v).strip()}
@@ -118,9 +131,20 @@ class Macro:
         return [PARAM.sub(lambda m: given.get(name_key(m.group(1)), m.group(0)), s) for s in self.steps]
 
 
+def found_params(name: str, steps: list[str]) -> list[str]:
+    """The parameters between braces in the name, then in the steps: those of a macro that does
+    not name them (written by hand, or by the model without params)."""
+    found: list[str] = []
+    for text in [name, *steps]:
+        for param in PARAM.findall(text):
+            if name_key(param) not in map(name_key, found):
+                found.append(param.strip())
+    return found
+
+
 def check(name: str, steps: list[str], params: list[str]) -> str:
     """Why these steps cannot make a macro ("" when they can)."""
-    if not name:
+    if not name or not macro_key(name):
         return "Nom de la macro manquant (name) : la phrase qui la lancera."
     if not steps:
         return "Aucune étape (steps)."
@@ -128,7 +152,7 @@ def check(name: str, steps: list[str], params: list[str]) -> str:
         return f"Trop d'étapes ({len(steps)}) : {MAX_STEPS} au plus, regrouper les petites."
     used = {name_key(m) for s in steps for m in PARAM.findall(s)}
     declared = {name_key(p) for p in params}
-    if unknown := sorted(used - declared):
+    if unknown := sorted((used | {name_key(m) for m in PARAM.findall(name)}) - declared):
         return f"Paramètres entre accolades non déclarés dans params : {', '.join(unknown)}."
     if unused := [p for p in params if name_key(p) not in used]:
         where = f"les écrire {{{unused[0]}}} dans les étapes"
@@ -176,6 +200,7 @@ class MacroBook:
                     [str(p).strip() for p in entry.get("params") or [] if str(p).strip()],
                     bool(entry.get("changes", True)),
                 )
+                macro.params = macro.params or found_params(macro.name, macro.steps)
             except (KeyError, TypeError, AttributeError) as exc:
                 log.warning("Macro left out of %s (%r): %s", self.path, entry, exc)
                 continue
@@ -203,7 +228,8 @@ class MacroBook:
             steps.extend(m.steps)
             entry["steps"] = steps
             table.append(entry)
-        doc["macro"] = table
+        if self._macros:  # none: the explanations alone (« macro = [] » would come before them)
+            doc["macro"] = table
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
@@ -224,28 +250,38 @@ class MacroBook:
             return list(self._macros)
 
     def get(self, name: str) -> Macro | None:
-        key = name_key(clean_name(name))
-        return next((m for m in self.macros() if name_key(m.name) == key), None)
+        key = macro_key(name)
+        return next((m for m in self.macros() if macro_key(m.name) == key), None)
 
-    def put(self, macro: Macro) -> bool:
-        """Added, or in place of the one of the same name (True: replaced)."""
+    def put(self, macro: Macro, replacing: str = "") -> bool:
+        """Added, or in place of the one of the same name (True: replaced). ``replacing``: the
+        macro's name before it was renamed (macros window), replaced where it was; another
+        macro of the new name goes."""
         with self._lock:
             self._reload()
-            key = name_key(macro.name)
-            at = next((i for i, m in enumerate(self._macros) if name_key(m.name) == key), None)
+            if self.problem:  # the file could not be read: writing would lose what it holds
+                raise OSError(self.problem)
+            key = macro_key(macro.name)
+            keys = {key, macro_key(replacing)} if replacing else {key}
+            at = next((i for i, m in enumerate(self._macros) if macro_key(m.name) in keys), None)
             if at is None:
                 self._macros.append(macro)
             else:
                 self._macros[at] = macro
+                self._macros = [
+                    m for i, m in enumerate(self._macros) if i == at or macro_key(m.name) not in keys
+                ]
             self._write()
         log.info("Macro « %s » %s", macro.name, "replaced" if at is not None else "saved")
         return at is not None
 
     def delete(self, name: str) -> Macro | None:
-        key = name_key(clean_name(name))
+        key = macro_key(name)
         with self._lock:
             self._reload()
-            gone = next((m for m in self._macros if name_key(m.name) == key), None)
+            if self.problem:
+                raise OSError(self.problem)
+            gone = next((m for m in self._macros if macro_key(m.name) == key), None)
             if gone is not None:
                 self._macros.remove(gone)
                 self._write()
@@ -257,17 +293,50 @@ class MacroBook:
 LEFT_OUT = {PLAN_TOOL, STEP_TOOL} | MACRO_TOOL_NAMES
 # Arguments the confirmation label leaves out, needed to do the step again
 EXTRA = {"folder": "dans", "subject": "objet", "cc": "copie à", "attachments": "pièces jointes"}
+SEARCH_TOOL = "search_files"
+# A path listed by search_files: « ~/Documents/TP 3/  (dossier, modifié le …) »
+FOUND = re.compile(r"^((?:~|/)[^\n]*?)/?  \(", re.MULTILINE)
+
+
+def _paths(value: Any) -> list[str]:
+    """The paths among an action's argument values, comparable to those found."""
+    values = value if isinstance(value, list) else [value]
+    return [
+        str(Path(v.strip()).expanduser()).rstrip("/")
+        for v in values
+        if isinstance(v, str) and v.strip()[:1] in ("~", "/")
+    ]
+
+
+def needless_searches(actions: list[Action]) -> list[Action]:
+    """``actions`` without the searches whose found file or folder a later action names by its
+    path: once remembered, that action has the real path, the search is of no use."""
+    kept = []
+    for i, action in enumerate(actions):
+        if action.tool == SEARCH_TOOL:
+            found = {str(Path(p).expanduser()).rstrip("/") for p in FOUND.findall(action.result or "")}
+            used = (
+                path
+                for later in actions[i + 1 :]
+                if later.tool != SEARCH_TOOL
+                for value in (later.arguments or {}).values()
+                for path in _paths(value)
+            )
+            if found and any(p in found or any(p.startswith(f + "/") for f in found) for p in used):
+                continue
+        kept.append(action)
+    return kept
 
 
 def done_steps(actions: list[Action]) -> list[str]:
     """The actions really done, as steps (« créer le dossier « ~/Documents/TP 3 » »): those that
-    failed, were refused or only kept the plan are left out, a repeated one counted once."""
+    failed, were refused or only kept the plan are left out, a repeated one counted once, a
+    search whose result a later step names by its path too."""
     from aivoicecontrol.agent.journal import action_request  # the journal imports agent.py
 
     steps: list[str] = []
-    for action in actions:
-        if not action.ok or action.tool in LEFT_OUT:
-            continue
+    actions = [a for a in actions if a.ok and a.tool not in LEFT_OUT]
+    for action in needless_searches(actions):
         step = action_request(action)
         for key, label in EXTRA.items():
             value = (action.arguments or {}).get(key)
@@ -313,8 +382,10 @@ RUN_SPEC = Tool(
             "values": {
                 "type": "object",
                 "additionalProperties": {"type": "string"},
-                "description": "Valeur de chaque paramètre de la macro, tirée de la demande, ex. "
-                '{"numéro": "3"} pour « prépare le TP 3 »',
+                "description": "Valeur de chaque paramètre de la macro, tirée de la demande : un mot, un "
+                'nombre ou toute une phrase, ex. {"numéro": "3"} pour « prépare le TP 3 », {"question": '
+                '"quelle heure est-il"} pour « demande à Paul quelle heure est-il » (macro « demande à Paul '
+                "{question} »)",
             },
         },
         "required": ["name"],
@@ -335,7 +406,9 @@ SAVE_SPEC = Tool(
         "properties": {
             "name": {
                 "type": "string",
-                "description": "La phrase qui lancera la macro, ex. « prépare le TP »",
+                "description": "La phrase qui lancera la macro, ex. « prépare le TP » ; un paramètre qui "
+                "est toute une phrase dite à la suite s'écrit dans le nom à sa place, ex. « demande à Paul "
+                "{question} »",
             },
             "steps": {
                 "type": "array",
@@ -408,7 +481,9 @@ def macro_rule(book: MacroBook) -> str:
     )
     return (
         rule + f" Macros enregistrées : {listed}. Quand la demande dit l'une d'elles (même mal transcrite, "
-        "avec ses paramètres), appelle run_macro, puis fais ses étapes."
+        "avec ses paramètres), appelle run_macro, puis fais ses étapes. Un paramètre peut être un mot, un "
+        "nombre ou toute une phrase : entre accolades dans le nom, c'est ce que l'utilisateur dit à cette "
+        "place (« demande à Paul {question} » : question = tout ce qui suit « demande à Paul »)."
     )
 
 

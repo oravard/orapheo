@@ -542,20 +542,19 @@ def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
     assert "Pas encore" in settings.voice_status.text()
 
 
-def test_the_macros_menu_follows_the_file(qapp, tmp_path):
-    """Filled again when the main menu opens: COSMIC's tray never says a submenu opens."""
+def test_the_macros_open_in_their_window(qapp, tmp_path):
+    """One menu entry, however many macros: they are listed in their window."""
     from aivoicecontrol.agent import macros
 
-    path = macros.default_macros_path()
+    macros.MacroBook(macros.default_macros_path()).put(macros.Macro("prépare le TP", ["créer {n}"], ["n"]))
     FakeService.instances = []
     app = TrayApp(tmp_path / "config.toml", service_factory=FakeService, load_in_thread=False)
     app.start()
     try:
-        assert app.macros_menu.actions()[0].text() == "Aucune macro"
-        macros.MacroBook(path).put(macros.Macro("prépare le TP", ["créer le dossier TP {n}"], ["n"]))
-        app.tray.contextMenu().aboutToShow.emit()
-        entry = app.macros_menu.actions()[0]
-        assert entry.text() == "« prépare le TP »"
-        assert entry.menu().actions()[0].text() == "1. créer le dossier TP {n}"
+        assert "Macros…" in [a.text() for a in app.tray.contextMenu().actions()]
+        app.macros_action.trigger()
+        window = app._macros_window
+        assert window.isVisible() and window.list.item(0).text() == "prépare le TP"
+        window.close()
     finally:
         app.tray.hide()

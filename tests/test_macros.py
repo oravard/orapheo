@@ -8,7 +8,15 @@ from test_plan import CONFIRMING, asking
 from aivoicecontrol.agent.agent import PLANNED, Action, Agent, system_prompt
 from aivoicecontrol.agent.journal import action_request
 from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.macros import Macro, MacroBook, check, clean_name, macro_rule, with_params
+from aivoicecontrol.agent.macros import (
+    Macro,
+    MacroBook,
+    check,
+    clean_name,
+    done_steps,
+    macro_rule,
+    with_params,
+)
 from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.tools import ToolHub
 from aivoicecontrol.config import PermissionsConfig
@@ -62,11 +70,12 @@ def test_a_broken_file_or_macro_is_left_out(tmp_path):
     book = MacroBook(path)
     assert book.macros() == [] and "illisible" in book.problem
     path.write_text(
-        '[[macro]]\nname = "a"\nsteps = ["x {n}"]\n\n[[macro]]\nname = "b"\nsteps = ["y"]\n'
-        '\n[[macro]]\nsteps = ["z"]\n',
+        '[[macro]]\nname = "a"\nparams = ["m"]\nsteps = ["x {n}"]\n\n[[macro]]\nname = "b"\n'
+        'steps = ["y {n}"]\n\n[[macro]]\nsteps = ["z"]\n',
         encoding="utf-8",
     )
-    assert [m.name for m in book.macros()] == ["b"] and book.problem == ""  # {n} not declared
+    # {n} not declared in a's params: left out; none declared (b): taken from the braces
+    assert [(m.name, m.params) for m in book.macros()] == [("b", ["n"])] and book.problem == ""
 
 
 def test_macro_helpers():
@@ -317,3 +326,105 @@ def test_questions_are_shortened_to_be_heard():
     )
     five = Action("plan_steps", {"steps": [f"étape {i}" for i in range(1, 6)], "changes": True})
     assert "puis étape 5" in confirm_sentence(rules, five, "")  # one more is said, not counted
+
+
+def test_a_phrase_said_after_the_macro_name_is_a_parameter(tmp_path):
+    book = MacroBook(tmp_path / "macros.toml")
+    path = tmp_path / "macros.toml"
+    path.write_text(  # written by hand, without params: taken from the braces
+        '[[macro]]\nname = "demande à Paul {question}"\nchanges = true\n'
+        'steps = ["dire exactement : Paul, {question}"]\n',
+        encoding="utf-8",
+    )
+    [macro] = book.macros()
+    assert macro.params == ["question"]
+    assert "« demande à Paul {question} » (paramètres : question)" in macro_rule(book)
+    assert "toute une phrase" in macro_rule(book)
+    assert book.get("Demande à Paul") == macro
+    llm = ScriptedLlm(
+        reply(
+            "",
+            ToolCall(
+                "m", "run_macro", {"name": "demande à Paul", "values": {"question": "quelle heure est-il ?"}}
+            ),
+        ),
+        reply("", ToolCall("1", "step_done", {"step": 1})),
+        reply("Paul, quelle heure est-il ?"),
+    )
+    confirm, asked = asking("yes")
+    [result] = run_requests(
+        llm, ["demande à Paul quelle heure est-il ?"], book, policy=CONFIRMING, confirm=confirm
+    )
+    run = asked[0]
+    assert run == (
+        "plan_steps",
+        {
+            "steps": ["dire exactement : Paul, quelle heure est-il ?"],
+            "macro": "demande à Paul quelle heure est-il ?",
+            "values": {},
+        },
+    )
+    assert confirm_sentence(get_rules("fr"), Action(*run), "") == (
+        "Je lance la macro « demande à Paul quelle heure est-il ? » ?"
+    )
+    assert result.plan[0]["status"] == "fait"
+
+
+def test_a_name_parameter_must_be_in_the_steps():
+    assert check("demande à Paul {question}", ["dire bonjour"], ["question"]).startswith(
+        "Paramètres jamais employés"
+    )
+    assert (
+        check("demande {q}", ["dire {q}"], []) == "Paramètres entre accolades non déclarés dans params : q."
+    )
+    assert check("{q}", ["dire {q}"], ["q"]).startswith("Nom de la macro manquant")
+
+
+def test_a_search_whose_result_is_used_is_not_remembered():
+    found = (
+        "2 résultat(s) trouvé(s) dans les dossiers usuels :\n"
+        "~/Documents/Essais/Fiche de sortie.odt  (12 Ko, modifié le 2026-12-11 à 10:00)\n"
+        "~/Documents/Essais/Sortie 5/  (dossier, modifié le 2026-12-11 à 10:00)"
+    )
+    useful = "1 résultat(s) trouvé(s) :\n~/Images/chat.png  (1 Ko, modifié le 2026-12-11 à 10:00)"
+    actions = [
+        Action("search_files", {"name": "fiche de sortie"}, result=found, ok=True),
+        Action("search_files", {"name": "chat"}, result=useful, ok=True),
+        Action("search_files", {"name": "rien"}, result="Aucun fichier ni dossier trouvé.", ok=True),
+        Action(
+            "copy_path",
+            {
+                "source": "~/Documents/Essais/Fiche de sortie.odt",
+                "destination": "~/Documents/Essais/Sortie 6",
+            },
+            ok=True,
+        ),
+        Action("open_path", {"path": "~/Documents/Essais/Sortie 5/notes.odt"}, ok=True),
+    ]
+    assert done_steps(actions) == [
+        "chercher les fichiers « chat »",
+        "chercher les fichiers « rien »",
+        "copier « ~/Documents/Essais/Fiche de sortie.odt » vers « ~/Documents/Essais/Sortie 6 »",
+        "ouvrir « ~/Documents/Essais/Sortie 5/notes.odt »",
+    ]
+
+
+def test_what_is_deleted_is_said_with_its_extension():
+    rules = get_rules("fr")
+    plan = Action(
+        "plan_steps",
+        {
+            "steps": [
+                "copier « ~/Documents/a/Fiche.odt » vers « ~/Documents/b »",
+                "mettre à la corbeille « ~/Documents/a/vieux rapport.odt »",
+            ],
+            "changes": True,
+        },
+    )
+    assert confirm_sentence(rules, plan, "") == (
+        "Je vais copier « Fiche » vers « b », puis mettre à la corbeille « vieux rapport.odt ». "
+        "Je peux y aller ?"
+    )
+    trash = Action("trash_path", {"path": "~/Documents/a/vieux rapport.odt"})
+    assert "« vieux rapport.odt »" in confirm_sentence(rules, trash, action_request(trash))
+    assert "~/Documents" not in confirm_sentence(rules, trash, action_request(trash))

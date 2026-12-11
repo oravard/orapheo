@@ -87,6 +87,7 @@ class TrayApp(QObject):
         self._paused = False
         self._settings = None
         self._journal = None
+        self._macros_window = None
         self._help = None
         self._thinking = 0  # voice commands handed to the agent and not answered yet
         self.last_command = ""
@@ -146,13 +147,9 @@ class TrayApp(QObject):
         self._tasks_timer.timeout.connect(self._fill_tasks_menu)
         self._tasks_timer.start(TASKS_REFRESH_MS)
         self._fill_tasks_menu()
-        self.macros_menu = menu.addMenu("Macros")
-        self.macros_menu.aboutToShow.connect(self._fill_macros_menu)
-        # COSMIC's tray (StatusNotifierItem) never says a submenu opens: filled with the menu,
-        # now and then (the file may be edited by hand), and after each request
-        menu.aboutToShow.connect(self._fill_macros_menu)
-        self._tasks_timer.timeout.connect(self._fill_macros_menu)
-        self._fill_macros_menu()
+        # the macros listed in their window, not here: the menu stays short however many there are
+        self.macros_action = menu.addAction("Macros…")
+        self.macros_action.triggered.connect(self.open_macros)
         self.wake_action = menu.addAction("")
         self.wake_action.setCheckable(True)
         self.wake_action.setChecked(self.config.wake.enabled)
@@ -353,47 +350,6 @@ class TrayApp(QObject):
             scheduler.cancel_all()
         self._fill_tasks_menu()
 
-    def _fill_macros_menu(self) -> None:
-        """One submenu per macro (its steps in the tooltip), to delete it; and the file, to edit."""
-        from aivoicecontrol.agent.macros import MacroBook
-
-        menu = self.macros_menu
-        menu.clear()
-        book = MacroBook()
-        macros = book.macros()
-        if not macros:
-            menu.addAction(book.problem[:80] or "Aucune macro").setEnabled(False)
-        for macro in macros:
-            entry = menu.addMenu(f"« {macro.name} »"[:80])
-            entry.setToolTip(macro.describe())
-            for i, step in enumerate(macro.steps, 1):
-                text = f"{i}. {step}"
-                entry.addAction(text[:80] + ("…" if len(text) > 80 else "")).setEnabled(False)
-            entry.addSeparator()
-            entry.addAction("Supprimer cette macro").triggered.connect(
-                lambda _=False, name=macro.name: self._delete_macro(name)
-            )
-        menu.addSeparator()
-        menu.addAction("Modifier le fichier des macros…").triggered.connect(self._edit_macros)
-
-    def _delete_macro(self, name: str) -> None:
-        from aivoicecontrol.agent.macros import MacroBook
-
-        MacroBook().delete(name)
-        self._fill_macros_menu()
-
-    def _edit_macros(self) -> None:
-        """The file in the user's text editor; made first (with its explanations) if missing."""
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
-        from aivoicecontrol.agent.macros import MacroBook
-
-        book = MacroBook()
-        if not book.path.exists():
-            book.save_empty()
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(book.path)))
-
     def set_punctuation(self, mode: str) -> None:
         if self.service is not None:
             self.service.set_punctuation(mode)
@@ -458,6 +414,17 @@ class TrayApp(QObject):
         self._journal.show()
         self._journal.raise_()
         self._journal.activateWindow()
+
+    def open_macros(self) -> None:
+        from aivoicecontrol.ui.macros import MacrosWindow
+
+        if self._macros_window is None:
+            self._macros_window = MacrosWindow()
+        else:
+            self._macros_window.refresh()
+        self._macros_window.show()
+        self._macros_window.raise_()
+        self._macros_window.activateWindow()
 
     def open_help(self) -> None:
         from aivoicecontrol.help import catalog_for
@@ -553,7 +520,6 @@ class TrayApp(QObject):
             title = f"« {request[:60]}{'…' if len(request) > 60 else ''} »"
             self.tray.showMessage(title, status.message, icon, ANSWER_MS)
             self._fill_tasks_menu()  # the request may have scheduled or cancelled a task
-            self._fill_macros_menu()  # or saved or deleted a macro
 
     def _show_notice(self, request: str) -> None:
         """Tell the user the request was heard and is being worked on."""
