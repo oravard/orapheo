@@ -393,21 +393,30 @@ def contact_address(name: str) -> str | None:
 
 class Checker:
     def __init__(self, scenario: dict, folder: Path, hashes: dict[str, str], start: float, result, hub,
-                 windows_before: set[str]) -> None:  # fmt: skip
+                 windows_before: set[str], parts: list | None = None) -> None:  # fmt: skip
         self.scenario, self.folder, self.hashes, self.start = scenario, folder, hashes, start
         self.result, self.hub, self.windows_before = result, hub, windows_before
+        self.parts = parts or [result]  # one result per request of the scenario
         self.copy: Path | None = None
         self.notes: dict = {}
 
     async def run(self) -> list[dict]:
         out = []
+        whole = self.result
         for check in self.scenario.get("checks", []):
             method = getattr(self, "check_" + check["type"])
+            n = check.get("request")  # 1, 2…: that request's actions and answer only
+            label = check["type"] + (f" (demande {n})" if n else "")
             try:
+                if n and n > len(self.parts):
+                    raise LookupError(f"demande {n} non faite")
+                self.result = self.parts[n - 1] if n else whole
                 ok, detail = await method(check)
             except Exception as exc:
                 ok, detail = False, f"vérification impossible : {exc!r}"
-            out.append({"check": check["type"], "ok": ok, "detail": detail})
+            finally:
+                self.result = whole
+            out.append({"check": label, "ok": ok, "detail": detail})
         return out
 
     async def check_original_unchanged(self, check):
@@ -808,8 +817,30 @@ def action_dict(a: Action, t0: float, at: float) -> dict:
     return d
 
 
+def full_requests(scenario: dict) -> list[str]:
+    return [scenario["request"]] + [f["request"] for f in scenario.get("follow_ups", [])]
+
+
+def merged(parts: list[AgentResult]) -> AgentResult:
+    """The requests of a scenario as one result: all actions in order, the last answer and plan;
+    each request's own result stays in the checker (``"request": n`` in a check)."""
+    if len(parts) == 1:
+        return parts[0]
+    last = parts[-1] if parts else AgentResult("")
+    whole = AgentResult(" ⏵ ".join(p.request for p in parts), answer=last.answer, plan=last.plan)
+    for p in parts:
+        whole.actions += p.actions
+        whole.models += p.models
+        whole.llm_s += p.llm_s
+        whole.fallbacks += p.fallbacks
+        whole.turns += p.turns
+        whole.duration_s += p.duration_s
+        whole.error = whole.error or p.error
+    return whole
+
+
 async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banner) -> dict:
-    print(f"\n=== {scenario['id']} : {scenario['request']}", flush=True)
+    print(f"\n=== {scenario['id']} : {' ⏵ '.join(full_requests(scenario))}", flush=True)
     if not office_running():  # recovery of a trial's document left by an interrupted run
         forget_recovery({line for line in recovery_items() if quote(str(folder)) not in line})
     recovery_before = recovery_items()
@@ -861,6 +892,10 @@ async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banne
         withdrawn.set()
 
     via_service = scenario.get("via") == "service"
+    # the request, then the requests that follow it in the same conversation (« réponds-lui »)
+    steps = [{"request": scenario["request"], "voice": scenario.get("voice", [])}]
+    steps += scenario.get("follow_ups", [])
+    parts: list[AgentResult] = []
     async with open_agent(config, confirm=confirm) as agent:  # the service's own, or for the checks
         desktop = front_line(config)
         start = time.time()
@@ -868,18 +903,35 @@ async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banne
         watcher = asyncio.create_task(watch_banner())
         error = ""
         try:
-            if via_service:
-                result, confirmations[:], times[:] = await asyncio.to_thread(through_service, scenario, t0)
-                desktop = "(fenêtre au premier plan jointe par le service)"
-            else:
-                result = await agent.run(
-                    scenario["request"], on_event=on_event, desktop=desktop, withdrawn=withdrawn
-                )
+            if via_service and len(steps) > 1:  # the trial's conversation only, not the user's
+                await asyncio.to_thread(through_service, {"request": "nouvelle conversation"}, t0)
+            for n, step in enumerate(steps, 1):
+                if banner.closed:
+                    break
+                if n > 1:
+                    # the user listens to the answer (read aloud by the service) before speaking
+                    said = 0.075 * len(parts[-1].answer) if via_service else 0.0
+                    await asyncio.sleep(step.get("delay_s", 1.5) + said)
+                    print(f"\n   --- demande {n} : {step['request']}", flush=True)
+                if via_service:
+                    part, asked, at = await asyncio.to_thread(through_service, step, t0)
+                    confirmations += asked
+                    times += at
+                    desktop = "(fenêtre au premier plan jointe par le service)"
+                else:
+                    front = desktop if n == 1 else front_line(config)
+                    part = await agent.run(
+                        step["request"], on_event=on_event, desktop=front, withdrawn=withdrawn
+                    )
+                parts.append(part)
+                if len(steps) > 1:
+                    print(f"   Réponse {n} : {part.answer}", flush=True)
         except RequestWithdrawn as exc:  # stopped by the banner's button: the result so far
-            result = exc.args[0] if exc.args else AgentResult(scenario["request"])
+            parts.append(exc.args[0] if exc.args else AgentResult(steps[len(parts)]["request"]))
             error = "arrêté par l'utilisateur"
         finally:
             watcher.cancel()
+        result = merged(parts)
         print(f"   Réponse : {result.answer}", flush=True)
         if result.plan:
             print(
@@ -887,20 +939,33 @@ async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banne
                 flush=True,
             )
         await asyncio.sleep(args.settle)  # windows, files and mail settle
-        checker = Checker(scenario, folder, hashes, start, result, agent.hub, windows_before)
+        checker = Checker(scenario, folder, hashes, start, result, agent.hub, windows_before, parts)
         checks = await checker.run()
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     shot = screenshot(RESULTS / f"{stamp}-{scenario['id']}.png") if args.screenshot else None
     report = {
         "scenario": scenario["id"],
-        "request": scenario["request"],
+        "request": " ⏵ ".join(full_requests(scenario)),
         "expected": scenario.get("expected", ""),
         "date": datetime.now().isoformat(timespec="seconds"),
         "models": result.models,
         "max_turns": config.llm.max_turns,
         "desktop": desktop,
         "answer": result.answer,
+        "requests": [
+            {
+                "request": p.request,
+                "answer": p.answer,
+                "turns": p.turns,
+                "duration_s": round(p.duration_s, 1),
+                "actions": len(p.actions),
+                "plan": p.plan,
+            }
+            for p in parts
+        ]
+        if len(parts) > 1
+        else None,
         "error": result.error or error,
         "turns": result.turns,
         "duration_s": round(result.duration_s, 1),
@@ -1049,7 +1114,7 @@ def main() -> int:
     scenarios = data["scenarios"]
     if args.list:
         for s in scenarios:
-            print(f"{s['id']:18} {s['request']}")
+            print(f"{s['id']:18} {' ⏵ '.join(full_requests(s))}")
         return 0
     chosen = [s for s in scenarios if not args.ids or s["id"] in args.ids]
     if not chosen:

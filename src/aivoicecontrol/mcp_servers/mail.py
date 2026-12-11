@@ -569,12 +569,41 @@ reply_email (mêmes critères)."""
 
 REPLY_KEYS = {False: "ctrl+r", True: "ctrl+shift+r"}
 SHOWN_WAIT_S = 20.0  # Thunderbird started if needed, the message shown in a tab
+# The answer's writing window: 3.5 s as a rule, but once it came after more than 16 s (the model,
+# told it had not opened, clicked « Répondre »: two answers open)
+REPLY_WAIT_S = 25.0
 
 
 def _subject_key(subject: str) -> str:
     """What the window of the message shows of its subject, without « Re: », « TR: »…"""
     bare = re.sub(r"^\s*((re|tr|fwd?|aw|wg)\s*:\s*)+", "", subject, flags=re.IGNORECASE)
     return _spaced(bare)[:40].strip()
+
+
+def _reply_windows(key: str, windows: list[wayland.Window]) -> list[wayland.Window]:
+    """The writing windows answering the message whose subject is ``key`` (« Re: … »)."""
+    found = []
+    for w in windows:
+        if not is_compose_window(w):
+            continue
+        subject = draft_subject(w.title.replace("\u00a0", " "))
+        if re.match(r"\s*re\s*:", subject, re.IGNORECASE) and _subject_key(subject) == key:
+            found.append(w)
+    return found
+
+
+def _wait_reply(key: str, before: set[str]) -> tuple[wayland.Window | None, wayland.Window | None]:
+    """(the new answer's window, or None; another new window seen meanwhile, or None)."""
+    end = time.monotonic() + REPLY_WAIT_S
+    other = None
+    while time.monotonic() < end:
+        time.sleep(0.25)
+        with contextlib.suppress(wayland.WindowsUnavailable, OSError):
+            new = [w for w in wayland.list_windows() if w.id not in before]
+            if replies := _reply_windows(key, new):
+                return next((w for w in replies if w.active), replies[0]), other
+            other = next((w for w in new if w.title.strip()), other)
+    return None, other
 
 
 async def _shown_message(key: str, before: set[str] | None) -> wayland.Window:
@@ -618,6 +647,26 @@ l'utilisateur), puis send_open_email si l'envoi est demandé."""
             "message sans identifiant ou sans objet : impossible de l'ouvrir sûrement ; l'ouvrir dans "
             "Thunderbird (act) puis ctrl+r avec press_keys"
         )
+    try:
+        open_replies = _reply_windows(key, await asyncio.to_thread(wayland.list_windows))
+    except (wayland.WindowsUnavailable, OSError):
+        open_replies = []
+    if open_replies:  # already answered (a request said twice, a late window): never a second one
+        reply = open_replies[0]
+        with contextlib.suppress(wayland.WindowsUnavailable, OSError):
+            await asyncio.to_thread(wayland.activate, reply.id)
+            await asyncio.sleep(0.5)
+        front = wayland.front_window()
+        if front is None or front.id != reply.id:
+            raise ToolError(
+                f"une réponse à ce message est déjà ouverte (« {reply.title} ») mais ne passe pas au "
+                "premier plan : focus_window, sans en ouvrir une autre"
+            )
+        return (
+            f"Une réponse au message de {found.who} « {message.subject} » était déjà ouverte : fenêtre "
+            f"« {reply.title} » reprise (aucune autre ouverte), au premier plan, non envoyée ; elle peut "
+            "déjà contenir du texte : read_window pour le voir avant d'écrire."
+        )
     app = apps.generic_app("messagerie", apps.installed_apps(), desktop_settings().apps)
     if app is None or "thunderbird" not in app.id.lower():
         app = next((a for a in apps.installed_apps() if "thunderbird" in a.id.lower()), None)
@@ -634,10 +683,15 @@ l'utilisateur), puis send_open_email si l'envoi est demandé."""
         await asyncio.to_thread(keyboard.press, REPLY_KEYS[reply_all])
     except (wayland.WindowsUnavailable, OSError, RuntimeError) as exc:
         raise ToolError(f"réponse impossible : {exc}") from exc
-    compose = await asyncio.to_thread(_new_window, before)
-    if compose is None or not is_compose_window(compose):
-        seen = f" (nouvelle fenêtre « {compose.title} »)" if compose is not None else ""
-        raise ToolError(f"la fenêtre de réponse n'est pas apparue{seen}")
+    compose, other = await asyncio.to_thread(_wait_reply, key, before)
+    if compose is None:
+        seen = f" (nouvelle fenêtre « {other.title} »)" if other is not None else ""
+        raise ToolError(
+            f"la fenêtre de réponse n'est pas apparue après {REPLY_WAIT_S:.0f} s{seen} ; Thunderbird peut "
+            "encore l'ouvrir : NE PAS cliquer « Répondre » ni refaire ctrl+r (deux réponses) ; vérifier "
+            "avec list_windows (« Rédaction : Re: … ») ou rappeler reply_email, qui reprend une réponse "
+            "déjà ouverte"
+        )
     everyone = " à tous" if reply_all else ""
     return (
         f"Réponse{everyone} au message de {found.who} « {message.subject} » ({_day(message.date)}) ouverte : "

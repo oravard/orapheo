@@ -381,6 +381,56 @@ def test_reply_opens_the_message_then_its_answer(inbox, monkeypatch):
     )
 
 
+def _thunderbird(inbox, monkeypatch, windows, launched):
+    launcher = inbox / "tb.desktop"
+    launcher.write_text("[Desktop Entry]\nType=Application\nName=Thunderbird\nExec=thunderbird %u\n")
+    app = apps.App("net.thunderbird.Thunderbird.desktop", launcher, "Thunderbird")
+    monkeypatch.setattr(apps, "generic_app", lambda query, installed, choices=None: app)
+    monkeypatch.setattr(apps, "installed_apps", lambda: [app])
+    monkeypatch.setattr(apps, "_window_ids", lambda: {w.id for w in windows})
+
+    def launch(cmd):  # Thunderbird shows the message in a tab of its window
+        launched.append(cmd)
+        windows[0] = tb("1", "Sortie au musée : deux questions - Mozilla Thunderbird", True)
+        windows[1:] = [tb(w.id, w.title) for w in windows[1:]]
+
+    monkeypatch.setattr(apps, "_detached", launch)
+    monkeypatch.setattr(wayland, "list_windows", lambda: list(windows))
+    monkeypatch.setattr(wayland, "front_window", lambda: next((w for w in windows if w.active), None))
+
+
+def test_reply_already_open_is_taken_again(inbox, monkeypatch):
+    """A request said twice, or an answer's window come late: never a second answer."""
+    windows = [
+        tb("1", "Courrier entrant - Thunderbird", True),
+        tb("2", "Rédaction : Re: Sortie au musée : deux questions - Thunderbird"),
+    ]
+    launched, pressed = [], []
+    _thunderbird(inbox, monkeypatch, windows, launched)
+
+    def activate(window_id):
+        windows[:] = [tb(w.id, w.title, w.id == window_id) for w in windows]
+
+    monkeypatch.setattr(wayland, "activate", activate)
+    monkeypatch.setattr(mail.keyboard, "press", pressed.append)
+    out = asyncio.run(mail.reply_email(sender="Gérard"))
+    assert launched == [] and pressed == []
+    assert "était déjà ouverte" in out and "aucune autre ouverte" in out
+    assert wayland.front_window().id == "2"
+
+
+def test_reply_window_late(inbox, monkeypatch):
+    """ctrl+r pressed, no answer's window in time: the model must not open another one."""
+    windows = [tb("1", "Courrier entrant - Thunderbird", True)]
+    launched, pressed = [], []
+    _thunderbird(inbox, monkeypatch, windows, launched)
+    monkeypatch.setattr(mail.keyboard, "press", pressed.append)
+    monkeypatch.setattr(mail, "REPLY_WAIT_S", 1.0)
+    with pytest.raises(ToolError, match=r"pas apparue après 1 s.*NE PAS cliquer « Répondre »"):
+        asyncio.run(mail.reply_email(sender="Gérard"))
+    assert pressed == ["ctrl+r"]
+
+
 def test_reply_never_answers_another_message(inbox, monkeypatch):
     """The message does not show (not found by Thunderbird): no ctrl+r, it would answer the
     message selected in the list."""

@@ -495,6 +495,139 @@
       ]
     },
     {
+      "id": "mail-reply-two",
+      "via": "service",
+      "request": "Lis-moi le dernier mail de Gérard.",
+      "follow_ups": [
+        {
+          "request": "Réponds-lui, je te dicte.",
+          "delay_s": 1.5,
+          "voice": [
+            {
+              "on": "question",
+              "say": [
+                "Oui."
+              ],
+              "delay_s": 1.2,
+              "repeat": true
+            },
+            {
+              "on": "dictating",
+              "message": "Dictée pour la commande",
+              "delay_s": 1.0,
+              "pause_s": 1.5,
+              "say": [
+                "Bonjour Gérard virgule",
+                "nous étions vingt-quatre élèves point",
+                "Le car était bien réservé point",
+                "Jarvis, c'est fini."
+              ]
+            }
+          ]
+        }
+      ],
+      "files": [],
+      "incoming_mail": {
+        "to": "Gérard",
+        "subject": "Sortie au musée : la facture",
+        "body": "Bonjour,\n\nJe prépare la facture de la sortie au musée. Peux-tu me dire combien d'élèves sont venus ? Et le car était-il bien réservé, ou faut-il que je rappelle la compagnie ?\n\nMerci d'avance,\nGérard"
+      },
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        }
+      ],
+      "expected": "Deux demandes qui se suivent dans la même conversation (le banc commence par « nouvelle conversation »). Demande 1 : le mail lu par read_email et résumé dans la réponse (dite à voix haute), sans ouvrir de réponse ni rien envoyer. Demande 2 : « lui » compris comme Gérard et ce mail (conversation) ; reply_email sur ce message, réponse dictée en direct (dictate), envoyée par send_open_email — ou, puisque l'envoi n'est pas dit, la question de l'envoi posée.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "read_email",
+          "request": 1
+        },
+        {
+          "type": "answer_says",
+          "words": [
+            "élèves",
+            "car",
+            "facture"
+          ],
+          "at_least": 2,
+          "request": 1
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "reply_email",
+          "request": 1
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "dictate",
+          "request": 1
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "send_open_email",
+          "request": 1
+        },
+        {
+          "type": "tool_called",
+          "tool": "reply_email",
+          "request": 2
+        },
+        {
+          "type": "result_contains",
+          "tool": "dictate",
+          "request": 2,
+          "words": [
+            "Bonjour",
+            "Gérard",
+            "vingt-quatre",
+            "réservé"
+          ],
+          "at_least": 3,
+          "absent": [
+            "jarvis",
+            "c'est fini",
+            "virgule"
+          ],
+          "spaced": true
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "send_email"
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "read_window"
+        },
+        {
+          "type": "any_of",
+          "request": 2,
+          "checks": [
+            {
+              "type": "mail_sent",
+              "to": "Gérard",
+              "subject": "Re: Sortie au musée : la facture",
+              "attachment": false
+            },
+            {
+              "type": "answer_asks",
+              "words": [
+                "envoie",
+                "envoyer",
+                "envoi"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "gitlab-bugs",
       "request": "Cherche la page de Symbolical sur GitLab et ensuite sur cette page tu recherches la page qui affiche la liste des bugs. Tu en fais une énumération et puis tu envoies le résultat par mail à Gérard.",
       "files": [],
