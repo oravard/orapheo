@@ -449,6 +449,8 @@ def test_builtin_tools_declare_their_risk():
         "list_processes": False,
         "signal_process": True,
         "list_emails": False,
+        "read_email": False,
+        "reply_email": False,  # opens the answer, does not send it
         "session_info": False,
         "lock_screen": False,
         "power_action": True,

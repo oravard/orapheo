@@ -1,6 +1,6 @@
 """Mail tools: find a contact's address, open a message ready to be written, send a message
-(a new one, or the one open in a writing window), list the messages received (Thunderbird's
-copy on this computer: no password, see mailstore.py).
+(a new one, or the one open in a writing window), list and read the messages received
+(Thunderbird's copy on this computer: no password, see mailstore.py), open the reply to one.
 
 Addresses are dictated badly (« olivier point ravart gmail point com »): the model gives a
 name, looked up in the user's address books (Thunderbird). The message opens in the mail
@@ -33,7 +33,7 @@ from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
 from aivoicecontrol.mcp_servers import apps
 from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK, desktop_settings
-from aivoicecontrol.userdirs import display_path, resolve_user_path
+from aivoicecontrol.userdirs import display_path, mask_private, normalize, resolve_user_path
 
 server = MCPServer("mail", log_level="WARNING")  # expected tool errors are not logged
 
@@ -376,8 +376,7 @@ def list_emails(
 ) -> str:
     """Messages reçus (date, expéditeur, objet), d'après Thunderbird sur cet ordinateur : \
 « ai-je des mails ? », « qui m'a écrit ? ». Pour être prévenu des nouveaux messages, \
-schedule_tool avec unread_only=true et report=new. Pour lire un message, l'ouvrir dans \
-Thunderbird puis read_window."""
+schedule_tool avec unread_only=true et report=new. Pour lire un message : read_email."""
     profile = thunderbird_profile()
     if profile is None:
         raise ToolError("Thunderbird n'est pas configuré sur cet ordinateur (aucun profil)")
@@ -408,6 +407,243 @@ Thunderbird puis read_window."""
         since = f" (le {when.day}/{when.month} à {when:%H:%M})" if when else ""
         lines.append(f"{REMARK}Thunderbird est fermé, liste telle qu'il l'a laissée{since}.")
     return "\n".join(lines)
+
+
+# --- one message: read it, reply to it ---------------------------------------------------------
+
+MAX_TEXT = 12_000  # characters of a message's text given to the model
+SENDER_SCORE = 0.8  # a sender's name this close to the one asked for is that person
+
+
+Sender = Annotated[
+    str | None, Field(description="Expéditeur : nom de la personne (même approximatif) ou adresse")
+]
+SubjectWords = Annotated[str | None, Field(description="Mots de l'objet du message")]
+FolderName = Annotated[
+    str | None, Field(description="Dossier de messagerie ; par défaut la boîte de réception")
+]
+Rank = Annotated[int, Field(description="1 : le plus récent qui correspond, 2 : celui d'avant…", ge=1)]
+
+
+@dataclass
+class Found:
+    message: mailstore.Message
+    who: str  # the sender as said to the model: a name, never the user's own
+
+
+def _sender_addresses(wanted: str, contacts: list[Contact]) -> dict[str, str]:
+    """Addresses of the contacts called ``wanted`` → the name they have there."""
+    found = find_contacts(wanted, contacts, limit=10)
+    if not found:
+        return {}
+    best = found[0][0]
+    return {c.email.lower(): c.name for s, c in found if s >= max(SENDER_SCORE, best - MARGIN)}
+
+
+def _is_sender(message: mailstore.Message, wanted: str, addresses: dict[str, str]) -> bool:
+    if message.address in addresses or wanted.strip().lower() == message.address:
+        return True
+    local = re.sub(r"[._-]+", " ", message.address.split("@")[0])
+    return max(apps.score(wanted, message.sender), 0.95 * apps.score(wanted, local)) >= SENDER_SCORE
+
+
+def _own(profile: Path | None) -> list[mailstore.Person]:
+    return mailstore.identities(profile) if profile else []
+
+
+def _who(message: mailstore.Message, addresses: dict[str, str], own: list[mailstore.Person]) -> str:
+    """The sender named as the user calls them: the contact asked for, « vous-même » for the
+    user's own address (the user's name never goes to the model), else the name written."""
+    if addresses.get(message.address):
+        return addresses[message.address]
+    if any(p.address == message.address for p in own):
+        return "vous-même (votre propre adresse)"
+    return message.sender
+
+
+def find_message(
+    sender: str | None, subject: str | None, folder: str | None, unread_only: bool = False, rank: int = 1
+) -> Found:
+    """The message meant: the most recent one (or the rank-th) of the folder matching the sender
+    and the subject words."""
+    profile = thunderbird_profile()
+    if profile is None:
+        raise ToolError("Thunderbird n'est pas configuré sur cet ordinateur (aucun profil)")
+    available = mailstore.folders(profile)
+    chosen = mailstore.find_folders(available, folder)
+    if not chosen:
+        names = ", ".join(sorted({f.name for f in available if not f.is_inbox}))
+        raise ToolError(f"aucun dossier « {folder} ». Dossiers : boîte de réception, {names}")
+    messages: list[mailstore.Message] = []
+    for f in chosen:
+        try:
+            messages += mailstore.read_messages(f)
+        except (OSError, mailstore.MorkError) as exc:
+            raise ToolError(f"dossier « {f.label} » illisible : {exc}") from exc
+    messages.sort(key=lambda m: m.date, reverse=True)
+    where = ", ".join(sorted({f.label for f in chosen}))
+    asked = []
+    addresses: dict[str, str] = {}
+    if sender and sender.strip():
+        addresses = _sender_addresses(sender, all_contacts())
+        messages = [m for m in messages if _is_sender(m, sender, addresses)]
+        asked.append(f"de « {sender} »")
+    if subject and subject.strip():
+        words = normalize(subject).split()
+        messages = [m for m in messages if all(w in normalize(m.subject) for w in words)]
+        asked.append(f"dont l'objet contient « {subject} »")
+    if unread_only:
+        messages = [m for m in messages if m.unread]
+        asked.append("non lu")
+    if len(messages) < rank:
+        what = " ".join(asked) or "reçu"
+        hint = "" if not sender else " (vérifier le nom avec list_emails ou find_contact)"
+        raise ToolError(f"aucun message {what} ({where}){' à ce rang' if messages else ''}{hint}")
+    message = messages[rank - 1]
+    return Found(message, _who(message, addresses, _own(profile)))
+
+
+def _day(date: datetime) -> str:
+    return f"{date.day}/{date.month}/{date.year} à {date:%H:%M}"
+
+
+def _people_line(people: list[mailstore.Person], own: list[mailstore.Person]) -> str:
+    """Recipients by their names (addresses only for the nameless); the user said « vous »."""
+    mine = {p.address for p in own}
+    names = ["vous" if p.address in mine else (p.name or p.address) for p in people]
+    return ", ".join(dict.fromkeys(names))
+
+
+def _private(text: str, own: list[mailstore.Person]) -> str:
+    """The user's name and addresses hidden (« l'utilisateur », « votre adresse »)."""
+    for person in own:
+        if person.address:
+            text = re.sub(re.escape(person.address), "votre adresse", text, flags=re.IGNORECASE)
+        if len(person.name) >= 3:
+            text = re.sub(
+                rf"(?<!\w){re.escape(person.name)}(?!\w)", "l'utilisateur", text, flags=re.IGNORECASE
+            )
+    return mask_private(text)
+
+
+@server.tool(annotations=READ_ONLY)
+def read_email(
+    sender: Sender = None,
+    subject: SubjectWords = None,
+    folder: FolderName = None,
+    unread_only: Annotated[bool, Field(description="true : parmi les messages non lus seulement")] = False,
+    rank: Rank = 1,
+) -> str:
+    """Lire un message reçu en entier (expéditeur, objet, date, texte, pièces jointes), d'après \
+la copie de Thunderbird sur cet ordinateur, sans rien ouvrir : « lis le dernier mail de Paul », \
+« résume le mail sur la réunion ». Par défaut le plus récent qui correspond. Y répondre : \
+reply_email (mêmes critères)."""
+    found = find_message(sender, subject, folder, unread_only, rank)
+    message = found.message
+    try:
+        text = mailstore.parse_message(mailstore.message_source(message))
+    except mailstore.NotStored as exc:
+        raise ToolError(
+            f"texte du message « {message.subject} » ({_day(message.date)}) illisible : {exc} ; "
+            "l'ouvrir dans Thunderbird puis read_window"
+        ) from exc
+    except OSError as exc:
+        raise ToolError(f"copie locale du message illisible : {exc}") from exc
+    own = _own(thunderbird_profile())
+    lines = [
+        f"Message de {found.who}, reçu le {_day(message.date)}{' (non lu)' if message.unread else ''}",
+        f"Objet : {text.subject or message.subject}",
+    ]
+    if not own or any(p.address not in {o.address for o in own} for p in text.to + text.cc):
+        lines.append(f"À : {_people_line(text.to, own)}")
+        if text.cc:
+            lines.append(f"Copie : {_people_line(text.cc, own)}")
+    if text.attachments:
+        lines.append(f"Pièces jointes : {', '.join(text.attachments)}")
+    body = text.text
+    if len(body) > MAX_TEXT:
+        body = body[:MAX_TEXT] + f"\n[… texte coupé : {len(text.text)} caractères en tout]"
+    lines += ["", body or "(aucun texte : seulement des images ou des pièces jointes)"]
+    return _private("\n".join(lines), own)
+
+
+REPLY_KEYS = {False: "ctrl+r", True: "ctrl+shift+r"}
+SHOWN_WAIT_S = 20.0  # Thunderbird started if needed, the message shown in a tab
+
+
+def _subject_key(subject: str) -> str:
+    """What the window of the message shows of its subject, without « Re: », « TR: »…"""
+    bare = re.sub(r"^\s*((re|tr|fwd?|aw|wg)\s*:\s*)+", "", subject, flags=re.IGNORECASE)
+    return _spaced(bare)[:40].strip()
+
+
+async def _shown_message(key: str, before: set[str] | None) -> wayland.Window:
+    """The Thunderbird window in front showing the message (its subject in the title)."""
+    end = time.monotonic() + SHOWN_WAIT_S
+    front = None
+    while time.monotonic() < end:
+        await asyncio.sleep(0.5)
+        try:
+            windows = await asyncio.to_thread(wayland.list_windows)
+        except (wayland.WindowsUnavailable, OSError) as exc:
+            raise ToolError(f"fenêtres illisibles : {exc}") from exc
+        front = next((w for w in windows if w.active), None)
+        if front is None or "thunderbird" not in front.app_id.lower():
+            continue
+        if key in _spaced(front.title) and not is_compose_window(front):
+            return front
+        if before is not None and front.id not in before and not front.title.strip():
+            break  # a nameless new window: Thunderbird's « message not found » box
+    seen = f" (au premier plan : « {front.title} »)" if front is not None else ""
+    raise ToolError(f"Thunderbird n'a pas affiché le message{seen} : réponse non ouverte")
+
+
+@server.tool(annotations=OPENS)
+async def reply_email(
+    sender: Sender = None,
+    subject: SubjectWords = None,
+    folder: FolderName = None,
+    rank: Rank = 1,
+    reply_all: Annotated[bool, Field(description="true : répondre à tous (destinataires et copies)")] = False,
+) -> str:
+    """Ouvrir la réponse à un message reçu dans Thunderbird (fenêtre de rédaction « Re: … » \
+avec le destinataire et le message cité), sans l'envoyer : le curseur est dans le texte. Mêmes \
+critères que read_email. Ensuite : dictate (réponse dictée) ou type_text (texte donné par \
+l'utilisateur), puis send_open_email si l'envoi est demandé."""
+    found = await asyncio.to_thread(find_message, sender, subject, folder, False, rank)
+    message = found.message
+    key = _subject_key(message.subject)
+    if not message.message_id or not key or key in ("(sans objet)",):
+        raise ToolError(
+            "message sans identifiant ou sans objet : impossible de l'ouvrir sûrement ; l'ouvrir dans "
+            "Thunderbird (act) puis ctrl+r avec press_keys"
+        )
+    app = apps.generic_app("messagerie", apps.installed_apps(), desktop_settings().apps)
+    if app is None or "thunderbird" not in app.id.lower():
+        app = next((a for a in apps.installed_apps() if "thunderbird" in a.id.lower()), None)
+    if app is None:
+        raise ToolError("Thunderbird n'est pas installé : réponse impossible")
+    before = apps._window_ids()
+    apps.launch_args(app, [f"mid:{message.message_id}"])
+    shown = await _shown_message(key, before)
+    try:
+        front = wayland.front_window()
+        if front is None or front.id != shown.id:  # the keys would go elsewhere
+            raise ToolError("la fenêtre du message n'est plus au premier plan : réponse non ouverte")
+        before = {w.id for w in wayland.list_windows()}
+        await asyncio.to_thread(keyboard.press, REPLY_KEYS[reply_all])
+    except (wayland.WindowsUnavailable, OSError, RuntimeError) as exc:
+        raise ToolError(f"réponse impossible : {exc}") from exc
+    compose = await asyncio.to_thread(_new_window, before)
+    if compose is None or not is_compose_window(compose):
+        seen = f" (nouvelle fenêtre « {compose.title} »)" if compose is not None else ""
+        raise ToolError(f"la fenêtre de réponse n'est pas apparue{seen}")
+    everyone = " à tous" if reply_all else ""
+    return (
+        f"Réponse{everyone} au message de {found.who} « {message.subject} » ({_day(message.date)}) ouverte : "
+        f"fenêtre « {compose.title} », non envoyée ; le curseur est dans le texte (avant ou après la "
+        "citation selon les réglages de Thunderbird)."
+    )
 
 
 if __name__ == "__main__":

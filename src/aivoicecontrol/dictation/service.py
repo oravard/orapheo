@@ -569,20 +569,24 @@ class DictationService:
 
     # --- dictation asked by the agent (« … que je vais te dicter ») -------------------------
 
-    def dictate_for_agent(self, start_timeout_s: float = AGENT_DICTATION_START_S) -> tuple[str, str]:
+    def dictate_for_agent(
+        self, start_timeout_s: float = AGENT_DICTATION_START_S, before: str = ""
+    ) -> tuple[str, str]:
         """A streaming dictation in the middle of a request (agent's thread, blocks until it
         ends): typed into the window in front as it is said, never through the model, with the
         usual dictation commands; ended by « <name>, c'est fini », the dictation key or a long
-        silence. Returns (the text typed, how it ended: finished, cancelled, idle, key,
-        stopped, silent — nothing said in time —, busy, unavailable)."""
+        silence. ``before``: said first (the summary of the mail the user replies to). Returns
+        (the text typed, how it ended: finished, cancelled, idle, key, stopped, silent —
+        nothing said in time —, busy, unavailable)."""
         from aivoicecontrol.dictation.stream import DictationEnd, StreamFeeder
 
         rules = get_rules(self.config.language)
         name = self.config.wake.name.capitalize()
         self._cancel_fillers()
         if self.speaker is not None:  # said before listening: it must not be typed
-            self.speaker.say(rules.agent_dictation_intro.format(name=name))
-            deadline = time.monotonic() + 20
+            intro = rules.agent_dictation_intro.format(name=name)
+            self.speaker.say(f"{before} {intro}" if before else intro)
+            deadline = time.monotonic() + 20 + len(before) / 10  # ~15 characters a second
             time.sleep(0.3)
             while self.speaker.busy and time.monotonic() < deadline:
                 time.sleep(0.1)

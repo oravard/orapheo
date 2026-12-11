@@ -277,6 +277,70 @@ def sent_messages(since: float) -> list[dict]:
     ]  # fmt: skip
 
 
+async def receive_mail(spec: dict) -> bool:
+    """A mail « from Gérard » in the inbox: sent by Thunderbird to the test contact (the user's own
+    address, so it comes back), then waited for in the inbox index."""
+    from aivoicecontrol import mailstore
+    from aivoicecontrol.contacts import thunderbird_profile
+    from aivoicecontrol.mcp_servers import mail
+
+    sent_at = time.time()
+    print(f"   Préparation : mail « {spec['subject']} » envoyé à {spec['to']}…", flush=True)
+    print("   " + await mail.send_email([spec["to"]], spec["subject"], spec["body"]), flush=True)
+    profile = thunderbird_profile()
+    for _ in range(60):
+        await asyncio.sleep(3)
+        for folder in mailstore.find_folders(mailstore.folders(profile), None):
+            with contextlib.suppress(Exception):
+                if any(
+                    m.subject == spec["subject"]
+                    and m.date.timestamp() >= sent_at - 120
+                    and mailstore.message_source(m)  # its text readable, not only its headers
+                    for m in mailstore.read_messages(folder)
+                ):
+                    print("   Mail arrivé dans la boîte de réception.", flush=True)
+                    return True
+    print("   Mail pas arrivé en 3 min : scénario sauté.", flush=True)
+    return False
+
+
+def stored_since(since: float) -> list[dict]:
+    """Messages written since ``since`` at the end of the inboxes and « sent » folders, read from
+    the mailboxes themselves: Thunderbird's indexes place them minutes later (seen live)."""
+    import email
+    import email.policy
+    import email.utils
+
+    from aivoicecontrol import mailstore
+    from aivoicecontrol.contacts import thunderbird_profile
+
+    profile = thunderbird_profile()
+    found = []
+    for folder in mailstore.folders(profile) if profile else []:
+        box = folder.index.with_suffix("")
+        wanted = folder.is_inbox or any(w in norm(folder.name).lower() for w in mailstore.SENT_WORDS)
+        if not wanted or not box.is_file() or box.stat().st_mtime < since - 60:
+            continue
+        with open(box, "rb") as fh:
+            fh.seek(max(0, box.stat().st_size - 5_000_000))
+            tail = fh.read()
+        for raw in tail.split(b"\nFrom - ")[1:]:
+            msg = email.message_from_bytes(raw.split(b"\n", 1)[-1], policy=email.policy.default)
+            try:
+                date = email.utils.parsedate_to_datetime(str(msg["Date"])).timestamp()
+            except (TypeError, ValueError):
+                continue
+            if date >= since - 60:
+                found.append({
+                    "folder": folder.label,
+                    "date": datetime.fromtimestamp(date).isoformat(timespec="seconds"),
+                    "subject": str(msg["Subject"] or ""),
+                    "recipients": str(msg["To"] or ""),
+                    "attachment": any(True for _ in msg.iter_attachments()) if msg.is_multipart() else False,
+                })  # fmt: skip
+    return found
+
+
 def inbox_since(since: float) -> list[dict]:
     """Messages of the inboxes received since ``since`` (subject, attachment flag)."""
     from aivoicecontrol import mailstore
@@ -434,11 +498,32 @@ class Checker:
         # the user's own address, so the message is also looked for in the inbox
         told = [a for a in self.result.actions if a.tool in ("send_email", "send_open_email") and a.ok]
         joined = any("pièce(s) jointe(s)" in a.result for a in told)
+        subject = check.get("subject")  # a reply: « Re: … » (the mail answered came in before)
+
+        def meant(m: dict) -> bool:
+            return subject is None or norm(m["subject"]).lower() == norm(subject).lower()
+
         for _ in range(20):
-            sent = [m for m in sent_messages(self.start) if address.lower() in m["recipients"].lower()]
-            received = inbox_since(self.start)
+            sent = [
+                m
+                for m in sent_messages(self.start)
+                if address.lower() in m["recipients"].lower() and meant(m)
+            ]
+            received = [m for m in inbox_since(self.start) if meant(m)]
             if sent or received:
                 break
+            stored = [m for m in stored_since(self.start) if meant(m)]
+            if stored:  # in the mailbox files, the indexes not written yet
+                self.notes["mails trouvés dans les fichiers"] = [
+                    {k: v for k, v in m.items() if k != "recipients"} for m in stored
+                ]
+                attachment = any(m["attachment"] for m in stored)
+                ok = attachment == check.get("attachment", attachment)
+                where = ", ".join(sorted({m["folder"] for m in stored}))
+                return ok, (
+                    f"envoyé (trouvé dans le fichier : {where} ; index pas encore à jour), objet "
+                    f"« {stored[-1]['subject']} », pièce jointe : {'oui' if attachment else 'non'}"
+                )
             await asyncio.sleep(3)
         self.notes["mails envoyés"] = [{k: v for k, v in m.items() if k != "recipients"} for m in sent]
         self.notes["mails reçus"] = received
@@ -504,6 +589,19 @@ class Checker:
     async def check_tool_not_called(self, check):
         n = sum(a.tool == check["tool"] for a in self.result.actions)
         return n == 0, f"{check['tool']} appelé {n} fois"
+
+    async def check_argument_contains(self, check):
+        """Words in an argument the model gave a tool (``say_first`` of dictate: the summary)."""
+        given = [
+            str(a.arguments.get(check["argument"]) or "")
+            for a in self.result.actions
+            if a.tool == check["tool"]
+        ]
+        text = norm(" ".join(given)).lower()
+        found = [w for w in check["words"] if norm(w).lower() in text]
+        self.notes[f"{check['tool']}.{check['argument']}"] = text[:400]
+        ok = len(found) >= check.get("at_least", len(check["words"]))
+        return ok, f"{check['tool']}({check['argument']}) : {len(found)}/{len(check['words'])} mots attendus"
 
     async def check_path_exists(self, check):
         path = self.folder / check["path"]
@@ -626,6 +724,8 @@ async def run_scenario(scenario: dict, config, args, folder: Path, banner: Banne
         leave_unsaved_work(folder / spec["file"], spec["text"])
     if args.prepare_only:
         print(f"Données prêtes dans {folder}")
+        return {}
+    if (spec := scenario.get("incoming_mail")) and not await receive_mail(spec):
         return {}
     windows_before = {w.id for w in wayland.list_windows()}
     office_before = office_running()

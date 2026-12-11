@@ -110,7 +110,9 @@ DICTATE_RULE = (
     "« ctrl+End » pour la fin d'un document), puis dictate (new_paragraph=true pour un nouveau "
     "paragraphe) : l'utilisateur dicte lui-même, le texte s'écrit sans toi ; n'écris jamais ce texte "
     "toi-même. Un mail dicté : compose_email (destinataires, objet, pièces jointes, sans texte ; le "
-    "curseur est alors dans le texte du message), dictate, puis send_open_email si l'envoi est demandé."
+    "curseur est alors dans le texte du message), dictate, puis send_open_email si l'envoi est demandé. "
+    "Une réponse dictée à un mail : reply_email, dictate (say_first : ton résumé du mail, quand "
+    "l'utilisateur ne l'a pas encore entendu), puis send_open_email si l'envoi est demandé."
 )
 
 

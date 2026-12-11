@@ -190,3 +190,250 @@ def test_launch_with_a_uri(tmp_path, monkeypatch):
         ["/usr/bin/flatpak", "run", "--file-forwarding", "org.tb", "mailto:a@b.fr", "--x=100%"],
         ["mail-app", "--name", "mailto:a@b.fr"],
     ]
+
+
+# --- reading a message, replying to it ----------------------------------------------------------
+
+from datetime import datetime  # noqa: E402
+
+from aivoicecontrol import mailstore  # noqa: E402
+
+
+def _mork(value: str) -> str:
+    """A cell value written as Thunderbird does: « ) », « \\ » and « $ » escaped, UTF-8 as $XX."""
+    out = []
+    for ch in value:
+        if ch in ")\\$":
+            out.append("\\" + ch)
+        elif ord(ch) > 127:
+            out.append("".join(f"${b:02X}" for b in ch.encode()))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def make_folder(account, name, messages):
+    """A folder as Thunderbird keeps it: a mailbox (« From » lines) and its Mork index giving
+    where each message is (storeToken), its size and Message-ID. ``messages``: (date, sender,
+    subject, flags, raw message, message-id written in the index)."""
+    box, rows, offset = b"", [], 0
+    for i, (date, sender, subject, flags, raw, mid) in enumerate(messages, 1):
+        entry = b"From - Wed Dec 10 10:00:00 2026\n" + raw + b"\n"
+        stamp = format(int(datetime.fromisoformat(date).timestamp()), "x")
+        cells = {"82": sender, "81": subject, "86": stamp, "88": format(flags, "x"), "89": mid,
+                 "8A": str(offset), "8B": format(len(entry), "x")}  # fmt: skip
+        rows.append(f"[{i}" + "".join(f"(^{k}={_mork(v)})" for k, v in cells.items()) + "]")
+        box += entry
+        offset += len(entry)
+    index = (
+        '// <!-- <mdb:mork:z v="1.4"/> -->\n< <(a=c)> // (f=iso-8859-1)\n'
+        "  (80=ns:msg:db:row:scope:msgs:all)(81=subject)(82=sender)(86=date)(88=flags)\n"
+        "  (89=message-id)(8A=storeToken)(8B=offlineMsgSize)(96=ns:msg:db:table:kind:msgs)>\n"
+        "{1:^80 {(k^96:c)(s=9)}\n  " + "\n  ".join(rows) + "}\n"
+    )
+    account.mkdir(parents=True, exist_ok=True)
+    (account / f"{name}.msf").write_text(index, encoding="latin-1")
+    (account / name).write_bytes(box)
+
+
+GERARD = b"""From: Olivier Ravard <olivier.ravard@example.com>
+To: =?utf-8?q?G=C3=A9rard?= <olivier.ravard@example.com>
+Subject: =?utf-8?q?Sortie_au_mus=C3=A9e_=3A_deux_questions?=
+Date: Thu, 10 Dec 2026 09:30:00 +0100
+Message-ID: <g1@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Bonjour,
+
+Combien d'=C3=A9l=C3=A8ves viendront ? Le car est-il r=C3=A9serv=C3=A9 ?
+Bien =C3=A0 toi, G=C3=A9rard
+(sign=C3=A9 aussi Olivier Ravard)
+""".replace(
+    b"Content-Type: text/plain; charset=utf-8",
+    b"Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable",
+)
+
+ARTHUR = b"""From: Arthur Pinel <arthur.pinel@example.com>
+To: Olivier Ravard <olivier.ravard@example.com>, Jeanne <jeanne@example.org>
+Subject: Planning
+Date: Wed, 09 Dec 2026 18:00:00 +0100
+Message-ID: <a1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="X"
+
+--X
+Content-Type: multipart/alternative; boundary="Y"
+
+--Y
+Content-Type: text/plain; charset=utf-8
+
+
+--Y
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>p{color:red}</style></head><body><div>Voici le <b>planning</b>.</div>
+<ul><li>lundi</li><li>mardi</li></ul><a href="https://example.com/p">le lien</a>
+<blockquote>ancien message</blockquote></body></html>
+--Y--
+--X
+Content-Type: application/pdf; name="planning.pdf"
+Content-Disposition: attachment; filename="planning.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERg==
+--X--
+"""
+
+
+@pytest.fixture
+def inbox(profile, monkeypatch):
+    account = profile / "ImapMail" / "imap.example.com"
+    arthur, olivier = "Arthur Pinel <arthur.pinel@example.com>", "Olivier Ravard <olivier.ravard@example.com>"
+    make_folder(account, "INBOX", [
+        ("2026-12-09 18:00", arthur, "Planning", 0x81, ARTHUR, "a1@example.com"),
+        ("2026-12-10 09:30", olivier, "Sortie au musée : deux questions", 0x80, GERARD, "g1@example.com"),
+        ("2026-12-08 08:00", arthur, "Pas ici", 0x1, b"", "x@example.com"),  # not on this computer
+    ])  # fmt: skip
+    (profile / "prefs.js").write_text(
+        'user_pref("mail.identity.id1.fullName", "Olivier Ravard");\n'
+        'user_pref("mail.identity.id1.useremail", "olivier.ravard@example.com");\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(mail, "thunderbird_profile", lambda: profile)
+    return account
+
+
+def test_read_the_last_mail_of_a_contact(inbox):
+    out = mail.read_email(sender="Gérard")
+    assert out == (
+        "Message de Gérard, reçu le 10/12/2026 à 09:30 (non lu)\n"  # the contact so called, not the user
+        "Objet : Sortie au musée : deux questions\n"
+        "\n"
+        "Bonjour,\n\nCombien d'élèves viendront ? Le car est-il réservé ?\nBien à toi, Gérard\n"
+        "(signé aussi l'utilisateur)"  # the user's name never goes to the model
+    )
+    mine = mail.read_email()  # the most recent one, the sender not asked for: the user's own address
+    assert mine.startswith("Message de vous-même (votre propre adresse), reçu le 10/12/2026")
+    assert mail.read_email(unread_only=True) == mine
+
+
+def test_read_an_html_mail_with_an_attachment(inbox):
+    out = mail.read_email(sender="arthur pinelle")  # misheard name: still him
+    assert out == (
+        "Message de Arthur Pinel, reçu le 9/12/2026 à 18:00\n"
+        "Objet : Planning\n"
+        "À : vous, Jeanne\n"  # someone else received it too: said (reply to all?)
+        "Pièces jointes : planning.pdf\n"
+        "\n"
+        "Voici le planning.\n\n- lundi\n- mardi\n\nle lien (https://example.com/p)\n\n> ancien message"
+    )
+    assert mail.read_email(subject="planning") == out
+    assert mail.read_email(rank=2) == out
+
+
+def test_the_message_meant(inbox):
+    with pytest.raises(ToolError, match="aucun message de « Zébulon »"):
+        mail.read_email(sender="Zébulon")
+    with pytest.raises(ToolError, match="aucun message dont l'objet contient « vacances »"):
+        mail.read_email(subject="vacances")
+    with pytest.raises(ToolError, match=r"illisible : message non téléchargé.*read_window"):
+        mail.read_email(subject="pas ici")  # not on this computer
+    with pytest.raises(ToolError, match="aucun message de « Arthur » non lu"):
+        mail.read_email(sender="Arthur", unread_only=True)
+
+
+def test_the_index_behind_the_mailbox(inbox):
+    box = inbox / "INBOX"
+    box.write_bytes(box.read_bytes().replace(b"g1@example.com", b"zz@example.com"))
+    with pytest.raises(ToolError, match="pas encore à jour"):  # never another message's text
+        mail.read_email(sender="Gérard")
+
+
+def test_reply_opens_the_message_then_its_answer(inbox, monkeypatch):
+    windows = [tb("1", "Courrier entrant - Thunderbird", True)]
+    launched, pressed = [], []
+    launcher = inbox / "tb.desktop"
+    launcher.write_text("[Desktop Entry]\nType=Application\nName=Thunderbird\nExec=thunderbird %u\n")
+    app = apps.App("net.thunderbird.Thunderbird.desktop", launcher, "Thunderbird")
+    monkeypatch.setattr(apps, "generic_app", lambda query, installed, choices=None: app)
+    monkeypatch.setattr(apps, "installed_apps", lambda: [app])
+    monkeypatch.setattr(apps, "_window_ids", lambda: {w.id for w in windows})
+
+    def launch(cmd):  # Thunderbird shows the message in a tab of its window
+        launched.append(cmd)
+        windows[0] = tb("1", "Sortie au musée : deux questions - Mozilla Thunderbird", True)
+
+    def press(keys):
+        pressed.append(keys)
+        windows[0] = tb("1", windows[0].title)
+        windows.append(tb("2", "Rédaction : Re: Sortie au musée : deux questions - Thunderbird", True))
+
+    monkeypatch.setattr(apps, "_detached", launch)
+    monkeypatch.setattr(wayland, "list_windows", lambda: list(windows))
+    monkeypatch.setattr(wayland, "front_window", lambda: next(w for w in windows if w.active))
+    monkeypatch.setattr(mail.keyboard, "press", press)
+    out = asyncio.run(mail.reply_email(sender="Gérard"))
+    assert launched == [["thunderbird", "mid:g1@example.com"]]
+    assert pressed == ["ctrl+r"]
+    assert out.startswith(
+        "Réponse au message de Gérard « Sortie au musée : deux questions » (10/12/2026 à 09:30) ouverte : "
+        "fenêtre « Rédaction : Re: Sortie au musée"
+    )
+
+
+def test_reply_never_answers_another_message(inbox, monkeypatch):
+    """The message does not show (not found by Thunderbird): no ctrl+r, it would answer the
+    message selected in the list."""
+    windows = [tb("1", "Courrier entrant - Thunderbird", True)]
+    pressed = []
+    launcher = inbox / "tb.desktop"
+    launcher.write_text("[Desktop Entry]\nType=Application\nName=Thunderbird\nExec=thunderbird %u\n")
+    app = apps.App("net.thunderbird.Thunderbird.desktop", launcher, "Thunderbird")
+    monkeypatch.setattr(apps, "generic_app", lambda query, installed, choices=None: app)
+    monkeypatch.setattr(apps, "installed_apps", lambda: [app])
+    monkeypatch.setattr(apps, "_window_ids", lambda: {"1"})
+    monkeypatch.setattr(apps, "_detached", lambda cmd: windows.append(tb("9", "", True)))
+    monkeypatch.setattr(wayland, "list_windows", lambda: list(windows))
+    monkeypatch.setattr(mail.keyboard, "press", pressed.append)
+    monkeypatch.setattr(mail, "SHOWN_WAIT_S", 2.0)
+    with pytest.raises(ToolError, match="n'a pas affiché le message"):
+        asyncio.run(mail.reply_email(subject="musée"))
+    assert pressed == []
+
+
+def test_html_text():
+    assert mailstore.html_text("<p>Un&nbsp;<i>mot</i></p><p>Deux<br>trois</p><script>x()</script>") == (
+        "Un mot\n\nDeux\ntrois"
+    )
+    assert mailstore.html_text('<a href="https://a.fr/">https://a.fr</a>') == "https://a.fr"  # not twice
+    gmail = (
+        "<div>Bonjour,</div><div><br></div><div>ligne 1</div><div>ligne 2</div>"
+        "<blockquote><div>cité</div></blockquote>"
+    )
+    assert mailstore.html_text(gmail) == "Bonjour,\n\nligne 1\nligne 2\n\n> cité"
+
+
+def test_a_message_just_arrived(profile, monkeypatch):
+    """Thunderbird has written it at the end of the mailbox, its index does not place it yet
+    (seen live: still not 3 min after); a later reply names it in its headers: never taken."""
+    new = (
+        b"From: Arthur Pinel <arthur.pinel@example.com>\nSubject: Car\nMessage-ID: <n1@example.com>\n"
+        b"Content-Type: text/plain; charset=utf-8; format=flowed\n\n"
+        b"Le car est r\xc3\xa9serv\xc3\xa9 pour 8 h 30, \nvenez \xc3\xa0 l'heure.\n\n-- \nArthur\n"
+    )
+    reply = b"From: Jeanne <jeanne@example.org>\nSubject: Re: Car\nMessage-ID: <r1@example.com>\n" \
+        b"In-Reply-To: <n1@example.com>\nReferences: <n1@example.com>\n\nMerci.\n"  # fmt: skip
+    account = profile / "ImapMail" / "imap.example.com"
+    make_folder(account, "INBOX", [
+        ("2026-12-11 10:35", "Arthur Pinel <arthur.pinel@example.com>", "Car", 0x0, new, "n1@example.com"),
+        ("2026-12-11 10:40", "Jeanne <jeanne@example.org>", "Re: Car", 0x80, reply, "r1@example.com"),
+    ])  # fmt: skip
+    monkeypatch.setattr(mail, "thunderbird_profile", lambda: profile)
+    out = mail.read_email(sender="Arthur")
+    assert out.endswith("\n\nLe car est réservé pour 8 h 30, venez à l'heure.\n\n--\nArthur")  # one line
+    box = account / "INBOX"
+    box.write_bytes(
+        box.read_bytes().replace(b"Message-ID: <n1@example.com>", b"Message-ID: <zz@example.com>")
+    )
+    with pytest.raises(ToolError, match="non téléchargé"):  # only the reply names it now
+        mail.read_email(sender="Arthur")

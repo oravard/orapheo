@@ -1167,3 +1167,8 @@ def test_dictation_asked_by_the_agent_given_up_when_nobody_speaks(fakes, feeders
     assert service.dictate_for_agent(start_timeout_s=0.05) == ("", "silent")
     assert feeders[0].stops == [DictationEnd.IDLE]
     assert service.dictate_for_agent(start_timeout_s=0.05)[1] == "silent"  # the microphone free again
+    # what the user must hear first (the summary of the mail answered), then the usual words
+    service.dictate_for_agent(start_timeout_s=0.05, before="Gérard demande l'heure du car.")
+    assert speakers[-1].said[-1] == (
+        "Gérard demande l'heure du car. Je t'écoute. Dis « Jason, c'est fini » quand tu as terminé."
+    )

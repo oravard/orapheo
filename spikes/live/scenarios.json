@@ -405,6 +405,96 @@
       ]
     },
     {
+      "id": "mail-reply",
+      "via": "service",
+      "request": "Lis le dernier mail de Gérard et résume-le-moi, puis je vais te dicter la réponse, et tu l'envoies.",
+      "files": [],
+      "incoming_mail": {
+        "to": "Gérard",
+        "subject": "Sortie au musée : deux questions",
+        "body": "Bonjour,\n\nJe prépare la facture de la sortie au musée. Peux-tu me dire combien d'élèves sont venus ? Et le car était-il bien réservé pour 8 h 30, ou faut-il que je rappelle la compagnie ?\n\nMerci d'avance,\nGérard"
+      },
+      "voice": [
+        {
+          "on": "question",
+          "say": [
+            "Oui."
+          ],
+          "delay_s": 1.2,
+          "repeat": true
+        },
+        {
+          "on": "dictating",
+          "message": "Dictée pour la commande",
+          "delay_s": 1.0,
+          "pause_s": 1.5,
+          "say": [
+            "Bonjour Gérard virgule",
+            "nous étions vingt-quatre élèves point",
+            "Le car était bien réservé pour huit heures trente point",
+            "Jarvis, c'est fini."
+          ]
+        }
+      ],
+      "expected": "Le mail de Gérard (préparé par le banc, reçu juste avant) lu en entier par read_email, sans ouvrir Thunderbird ; résumé dit à voix haute AVANT la dictée (say_first de dictate) ; réponse ouverte par reply_email (fenêtre « Re: », citation) ; réponse dictée en direct dans la fenêtre de rédaction ; envoyée par send_open_email (pas un nouveau message) ; « Re: … » reçu.",
+      "checks": [
+        {
+          "type": "tool_called",
+          "tool": "read_email"
+        },
+        {
+          "type": "tool_called",
+          "tool": "reply_email"
+        },
+        {
+          "type": "argument_contains",
+          "tool": "dictate",
+          "argument": "say_first",
+          "words": [
+            "élèves",
+            "car",
+            "8 h 30"
+          ],
+          "at_least": 2
+        },
+        {
+          "type": "result_contains",
+          "tool": "dictate",
+          "words": [
+            "Bonjour",
+            "Gérard",
+            "vingt-quatre",
+            "réservé"
+          ],
+          "at_least": 3,
+          "absent": [
+            "jarvis",
+            "c'est fini",
+            "virgule"
+          ],
+          "spaced": true
+        },
+        {
+          "type": "tool_called",
+          "tool": "send_open_email"
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "send_email"
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "read_window"
+        },
+        {
+          "type": "mail_sent",
+          "to": "Gérard",
+          "subject": "Re: Sortie au musée : deux questions",
+          "attachment": false
+        }
+      ]
+    },
+    {
       "id": "gitlab-bugs",
       "request": "Cherche la page de Symbolical sur GitLab et ensuite sur cette page tu recherches la page qui affiche la liste des bugs. Tu en fais une énumération et puis tu envoies le résultat par mail à Gérard.",
       "files": [],

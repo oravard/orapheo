@@ -256,19 +256,28 @@ la recommandée (lisible par l'assistant)."""
                     "ex. « ajoute un paragraphe »"
                 ),
             ] = False,
+            say_first: Annotated[
+                str | None,
+                Field(
+                    description="Ce que l'utilisateur doit entendre avant de dicter, dit juste avant : "
+                    "par exemple le résumé du mail auquel il va répondre"
+                ),
+            ] = None,
         ) -> str:
             """Faire dicter un texte à l'utilisateur (« le paragraphe que je vais te dicter », « je te \
-dicte le texte ») : il est tapé dans la fenêtre au premier plan, là où est le curseur, au fil de \
-la dictée, sans passer par toi. Avant : ouvrir la fenêtre et placer le curseur (press_keys \
-« ctrl+End » pour la fin d'un document, ou act). L'outil rend le texte dicté une fois la dictée \
-finie ; ne pas le retaper."""
+dicte le texte », « je te dicte la réponse ») : il est tapé dans la fenêtre au premier plan, là où \
+est le curseur, au fil de la dictée, sans passer par toi. Avant : ouvrir la fenêtre et placer le \
+curseur (press_keys « ctrl+End » pour la fin d'un document, ou act). L'outil rend le texte dicté \
+une fois la dictée finie ; ne pas le retaper."""
             import asyncio
+            import functools
 
             if new_paragraph:
                 from aivoicecontrol.desktop import keys
 
                 await asyncio.to_thread(keys.press, new_paragraph_keys())
-            text, how = await asyncio.to_thread(controls.dictate_for_agent)
+            ask = functools.partial(controls.dictate_for_agent, before=(say_first or "").strip())
+            text, how = await asyncio.to_thread(ask)
             return dictation_result(text, how)
 
     return server

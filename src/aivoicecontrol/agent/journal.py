@@ -102,6 +102,8 @@ TOOL_LABELS = {
     "plan_steps": "plan",
     "step_done": "étape du plan",
     "list_emails": "liste des messages reçus",
+    "read_email": "lecture de message",
+    "reply_email": "réponse à un message",
     "schedule_reminder": "rappel programmé",
     "schedule_tool": "tâche programmée",
     "schedule_request": "demande programmée",
