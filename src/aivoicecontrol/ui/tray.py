@@ -50,9 +50,17 @@ PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation auto
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
 TASKS_REFRESH_MS = 60000
+TASK_INDENT = "    "  # its details, under its entry
 THINKING_MS = 120000  # the « je réfléchis » notice: withdrawn at the answer, or expires
 ANIMATION_MS = 400
 ANIMATED = (TrayState.LOADING, TrayState.THINKING)
+
+
+def _menu_text(text: str) -> str:
+    """A text shown as is in a tray menu entry: « & » marks a shortcut letter for Qt, and
+    « _ » for the D-Bus menu the tray is shown with (Qt passes it on as is: « unread_only »
+    showed « unreadonly » in COSMIC)."""
+    return text.replace("&", "&&").replace("_", "__")
 
 
 class _Signals(QObject):
@@ -318,22 +326,27 @@ class TrayApp(QObject):
         )
 
     def _fill_tasks_menu(self) -> None:
-        """One submenu per scheduled task, to cancel it; a click elsewhere never cancels."""
-        from aivoicecontrol.agent.tasks import describe
+        """Each scheduled task in turn, in this one submenu (COSMIC's tray never opens a
+        submenu of a submenu): its entry, what it does when the entry does not say it, then
+        « Annuler la tâche N » (the other lines do nothing); a click elsewhere never cancels."""
+        from aivoicecontrol.agent.tasks import doing, headline
 
         menu = self.tasks_menu
         menu.clear()
         scheduler = getattr(self.service, "scheduler", None)
         tasks = scheduler.tasks() if scheduler is not None else []
+        menu.setTitle(f"Tâches programmées ({len(tasks)})" if tasks else "Tâches programmées")
         if not tasks:
             menu.addAction("Aucune tâche" if scheduler is not None else "Commandes vocales non démarrées")
             menu.actions()[0].setEnabled(False)
             return
-        for task in tasks:
-            text = f"{task.id}. {describe(task)}"
-            entry = menu.addMenu(text[:80] + ("…" if len(text) > 80 else ""))
-            entry.setToolTip(text)
-            entry.addAction("Annuler cette tâche").triggered.connect(
+        for n, task in enumerate(tasks):
+            if n:
+                menu.addSeparator()
+            menu.addAction(_menu_text(headline(task))).setEnabled(False)
+            if what := doing(task):
+                menu.addAction(_menu_text(TASK_INDENT + what)).setEnabled(False)
+            menu.addAction(f"{TASK_INDENT}Annuler la tâche {task.id}").triggered.connect(
                 lambda _=False, i=task.id: self._cancel_task(i)
             )
         if len(tasks) > 1:

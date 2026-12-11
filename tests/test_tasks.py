@@ -56,6 +56,32 @@ def test_wording():
     assert action_request(action) == "dans 10 minutes : mettre à la corbeille « ~/a.txt »"
 
 
+def test_menu_line_says_what_sort_of_task_and_the_next_one_what_the_first_does_not():
+    reminder = Task(1, "reminder", next_run=NOW + 5400, created=NOW, message="Sortir le linge.")
+    assert tasks.headline(reminder, NOW) == "1. Rappel à 17:30 : Sortir le linge."
+    assert tasks.doing(reminder, NOW) == ""
+    later = Task(
+        2, "tool", next_run=NOW + 86400, created=NOW, tool="trash_path", arguments={"path": "~/a.txt"}
+    )
+    assert tasks.headline(later, NOW) == "2. Action demain à 16:00 : mise à la corbeille « ~/a.txt »"
+    request = Task(3, "request", next_run=NOW, created=NOW, request="résume la page " * 10, every_s=900)
+    request.until = NOW + 7200
+    assert tasks.headline(request, NOW).startswith("3. Demande toutes les 15 minutes : résume la page")
+    assert len(tasks.headline(request, NOW)) == tasks.HEADLINE_CHARS
+    assert tasks.headline(request, NOW)[-1] == "…"
+    assert tasks.doing(request, NOW) == "Jusqu'à 18:00"
+
+    watch = Task(
+        4, "tool", next_run=NOW + 300, created=NOW, tool="list_emails", arguments={"unread_only": True},
+        report="new", keep=True, every_s=300, until=NOW + 7200, message="Nouveau mail.",
+    )  # fmt: skip
+    assert tasks.headline(watch, NOW) == "4. Surveillance toutes les 5 minutes : liste des messages reçus"
+    assert tasks.doing(watch, NOW) == "Prévient à chaque nouveauté, jusqu'à 18:00"
+    check = Task(5, "tool", next_run=NOW, created=NOW, tool="disk_usage", every_s=600, times=3)
+    assert tasks.headline(check, NOW) == "5. Vérification toutes les 10 minutes : espace disque"
+    assert tasks.doing(check, NOW) == "Annonce le résultat, encore 3 fois"
+
+
 # --- the scheduler, with a fake clock and fake tools -----------------------------------------
 
 

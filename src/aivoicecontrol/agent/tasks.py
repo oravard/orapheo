@@ -186,6 +186,55 @@ def describe(task: Task, now: float | None = None) -> str:
     return f"{what} {when_text(task, now)}"
 
 
+# --- the tray menu: a line per task, and what it does when that line does not say it -------
+
+HEADLINE_CHARS = 90
+
+
+def shortened(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def at_text(epoch: float, now: float) -> str:
+    """« à 17:30 », « demain à 9:00 », « le 24/12 à 18:00 »."""
+    text = clock_text(epoch, now)
+    return text if text.startswith(("demain", "le ")) else f"à {text}"
+
+
+def headline(task: Task, now: float | None = None) -> str:
+    """The task's entry in the tray menu, starting with what sort of task it is:
+    « 1. Rappel à 17:30 : Sortir le linge. », « 2. Surveillance toutes les 5 minutes : … »."""
+    from aivoicecontrol.agent.journal import action_label
+
+    now = time.time() if now is None else now
+    when = every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
+    if task.kind == "reminder":
+        kind, what = "Rappel", task.message
+    elif task.kind == "request":
+        kind, what = "Demande", task.request
+    else:
+        kind = "Action" if not task.every_s else "Vérification" if task.report == "always" else "Surveillance"
+        what = action_label({"tool": task.tool, "arguments": task.arguments})
+    return shortened(f"{task.id}. {kind} {when} : {what}", HEADLINE_CHARS)
+
+
+def doing(task: Task, now: float | None = None) -> str:
+    """What the menu says under the task's entry, « » when the entry says it all: when a
+    watch speaks up, when a repetition ends."""
+    now = time.time() if now is None else now
+    parts = []
+    if task.kind == "tool":
+        labels = KEPT_LABELS if task.keep else REPORT_LABELS
+        parts.append(labels.get(task.report, REPORT_LABELS[task.report]).format(text=task.text))
+    if task.every_s and task.until:
+        parts.append(f"jusqu'à {clock_text(task.until, now)}")
+    if task.every_s and task.times:
+        parts.append(f"encore {task.times} fois")
+    text = ", ".join(parts)
+    return text[:1].upper() + text[1:]
+
+
 # --- checks shared by the agent (before asking the user) and the tool server ---------------
 
 
