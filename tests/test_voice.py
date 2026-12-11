@@ -87,6 +87,65 @@ def test_matcher_is_idle_without_speech():
     assert calls == [int(2.5 * SAMPLE_RATE)]
 
 
+def _feature_rows(audio, fn):
+    hops = len(audio) // 320
+    return np.stack([fn(audio[k * 320 : (k + 1) * 320]) for k in range(hops)]).astype(np.float32)
+
+
+def test_a_template_like_the_rooms_noise_is_set_aside():
+    """A far take where only the noise was recorded alerted every few seconds in a noisy room
+    (seen: 0.12 from pure noise): checked against the room without speech, then set aside."""
+    rng = np.random.default_rng(4)
+    names = [("near", rng.standard_normal((15, 512)).astype(np.float32)) for _ in range(4)]
+    hum = np.zeros(512, dtype=np.float32)
+    hum[7] = 1.0  # what the encoder makes of the room's noise
+    model = v.VoiceModel("Jason", [*names, ("far", np.tile(hum, (12, 1)))], threshold=0.36)
+    matcher = v.VoiceMatcher(model, encoder=lambda a: _feature_rows(a, lambda h: hum))
+    room = 0.001 * rng.standard_normal(3 * SAMPLE_RATE).astype(np.float32)
+    assert matcher.background(room) == []  # once: not yet
+    muted = matcher.background(room)
+    assert [(i, p) for i, p, _ in muted] == [(4, "far")] and muted[0][2] < 0.01
+    matcher.reset()
+    assert matcher.muted == {4}  # for the session
+    assert matcher.background(room) == []
+
+
+def test_never_fewer_than_three_templates_kept():
+    hum = np.ones((10, 512), dtype=np.float32)
+    model = v.VoiceModel("Jason", [("far", hum)] * 4, threshold=0.36)
+    matcher = v.VoiceMatcher(model, encoder=lambda a: np.ones((len(a) // 320, 512), dtype=np.float32))
+    room = np.zeros(3 * SAMPLE_RATE, dtype=np.float32)
+    for _ in range(3):
+        matcher.background(room)
+    assert len(matcher.muted) == 1  # the name must still be found
+
+
+def test_tuning_leaves_out_the_takes_like_the_rooms_noise():
+    """Far takes where the level saw a sound but the encoder hears the room's noise."""
+    rng = np.random.default_rng(5)
+    voice, room = np.zeros(512, np.float32), np.zeros(512, np.float32)
+    voice[1], room[2] = 1.0, 1.0
+
+    def encoder(audio):  # a voiced hop (an offset, here) or the room
+        return _feature_rows(audio, lambda h: voice if h.mean() > 0.05 else room)
+
+    def recording(kinds):
+        parts = []
+        for kind in kinds:
+            parts.append(0.001 * rng.standard_normal(SAMPLE_RATE))
+            burst = 0.05 * rng.standard_normal(int(0.5 * SAMPLE_RATE))
+            parts.append(burst + (0.2 if kind == "name" else 0.0))
+        parts.append(0.001 * rng.standard_normal(SAMPLE_RATE))
+        return np.concatenate(parts).astype(np.float32)
+
+    recordings = {"near": recording(["name"] * 5), "far": recording(["name"] * 3 + ["noise"] * 3)}
+    model, tuning = v.build_voice("Jason", recordings, encoder)
+    assert tuning.takes == {"near": 5, "far": 6}
+    assert tuning.noisy == {"far": 3}
+    assert [p for p, _ in model.templates] == ["near"] * 5 + ["far"] * 3
+    assert any("bruit de la pièce" in w for w in tuning.warnings)
+
+
 # --- the user's recording ---------------------------------------------------------------------
 
 
@@ -216,9 +275,14 @@ class FakeMatcher:
         self.received = 0
         self.resets = 0
         self.active = []
+        self.backgrounds = []
 
     def reset(self):
         self.resets += 1
+
+    def background(self, audio):
+        self.backgrounds.append(len(audio) / SAMPLE_RATE)
+        return []
 
     def push(self, audio, *, active=True):
         self.received += len(audio)
@@ -332,3 +396,13 @@ def test_far_speech_keeps_the_capture_going():
     probs["value"] = 0.0
     listener.feed(silence(1.2))
     assert events == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+def test_templates_checked_against_the_room_while_it_is_quiet():
+    h = VoiceHarness([], [])
+    h.feed(silence(14))
+    assert h.matcher.backgrounds == []
+    h.feed(silence(2))
+    assert h.matcher.backgrounds == [pytest.approx(3.0, abs=0.05)]  # the last 3 s without voice
+    h.feed(speech(10))  # speech: not the room's noise
+    assert len(h.matcher.backgrounds) == 1

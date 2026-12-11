@@ -98,6 +98,12 @@ def navigate(tab: Tab, url: str, *, focus_wait_s: float = FOCUS_WAIT_S) -> bool:
             return False
         keyboard.press("ctrl+l")
         time.sleep(0.2)  # the address bar takes the focus, its text selected
+        # On a results page of its own search engine, Firefox keeps the words searched in the
+        # address bar, in that engine's « search mode » (its icon shown): an address typed
+        # there went to the engine as a search (seen with DuckDuckGo, Firefox 160). The first
+        # BackSpace empties the bar, the second leaves that mode (nothing otherwise).
+        keyboard.press("BackSpace")
+        keyboard.press("BackSpace")
         keyboard.type_text(url)
         time.sleep(0.1)
         keyboard.press("Delete")  # an address completed by the browser beyond what was typed

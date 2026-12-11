@@ -51,6 +51,14 @@ POSITION_LABELS = {"near": "près du micro", "usual": "à votre place habituelle
 THRESHOLD = 0.36  # alert under this mean distance (spike 4.4: 50/50 names with the confirmation)
 MAX_THRESHOLD = 0.40  # beyond, alerts on almost any word (Whisper confirms them all: costly)
 COOLDOWN_S = 1.0  # one alert per name: the next ones this close are the same name
+# A take that looks like the room's noise more than like a word: a far take where the name was
+# not heard, only the noise around it (seen: 3 far takes out of 9 at 0.12-0.19 from pure noise,
+# alerting every few seconds in a noisy room, each one transcribed by Whisper for nothing).
+NOISE_DB = 6.0  # background: frames less than this above the recording's floor...
+NOISE_PAD_S = 0.3  # ... this far from any take
+MIN_GAP_FRAMES = 10
+PROBE_HITS = 2  # in standby, a template close to the room's noise this many times is set aside
+MIN_KEPT = 3  # never fewer templates than this (the name would no longer be found)
 
 
 # --- the encoder ------------------------------------------------------------------------
@@ -252,6 +260,7 @@ class Alert:
     start_ago: float  # seconds before the end of the audio received: the name's start...
     end_ago: float  # ... and its end
     position: str = ""
+    template: int = -1  # index in the model's templates
 
 
 class VoiceMatcher:
@@ -261,7 +270,28 @@ class VoiceMatcher:
         self.model = model
         self.stream = FeatureStream(encoder)
         self.ring = round((CONTEXT_S + 1.0) / HOP_S)  # longer than any name said slowly
+        # Set aside for the session (kept through reset()): close to the room's noise.
+        self.muted: set[int] = set()
+        self._noise_hits: dict[int, int] = {}
         self.reset()
+
+    def background(self, audio: np.ndarray) -> list[tuple[int, str, float]]:
+        """``audio``: the room without speech (Silero hears none). A template as close to it as
+        to the name would alert on the noise all day: after ``PROBE_HITS`` such probes it is set
+        aside for the session. Returns those set aside now: (index, position, distance)."""
+        feats = stream_features(audio, self.stream.encoder)
+        out = []
+        for i, (position, template) in enumerate(self.model.templates):
+            if i in self.muted or len(feats) < len(template) // 2 + 2:
+                continue
+            distance = float(sdtw(template, feats)[0][len(template) // 2 :].min())
+            if distance >= self.model.threshold:
+                continue
+            self._noise_hits[i] = self._noise_hits.get(i, 0) + 1
+            if self._noise_hits[i] >= PROBE_HITS and len(self.model.templates) - len(self.muted) > MIN_KEPT:
+                self.muted.add(i)
+                out.append((i, position, distance))
+        return out
 
     def reset(self) -> None:
         self.stream.reset()
@@ -287,15 +317,17 @@ class VoiceMatcher:
 
     def _compare(self, new: int) -> Alert | None:
         """Best match ending in the ``new`` last frames."""
-        best = (np.inf, 0, 0, "")
-        for position, template in self.model.templates:
+        best = (np.inf, 0, 0, "", -1)
+        for index, (position, template) in enumerate(self.model.templates):
             if len(self._feats) < 2:
                 break
+            if index in self.muted:
+                continue
             cost, start = sdtw(template, self._feats)
             j = len(cost) - new + int(np.argmin(cost[-new:]))
             if cost[j] < best[0]:
-                best = (float(cost[j]), int(start[j]), j, position)
-        score, first, last, position = best
+                best = (float(cost[j]), int(start[j]), j, position, index)
+        score, first, last, position, index = best
         if score >= self.model.threshold:
             return None
         now = self._received / SAMPLE_RATE
@@ -306,7 +338,7 @@ class VoiceMatcher:
         if self._last_alert is not None and end - self._last_alert < COOLDOWN_S:
             return None
         self._last_alert = end
-        return Alert(score, start_ago, end_ago, position)
+        return Alert(score, start_ago, end_ago, position, index)
 
 
 # --- the user's voice: templates, saved on this computer ---------------------------------
@@ -418,6 +450,33 @@ def find_takes(audio: np.ndarray) -> list[tuple[float, float]]:
     return takes
 
 
+def _background(audio: np.ndarray, feats: np.ndarray, takes: list[tuple[float, float]]) -> list[np.ndarray]:
+    """The recording's background between the takes: runs of representations far from every
+    take and quiet (a faint name the level missed stays out)."""
+    n = int(HOP_S * SAMPLE_RATE)
+    frames = audio[: len(audio) // n * n].reshape(-1, n)
+    if not len(frames):
+        return []
+    db = 10 * np.log10((frames**2).mean(1) + 1e-12)
+    quiet = db < np.percentile(db, 10) + NOISE_DB
+    keep = np.zeros(len(feats), dtype=bool)
+    keep[: min(len(feats), len(quiet))] = quiet[: len(feats)]
+    for s, e in takes:
+        keep[max(0, int((s - NOISE_PAD_S) / HOP_S)) : int((e + NOISE_PAD_S) / HOP_S) + 1] = False
+    runs, i = [], 0
+    while i < len(keep):
+        if not keep[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(keep) and keep[j]:
+            j += 1
+        if j - i >= MIN_GAP_FRAMES:
+            runs.append(feats[i:j])
+        i = j
+    return runs
+
+
 def _template(feats: np.ndarray, start: float, end: float) -> np.ndarray:
     i0 = max(0, int((start - HOP_S) / HOP_S))
     i1 = int((end - HOP_S) / HOP_S) + 1
@@ -430,6 +489,7 @@ class Tuning:
 
     takes: dict[str, int] = field(default_factory=dict)  # names found per position
     outliers: dict[str, int] = field(default_factory=dict)  # takes unlike the others
+    noisy: dict[str, int] = field(default_factory=dict)  # takes like the room's noise
     closest_other: float | None = None  # best score on the sentence without the name
     warnings: list[str] = field(default_factory=list)
 
@@ -446,12 +506,14 @@ def build_voice(
     tuning = Tuning()
     templates: list[tuple[str, np.ndarray]] = []
     spans: list[tuple[str, int, np.ndarray, float, float]] = []  # position, index, feats, s, e
+    background: list[np.ndarray] = []
     for position in POSITIONS:
         audio = recordings.get(position)
         if audio is None:
             continue
         feats = stream_features(audio, encoder)
         takes = find_takes(audio)
+        background += _background(audio, feats, takes)
         tuning.takes[position] = len(takes)
         for s, e in takes:
             t = _template(feats, s, e)
@@ -469,12 +531,29 @@ def build_voice(
         scores.append(best)
         if best >= MAX_THRESHOLD:
             tuning.outliers[position] = tuning.outliers.get(position, 0) + 1
+    # A take as close to the background as a name: the noise, not the name.
+    noisy = []
+    for (position, template), score in zip(templates, scores, strict=True):
+        near_noise = min(
+            (
+                float(sdtw(template, g)[0][len(template) // 2 :].min())
+                for g in background
+                if len(g) > len(template) // 2 + 1
+            ),
+            default=np.inf,
+        )
+        is_noise = score < MAX_THRESHOLD and near_noise < THRESHOLD
+        noisy.append(is_noise)
+        if is_noise:
+            tuning.noisy[position] = tuning.noisy.get(position, 0) + 1
+    good = [
+        (p, t) for (p, t), s, n in zip(templates, scores, noisy, strict=True) if s < MAX_THRESHOLD and not n
+    ]
     threshold = THRESHOLD
-    usual = sorted(s for s in scores if s < MAX_THRESHOLD)
+    usual = sorted(s for s, n in zip(scores, noisy, strict=True) if s < MAX_THRESHOLD and not n)
     if usual:  # takes far from each other: a looser threshold (Whisper still confirms)
         p90 = usual[min(len(usual) - 1, int(0.9 * len(usual)))]
         threshold = float(min(MAX_THRESHOLD, max(THRESHOLD, p90 + 0.02)))
-    good = [(p, t) for (p, t), s in zip(templates, scores, strict=True) if s < MAX_THRESHOLD]
     if calibration is not None and good:
         feats = stream_features(calibration, encoder)
         if len(feats) > 2:
@@ -482,7 +561,9 @@ def build_voice(
     for position in POSITIONS:
         if position not in recordings:
             continue
-        found = tuning.takes.get(position, 0) - tuning.outliers.get(position, 0)
+        found = (
+            tuning.takes.get(position, 0) - tuning.outliers.get(position, 0) - tuning.noisy.get(position, 0)
+        )
         label = POSITION_LABELS[position]
         if found < 3:
             tuning.warnings.append(
@@ -492,6 +573,11 @@ def build_voice(
             tuning.warnings.append(
                 f"{label.capitalize()} : {tuning.outliers[position]} prise(s) ne ressemble(nt) pas "
                 "aux autres, écartée(s)."
+            )
+        if tuning.noisy.get(position) and found >= 3:
+            tuning.warnings.append(
+                f"{label.capitalize()} : {tuning.noisy[position]} prise(s) ressemble(nt) au bruit de la "
+                "pièce plus qu'au prénom, écartée(s)."
             )
     if tuning.closest_other is not None and tuning.closest_other < threshold - 0.06:
         tuning.warnings.append(

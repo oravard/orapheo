@@ -374,9 +374,9 @@ def test_the_pages_of_a_request_share_one_tab(monkeypatch):
     assert page.endswith("Contenu :\nTarifs") and "(même onglet)" in page
     assert len(b.opened) == 1
     assert b.keys == [
-        "ctrl+l", f"type:{web.search_url('DeepSeek API prix')}", "Delete", "Return",
-        "ctrl+l", "type:https://api-docs.deepseek.com/pricing", "Delete", "Return",
-    ]  # fmt: skip
+        "ctrl+l", "BackSpace", "BackSpace", f"type:{web.search_url('DeepSeek API prix')}", "Delete", "Return",
+        "ctrl+l", "BackSpace", "BackSpace", "type:https://api-docs.deepseek.com/pricing", "Delete", "Return",
+    ]  # the search mode of a results page left first  # fmt: skip
     assert "(nouvel onglet)" in asyncio.run(web.web_search("DeepSeek gratuit", ctx("r2")))  # next request
     assert len(b.opened) == 2
 

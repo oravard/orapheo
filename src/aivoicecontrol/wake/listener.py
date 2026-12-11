@@ -108,6 +108,10 @@ class WakeOptions:
     confirm_before_s: float = 1.5  # ... and this much before (is it a sentence's start? More
     # silence before a faint name made Whisper invent « C'est parti. »: replay of spike 4.4)
     name_pad_s: float = 0.2  # the capture starts this long before the name
+    # The templates checked against the room's noise (wake/voice.py, VoiceMatcher.background):
+    background_prob: float = 0.05  # frames Silero hears no voice in...
+    background_s: float = 3.0  # ... this much of them (the last ones)...
+    background_every_s: float = 15.0  # ... compared every so many seconds of them
 
 
 EventCallback = Callable[[WakeEvent, "np.ndarray | None"], None]
@@ -161,6 +165,11 @@ class WakeListener:
         self._seen_generation = 0
         self._follow_up_wanted = False
         self._commands: queue.SimpleQueue = queue.SimpleQueue()  # answers expected or cancelled
+        # The room without speech, for the templates' check (kept through _clear()).
+        self._background: collections.deque[np.ndarray] = collections.deque(
+            maxlen=round(self.options.background_s / FRAME_S)
+        )
+        self._background_due = self.options.background_every_s
         self._clear()
 
     # --- control (any thread) ----------------------------------------------------------
@@ -366,6 +375,12 @@ class WakeListener:
             self._last_voice = self._time
         if prob >= o.capture_neg_threshold or self._loud.run >= o.loud_frames:
             self._last_sound = self._time
+        if prob < o.background_prob and not self._loud.run:
+            self._background.append(frame)
+            self._background_due -= FRAME_S
+            if self._background_due <= 0 and len(self._background) == self._background.maxlen:
+                self._background_due = o.background_every_s
+                self._check_background()
         alerts = self._voice.push(frame, active=self._time - self._last_voice <= o.voice_active_s)
         standby = (
             self._capture is None and self._answer_to is None and self._follow_until is None
@@ -375,6 +390,24 @@ class WakeListener:
             best = min(alerts, key=lambda a: a.score)
             self._alert = (self._time - best.start_ago, self._time - best.end_ago, best.score)
             log.debug("Name alert %.3f (%s)", best.score, best.position)
+
+    def _check_background(self) -> None:
+        """Templates close to the room's noise are set aside: they would alert every few
+        seconds, each alert transcribed by Whisper for nothing (a far take where only the
+        noise was recorded; seen in a noisy classroom)."""
+        try:
+            muted = self._voice.background(np.concatenate(self._background))
+        except Exception:
+            log.exception("Templates not checked against the room's noise")
+            return
+        for index, position, distance in muted:
+            log.warning(
+                "Recording %d of the name (%s) set aside: it sounds like the room's noise (%.2f). "
+                "Record the name again (settings, « Écoute » tab).",
+                index + 1,
+                position,
+                distance,
+            )
 
     def _since(self, t: float) -> tuple[list[np.ndarray], float]:
         """The recent frames from time ``t`` on, and the time where they actually start."""
