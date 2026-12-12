@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from aivoicecontrol.agent.agent import Action, Agent, AgentResult, ConfirmCallback
+from aivoicecontrol.agent.availability import hidden_tools
 from aivoicecontrol.agent.conversation import Conversation
 from aivoicecontrol.agent.journal import ActionJournal, account, read_journal
 from aivoicecontrol.agent.llm import LlmClient, LlmError
@@ -103,7 +104,7 @@ async def open_agent(
                     announce=controls.announce_task, submit=getattr(controls, "submit_task_request", None)
                 )
                 specs.append(ServerSpec(tasks.SERVER, "", instance=tasks.build_server(scheduler)))
-        async with ToolHub(specs, call_timeout_s=config.mcp.call_timeout_s) as hub:
+        async with ToolHub(specs, call_timeout_s=config.mcp.call_timeout_s, hidden=hidden_tools()) as hub:
             policy = Policy(config.permissions)
             agent = Agent(
                 llm,

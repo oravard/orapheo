@@ -100,9 +100,12 @@ LONG_TOOLS = {"dictate": 30 * 60.0}
 
 
 class ToolHub:
-    def __init__(self, specs: list[ServerSpec], *, call_timeout_s: float = 30.0) -> None:
+    def __init__(
+        self, specs: list[ServerSpec], *, call_timeout_s: float = 30.0, hidden: set[str] | None = None
+    ) -> None:
         self.specs = specs
         self.call_timeout_s = call_timeout_s
+        self.hidden = hidden or set()  # never offered (agent/availability.py: not ported here yet)
         self.tools: list[Tool] = []
         self._clients: dict[str, Any] = {}  # server name -> mcp.Client
         self._by_tool: dict[str, str] = {}  # tool name -> server name
@@ -124,6 +127,8 @@ class ToolHub:
                     continue
                 self._clients[spec.name] = client
                 for t in listing.tools:
+                    if t.name in self.hidden:
+                        continue
                     if t.name in self._by_tool:
                         log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[t.name])
                         continue

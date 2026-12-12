@@ -445,6 +445,7 @@ def test_trash_uses_gio(home, monkeypatch):
 def test_builtin_tools_declare_their_risk():
     import asyncio
 
+    from aivoicecontrol.agent import availability
     from aivoicecontrol.agent.tools import ToolHub, server_specs
     from aivoicecontrol.config import McpConfig
 
@@ -497,6 +498,8 @@ def test_builtin_tools_declare_their_risk():
         "send_email": True,  # leaves the computer, cannot be taken back
         "send_open_email": True,
     }
+    hidden = availability.hidden_tools("win32")  # names of real tools: no typo hides nothing
+    assert hidden <= set(expected) | {"press_keys", "type_text", "replace_selection"}
     if os.name == "nt":  # the desktop server (AT-SPI) is not ported yet: its tools are missing
         expected = {name: risky for name, risky in expected.items() if name in tools}
     assert tools == expected

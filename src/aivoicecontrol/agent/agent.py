@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from aivoicecontrol.agent.availability import system_name, unavailable_rule
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.macros import (
@@ -175,13 +176,16 @@ def system_prompt(
     documents: bool = False,
     dictate: bool = False,
     macros: str = "",
+    system: str = "Linux",
+    unavailable: str = "",
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
     it can read the selected text and the clipboard; ``commands``: the assistant's own voice
     commands (help.commands_for_model), for questions about them; ``plan``: it can plan a request
     in several steps (agent/plan.py); ``documents``: it can read, correct and convert documents;
-    ``macros``: the user's macros and how to make one (macros.macro_rule)."""
+    ``macros``: the user's macros and how to make one (macros.macro_rule); ``system``: the
+    operating system; ``unavailable``: what cannot be done on it yet (availability.py)."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
@@ -194,8 +198,9 @@ def system_prompt(
         + (DICTATE_RULE if dictate else "")
         + macros
         + (HELP_RULE.format(commands=commands) if commands else "")
+        + unavailable
     )
-    return f"""Tu es l'assistant vocal d'un ordinateur sous Linux.
+    return f"""Tu es l'assistant vocal d'un ordinateur sous {system}.
 Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
 elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
 Utilise les outils pour agir. Si la demande ne nécessite aucun outil, réponds sans outil.
@@ -433,6 +438,8 @@ class Agent:
                     documents=self.hub.get("read_document") is not None,
                     dictate=self.hub.get("dictate") is not None,
                     macros=self._macro_rule(),
+                    system=system_name(),
+                    unavailable=unavailable_rule(),
                 ),
             },
             {"role": "user", "content": content},
