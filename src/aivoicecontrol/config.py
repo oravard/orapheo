@@ -110,8 +110,9 @@ class WakeConfig:
 
 @dataclass
 class InjectionConfig:
-    # auto: uinput virtual keyboard if /dev/uinput is writable, else wtype
-    method: Literal["auto", "uinput", "wtype"] = "auto"
+    # Linux: auto = uinput virtual keyboard if /dev/uinput is writable, else wtype.
+    # Windows: auto = clipboard (pasted with Ctrl+V); sendinput = key by key.
+    method: Literal["auto", "uinput", "wtype", "clipboard", "sendinput"] = "auto"
     xkb_layout: str | None = None  # keyboard layout (e.g. "fr"); None = detected
     xkb_variant: str | None = None  # e.g. "oss"
     key_delay_ms: float = 0.5  # pause between key events (uinput); 0 loses characters

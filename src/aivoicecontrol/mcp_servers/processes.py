@@ -9,7 +9,6 @@ sound, D-Bus…) and the assistant itself are refused, whatever the model asks.
 from __future__ import annotations
 
 import os
-import signal
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -46,11 +45,12 @@ ESSENTIAL = {
 }  # fmt: skip
 ASSISTANT = {"aivc", "aivoicecontrol"}
 
+# psutil's methods, the same on Linux (SIGTERM, SIGKILL, SIGSTOP, SIGCONT) and on Windows
 ACTIONS = {
-    "terminate": (signal.SIGTERM, "arrêt demandé"),
-    "kill": (signal.SIGKILL, "arrêt forcé"),
-    "suspend": (signal.SIGSTOP, "suspendu"),
-    "resume": (signal.SIGCONT, "repris"),
+    "terminate": "arrêt demandé",
+    "kill": "arrêt forcé",
+    "suspend": "suspendu",
+    "resume": "repris",
 }
 
 
@@ -270,14 +270,14 @@ processus précis (pid, vu avec list_processes). Préférer terminate ; kill seu
 programme ne répond plus. Seulement les programmes de l'utilisateur, jamais ceux de la session."""
     name, procs = _targets(target)
     _check(name, procs)
-    sig, done = ACTIONS[action]
+    done = ACTIONS[action]
     if action == "terminate":  # the main processes: they stop their children themselves
         pids = {p.pid for p in procs}
         procs = [p for p in procs if p.info.get("ppid") not in pids] or procs
     sent = []
     for p in procs:
         try:
-            p.send_signal(sig)
+            getattr(p, action)()
             sent.append(p)
         except psutil.NoSuchProcess:
             continue
@@ -291,7 +291,7 @@ programme ne répond plus. Seulement les programmes de l'utilisateur, jamais ceu
     if action == "terminate":  # a suspended process only handles the request once resumed
         for p in sent:
             try:
-                p.send_signal(signal.SIGCONT)
+                p.resume()
             except psutil.Error:
                 continue
     wait_s = STOP_WAIT_S if action == "terminate" else 1.0

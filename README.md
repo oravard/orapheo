@@ -77,7 +77,7 @@ dictation_key = "KEY_RIGHTCTRL"
 min_hold_s = 0.3
 
 [injection]
-method = "auto"                  # auto | uinput | wtype
+method = "auto"                  # auto | uinput | wtype (Windows : clipboard | sendinput)
 key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des caractères se perdent
 # xkb_layout = "fr"              # disposition du clavier ; absente = détectée (COSMIC, localectl)
 # xkb_variant = "oss"
