@@ -141,3 +141,79 @@ def test_the_model_knows_the_commands():
     prompt = system_prompt(commands=commands)
     assert "n'agis pas" in prompt and "« fin de dictée »" in prompt
     assert "n'agis pas" not in system_prompt()
+
+
+@pytest.mark.parametrize(
+    ("question", "phrase"),
+    [
+        ("Comment je fais pour créer une macro ?", "Quand je dis « … », fais …"),
+        ("Comment enregistrer ce que tu viens de faire comme macro ?", "Retiens ça comme macro « … »"),
+        ("Comment lancer une macro ?", "« prépare le TP 3 »"),
+        ("Comment voir mes macros ?", "Liste mes macros"),
+        ("Comment supprimer une macro ?", "Supprime la macro « … »"),
+        ("Comment supprimer une commande rapide ?", "Supprime la macro « … »"),
+        ("Comment renommer une macro ?", "Menu de l'icône › Macros…"),
+        ("Comment créer une commande rapide ?", "Retiens ça comme commande rapide « … »"),
+    ],
+)
+def test_question_about_macros(catalog, question, phrase):
+    asked = catalog.request(question)
+    assert asked is not None and asked.item.phrase == phrase
+    assert asked.item.answer
+
+
+def test_macros_and_quick_commands_shown():
+    catalog = HelpCatalog(RULES, "Jason", own_quick=("mon projet",), own_macros=("prépare le TP {numéro}",))
+    sections = dict(catalog.sections())
+    titles = [title for title, _ in catalog.sections()]
+    assert titles.index("Macros") < titles.index("Commandes rapides") < titles.index("Ce que je sais faire")
+    macros = [(phrase, explain) for phrase, explain, _ in sections["Macros"]]
+    assert macros[0][0] == "Quand je dis « … », fais …"
+    assert macros[-1] == ("« prépare le TP {numéro} »", "votre macro")
+    quick = [phrase for phrase, _, _ in sections["Commandes rapides"]]
+    assert quick[0] == "Retiens ça comme commande rapide « … »"  # how to make one, then the provided ones
+    assert "« Quelle heure est-il ? »" in quick and quick[-1] == "« mon projet »"
+
+
+def test_without_macros_nor_quick_paths():
+    catalog = HelpCatalog(RULES, "Jason", quick=False, macros=False, own_macros=("prépare le TP",))
+    titles = [title for title, _ in catalog.sections()]
+    assert "Macros" not in titles and "Commandes rapides" not in titles
+    assert catalog.request("Comment créer une macro ?") is None
+    # quick paths without macros: the provided ones, not how to make one (needs the macro tools)
+    catalog = HelpCatalog(RULES, "Jason", macros=False)
+    quick = [phrase for phrase, _, _ in dict(catalog.sections())["Commandes rapides"]]
+    assert quick[0] == "« Quelle heure est-il ? »"
+
+
+def test_own_macros_as_said(monkeypatch, tmp_path):
+    from aivoicecontrol import help as help_module
+    from aivoicecontrol.agent.macros import Macro, MacroBook
+
+    book = MacroBook(tmp_path / "macros.toml")
+    book.put(Macro("prépare le TP", ["créer le dossier TP {numéro}"], ["numéro"]))
+    book.put(Macro("demande à Paul {question}", ["écrire à Paul : {question}"], ["question"]))
+    monkeypatch.setattr("aivoicecontrol.agent.macros.MacroBook", lambda: book)
+    assert help_module._own_macros() == ["prépare le TP {numéro}", "demande à Paul {question}"]
+
+
+def test_capabilities_name_real_tools():
+    """A line shows when one of its tools is offered: a misspelt one would never count."""
+    import re
+    from pathlib import Path
+
+    import aivoicecontrol
+
+    source = "".join(
+        p.read_text(encoding="utf-8") for p in Path(aivoicecontrol.__file__).parent.rglob("*.py")
+    )
+    for capability in RULES.help_capabilities:
+        for tool in capability.tools:
+            assert re.search(rf"def {tool}\(", source), (capability.label, tool)
+
+
+def test_an_example_shown_once():
+    with_quick = [p for _, rows in HelpCatalog(RULES, "Jason").sections() for p, _, _ in rows]
+    assert with_quick.count("« Monte le son »") == 1
+    without = dict(HelpCatalog(RULES, "Jason", quick=False).sections())
+    assert "« Monte le son »" in [p for p, _, _ in without["Ce que je sais faire"]]

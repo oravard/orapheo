@@ -276,6 +276,7 @@ NO_ANSWERS = ("non", "laisse tomber", "annule", "abandonne", "stop", "arrête", 
 # Cheat sheet (help.py). Phrases are taken from the lists above and below (tests check they
 # are recognized); keywords match « comment faire pour <…> ? » (see HelpEntry).
 _DICTATION, _REQUESTS, _KEYS = "Dictée", "Demandes", "Touches"
+_MACROS, _QUICK = "Macros", "Commandes rapides"  # _QUICK: as quick_title, the provided ones follow
 _DELETE = "effac|supprim|enlev|retir|gomm|corrig"
 HELP_ENTRIES = (
     HelpEntry(_DICTATION, "{name}, dictée", "tape ce que vous dites",
@@ -325,6 +326,33 @@ HELP_ENTRIES = (
               answer="Dites : {name}, aide. Ou demandez-moi : comment faire pour, suivi de ce "
               "que vous voulez faire.", dictation=True),
     HelpEntry(_REQUESTS, "{name}, comment faire pour… ?", "trouve la commande"),
+    HelpEntry(_MACROS, "Quand je dis « … », fais …", "crée une macro : vos étapes, refaites sur un mot",
+              "macro + cre|fair|defin|ajout|nouvel|ecri|program|prepar",
+              answer="Dites par exemple : quand je dis prépare le TP, crée le dossier TP et ouvre le sujet. "
+              "Ou, juste après une demande : retiens ça comme macro sous le nom prépare le TP.",
+              needs="macros"),
+    HelpEntry(_MACROS, "Retiens ça comme macro « … »", "la demande qui vient d'être faite",
+              "macro + retien|memoris|enregistr|sauv|gard|refai|precedent|derniere|vien|venon",
+              answer="Juste après une demande, dites : retiens ça comme macro sous le nom, "
+              "suivi de la phrase qui la lancera.", needs="macros"),
+    HelpEntry(_MACROS, "« prépare le TP 3 »", "lance la macro ; 3 : ce qui change",
+              "macro + lanc|demarr|execut|utilis|appel|parametr|servir|sert",
+              answer="Dites simplement la phrase de la macro, suivie de ce qui change : "
+              "par exemple, prépare le TP 3.", needs="macros"),
+    HelpEntry(_MACROS, "Liste mes macros", "et les commandes rapides",
+              "macro + list|voir|quel|affich|montr|connai|lesquel|dispo",
+              answer="Dites : liste mes macros. Elles sont aussi dans cet aide-mémoire.", needs="macros"),
+    HelpEntry(_MACROS, "Supprime la macro « … »", "ou la commande rapide « … »",
+              f"macro|rapid + {_DELETE}|oubli", needs="macros"),
+    HelpEntry(_MACROS, "Menu de l'icône › Macros…", "les revoir, les renommer, les supprimer",
+              "macro|rapid + modifi|chang|renomm|edit|fenetre|menu|retouch",
+              answer="Ouvrez Macros… dans le menu de l'icône : vous pouvez y modifier, renommer ou "
+              "supprimer vos macros et vos commandes rapides.", needs="macros"),
+    HelpEntry(_QUICK, "Retiens ça comme commande rapide « … »", "refait aussitôt les mêmes actions",
+              "command + rapid|direct|immediat|instantan",
+              answer="Juste après une demande, dites : retiens ça comme commande rapide sous le nom, "
+              "suivi de la phrase. Ou : quand je dis musique, ouvre directement YouTube.",
+              needs="quick"),
     HelpEntry(_KEYS, "{dictation_key} maintenue", "dictée : parlez, puis relâchez",
               "touch|clavier|raccourci|bouton + dict|ecri|tap",
               answer="Maintenez {dictation_key} pendant que vous parlez, puis relâchez."),
@@ -340,24 +368,39 @@ HELP_ENTRIES = (
 )  # fmt: skip
 
 HELP_CAPABILITIES = (
-    HelpCapability("fichiers", ("Cherche les PDF reçus cette semaine", "Ouvre le dossier Documents"),
-                   ("search_files", "open_path")),
-    HelpCapability("applications", ("Ouvre le navigateur",), ("launch_app",)),
-    HelpCapability("fenêtres", ("De quoi parle le document ouvert ?", "Clique sur Envoyer"),
-                   ("read_window", "act")),
-    HelpCapability("sélection", ("Traduis la sélection en anglais",), ("get_selection",)),
+    HelpCapability("fichiers", ("Cherche les PDF reçus cette semaine", "Ouvre le dossier Documents",
+                                "Crée le dossier TP 3 et copies-y le modèle",
+                                "Mets le fichier brouillon à la corbeille"),
+                   ("search_files", "open_path", "create_folder", "copy_path", "move_path", "trash_path")),
+    HelpCapability("documents", ("Résume le rapport", "Corrige les fautes du rapport",
+                                 "Fais un PDF du rapport"),
+                   ("read_document", "save_corrected_copy", "export_pdf")),
+    HelpCapability("applications", ("Ouvre le navigateur", "Ouvre le projet site web",
+                                    "Utilise Chromium comme navigateur"),
+                   ("launch_app", "open_project", "set_default_app")),
+    HelpCapability("fenêtres", ("De quoi parle le document ouvert ?", "Clique sur Envoyer",
+                                "Passe à la fenêtre de Firefox"),
+                   ("read_window", "act", "focus_window")),
+    HelpCapability("sélection", ("Traduis la sélection en anglais", "Corrige les fautes de la sélection",
+                                 "Copie ta réponse dans le presse-papiers"),
+                   ("get_selection", "replace_selection", "copy_to_clipboard")),
     HelpCapability("mails", ("Ai-je reçu des mails aujourd'hui ?", "Lis-moi le dernier mail de Paul",
-                             "Écris un mail à Paul"),
-                   ("list_emails", "read_email", "compose_email")),
-    HelpCapability("web", ("Quel temps fera-t-il demain ?",), ("web_search",)),
+                             "Réponds à ce mail", "Écris un mail à Paul"),
+                   ("list_emails", "read_email", "reply_email", "compose_email")),
+    HelpCapability("web", ("Quel temps fera-t-il demain ?", "Ouvre YouTube"), ("web_search", "open_url")),
     HelpCapability("ordinateur", ("Combien reste-t-il de place sur le disque ?",
-                                  "Quel programme ralentit l'ordinateur ?"),
-                   ("disk_usage", "system_status", "list_processes")),
-    HelpCapability("session", ("Monte le son", "Verrouille l'écran"), ("volume", "lock_screen")),
+                                  "Quel programme ralentit l'ordinateur ?", "Internet marche-t-il ?",
+                                  "Ferme Firefox, il ne répond plus"),
+                   ("disk_usage", "system_status", "list_processes", "network_status", "signal_process")),
+    HelpCapability("session", ("Monte le son", "Verrouille l'écran", "Éteins l'ordinateur dans une heure",
+                               "Empêche la mise en veille pendant le film"),
+                   ("volume", "lock_screen", "power_action", "keep_awake")),
     HelpCapability("rappels", ("Rappelle-moi dans 10 minutes de sortir le gâteau",
-                               "Préviens-moi à chaque nouveau mail"),
-                   ("schedule_reminder", "schedule_tool")),
-    HelpCapability("réglages", ("Réponds-moi par écrit", "Change de voix"), ("set_speech", "set_voice")),
+                               "Préviens-moi à chaque nouveau mail", "Quelles tâches sont prévues ?",
+                               "Annule la tâche 2"),
+                   ("schedule_reminder", "schedule_tool", "list_tasks", "cancel_task")),
+    HelpCapability("réglages", ("Réponds-moi par écrit", "Change de voix", "Quels sont tes réglages ?"),
+                   ("set_speech", "set_voice", "assistant_settings")),
 )  # fmt: skip
 
 HELP_REQUESTS = (
@@ -580,7 +623,8 @@ RULES = LanguageRules(
     quick_save_question="J'enregistre la commande rapide « {name} » : {plan}. D'accord ?",
     quick_replace_question="Je remplace la commande rapide « {name} » par : {plan}. D'accord ?",
     quick_delete_question="Je supprime la commande rapide « {name} ». D'accord ?",
-    quick_title="Commandes rapides",
+    quick_title=_QUICK,
     quick_explain="faites tout de suite, sans le modèle",
     quick_own_explain="votre commande rapide",
+    macro_own_explain="votre macro",
 )

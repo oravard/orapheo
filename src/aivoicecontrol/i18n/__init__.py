@@ -57,7 +57,9 @@ class HelpEntry:
     keywords: str = ""  # "" : shown only, never the answer to a question
     answer: str = ""  # spoken answer; "" : « Dites : <phrase>. »
     dictation: bool = False  # also answered during a hands-free dictation
-    needs: str = ""  # a key that must be set ("command_key"): the line is left out otherwise
+    # what the line needs, left out otherwise: a key set ("command_key"), the macros ("macros"),
+    # the quick paths ("quick")
+    needs: str = ""
 
 
 @dataclass(frozen=True)
@@ -204,6 +206,7 @@ class LanguageRules:
     quick_title: str = "Quick commands"  # cheat sheet section
     quick_explain: str = "done at once, without the model"
     quick_own_explain: str = "your own quick command"
+    macro_own_explain: str = "your own macro"  # cheat sheet: a macro of the user's
 
 
 DEFAULT_SPACING = {

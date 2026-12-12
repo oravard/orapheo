@@ -81,10 +81,13 @@ class HelpCatalog:
         available: Callable[[Iterable[str]], bool] | None = None,
         quick: bool = True,
         own_quick: Iterable[str] = (),
+        macros: bool = True,
+        own_macros: Iterable[str] = (),
     ) -> None:
         """``available``: whether one of these tools is offered to the model (None: all).
         ``quick``: the quick paths are on (agent/quick.py); ``own_quick``: the user's quick
-        commands."""
+        commands. ``macros``: the model is offered the macros (agent/macros.py); ``own_macros``:
+        the user's, as they are said (« prépare le TP {numéro} »)."""
         self.rules = rules
         self.name = name
         keys = {
@@ -92,16 +95,19 @@ class HelpCatalog:
             "dictation_key": key_label(dictation_key),
             "command_key": key_label(command_key),
         }
+        has = {"command_key": bool(command_key), "macros": macros, "quick": quick and macros}
         self.items = [
             self._item(entry, keys)
             for entry in rules.help_entries
-            if not (entry.needs == "command_key" and not command_key)
+            if has.get(entry.needs, True)
             and not ("{dictation_key}" in entry.phrase and not dictation_key)
             and not ("{command_key}" in entry.phrase and not command_key)
         ]
+        self._macros_section = next((e.section for e in rules.help_entries if e.needs == "macros"), "")
         self.capabilities = [c for c in rules.help_capabilities if available is None or available(c.tools)]
         self.quick = [p.example for p in rules.quick_phrases if p.example] if quick else []
-        self.own_quick = list(own_quick)
+        self.own_quick = list(own_quick) if quick else []
+        self.own_macros = list(own_macros) if macros else []
         self._lead_ins = sorted((tokens(p) for p in rules.help_lead_ins), key=len, reverse=True)
 
     @staticmethod
@@ -124,13 +130,19 @@ class HelpCatalog:
         for item in self.items:
             stems = tuple(s for groups in item.keywords for group in groups for s in group)
             sections.setdefault(item.section, []).append((item.phrase, item.explain, stems))
-        result = list(sections.items())
-        if self.quick:
+        if self.own_macros and self._macros_section in sections:
+            rows = [(f"« {name} »", self.rules.macro_own_explain, ()) for name in self.own_macros]
+            sections[self._macros_section] += rows
+        if self.quick:  # after how to make one, when a line says it (same title)
             rows = [(f"« {e} »", self.rules.quick_explain, ()) for e in self.quick]
             rows += [(f"« {name} »", self.rules.quick_own_explain, ()) for name in self.own_quick]
-            result.append((self.rules.quick_title, rows))
+            sections.setdefault(self.rules.quick_title, []).extend(rows)
+        result = list(sections.items())
         if self.capabilities:
-            rows = [(f"« {e} »", c.label, ()) for c in self.capabilities for e in c.examples]
+            shown = set(self.quick)  # already said among the quick commands
+            rows = [
+                (f"« {e} »", c.label, ()) for c in self.capabilities for e in c.examples if e not in shown
+            ]
             result.append((self.rules.help_capabilities_title, rows))
         return result
 
@@ -203,7 +215,10 @@ class HelpCatalog:
         return self.rules.help_in_dictation.format(name=name)
 
 
-def catalog_for(config: Config, available: Callable[[Iterable[str]], bool] | None = None) -> HelpCatalog:
+def catalog_for(
+    config: Config, available: Callable[[Iterable[str]], bool] | None = None, *, macros: bool = True
+) -> HelpCatalog:
+    """``macros``: the model is offered the macros (False: no agent with them)."""
     return HelpCatalog(
         get_rules(config.language),
         config.wake.name,
@@ -212,6 +227,8 @@ def catalog_for(config: Config, available: Callable[[Iterable[str]], bool] | Non
         available=available,
         quick=config.llm.quick_paths,
         own_quick=_own_quick() if config.llm.quick_paths else (),
+        macros=macros,
+        own_macros=_own_macros() if macros else (),
     )
 
 
@@ -220,6 +237,19 @@ def _own_quick() -> list[str]:
     from aivoicecontrol.agent.quick_book import QuickBook
 
     return [c.name for c in QuickBook().commands()]
+
+
+def _own_macros() -> list[str]:
+    """The user's macros as they are said: their parameters not in the name added
+    (« prépare le TP {numéro} »)."""
+    from aivoicecontrol.agent.macros import PARAM, MacroBook, name_key
+
+    said = []
+    for macro in MacroBook().macros():
+        in_name = {name_key(p) for p in PARAM.findall(macro.name)}
+        extra = "".join(f" {{{p}}}" for p in macro.params if name_key(p) not in in_name)
+        said.append(macro.name + extra)
+    return said
 
 
 def commands_for_model(rules: LanguageRules) -> str:

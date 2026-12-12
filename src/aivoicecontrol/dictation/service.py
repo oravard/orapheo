@@ -885,7 +885,7 @@ class DictationService:
                 tools = [t for t in (agent.hub.get(n) for n in names) if t is not None]
                 return any(agent.policy.level(model, t.name, t.server, t.risky) != "deny" for t in tools)
 
-        return catalog_for(self.config, available)
+        return catalog_for(self.config, available, macros=agent is None or agent.macros is not None)
 
     def _help_request(self, request: str, ticket=None) -> bool:
         """« Aide », « comment je fais pour effacer un mot ? »: answered here, not by the
