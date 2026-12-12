@@ -9,6 +9,8 @@ os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/aivoicecontrol-
 # Nor the compositor: the window list and window activation (desktop/wayland.py).
 os.environ["WAYLAND_DISPLAY"] = "/nonexistent/aivoicecontrol-tests-wayland"
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# On Windows, the window list is asked to Windows itself: kept away too (desktop/wayland.py).
+os.environ["AIVC_TESTS_NO_DESKTOP"] = "1"
 
 
 @pytest.fixture(autouse=True)

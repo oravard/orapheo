@@ -1,5 +1,6 @@
 """Applications installed on this desktop, from their freedesktop launchers (``.desktop`` files,
-Flatpak included), and the system's default application for a kind of content."""
+Flatpak included), and the system's default application for a kind of content. Windows: the
+Start menu's (platform/windows/apps.py)."""
 
 from __future__ import annotations
 
@@ -42,6 +43,10 @@ def _shown_here(entry: configparser.SectionProxy, desktops: set[str]) -> bool:
 
 def installed_apps(dirs: list[Path] | None = None) -> list[App]:
     """Applications visible on this desktop; a launcher in an earlier directory hides one with the same id."""
+    if os.name == "nt" and dirs is None:
+        from aivoicecontrol.platform.windows.apps import installed_apps as start_menu
+
+        return start_menu()
     desktops = current_desktops()
     apps: dict[str, App] = {}
     for base in dirs or _application_dirs():
@@ -68,6 +73,10 @@ def installed_apps(dirs: list[Path] | None = None) -> list[App]:
 
 
 def default_app_id(mime: str) -> str | None:
+    if os.name == "nt":
+        from aivoicecontrol.platform.windows.apps import default_app_id as windows_default
+
+        return windows_default(mime)
     try:
         out = subprocess.run(
             ["xdg-mime", "query", "default", mime], capture_output=True, text=True, timeout=5

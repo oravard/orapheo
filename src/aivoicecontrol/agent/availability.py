@@ -21,11 +21,6 @@ class Capability:
 NOT_PORTED: dict[str, tuple[Capability, ...]] = {
     "win32": (
         Capability(
-            "chercher, ouvrir, créer, copier, déplacer ou mettre à la corbeille des fichiers et dossiers",
-            ("search_files", "open_path", "create_folder", "copy_path", "move_path", "trash_path"),
-        ),
-        Capability("lancer une application ou ouvrir un projet", ("launch_app", "open_project")),
-        Capability(
             "lire, corriger ou convertir en PDF un document",
             ("read_document", "save_corrected_copy", "export_pdf"),
         ),

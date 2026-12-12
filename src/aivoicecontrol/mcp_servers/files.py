@@ -37,7 +37,7 @@ from aivoicecontrol.mcp_servers._common import (
     human_size,
     open_with_desktop,
 )
-from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path, user_dirs
+from aivoicecontrol.userdirs import display_path, is_hidden, normalize, resolve_user_path, user_dirs
 
 server = MCPServer("files", log_level="WARNING")  # expected tool errors are not logged
 
@@ -161,10 +161,12 @@ def search(
             continue
         with entries:
             for entry in entries:
-                if entry.name.startswith("."):
+                if is_hidden(entry):
                     continue
                 try:
                     if entry.is_dir(follow_symlinks=False):
+                        if entry.is_junction():  # Windows: a link to another folder (« Mes documents »)
+                            continue
                         if entry.name not in SKIP_DIRS:
                             stack.append(Path(entry.path))
                         if folders and match_name(entry.name):
@@ -332,7 +334,7 @@ def _near_names(target: Path) -> str:
     while not parent.exists() and parent != parent.parent:
         parent, missing = parent.parent, parent.name
     try:
-        children = [c for c in parent.iterdir() if not c.name.startswith(".")]
+        children = [c for c in parent.iterdir() if not is_hidden(c)]
     except OSError:
         return ""
     ranked = sorted(((nearness(missing, c.name), c) for c in children), key=lambda rc: -rc[0])
@@ -379,9 +381,14 @@ def modifiable(path: Path, home: Path | None = None) -> Path:
         raise ToolError(f"hors du dossier personnel : {display_path(resolved)}") from None
     if rel == Path("."):
         raise ToolError("le dossier personnel lui-même ne peut pas être modifié")
-    if any(part.startswith(".") for part in rel.parts):
+    if _hidden_part(home, rel.parts):
         raise ToolError(f"fichier ou dossier caché, non modifiable : {display_path(resolved)}")
     return resolved
+
+
+def _hidden_part(base: Path, parts: tuple[str, ...]) -> bool:
+    """One of the folders on the way, or the file itself, is hidden (« ~/AppData/… »)."""
+    return any(is_hidden(base.joinpath(*parts[: i + 1])) for i in range(len(parts)))
 
 
 def _destination(src: Path, destination: str) -> Path:
@@ -419,10 +426,10 @@ def readable_source(path: Path, home: Path | None = None) -> Path:
     resolved = path.parent.resolve() / path.name
     home = (home or Path.home()).resolve()
     try:
-        parts = resolved.relative_to(home).parts
-    except ValueError:
-        parts = resolved.parts
-    if any(part.startswith(".") for part in parts):
+        hidden = _hidden_part(home, resolved.relative_to(home).parts)
+    except ValueError:  # elsewhere, names only (Windows' temporary folder is in AppData)
+        hidden = any(part.startswith(".") for part in resolved.parts)
+    if hidden:
         raise ToolError(f"fichier ou dossier caché, non copiable : {display_path(resolved)}")
     return resolved
 
@@ -508,6 +515,14 @@ def trash_path(path: Annotated[str, Field(description="Chemin du fichier ou du d
     if not target.exists():
         raise ToolError(f"introuvable : {display_path(target)}")
     target = modifiable(target)
+    if os.name == "nt":
+        from aivoicecontrol.platform.windows.shell import recycle
+
+        try:
+            recycle(target)
+        except OSError as exc:
+            raise ToolError(str(exc)) from exc
+        return f"Mis à la corbeille : {display_path(target)}"
     if not shutil.which("gio"):
         raise ToolError("corbeille indisponible (gio absent)")
     done = subprocess.run(["gio", "trash", "--", str(target)], capture_output=True, text=True, timeout=30)

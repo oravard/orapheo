@@ -246,3 +246,14 @@ def wait_until(condition, timeout=3):
     while not condition() and time.monotonic() < deadline:
         time.sleep(0.01)
     return condition()
+
+
+def test_requests_are_all_cancelled_before_the_one_under_way_is_told():
+    from aivoicecontrol.agent.ticket import Ticket
+
+    under_way, waiting = Ticket(), Ticket()
+    seen = []
+    under_way.on_stop(lambda: seen.append(waiting.cancelled))  # the loop would start the next one
+    assert Ticket.cancel_all([under_way, waiting]) == 2
+    assert seen == [True]
+    assert Ticket.cancel_all([under_way, waiting]) == 0 and not Ticket().retracted

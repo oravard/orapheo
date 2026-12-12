@@ -369,6 +369,7 @@ def test_builtin_profiles_cannot_be_removed(qapp):
     assert "mine/*" not in dialog.result_config().permissions.models
 
 
+@pytest.mark.skipif(os.name == "nt", reason="recommended applications: Linux only for now")
 def test_settings_desktop(qapp):
     from aivoicecontrol.desktop.applications import App
 

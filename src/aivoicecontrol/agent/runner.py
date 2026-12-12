@@ -130,7 +130,7 @@ class AgentRunner:
         what is done is not undone. Returns the number of requests cancelled."""
         with self._tickets_lock:
             tickets = list(self._tickets)
-        cancelled = sum(t.cancel() for t in tickets)
+        cancelled = Ticket.cancel_all(tickets)
         confirmation = self._confirmation
         if cancelled and confirmation is not None:
             confirmation.cancel()  # the interface closes the question

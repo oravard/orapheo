@@ -56,13 +56,25 @@ class Ticket:
 
     def cancel(self) -> bool:
         """Stop the request (any thread), whatever it has done. False if already stopped."""
-        with self._lock:
-            if self._state in ("retracted", "cancelled"):
-                return False
-            self._state = "cancelled"
-            callbacks, self._on_retract, self._on_stop = self._on_stop, [], []
-        self._call(callbacks)
-        return True
+        return Ticket.cancel_all([self]) == 1
+
+    @staticmethod
+    def cancel_all(tickets: list[Ticket]) -> int:
+        """Stop several requests: all are marked first, then the one under way is told. Told
+        one by one, the request under way could stop before the next is marked, and the next
+        one start (seen on Windows). Returns how many were stopped."""
+        callbacks = []
+        stopped = 0
+        for ticket in tickets:
+            with ticket._lock:
+                if ticket._state in ("retracted", "cancelled"):
+                    continue
+                ticket._state = "cancelled"
+                callbacks += ticket._on_stop
+                ticket._on_retract, ticket._on_stop = [], []
+                stopped += 1
+        Ticket._call(callbacks)
+        return stopped
 
     def commit(self) -> bool:
         """The request is about to act or answer. False if it was stopped: stop there."""

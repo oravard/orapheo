@@ -41,12 +41,18 @@ def normalize(text: str) -> str:
 
 
 def user_dirs(home: Path | None = None) -> dict[str, str]:
-    """XDG key (DOCUMENTS, DOWNLOAD…) -> folder name relative to the home folder, existing ones only."""
+    """XDG key (DOCUMENTS, DOWNLOAD…) -> folder name relative to the home folder, existing ones
+    only. Windows: its Known Folders (« OneDrive/Documents » when OneDrive keeps them), unless
+    an XDG ``user-dirs.dirs`` is there (tests)."""
     home = home or Path.home()
     config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
     try:
         text = config.read_text(encoding="utf-8")
     except OSError:
+        if os.name == "nt":
+            from aivoicecontrol.platform.windows.shell import usual_folders
+
+            return usual_folders(home)
         return {}
     found: dict[str, str] = {}
     for key, value in re.findall(r'^XDG_(\w+)_DIR="\$HOME/([^"]+)"', text, re.MULTILINE):
@@ -54,6 +60,23 @@ def user_dirs(home: Path | None = None) -> dict[str, str]:
         if value and value not in found.values() and (home / value).is_dir():
             found[key] = value
     return found
+
+
+def is_hidden(entry: os.DirEntry | Path) -> bool:
+    """A hidden file or folder: its name starts with a dot; on Windows also one marked hidden
+    or system (AppData, the « Application Data » junctions…)."""
+    if entry.name.startswith("."):
+        return True
+    if os.name != "nt":
+        return False
+    from aivoicecontrol.platform.windows.shell import is_hidden as marked
+
+    if isinstance(entry, os.DirEntry):
+        try:
+            return marked(entry.path, entry.stat(follow_symlinks=False).st_file_attributes)
+        except OSError:
+            return False
+    return marked(entry)
 
 
 def display_path(path: Path, home: Path | None = None) -> str:

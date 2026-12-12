@@ -268,6 +268,7 @@ def test_the_window_in_front_described_for_the_model(monkeypatch):
     assert describe_front(long, []).endswith("x […] ».")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows: the windows are asked to Windows itself")
 def test_no_compositor(monkeypatch, tmp_path):
     monkeypatch.setenv("WAYLAND_DISPLAY", str(tmp_path / "none"))
     with pytest.raises(wayland.WindowsUnavailable):
@@ -425,6 +426,7 @@ def test_recommended_application_comes_first():
     assert chosen_app(browser, {}, {"wavebox.desktop"}, system) == "wavebox.desktop"  # not installed
 
 
+@pytest.mark.skipif(os.name == "nt", reason="freedesktop launchers (Windows: test_windows_apps.py)")
 def test_generic_requests_use_the_chosen_applications(tmp_path, monkeypatch):
     from aivoicecontrol.desktop import applications
     from aivoicecontrol.mcp_servers import apps

@@ -1,8 +1,9 @@
 """Application tools: launch an installed application, open a development project in an editor.
 
 Applications are found through their freedesktop launchers (``.desktop`` files, Flatpak
-included). Projects are the folders found in the project directories: ``AIVC_PROJECT_DIRS``
-(separated by ``:``), else the usual ones (~/workspace, ~/projets, ~/dev…).
+included), on Windows in the Start menu. Projects are the folders found in the project
+directories: ``AIVC_PROJECT_DIRS`` (separated by ``:``, ``;`` on Windows), else the usual ones
+(~/workspace, ~/projets, ~/dev…).
 """
 
 from __future__ import annotations
@@ -40,19 +41,26 @@ DEFAULT_PROJECT_DIRS = [
     "src",
     "code",
     "git",
+    "source/repos",  # Visual Studio's, on Windows
 ]
 EDITORS = {"vscode": "code", "vscodium": "codium"}  # tool value -> command
 MIN_SCORE = 0.75
 
 
 def _detached(cmd: list[str]) -> None:
+    if os.name == "nt":
+        from aivoicecontrol.platform.windows.apps import detached_flags
+
+        apart = {"creationflags": detached_flags()}
+    else:
+        apart = {"start_new_session": True}
     subprocess.Popen(
         cmd,
         env=launch_env(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=True,
+        **apart,
     )
 
 
@@ -91,6 +99,11 @@ def score(query: str, *names: str) -> float:
             best = max(best, 0.92 + 0.08 * len(q_words) / max(len(n_words), 1))
         elif q in n:
             best = max(best, 0.5 + 0.4 * len(q) / len(n))
+        written = name.split()  # « powershell » for « Windows PowerShell » (glued words)
+        for i in range(len(written)):
+            for j in range(i + 1, len(written) + 1):
+                if _compact(" ".join(written[i:j])) == q:
+                    best = max(best, 0.92 + 0.08 * (j - i) / len(written))
     return min(best, 1.0)
 
 
@@ -159,6 +172,8 @@ def choose_app(name: str, apps: list[App], choices: dict[str, str]) -> tuple[App
         return None, [], 0.0
     best_score, app = matches[0]
     tied = [a for s, a in matches[:6] if s >= best_score - 0.02]
+    # its variants step aside: « Windows PowerShell ISE », « Windows PowerShell (x86) »
+    tied = [a for a in tied if a is app or not normalize(a.name).startswith(normalize(app.name) + " ")]
     if len(tied) > 1 and (own := _desktop_own(tied)):  # e.g. COSMIC's settings among several
         app, tied = own, [own]
     if len(tied) > 1 and len(usual := [a for a in tied if a.id in _usual_ids(apps, choices)]) == 1:
@@ -183,7 +198,11 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
             "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
         )
     before = _window_ids()
-    if shutil.which("gio"):
+    if os.name == "nt":
+        from aivoicecontrol.platform.windows.apps import launch_command
+
+        _detached(launch_command(app))
+    elif shutil.which("gio"):
         _detached(["gio", "launch", str(app.path)])
     elif shutil.which("gtk-launch"):
         _detached(["gtk-launch", app.id])
@@ -320,7 +339,7 @@ def _observe_launch(app: App, before: set[str] | None, wait_s: float = WINDOW_WA
 
     if before is None:
         return ""
-    stem = normalize(app.id.removesuffix(".desktop"))
+    stem = normalize(app.id.removesuffix(".desktop")) + " " + normalize(app.name)  # Windows: « Firefox »
     start = time.monotonic()
     while time.monotonic() - start < wait_s:
         time.sleep(0.25)
@@ -390,9 +409,10 @@ def open_project(
         raise ToolError(f"aucun projet ne correspond à « {project} ». Projets disponibles : {names}")
     key = editor or default_editor()
     command = EDITORS.get(key, key)
-    if not shutil.which(command):
+    found = shutil.which(command)  # Windows: « …\\bin\\code.cmd »
+    if not found:
         raise ToolError(f"éditeur introuvable : {command}")
-    _detached([command, str(path)])
+    _detached([found, str(path)])
     return f"Projet {path.name} ({display_path(path)}) ouvert dans {key}."
 
 

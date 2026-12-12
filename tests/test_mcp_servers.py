@@ -230,6 +230,8 @@ def write_desktop(folder: Path, app_id: str, **fields):
 
 @pytest.fixture
 def desktop(tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("freedesktop launchers (Windows: test_windows_apps.py)")
     user, system = tmp_path / "user", tmp_path / "system"
     write_desktop(system, "org.mozilla.firefox.desktop", Name="Firefox", GenericName="Navigateur Web")
     write_desktop(system, "chromium.desktop", Name="Chromium", GenericName="Navigateur Web")
@@ -318,9 +320,9 @@ def test_open_project(home, desktop, monkeypatch):
     monkeypatch.delenv("AIVC_EDITOR", raising=False)
     out = apps.open_project("à ivoire voix contrôle", editor="vscodium")
     assert out == "Projet AIVoiceControl (~/workspace/AIVoiceControl) ouvert dans vscodium."
-    assert desktop[-1] == ["codium", str(home / "workspace" / "AIVoiceControl")]
+    assert desktop[-1] == ["/usr/bin/codium", str(home / "workspace" / "AIVoiceControl")]  # found in PATH
     apps.open_project("invest v2")
-    assert desktop[-1] == ["code", str(home / "workspace" / "invest_trading_invest_v2")]
+    assert desktop[-1] == ["/usr/bin/code", str(home / "workspace" / "invest_trading_invest_v2")]
     with pytest.raises(ToolError, match=r"Projets disponibles : .*eolienne") as err:
         apps.open_project("voxtype")
     assert "__pycache__" not in str(err.value)
@@ -429,6 +431,7 @@ def test_modifications_stay_in_the_home_folder(home, tmp_path):
     assert files.modifiable(home / "Documents" / "lien") == home / "Documents" / "lien"  # the link itself
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows: its Recycle Bin (test_windows_files.py)")
 def test_trash_uses_gio(home, monkeypatch):
     calls = []
 

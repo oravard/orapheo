@@ -30,6 +30,10 @@ TIMEOUT_S = 2.0
 MAXIMIZED, MINIMIZED, ACTIVATED, FULLSCREEN = 0, 1, 2, 3
 
 
+# Set by the tests on Windows, where no unreachable compositor keeps them off the desktop
+NO_DESKTOP_ENV = "AIVC_TESTS_NO_DESKTOP"
+
+
 class WindowsUnavailable(RuntimeError):
     """No compositor, or one without these protocols (another desktop than COSMIC)."""
 
@@ -281,7 +285,14 @@ class _Session:
 
 
 def list_windows(path: str | None = None) -> list[Window]:
-    """Open windows, the active one first (then in the compositor's order)."""
+    """Open windows, the active one first (then in the compositor's order). On Windows: asked
+    to Windows (platform/windows/desktop.py)."""
+    if sys.platform == "win32":
+        if os.environ.get(NO_DESKTOP_ENV):
+            raise WindowsUnavailable("tests : bureau non consulté")
+        from aivoicecontrol.platform.windows.desktop import list_windows as windows_list
+
+        return windows_list()
     with Connection(path) as conn:
         windows = list(_Session(conn).windows.values())
     return sorted(windows, key=lambda w: not w.active)

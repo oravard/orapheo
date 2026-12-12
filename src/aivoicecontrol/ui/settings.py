@@ -539,7 +539,8 @@ class SettingsDialog(QDialog):
     def _desktop_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.addWidget(self._recommended_box())
+        if os.name != "nt":  # Windows: no recommendation until its window reading is ported
+            layout.addWidget(self._recommended_box())
         self.read_windows = QCheckBox("Permettre à l'assistant de lire le contenu des fenêtres")
         self.read_windows.setToolTip(
             "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes "
@@ -634,11 +635,18 @@ class SettingsDialog(QDialog):
         combo = QComboBox()
         if recommended:
             combo.addItem(f"{installed[recommended]} (recommandée)", "")
+        elif os.name == "nt":
+            combo.addItem(f"{system_name}, par défaut", "")
         else:
             combo.addItem(f"{system_name}, par défaut — recommandée : {role.install}, non installée", "")
         combo.addItem(f"Application par défaut du système ({system_name})", SYSTEM)
         others = sorted(
-            (a for a in self._applications if role.category in a.categories and a.id != recommended),
+            (
+                a
+                for a in self._applications
+                # Windows: no categories, every application of the Start menu
+                if (role.category in a.categories or os.name == "nt") and a.id != recommended
+            ),
             key=lambda a: a.name.casefold(),
         )
         for app in others:
