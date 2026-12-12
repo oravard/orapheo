@@ -1,5 +1,7 @@
 """Local channel to the running service (control.py) and the dictation asked by the agent."""
 
+import json
+import os
 import socket
 import stat
 
@@ -7,12 +9,15 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from aivoicecontrol.agent.settings_tools import dictation_result
-from aivoicecontrol.control import ControlServer, send
+from aivoicecontrol.control import UNIX, ControlServer, send
+
+KINDS = [pytest.param(True, id="unix", marks=pytest.mark.skipif(not UNIX, reason="no Unix socket")), False]
 
 
-@pytest.fixture
-def channel(tmp_path):
-    path = tmp_path / "control.sock"
+@pytest.fixture(params=KINDS)
+def channel(tmp_path, request):
+    unix = request.param
+    path = tmp_path / ("control.sock" if unix else "control.json")
     received = []
 
     def handle(request, emit):
@@ -21,35 +26,61 @@ def channel(tmp_path):
         emit({"event": "question", "text": "Je vais ouvrir le document. Je peux y aller ?"})
         emit({"event": "answer", "answer": f"Fait : {request}", "error": ""})
 
-    server = ControlServer(handle, path)
+    server = ControlServer(handle, path, unix=unix)
     server.start()
-    yield path, received
+    yield path, received, unix
     server.stop()
 
 
+def _raw(path, unix, line: bytes) -> bytes:
+    """What the service answers to ``line``, sent as is (no token added)."""
+    if unix:
+        sock, target = socket.socket(socket.AF_UNIX), str(path)
+    else:
+        sock, target = socket.socket(), ("127.0.0.1", json.loads(path.read_text(encoding="utf-8"))["port"])
+    with sock:
+        sock.connect(target)
+        sock.sendall(line)
+        return sock.makefile("rb").readline()
+
+
 def test_a_command_and_its_progress(channel):
-    path, received = channel
-    events = list(send("ouvre le compte rendu", path))
+    path, received, unix = channel
+    events = list(send("ouvre le compte rendu", path, unix=unix))
     assert received == ["ouvre le compte rendu"]
     assert [e["event"] for e in events] == ["status", "question", "answer"]
     assert events[-1]["answer"] == "Fait : ouvre le compte rendu"
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600  # the user only
+    if os.name == "posix":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600  # the user only
 
 
 def test_bad_lines_get_an_answer(channel):
-    path, received = channel
-    for line in (b"pas du json\n", b'{"request": "  "}\n'):
-        with socket.socket(socket.AF_UNIX) as sock:
-            sock.connect(str(path))
-            sock.sendall(line)
-            reply = sock.makefile("rb").readline()
+    path, received, unix = channel
+    token = "" if unix else json.loads(path.read_text(encoding="utf-8"))["token"]
+    for line in (b"pas du json\n", json.dumps({"request": "  ", "token": token}).encode() + b"\n"):
+        reply = _raw(path, unix, line)
         assert b'"event": "answer"' in reply and b"error" in reply
     assert received == []
 
 
-def test_no_service_listening(tmp_path):
+def test_a_request_without_the_token_is_refused(tmp_path):
+    path = tmp_path / "control.json"
+    received = []
+    server = ControlServer(lambda request, emit: received.append(request), path, unix=False)
+    server.start()
+    try:
+        for message in ({"request": "ouvre"}, {"request": "ouvre", "token": "0" * 32}):
+            reply = _raw(path, False, json.dumps(message).encode() + b"\n")
+            assert "jeton" in json.loads(reply)["error"]
+    finally:
+        server.stop()
+    assert received == [] and not path.exists()
+
+
+@pytest.mark.parametrize("unix", KINDS)
+def test_no_service_listening(tmp_path, unix):
     with pytest.raises(ConnectionError, match="aucun service"):
-        list(send("x", tmp_path / "absent.sock"))
+        list(send("x", tmp_path / "absent", unix=unix))
 
 
 def test_what_the_model_is_told_of_a_dictation():

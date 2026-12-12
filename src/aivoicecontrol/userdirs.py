@@ -57,13 +57,14 @@ def user_dirs(home: Path | None = None) -> dict[str, str]:
 
 
 def display_path(path: Path, home: Path | None = None) -> str:
-    """``~/Documents/x.pdf`` rather than ``/home/<user>/Documents/x.pdf``."""
+    """``~/Documents/x.pdf`` rather than ``/home/<user>/Documents/x.pdf``; written with ``/``
+    on Windows too (``C:/Program Files``), which it accepts."""
     home = home or Path.home()
     try:
         rel = path.relative_to(home)
     except ValueError:
-        return str(path)
-    return "~" if rel == Path(".") else f"~/{rel}"
+        return path.as_posix()
+    return "~" if rel == Path(".") else f"~/{rel.as_posix()}"
 
 
 def mask_private(text: str, home: Path | None = None) -> str:
@@ -74,7 +75,7 @@ def mask_private(text: str, home: Path | None = None) -> str:
     import socket
 
     home = home or Path.home()
-    text = text.replace(str(home), "~")
+    text = text.replace(str(home), "~").replace(home.as_posix(), "~")  # Windows: « \ » or « / »
     names = []
     with contextlib.suppress(KeyError, OSError):
         names.append((getpass.getuser(), "utilisateur"))
@@ -107,7 +108,7 @@ def resolve_user_path(text: str, home: Path | None = None) -> Path:
     if not path.is_absolute():
         path = home / path
     if path.exists():
-        return path
+        return _true_case(path)
     # Walk down from the deepest existing parent, matching names loosely.
     parts = path.parts
     current = Path(parts[0])
@@ -116,9 +117,17 @@ def resolve_user_path(text: str, home: Path | None = None) -> Path:
         if not candidate.exists():
             candidate = _loose_child(current, part, home) or _split_child(current, part, home) or candidate
         if not candidate.exists():
-            return candidate.joinpath(*parts[i + 1 :])
+            return _true_case(current).joinpath(candidate.name, *parts[i + 1 :])
         current = candidate
-    return current
+    return _true_case(current)
+
+
+def _true_case(path: Path) -> Path:
+    """Windows finds « documents/a.pdf » when it is « Documents/a.pdf »: the path as written
+    on the disk, so that what is shown (and compared) is the real name. Elsewhere unchanged."""
+    if os.name != "nt" or not path.exists():
+        return path
+    return Path(os.path.realpath(path))
 
 
 def _split_child(folder: Path, name: str, home: Path) -> Path | None:

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from platformdirs import user_config_path
+from aivoicecontrol.appdirs import config_dir
 
 log = logging.getLogger(__name__)
 
@@ -262,7 +262,7 @@ class Config:
 
 
 def default_config_path() -> Path:
-    return user_config_path("aivoicecontrol") / "config.toml"
+    return config_dir() / "config.toml"
 
 
 def _build(cls: type, data: dict[str, Any], section: str) -> Any:

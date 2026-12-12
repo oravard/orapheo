@@ -40,8 +40,8 @@ def test_install_without_autostart_removes_previous_one(xdg):
 
 
 def test_udev_rules_scan(tmp_path):
-    (tmp_path / "99-other.rules").write_text('KERNEL=="uinput", MODE="0660"\n')
-    (tmp_path / "50-unrelated.rules").write_text('KERNEL=="sda"\n')
+    (tmp_path / "99-other.rules").write_text('KERNEL=="uinput", MODE="0660"\n', encoding="utf-8")
+    (tmp_path / "50-unrelated.rules").write_text('KERNEL=="sda"\n', encoding="utf-8")
     assert install.udev_rules_granting_uinput((tmp_path, tmp_path / "missing")) == [
         tmp_path / "99-other.rules"
     ]

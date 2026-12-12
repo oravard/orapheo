@@ -30,6 +30,7 @@ def home(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # Path.home() on Windows
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
     monkeypatch.delenv("AIVC_PROJECT_DIRS", raising=False)
     return home
@@ -368,8 +369,8 @@ def test_copy_file_or_folder(home, tmp_path):
     (home / "Documents" / "Sortie musée").mkdir()
     out = files.copy_path("~/Documents/Compte rendu.odt", "~/Documents/Sortie musée")
     assert out == "Copié : ~/Documents/Compte rendu.odt → ~/Documents/Sortie musée/Compte rendu.odt"
-    assert (home / "Documents" / "Sortie musée" / "Compte rendu.odt").read_text() == "v1"
-    assert original.read_text() == "v1"  # the original stays
+    assert (home / "Documents" / "Sortie musée" / "Compte rendu.odt").read_text(encoding="utf-8") == "v1"
+    assert original.read_text(encoding="utf-8") == "v1"  # the original stays
     files.copy_path("~/Documents/Compte rendu.odt", "Compte rendu 2.odt")  # a bare name: beside it
     assert (home / "Documents" / "Compte rendu 2.odt").exists()
     with pytest.raises(ToolError, match="existe déjà"):

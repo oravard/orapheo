@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from platformdirs import user_state_path
 
+from aivoicecontrol.appdirs import state_dir
 from aivoicecontrol.audio.wav import SAMPLE_RATE
 
 if TYPE_CHECKING:
@@ -39,7 +39,7 @@ KEEP_DAYS = 14
 
 
 def default_dir() -> Path:
-    return user_state_path("aivoicecontrol") / "streams"
+    return state_dir() / "streams"
 
 
 def prune(base: Path, keep_days: float = KEEP_DAYS) -> None:

@@ -22,11 +22,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomlkit
-from platformdirs import user_config_path
 
 from aivoicecontrol.agent.macros import LEFT_OUT, clean_name, name_key, needless_searches
 from aivoicecontrol.agent.plan import MAX_STEPS, PLAN_SERVER
 from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.appdirs import config_dir
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import Action
@@ -63,7 +63,7 @@ class QuickCommand:
 
 
 def default_quick_path() -> Path:
-    return user_config_path("aivoicecontrol") / "quick.toml"
+    return config_dir() / "quick.toml"
 
 
 def quick_key(name: str) -> str:

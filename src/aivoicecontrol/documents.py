@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
 
-from platformdirs import user_cache_path
+from aivoicecontrol.appdirs import cache_dir
 
 TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 DRAW_NS = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
@@ -345,7 +345,7 @@ def _patches(
 
 
 def soffice_profile() -> Path:
-    return user_cache_path("aivoicecontrol") / "libreoffice-profile"
+    return cache_dir() / "libreoffice-profile"
 
 
 def soffice_convert(source: Path, out_dir: Path, target: str) -> Path:
@@ -388,7 +388,9 @@ def paragraphs_of(path: Path) -> list[str]:
         text = path.read_text(encoding="utf-8", errors="replace")
     else:
         with tempfile.TemporaryDirectory(prefix="aivc-doc-") as tmp:
-            text = soffice_convert(path, Path(tmp), "txt:Text (encoded):UTF8").read_text(errors="replace")
+            text = soffice_convert(path, Path(tmp), "txt:Text (encoded):UTF8").read_text(
+                errors="replace", encoding="utf-8"
+            )
     return [line for line in text.splitlines() if line.strip()]
 
 

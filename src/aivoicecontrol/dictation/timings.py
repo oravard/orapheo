@@ -14,8 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from platformdirs import user_state_path
-
+from aivoicecontrol.appdirs import state_dir
 from aivoicecontrol.dictation.pipeline import Stage, Status
 
 log = logging.getLogger(__name__)
@@ -25,7 +24,7 @@ DURATIONS = ["vad_s", "stt_s", "type_s", "latency_s"]
 
 
 def default_log_path() -> Path:
-    return user_state_path("aivoicecontrol") / "latency.csv"
+    return state_dir() / "latency.csv"
 
 
 class TimingLog:

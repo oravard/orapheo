@@ -83,14 +83,14 @@ def test_settings_changed_by_voice(tmp_path, monkeypatch):
     assert controls.config.permissions.models["b/second"]["risky"] == "allow"
     assert controls.config.desktop.apps == {"browser": "chromium.desktop", "file_manager": "system"}
     assert (
-        json.loads(desktop_file.read_text())["apps"]["browser"] == "chromium.desktop"
+        json.loads(desktop_file.read_text(encoding="utf-8"))["apps"]["browser"] == "chromium.desktop"
     )  # seen by the servers
     assert controls.saved == 6  # each change saved (not the failures nor the reading)
 
 
 def test_tool_servers_read_the_desktop_settings_file(tmp_path, monkeypatch):
     path = tmp_path / "desktop.json"
-    path.write_text(json.dumps({"apps": {"browser": "chromium.desktop"}}))
+    path.write_text(json.dumps({"apps": {"browser": "chromium.desktop"}}), encoding="utf-8")
     monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"apps": {}}))
     monkeypatch.setenv("AIVC_DESKTOP_FILE", str(path))
     assert _common.desktop_settings().apps == {"browser": "chromium.desktop"}

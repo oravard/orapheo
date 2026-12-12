@@ -5,13 +5,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from platformdirs import user_runtime_path
+from aivoicecontrol.appdirs import runtime_dir
 
 _held: list[int] = []  # file descriptors kept open (the lock lasts as long as the process)
 
 
 def lock_path() -> Path:
-    return user_runtime_path("aivoicecontrol") / "instance.lock"
+    return runtime_dir() / "instance.lock"
 
 
 def acquire_instance_lock(path: Path | None = None) -> bool:
@@ -40,6 +40,6 @@ def acquire_instance_lock(path: Path | None = None) -> bool:
 def running_pid(path: Path | None = None) -> str:
     """PID written by the instance holding the lock (for messages), or ''."""
     try:
-        return (path or lock_path()).read_text().strip()
+        return (path or lock_path()).read_text(encoding="utf-8").strip()
     except OSError:
         return ""

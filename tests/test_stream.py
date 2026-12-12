@@ -378,7 +378,7 @@ def test_dictation_recording(tmp_path):
     d.feed("bonjour point", silence(1.5), "Jason c'est fini", silence(0.8))
     assert d.ends == [DictationEnd.FINISHED]
     (folder,) = tmp_path.iterdir()
-    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines()]
     kinds = [e["event"] for e in events]
     assert kinds[0] == "start" and kinds[-1] == "end" and "pass" in kinds
     assert [e["text"] for e in events if e["event"] == "typed"] == ["Bonjour."]
@@ -395,7 +395,7 @@ def test_a_failing_recording_does_not_stop_the_dictation(tmp_path):
     from aivoicecontrol.dictation.trace import StreamTrace
 
     blocked = tmp_path / "file"
-    blocked.write_text("")  # a file where the folder should be
+    blocked.write_text("", encoding="utf-8")  # a file where the folder should be
     d = Dictation()
     d.stream.trace = StreamTrace(blocked / "rec", mode="key")
     d.feed("bonjour point", silence(1.5))

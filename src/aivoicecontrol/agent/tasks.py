@@ -36,9 +36,9 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from platformdirs import user_state_path
 from pydantic import Field
 
+from aivoicecontrol.appdirs import state_dir
 from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK
 
 if TYPE_CHECKING:
@@ -333,7 +333,7 @@ def without_echo(result: str, arguments: dict[str, Any]) -> str:
 
 
 def default_tasks_path() -> Path:
-    return user_state_path("aivoicecontrol") / "tasks.json"
+    return state_dir() / "tasks.json"
 
 
 class Scheduler:

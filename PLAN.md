@@ -607,10 +607,24 @@ Décisions (3 décembre 2026) :
     - noté : la veille (`wake/vad.py`, son au-dessus du bruit de la pièce) mesure aussi les niveaux avec le décalage continu ; effet faible (~1 dB sur le niveau de la pièce), non modifié.
 - ⬜ **Assistant de premier lancement** (SPEC §10, précisé le 9 décembre 2026) : pages successives (dépendances, langue et micro avec son test, transcription, voix et clé OpenRouter, prénom et enregistrement de la voix, premiers essais guidés), chaque page expliquée à voix haute par la voix locale (que l'on peut couper), étapes passables et reprises plus tard depuis le menu.
 
-## Étape 5 — Portage Windows ⬜
+## Étape 5 — Portage Windows 🔄
 
-- ⬜ Adaptateurs de plateforme : raccourci, saisie, capture d'écran
-- ⬜ Outils système Windows et distribution (.exe)
+Décidé le 12 décembre 2026 : une version Windows 11 pour des bêta-testeurs (pas de conquête de marché ; l'argument principal reste Linux, où rien d'équivalent n'existe ; face à Copilot, la valeur tient à la dictée française locale, au mains libres dictée/commande, au choix du modèle et à la transparence) ; pas d'installateur pour l'instant, transcription locale ou cloud comme sous Linux.
+
+- **Machines** : VM Windows 11 sans GPU (`olivi@192.168.1.111`, micro et son transmis par VirtualBox) = banc de travail principal (tests par SSH, essais réels dans la fenêtre de la VM, transcription cloud ou Whisper sur le processeur) ; PC réel RTX 3060 (`mael@192.168.1.176`, SSH à installer, disponible plus tard) = validation du GPU, essais réels par RDP avec le micro de ce PC transmis. Une application lancée par SSH n'a pas accès au bureau : elle tourne dans la session ouverte (console ou RDP).
+- 🔄 **5.0 Mise en place** : uv sur la VM, code copié par `tar` via SSH (pas de commit à chaque essai), `uv sync` passe (evdev et jeepney réservés à Linux) ; dépôt GitHub privé créé par l'utilisateur.
+  - premier passage de la suite de tests sous Windows : **804 réussis, 69 échecs, 33 erreurs**, presque tous de quelques causes : `socket.AF_UNIX` absent (`control.py`, `desktop/wayland.py` : 65 erreurs), chemins affichés avec `\` et dossiers retrouvés sans tenir compte de la casse, fichiers lus sans `encoding="utf-8"` (cp1252), droits 0600 sans effet, parties propres à Linux (evdev, uinput, `SIGKILL`, bibliothèques CUDA `.so`, lanceur `.desktop`, ext4).
+  - causes communes corrigées (12 décembre) → **891 réussis, 9 échecs, 7 erreurs** sous Windows, 940 sous Linux :
+    - canal de commande (`control.py`) : socket Unix sous Linux, sinon port TCP sur 127.0.0.1 avec un jeton secret, écrits dans `control.json` (fichier de l'utilisateur) ; une commande sans le bon jeton est refusée ; les deux variantes testées sous Linux ;
+    - dossiers de l'application (`appdirs.py`, remplace les 12 appels directs à platformdirs) : sans dossier d'auteur sous Windows (`%LOCALAPPDATA%\aivoicecontrol`, configuration dans `%APPDATA%`), variables XDG suivies partout quand elles sont posées (tests) ; inchangé sous Linux ;
+    - chemins montrés au modèle toujours avec `/` (`display_path`, insertion dans la fenêtre des macros), chemin retrouvé rendu avec sa vraie casse sous Windows (`~/documents/a.pdf` → `~/Documents/a.pdf`), destination absolue Windows reconnue (`files._destination`), dossier personnel masqué aussi écrit avec `/` (`mask_private`) ;
+    - texte converti par LibreOffice relu en UTF-8 ; 30 lectures/écritures de fichiers des tests en UTF-8 ; tests posant `USERPROFILE` avec `HOME` ;
+    - test instable corrigé au passage (`test_mic_tester` : réponse attendue dans la fenêtre, pas seulement la transcription) ;
+  - reste, propre à chaque système (étape suivante) : evdev, uinput, compositeur Wayland, `SIGKILL` (processus), lanceur `.desktop` et `aivc.EXE` (`aivc setup`), bibliothèques CUDA sous Windows, droits des fichiers de clés, tailles de dossiers et disques, outils de bureau absents de la liste.
+- ⬜ Adaptateurs de plateforme : touche de dictée (crochet clavier), saisie (SendInput Unicode), commande entre l'icône et `aivc` (à la place du socket Unix), dossiers, verrou d'instance, presse-papiers, notifications ; chaîne complète sur fichier audio, puis essais réels dans la VM
+- ⬜ GPU sur le PC réel (DLL CUDA des paquets `nvidia-*`)
+- ⬜ Outils Windows : applications (menu Démarrer), fichiers, fenêtres (UI Automation), système, mail ; un outil indisponible se déclare au modèle
+- ⬜ Archive et notice pour les bêta-testeurs
 
 ## Décisions transverses
 

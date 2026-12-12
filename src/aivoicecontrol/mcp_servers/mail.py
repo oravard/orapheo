@@ -24,10 +24,10 @@ from urllib.parse import quote
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from platformdirs import user_runtime_path
 from pydantic import Field
 
 from aivoicecontrol import mailstore
+from aivoicecontrol.appdirs import runtime_dir
 from aivoicecontrol.contacts import EMAIL, Contact, all_contacts, find_contacts, thunderbird_profile
 from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
@@ -117,7 +117,7 @@ def _attachments(paths: list[str] | None) -> list[Path]:
 def _body_file(body: str) -> Path:
     """The text in a file for « -compose message=… »: no quoting problem, any length. Old
     ones are removed (Thunderbird has read them long ago)."""
-    folder = user_runtime_path("aivoicecontrol") / "mail"
+    folder = runtime_dir() / "mail"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("body-*.txt"):
         with contextlib.suppress(OSError):

@@ -388,8 +388,8 @@ def _destination(src: Path, destination: str) -> Path:
     """Where ``src`` goes: a bare name stays in its folder (renaming), a folder receives it
     under its own name, anything else is the new path. Checked: modifiable, free, its folder
     exists."""
-    meant_folder = destination.rstrip().endswith("/")
-    if "/" not in destination and not destination.startswith("~"):
+    meant_folder = destination.rstrip().endswith(("/", os.sep))
+    if not any(s in destination for s in ("/", os.sep)) and not destination.startswith("~"):
         dest = src.with_name(destination.strip())
     else:
         dest = resolve_user_path(destination)

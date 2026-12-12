@@ -48,7 +48,7 @@ def test_record_and_read_back(tmp_path):
     journal = ActionJournal(path)
     journal.record(sample_result())
     journal.record(AgentResult(request="raconte une blague", answer="…", models=["m"], turns=1))
-    path.open("a").write("ligne abîmée\n")
+    path.open("a", encoding="utf-8").write("ligne abîmée\n")
     records = read_journal(path)
     assert [r["request"] for r in records] == ["raconte une blague", sample_result().request]  # latest first
     first = records[1]
@@ -71,7 +71,7 @@ def test_record_and_read_back(tmp_path):
 
 def test_journal_failure_is_not_fatal(tmp_path, caplog):
     blocker = tmp_path / "file"
-    blocker.write_text("")
+    blocker.write_text("", encoding="utf-8")
     ActionJournal(blocker / "actions.jsonl").record(sample_result())
     assert "Journal not written" in caplog.text
 

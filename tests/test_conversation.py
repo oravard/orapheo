@@ -127,7 +127,7 @@ def test_agent_gives_the_recent_exchanges_to_the_model(tmp_path):
     assert llm.users[2].count("Demande :") == 2
     assert "Réponse : « Veux-tu ouvrir rapport.doc dans Writer ? »" in llm.users[2]
     assert [r.context for r in results] == [0, 1, 2]
-    records = [json.loads(line) for line in journal.path.read_text().splitlines()]
+    records = [json.loads(line) for line in journal.path.read_text(encoding="utf-8").splitlines()]
     assert [r.get("context") for r in records] == [None, 1, 2]
 
 
@@ -139,7 +139,7 @@ def test_forget_request_is_answered_without_the_model(tmp_path):
     assert results[1].answer == FORGOTTEN and results[1].models == []
     assert llm.users == ["bonjour", "bonjour"]  # the model was called twice, without context
     assert results[2].context == 0
-    assert len(journal.path.read_text().splitlines()) == 3
+    assert len(journal.path.read_text(encoding="utf-8").splitlines()) == 3
 
 
 def test_agent_without_conversation_treats_each_request_alone():
@@ -211,5 +211,5 @@ def test_the_window_in_front_goes_with_the_request(tmp_path):
     assert second.index("Demande : « ferme ça »") < second.index(front)
     assert second.endswith("\n\nNouvelle demande : enregistre")
     assert result.desktop == front
-    records = [json.loads(line) for line in journal.path.read_text().splitlines()]
+    records = [json.loads(line) for line in journal.path.read_text(encoding="utf-8").splitlines()]
     assert [r["desktop"] for r in records] == [front, front]

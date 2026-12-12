@@ -133,7 +133,8 @@ def test_reminder_said_once_then_gone(tmp_path):
     assert said == []
     tick(s, clock, 2)
     assert said == [("Rappel", "Sortir le linge.", "Sortir le linge.")]
-    assert s.tasks() == [] and json.loads((tmp_path / "tasks.json").read_text()) == {"tasks": []}
+    assert s.tasks() == []
+    assert json.loads((tmp_path / "tasks.json").read_text(encoding="utf-8")) == {"tasks": []}
 
 
 def test_tasks_survive_a_restart_and_a_missed_reminder_says_its_time(tmp_path):
@@ -385,7 +386,7 @@ def test_scheduling_tools(tmp_path):
     assert no_time.is_error and "quand" in no_time.text
     assert listing.text.splitlines()[0] == "1. rappel « Sortir le linge. » à 16:10"
     assert "Tâche n° 2 annulée" in cancelled.text and unknown.is_error
-    kept = json.loads((tmp_path / "tasks.json").read_text())["tasks"]
+    kept = json.loads((tmp_path / "tasks.json").read_text(encoding="utf-8"))["tasks"]
     assert [t["id"] for t in kept] == [1, 3, 4]
     assert kept[1]["arguments"] == {"target": "x"}  # given as a JSON string
 

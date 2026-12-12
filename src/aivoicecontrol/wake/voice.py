@@ -350,9 +350,9 @@ def _slug(name: str) -> str:
 
 
 def voice_dir() -> Path:
-    from platformdirs import user_data_path
+    from aivoicecontrol.appdirs import data_dir
 
-    return user_data_path("aivoicecontrol") / "voice"
+    return data_dir() / "voice"
 
 
 def voice_path(name: str) -> Path:

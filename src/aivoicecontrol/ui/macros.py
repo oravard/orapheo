@@ -47,6 +47,7 @@ from aivoicecontrol.agent.macros import (
 )
 from aivoicecontrol.agent.plan import MAX_STEPS
 from aivoicecontrol.agent.quick_book import QuickBook, QuickCommand, quick_key
+from aivoicecontrol.userdirs import display_path
 
 NEW_LABEL = "(nouvelle macro)"
 ERROR_STYLE = "color: #c92a2a;"
@@ -55,12 +56,7 @@ HINT_STYLE = "color: palette(mid);"
 
 def home_path(path: str) -> str:
     """« /home/u/Documents/a.odt » -> « ~/Documents/a.odt », as the steps write paths."""
-    home = Path.home()
-    p = Path(path)
-    try:
-        return "~/" + str(p.relative_to(home)) if p != home else "~"
-    except ValueError:
-        return str(p)
+    return display_path(Path(path))
 
 
 class StepRows(QWidget):

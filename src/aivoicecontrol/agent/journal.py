@@ -20,8 +20,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from platformdirs import user_state_path
-
 from aivoicecontrol.agent.agent import (
     AUTO,
     CONFIRMED,
@@ -36,6 +34,7 @@ from aivoicecontrol.agent.agent import (
     whole_home_search,
 )
 from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
+from aivoicecontrol.appdirs import state_dir
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +122,7 @@ ACT_VERBS = {
 
 
 def default_journal_path() -> Path:
-    return user_state_path("aivoicecontrol") / "actions.jsonl"
+    return state_dir() / "actions.jsonl"
 
 
 def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, Any]:

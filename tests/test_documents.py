@@ -11,6 +11,7 @@ from aivoicecontrol.desktop.atspi import AppWindow, Node
 from aivoicecontrol.desktop.wayland import ACTIVATED, Window
 from aivoicecontrol.documents import Correction, corrected_name, paragraphs_of, write_corrected_copy
 from aivoicecontrol.mcp_servers import documents as server
+from aivoicecontrol.userdirs import display_path
 
 ODT_XML = (
     '<?xml version="1.0" encoding="UTF-8"?>'
@@ -150,12 +151,12 @@ def test_corrected_copy_of_a_word_document(tmp_path):
 
 def test_plain_text_copy(tmp_path):
     notes = tmp_path / "notes.txt"
-    notes.write_text("Premiere ligne\n\nDeuxième ligne a corriger\n")
+    notes.write_text("Premiere ligne\n\nDeuxième ligne a corriger\n", encoding="utf-8")
     copy, _ = write_corrected_copy(
         notes, [Correction("Premiere", "Première"), Correction("a corriger", "à corriger")]
     )
-    assert copy.read_text() == "Première ligne\n\nDeuxième ligne à corriger\n"
-    assert notes.read_text().startswith("Premiere")
+    assert copy.read_text(encoding="utf-8") == "Première ligne\n\nDeuxième ligne à corriger\n"
+    assert notes.read_text(encoding="utf-8").startswith("Premiere")
 
 
 def test_names_of_the_copies(tmp_path):
@@ -173,7 +174,7 @@ def test_unsupported_and_damaged_files(tmp_path):
     (tmp_path / "photo.png").write_bytes(b"x")
     with pytest.raises(documents.DocumentError, match="format non pris en charge"):
         paragraphs_of(tmp_path / "photo.png")
-    (tmp_path / "faux.odt").write_text("pas un zip")
+    (tmp_path / "faux.odt").write_text("pas un zip", encoding="utf-8")
     with pytest.raises(documents.DocumentError, match="abîmé"):
         paragraphs_of(tmp_path / "faux.odt")
 
@@ -191,7 +192,7 @@ def no_window(monkeypatch):
 
 def test_read_document_numbers_the_paragraphs(odt, no_window, monkeypatch):
     out = asyncio.run(server.read_document(str(odt)))
-    assert out.splitlines()[0] == f"Document « {odt} » (6 paragraphes) :"
+    assert out.splitlines()[0] == f"Document « {display_path(odt)} » (6 paragraphes) :"
     assert out.splitlines()[1:3] == [
         "[1] La sortie a était bien",
         "[2] Les élèves ont été très intéressé par la visite & le musée.",
@@ -217,7 +218,8 @@ def test_save_corrected_copy_tool(odt, no_window):
         server.CorrectionItem(find="absent", replace="x"),
     ]))  # fmt: skip
     assert out.startswith(
-        f"Copie corrigée enregistrée : {odt.with_name('Compte rendu (corrigé).odt')} (1 correction(s) ;"
+        f"Copie corrigée enregistrée : {display_path(odt.with_name('Compte rendu (corrigé).odt'))} "
+        "(1 correction(s) ;"
     )
     assert "Non faites (1) :\n- « absent » : introuvable" in out
     with pytest.raises(ToolError, match="aucune correction faite"):

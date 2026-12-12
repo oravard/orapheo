@@ -61,6 +61,7 @@ def home(tmp_path, monkeypatch):
     (home / ".cache" / "pip" / "wheel").write_bytes(b"x" * 100_000)
     (home / "notes.txt").write_bytes(b"x" * 10)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # Path.home() on Windows
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
     return home
 

@@ -111,6 +111,8 @@ class Connection:
     """One connection to the compositor; objects are numbered by the client from 2."""
 
     def __init__(self, path: str | None = None) -> None:
+        if not hasattr(socket, "AF_UNIX"):  # Windows
+            raise WindowsUnavailable("no Wayland compositor on this system")
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(TIMEOUT_S)
         try:

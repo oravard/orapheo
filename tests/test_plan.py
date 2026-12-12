@@ -106,6 +106,7 @@ def test_in_an_approved_plan_only_what_the_request_made_goes_to_the_trash_unaske
     """A wrong copy redone (seen live): put back in the trash without a question; an existing
     file is asked even in an approved plan (the user's rule)."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     llm = ScriptedLlm(
         reply("", planned()),
         reply("", ToolCall("1", "make", {"path": "~/Classement 2024"})),

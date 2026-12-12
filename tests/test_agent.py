@@ -624,6 +624,8 @@ def test_a_search_through_the_whole_home_folder_is_asked_unless_said(monkeypatch
     from aivoicecontrol.agent.journal import action_request
 
     monkeypatch.setenv("HOME", str(tmp_path))
+
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     free = Policy(PermissionsConfig(models={"m": {"risky": "allow"}}))
     asked = []
 

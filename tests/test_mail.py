@@ -103,7 +103,7 @@ def test_compose_opens_a_filled_message(profile, monkeypatch):
     launched.clear()
     report = profile / "Compte rendu (corrigé).pdf"
     report.write_bytes(b"%PDF")
-    monkeypatch.setattr(mail, "user_runtime_path", lambda name: profile / "run")
+    monkeypatch.setattr(mail, "runtime_dir", lambda: profile / "run")
     out = mail.compose_email(
         ["Gérard"], "Compte rendu", "Bonjour, voici l'avis d'Arthur.", attachments=[str(report)]
     )
@@ -118,7 +118,8 @@ def test_compose_opens_a_filled_message(profile, monkeypatch):
         "to='olivier.ravard@example.com',subject='Compte rendu',"
         f"message='{body}',attachment='{report.as_uri()}'"
     )
-    assert body.read_text() == "Bonjour, voici l'avis d'Arthur."  # in a file: no quoting problem
+    # in a file: no quoting problem
+    assert body.read_text(encoding="utf-8") == "Bonjour, voici l'avis d'Arthur."
     with pytest.raises(ToolError, match="pièce jointe introuvable"):
         mail.compose_email(["Gérard"], "x", "y", attachments=["~/nulle/part.pdf"])
 
@@ -184,7 +185,7 @@ def test_launch_with_a_uri(tmp_path, monkeypatch):
     )
     apps.launch_with(apps.App("f", flatpak, "TB"), "mailto:a@b.fr")
     plain = tmp_path / "p.desktop"
-    plain.write_text("[Desktop Entry]\nName=P\nExec=mail-app --name %c\n")
+    plain.write_text("[Desktop Entry]\nName=P\nExec=mail-app --name %c\n", encoding="utf-8")
     apps.launch_with(apps.App("p", plain, "P"), "mailto:a@b.fr")
     assert launched == [
         ["/usr/bin/flatpak", "run", "--file-forwarding", "org.tb", "mailto:a@b.fr", "--x=100%"],

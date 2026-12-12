@@ -19,12 +19,12 @@ def test_log_records_typed_dictations_only(tmp_path):
     assert len(rows) == 2
     assert rows[0]["engine"] == "local/large-v3-turbo"
     assert rows[0]["chars"] == "16" and rows[0]["latency_s"] == "0.400"
-    assert "secret" not in path.read_text()
+    assert "secret" not in path.read_text(encoding="utf-8")
 
 
 def test_log_failure_is_not_fatal(tmp_path):
     blocker = tmp_path / "file"
-    blocker.write_text("")
+    blocker.write_text("", encoding="utf-8")
     TimingLog("x", blocker / "latency.csv").record(typed(1.0, 0.4))  # parent is a file
 
 

@@ -33,10 +33,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomlkit
-from platformdirs import user_config_path
 
 from aivoicecontrol.agent.plan import MAX_STEPS, PLAN_SERVER, PLAN_TOOL, STEP_TOOL
 from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.appdirs import config_dir
 from aivoicecontrol.userdirs import normalize
 
 if TYPE_CHECKING:
@@ -74,7 +74,7 @@ HEADER = (
 
 
 def default_macros_path() -> Path:
-    return user_config_path("aivoicecontrol") / "macros.toml"
+    return config_dir() / "macros.toml"
 
 
 def clean_name(name: str) -> str:

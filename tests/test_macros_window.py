@@ -208,5 +208,5 @@ def test_the_file_opens_in_the_text_editor(window, monkeypatch):
     monkeypatch.setattr(macros.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
     window.book.path.unlink()
     window.open_file()
-    assert opened == [str(window.book.path)]
+    assert [Path(p) for p in opened] == [window.book.path]
     assert window.book.path.read_text(encoding="utf-8").startswith("# Macros de l'assistant vocal")

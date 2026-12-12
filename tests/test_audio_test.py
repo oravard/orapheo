@@ -2,6 +2,7 @@
 
 import os
 import threading
+import time
 from typing import ClassVar
 
 import numpy as np
@@ -145,7 +146,10 @@ def test_mic_tester(qapp, recorders):
         rec.listener(tone(-20, 12000), 48000)
     tester.record.click()
     assert done.wait(5)
-    qapp.processEvents()
+    deadline = time.monotonic() + 5  # the answer reaches the window after transcribe() returns
+    while tester.heard.text() == "Transcription…" and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
     assert heard == [16000] and tester.sentence_rate == 48000 and tester.play.isEnabled()
     assert tester.heard.text() == "La transcription a compris : « Jason, ouvre le dossier Documents. »"
 
