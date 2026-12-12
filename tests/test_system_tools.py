@@ -1,5 +1,6 @@
 """System tool server: commands (systemctl, nmcli…) and network connections are simulated."""
 
+import os
 import shutil
 from collections import namedtuple
 from types import SimpleNamespace
@@ -87,6 +88,7 @@ def test_folder_sizes_without_du(home, monkeypatch):
 
 
 def test_folder_sizes_stop_after_the_budget(home, monkeypatch):
+    monkeypatch.setattr(system.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
     monkeypatch.setattr(system, "_du", lambda path, timeout: None if path.name == "Vidéos" else 4096)
     text = system.disk_usage("~")
     assert "mesure arrêtée" in text and "non mesurés : ~/Vidéos" in text
@@ -98,6 +100,7 @@ def test_disk_usage_errors(home):
         system.disk_usage("~/nulle-part")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Unix mount points")
 def test_filesystems(monkeypatch, home):
     Part = namedtuple("Part", "device mountpoint fstype")
     parts = [
@@ -117,6 +120,21 @@ def test_filesystems(monkeypatch, home):
         "/ (contient ~) : 50,0 Go libres sur 1000,0 Go (95 % utilisés, btrfs) — presque plein\n"
         "/data : 1,0 To libres sur 1,0 To (0 % utilisés, ext4)"
     )
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows drives")
+def test_filesystems_on_windows(monkeypatch):
+    Part = namedtuple("Part", "device mountpoint fstype")
+    parts = [Part("C:\\", "C:\\", "NTFS"), Part("D:\\", "D:\\", "NTFS")]
+    Usage = namedtuple("Usage", "total used free percent")
+    usage = Usage(1000 * 2**30, 950 * 2**30, 50 * 2**30, 95.0)
+    monkeypatch.setattr(system.psutil, "disk_partitions", lambda all=False: parts)
+    monkeypatch.setattr(system.psutil, "disk_usage", lambda m: usage)
+    monkeypatch.setattr(system.Path, "home", lambda: system.Path("c:/Users/jdupont"))  # any case
+    assert system.disk_usage().splitlines()[1:] == [
+        "C: (contient ~) : 50,0 Go libres sur 1000,0 Go (95 % utilisés, NTFS) — presque plein",
+        "D: : 50,0 Go libres sur 1000,0 Go (95 % utilisés, NTFS) — presque plein",
+    ]
 
 
 # --- services --------------------------------------------------------------------------------

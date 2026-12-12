@@ -5,13 +5,14 @@ from typing import ClassVar
 
 import pytest
 
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="evdev is Linux-only")
+if not sys.platform.startswith("linux"):
+    pytest.skip("evdev is Linux-only", allow_module_level=True)
 
-from evdev import ecodes  # noqa: E402
+from evdev import ecodes
 
-from aivoicecontrol.platform.base import PlatformError  # noqa: E402
-from aivoicecontrol.platform.linux import evdev_hotkey  # noqa: E402
-from aivoicecontrol.platform.linux.uinput import VIRTUAL_KEYBOARD_NAME  # noqa: E402
+from aivoicecontrol.platform.base import PlatformError
+from aivoicecontrol.platform.linux import evdev_hotkey
+from aivoicecontrol.platform.linux.uinput import VIRTUAL_KEYBOARD_NAME
 
 
 class FakeDevice:

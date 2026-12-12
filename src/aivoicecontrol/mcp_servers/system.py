@@ -180,10 +180,8 @@ def _filesystems() -> str:
             usage = psutil.disk_usage(mounts[0])
         except OSError:
             continue
-        where = mounts[0]
-        if str(home) != where and any(
-            str(home).startswith(m.rstrip("/") + "/") or str(home) == m for m in mounts
-        ):
+        where = mounts[0].rstrip("\\") or mounts[0]  # Windows: « C: », not « C:\ »
+        if any(home != Path(m) and home.is_relative_to(m) for m in mounts):
             where += " (contient ~)"
         warning = " — presque plein" if usage.percent >= 90 else ""
         lines.append(
@@ -225,14 +223,14 @@ def _walk_size(path: Path, deadline: float) -> int | None:
             with os.scandir(stack.pop()) as entries:
                 for entry in entries:
                     try:
-                        info = entry.stat(follow_symlinks=False)
+                        if not entry.is_dir(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                        # junctions (Windows: « Application Data »…) skipped; Windows' scandir
+                        # leaves st_dev at 0: asked again for folders
+                        elif not entry.is_junction() and os.lstat(entry.path).st_dev == device:
+                            stack.append(Path(entry.path))
                     except OSError:
                         continue
-                    if entry.is_dir(follow_symlinks=False):
-                        if info.st_dev == device:
-                            stack.append(Path(entry.path))
-                    else:
-                        total += info.st_size
         except OSError:
             continue
     return total

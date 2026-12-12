@@ -8,6 +8,7 @@ sound, D-Bus…) and the assistant itself are refused, whatever the model asks.
 
 from __future__ import annotations
 
+import functools
 import os
 import time
 from dataclasses import dataclass, field
@@ -42,6 +43,11 @@ ESSENTIAL = {
     "xwayland", "xorg", "x", "gdm", "gdm-wayland-session", "sddm", "lightdm", "login", "sshd",
     "gnome-keyring-daemon", "polkitd", "xdg-desktop-portal", "xdg-permission-store",
     "at-spi-bus-launcher", "at-spi2-registryd",
+    # Windows (names without « .exe ») ; most run as SYSTEM and are refused anyway
+    "explorer", "dwm", "csrss", "winlogon", "wininit", "lsass", "services", "smss", "sihost",
+    "ctfmon", "svchost", "fontdrvhost", "audiodg", "taskhostw", "runtimebroker", "dllhost",
+    "textinputhost", "shellexperiencehost", "startmenuexperiencehost", "searchhost",
+    "applicationframehost", "lockapp", "userinit",
 }  # fmt: skip
 ASSISTANT = {"aivc", "aivoicecontrol"}
 
@@ -64,8 +70,33 @@ class Program:
     own: bool = True  # all its processes belong to the user
 
 
+# Who runs a process: its real uid on Unix, its user name on Windows (no uids there)
+OWNER_ATTR = "uids" if hasattr(os, "getuid") else "username"
+
+
+def _owner(info: dict) -> object | None:
+    """The process's user (None: unknown, e.g. access denied to a system process)."""
+    if OWNER_ATTR == "uids":
+        uids = info.get("uids")
+        return uids.real if uids is not None else None
+    return info.get("username")
+
+
+@functools.cache
+def _me() -> object:
+    return os.getuid() if OWNER_ATTR == "uids" else psutil.Process().username()
+
+
+def _own(info: dict) -> bool:
+    owner = _owner(info)
+    return owner is not None and owner == _me()
+
+
 def _name(p: psutil.Process) -> str:
-    return p.info.get("name") or str(p.pid)
+    name = p.info.get("name") or str(p.pid)
+    if os.name == "nt" and name.lower().endswith(".exe"):
+        name = name[:-4]  # « firefox.exe » is Firefox
+    return name
 
 
 def _program_names(procs: list[psutil.Process]) -> dict[int, str]:
@@ -88,7 +119,7 @@ def snapshot(sample_s: float = SAMPLE_S) -> dict[str, Program]:
     """Running programs by name, with their memory and processor use (kernel threads left out)."""
     procs = []
     psutil.cpu_percent(None)  # starts the measurement of the whole machine
-    for p in psutil.process_iter(["name", "exe", "uids", "status", "ppid", "create_time"]):
+    for p in psutil.process_iter(["name", "exe", OWNER_ATTR, "status", "ppid", "create_time"]):
         try:
             p.cpu_percent(None)  # first call: starts the measurement
             procs.append(p)
@@ -97,7 +128,6 @@ def snapshot(sample_s: float = SAMPLE_S) -> dict[str, Program]:
     if sample_s > 0:
         time.sleep(sample_s)
     cores = psutil.cpu_count() or 1
-    uid = os.getuid()
     names = _program_names(procs)
     programs: dict[str, Program] = {}
     for p in procs:
@@ -114,8 +144,7 @@ def snapshot(sample_s: float = SAMPLE_S) -> dict[str, Program]:
         program.memory += memory
         program.cpu += cpu
         program.stopped += p.info.get("status") == psutil.STATUS_STOPPED
-        uids = p.info.get("uids")
-        program.own &= uids is not None and uids.real == uid
+        program.own &= _own(p.info)
     return programs
 
 
@@ -134,7 +163,8 @@ def _command(p: psutil.Process) -> str:
     except psutil.Error:
         return ""
     home = os.path.expanduser("~")
-    text = " ".join(display_path(Path(a)) if a.startswith(home) else a for a in args)
+    inside = (home + os.sep, home + "/")  # not « /home/jdupont2 »
+    text = " ".join(display_path(Path(a)) if a == home or a.startswith(inside) else a for a in args)
     return text if len(text) <= MAX_COMMAND else text[:MAX_COMMAND] + "…"
 
 
@@ -224,12 +254,12 @@ def _targets(target: str) -> tuple[str, list[psutil.Process]]:
     if target.isdigit():
         try:
             p = psutil.Process(int(target))
-            p.info = {"name": p.name(), "uids": p.uids(), "ppid": p.ppid()}
+            p.info = p.as_dict(["name", OWNER_ATTR, "ppid"])
             if not p.memory_info().rss:
                 raise ToolError(f"le pid {target} est un processus du noyau : refusé")
         except psutil.Error:
             raise ToolError(f"aucun processus n'a le pid {target}") from None
-        return p.info["name"], [p]
+        return _name(p), [p]
     programs = snapshot(sample_s=0)
     names = [n for n in programs if normalize(n) == normalize(target)] or [
         n for n in programs if _matches(target, n)
@@ -249,8 +279,7 @@ def _check(name: str, procs: list[psutil.Process]) -> None:
         )
     if normalize(name) in ASSISTANT or _protected_pids() & {p.pid for p in procs}:
         raise ToolError("c'est l'assistant lui-même : refusé (le quitter depuis son icône)")
-    uid = os.getuid()
-    if any(p.info.get("uids") is None or p.info["uids"].real != uid for p in procs):
+    if not all(_own(p.info) for p in procs):
         raise ToolError(f"« {name} » appartient au système ou à un autre utilisateur : refusé")
 
 

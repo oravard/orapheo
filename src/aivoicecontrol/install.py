@@ -4,6 +4,10 @@ Installs, for the current user only, the application launcher, its icon and the 
 autostart entry, all pointing at the ``aivc`` executable currently running (the
 ``uv tool install`` one, or a development virtual environment). Then checks what the
 application needs from the system and explains how to fix what is missing.
+
+Linux: ``.desktop`` entries and a PNG icon (XDG folders). Windows: shortcuts in the Start
+menu and in the Startup folder, running ``pythonw.exe -m aivoicecontrol tray`` beside
+``aivc.exe`` (no console window), and an ``.ico`` icon.
 """
 
 from __future__ import annotations
@@ -20,6 +24,9 @@ APP_ID = "aivoicecontrol"
 UDEV_RULE_NAME = "70-aivoicecontrol-uinput.rules"
 UDEV_RULE = 'KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"\n'
 UDEV_DIRS = (Path("/etc/udev/rules.d"), Path("/usr/lib/udev/rules.d"), Path("/lib/udev/rules.d"))
+WINDOWS = os.name == "nt"
+SHORTCUT = "AIVoiceControl.lnk"
+DESCRIPTION = "Dictée vocale dans n'importe quelle application"
 
 
 def _data_home() -> Path:
@@ -30,21 +37,34 @@ def _config_home() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
-def desktop_file_path() -> Path:
+def launcher_path() -> Path:
+    """The application's entry in the applications menu (Start menu on Windows)."""
+    if WINDOWS:
+        from aivoicecontrol.platform.windows.integration import start_menu_dir
+
+        return start_menu_dir() / SHORTCUT
     return _data_home() / "applications" / f"{APP_ID}.desktop"
 
 
-def autostart_file_path() -> Path:
+def autostart_path() -> Path:
+    if WINDOWS:
+        from aivoicecontrol.platform.windows.integration import startup_dir
+
+        return startup_dir() / SHORTCUT
     return _config_home() / "autostart" / f"{APP_ID}.desktop"
 
 
 def icon_path() -> Path:
+    if WINDOWS:
+        from aivoicecontrol.appdirs import data_dir
+
+        return data_dir() / f"{APP_ID}.ico"
     return _data_home() / "icons/hicolor/256x256/apps" / f"{APP_ID}.png"
 
 
 def aivc_executable() -> Path:
     """The ``aivc`` launcher of the running installation."""
-    beside = Path(sys.executable).parent / "aivc"
+    beside = Path(sys.executable).parent / ("aivc.exe" if WINDOWS else "aivc")
     if beside.is_file():
         return beside
     found = shutil.which("aivc")
@@ -73,6 +93,7 @@ def desktop_entry(exe: Path, *, autostart: bool = False) -> str:
 
 
 def write_icon(path: Path) -> None:
+    from PySide6.QtCore import QBuffer, QIODevice
     from PySide6.QtWidgets import QApplication
 
     if QApplication.instance() is None:
@@ -82,21 +103,54 @@ def write_icon(path: Path) -> None:
     from aivoicecontrol.ui.icons import TrayState, make_pixmap
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not make_pixmap(TrayState.READY, 256).save(str(path), "PNG"):
-        raise OSError(f"could not write {path}")
+    if path.suffix != ".ico":
+        if not make_pixmap(TrayState.READY, 256).save(str(path), "PNG"):
+            raise OSError(f"could not write {path}")
+        return
+    from aivoicecontrol.platform.windows.integration import ICON_SIZES, ico_bytes
+
+    pngs = {}
+    for size in ICON_SIZES:  # each size drawn for itself: sharp in menus and the taskbar
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        make_pixmap(TrayState.READY, size).save(buffer, "PNG")
+        pngs[size] = bytes(buffer.data())
+    path.write_bytes(ico_bytes(pngs))
+
+
+def _install_windows(exe: Path, autostart: bool) -> list[Path]:
+    from aivoicecontrol.platform.windows.integration import write_shortcut
+
+    write_icon(icon_path())
+    pythonw = exe.with_name("pythonw.exe")  # beside aivc.exe: the tray without a console window
+    paths = [launcher_path()] + ([autostart_path()] if autostart else [])
+    for path in paths:
+        write_shortcut(
+            path,
+            pythonw,
+            "-m aivoicecontrol tray",
+            icon=icon_path(),
+            description=DESCRIPTION,
+            workdir=Path.home(),
+        )
+    if not autostart:
+        autostart_path().unlink(missing_ok=True)
+    return [*paths, icon_path()]
 
 
 def install(exe: Path, *, autostart: bool = True) -> list[Path]:
     """Install launcher, icon and (optionally) autostart entry. Returns the files written."""
+    if WINDOWS:
+        return _install_windows(exe, autostart)
     written = []
-    for path, content in ((desktop_file_path(), desktop_entry(exe)),) + (
-        ((autostart_file_path(), desktop_entry(exe, autostart=True)),) if autostart else ()
+    for path, content in ((launcher_path(), desktop_entry(exe)),) + (
+        ((autostart_path(), desktop_entry(exe, autostart=True)),) if autostart else ()
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         written.append(path)
     if not autostart:
-        autostart_file_path().unlink(missing_ok=True)
+        autostart_path().unlink(missing_ok=True)
     write_icon(icon_path())
     written.append(icon_path())
     return written
@@ -105,7 +159,7 @@ def install(exe: Path, *, autostart: bool = True) -> list[Path]:
 def uninstall() -> list[Path]:
     """Remove what :func:`install` wrote. Returns the files removed."""
     removed = []
-    for path in (desktop_file_path(), autostart_file_path(), icon_path()):
+    for path in (launcher_path(), autostart_path(), icon_path()):
         if path.exists():
             path.unlink()
             removed.append(path)
@@ -152,11 +206,37 @@ def check_system(config: Config) -> list[Check]:
     checks: list[Check] = []
     if sys.platform.startswith("linux"):
         checks += _linux_checks(config)
+    elif WINDOWS:
+        checks.append(_vc_runtime_check())
     checks.append(_microphone_check(config))
     if config.stt.engine == "local":
         checks.append(_gpu_check(config))
     checks.append(_llm_key_check(config))
     return checks
+
+
+def _vc_runtime_check() -> Check:
+    from aivoicecontrol.platform.windows.integration import (
+        VC_RUNTIME_FIX,
+        vc_runtime_problem,
+        vc_runtime_version,
+    )
+
+    name = "Runtime Visual C++ (détection de la voix)"
+    if problem := vc_runtime_problem():
+        return Check(name, False, problem, VC_RUNTIME_FIX)
+    return Check(name, True, ".".join(str(n) for n in vc_runtime_version() or ()))
+
+
+def startup_problem() -> str | None:
+    """What prevents the service from starting at all, with its fix (Windows: an old Visual C++
+    runtime makes onnxruntime crash the whole program at import)."""
+    if not WINDOWS:
+        return None
+    from aivoicecontrol.platform.windows.integration import VC_RUNTIME_FIX, vc_runtime_problem
+
+    problem = vc_runtime_problem()
+    return f"AIVoiceControl ne peut pas démarrer : {problem}.\n{VC_RUNTIME_FIX}" if problem else None
 
 
 def _llm_key_check(config: Config) -> Check:

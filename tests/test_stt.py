@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import httpx
@@ -163,6 +164,7 @@ def test_local_engine_cuda_requested_without_libraries(monkeypatch):
         FasterWhisperEngine(device="cuda")._resolve_device()
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="CUDA libraries named for Linux")
 def test_cuda_libs_are_loadable_in_the_dev_environment():
     from aivoicecontrol.stt import cuda_libs
 

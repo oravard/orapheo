@@ -5,12 +5,13 @@ import sys
 
 import pytest
 
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="uinput is Linux-only")
+if not sys.platform.startswith("linux"):
+    pytest.skip("uinput is Linux-only", allow_module_level=True)
 
-from evdev import ecodes as e  # noqa: E402
+from evdev import ecodes as e
 
-from aivoicecontrol.platform.linux.uinput import UInputInjector  # noqa: E402
-from aivoicecontrol.platform.linux.xkb import (  # noqa: E402
+from aivoicecontrol.platform.linux.uinput import UInputInjector
+from aivoicecontrol.platform.linux.xkb import (
     CharMap,
     KeyStroke,
     LayoutName,

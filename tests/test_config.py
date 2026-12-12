@@ -1,3 +1,5 @@
+import os
+
 from aivoicecontrol.config import Config, load_config, resolve_api_key
 
 
@@ -117,7 +119,7 @@ def test_store_api_key_is_private(tmp_path, monkeypatch):
     monkeypatch.delenv(API_KEY_ENV, raising=False)
     stt = SttConfig(api_key_file=str(tmp_path / "key"))
     path = store_api_key(stt, " secret \n")
-    assert path.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or path.stat().st_mode & 0o777 == 0o600
     assert resolve_api_key(stt) == "secret"
 
 

@@ -635,6 +635,14 @@ def run(config_path: Path | None = None) -> int:
         print(message, file=sys.stderr)
         QMessageBox.information(None, "AIVoiceControl", message)
         return 1
+    from aivoicecontrol.install import startup_problem
+
+    if problem := startup_problem():  # before anything loads onnxruntime
+        from PySide6.QtWidgets import QMessageBox
+
+        print(problem, file=sys.stderr)
+        QMessageBox.critical(None, "AIVoiceControl", problem)
+        return 1
     from aivoicecontrol.ui.theme import SystemTheme
 
     SystemTheme(app)  # parented to the application: follows the desktop's light/dark theme

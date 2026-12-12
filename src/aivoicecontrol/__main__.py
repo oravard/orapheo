@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import signal
 import sys
 import threading
@@ -59,6 +60,12 @@ def show_agent_event(kind: str, action) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    from aivoicecontrol.install import startup_problem
+
+    if problem := startup_problem():
+        print(problem, file=sys.stderr)
+        return 1
+
     from concurrent.futures import Future
 
     from aivoicecontrol.dictation.pipeline import Stage, Status
@@ -215,7 +222,8 @@ def cmd_setup(args: argparse.Namespace) -> int:
         print("\nÀ corriger avant de lancer AIVoiceControl (✗ ci-dessus).")
         return 1
     if not args.check_only:
-        print("\nPrêt : AIVoiceControl est dans le menu des applications (ou : aivc tray).")
+        menu = "le menu Démarrer" if install.WINDOWS else "le menu des applications"
+        print(f"\nPrêt : AIVoiceControl est dans {menu} (ou : aivc tray).")
     return 0
 
 
@@ -551,6 +559,12 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_devices)
 
     args = parser.parse_args(argv)
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        if stream is None:  # pythonw.exe (Windows shortcut): no console at all
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115 - for the whole run
+        elif os.name == "nt" and not stream.isatty() and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # redirected (ssh, file): cp1252 has no « ✓ »
     logging.basicConfig(
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

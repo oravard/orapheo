@@ -4,6 +4,7 @@ trees built by hand), recommended applications and the desktop tools."""
 import asyncio
 import contextlib
 import json
+import os
 import socket
 import struct
 import threading
@@ -164,6 +165,8 @@ class FakeCompositor:
 
 @pytest.fixture
 def compositor(tmp_path, monkeypatch):
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("Wayland compositor: Unix socket")
     path = tmp_path / "wayland-test"
     fake = FakeCompositor(
         path,
@@ -239,6 +242,7 @@ def test_windows_followed_again_after_a_lost_connection(compositor, monkeypatch)
         watcher.stop()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows: the window in front is asked to Windows itself")
 def test_no_window_followed_without_a_compositor(monkeypatch, tmp_path):
     monkeypatch.setenv("WAYLAND_DISPLAY", str(tmp_path / "none"))
     watcher = wayland.WindowWatcher()

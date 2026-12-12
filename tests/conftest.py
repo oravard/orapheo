@@ -19,6 +19,8 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     # Nor the running service's local channel (control.py): a started service would take it.
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
+    # Nor their configuration: keys, macros, quick commands (default paths beside config.toml).
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
 
 
 class FakeSpeaker:

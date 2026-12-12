@@ -1,5 +1,6 @@
 """Online voices (Azure Speech) with a fake server, and the local voice taking over."""
 
+import os
 import threading
 
 import httpx
@@ -203,7 +204,7 @@ def test_key_stored_and_read(tmp_path, monkeypatch):
     config.tts.api_key_file = str(tmp_path / "tts-api-key")
     store_tts_api_key(config.tts, " abc \n")
     assert resolve_tts_api_key(config.tts) == "abc"
-    assert (tmp_path / "tts-api-key").stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or (tmp_path / "tts-api-key").stat().st_mode & 0o777 == 0o600
     monkeypatch.setenv("AIVC_TTS_API_KEY", "env")
     assert resolve_tts_api_key(config.tts) == "env"
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,8 @@ from aivoicecontrol.mcp_servers import processes, session
 
 @pytest.fixture
 def child():
-    proc = subprocess.Popen(["sleep", "60"])
+    # the base interpreter: on Windows, a venv's python.exe is a launcher starting another one
+    proc = subprocess.Popen([sys._base_executable, "-c", "import time; time.sleep(60)"])
     yield proc
     proc.kill()
     proc.wait()
@@ -32,21 +34,22 @@ def status(pid: int, wanted: str) -> str:
 
 def test_suspend_resume_and_stop_a_process(child):
     pid = str(child.pid)
-    assert processes.signal_process(pid, "suspend") == f"« sleep » (pid {pid}) : suspendu (1 processus)."
+    name = psutil.Process(child.pid).name().removesuffix(".exe")
+    assert processes.signal_process(pid, "suspend") == f"« {name} » (pid {pid}) : suspendu (1 processus)."
     assert status(child.pid, psutil.STATUS_STOPPED) == psutil.STATUS_STOPPED
-    assert "suspendu" in processes.list_processes(name="sleep")
+    program = next(n for n, prog in processes.snapshot(0).items() if child.pid in {q.pid for q in prog.procs})
+    assert f"pid {pid} (suspendu)" in processes.list_processes(name=program, limit=30)
     processes.signal_process(pid, "resume")
     assert status(child.pid, psutil.STATUS_SLEEPING) != psutil.STATUS_STOPPED
     processes.signal_process(pid, "suspend")  # a suspended process still stops on request
-    assert processes.signal_process(pid, "terminate") == f"« sleep » (pid {pid}) : arrêté."
+    assert processes.signal_process(pid, "terminate") == f"« {name} » (pid {pid}) : arrêté."
     with pytest.raises(ToolError, match="aucun processus"):
         processes.signal_process("999999999", "kill")
 
 
 def fake(pid, name, exe, ppid, uid=1000):
-    return SimpleNamespace(
-        pid=pid, info={"name": name, "exe": exe, "ppid": ppid, "uids": SimpleNamespace(real=uid)}
-    )
+    owner = {"uids": SimpleNamespace(real=uid)} if processes.OWNER_ATTR == "uids" else {"username": f"u{uid}"}
+    return SimpleNamespace(pid=pid, info={"name": name, "exe": exe, "ppid": ppid, **owner})
 
 
 def test_processes_grouped_by_program():
@@ -67,7 +70,7 @@ def test_processes_grouped_by_program():
 
 
 def test_session_and_others_processes_refused(monkeypatch):
-    monkeypatch.setattr(processes.os, "getuid", lambda: 1000)
+    monkeypatch.setattr(processes, "_me", lambda: 1000 if processes.OWNER_ATTR == "uids" else "u1000")
     with pytest.raises(ToolError, match="essentiel à la session"):
         processes._check("cosmic-comp", [fake(5, "cosmic-comp", "/usr/bin/cosmic-comp", 1)])
     with pytest.raises(ToolError, match="l'assistant lui-même"):
