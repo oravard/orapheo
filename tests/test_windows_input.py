@@ -308,3 +308,15 @@ def test_windows_clipboard_hands_the_text_over_when_pasted():
     board.restore(saved)
     restored = dict(board.snapshot())
     assert restored[CF_UNICODETEXT].decode("utf-16-le").rstrip("\0") == "avant"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows windows")
+def test_window_in_front_and_program_names():
+    import os
+
+    from aivoicecontrol.desktop import wayland
+    from aivoicecontrol.platform.windows.desktop import program_of
+
+    assert program_of(os.getpid()) in ("python", "python3", "pytest")
+    window = wayland.front_window()  # none in an SSH session; the window in front at the desk
+    assert window is None or (window.active and window.id.isdigit())

@@ -17,6 +17,7 @@ import logging
 import os
 import socket
 import struct
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -413,7 +414,12 @@ class WindowWatcher:
 
 def front_window(watcher: WindowWatcher | None = None) -> Window | None:
     """The window in front: from ``watcher`` when it follows them, else asked (0.2 to 0.3 s).
-    Raises WindowsUnavailable without a compositor publishing its windows."""
+    Raises WindowsUnavailable without a compositor publishing its windows.
+    On Windows: asked to Windows (platform/windows/desktop.py), at once."""
+    if sys.platform == "win32":
+        from aivoicecontrol.platform.windows.desktop import front_window as windows_front
+
+        return windows_front()
     if watcher is not None and watcher.ready:
         return watcher.front()
     return next((w for w in list_windows() if w.active), None)

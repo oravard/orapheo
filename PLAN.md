@@ -634,7 +634,11 @@ Décidé le 12 décembre 2026 : une version Windows 11 pour des bêta-testeurs (
   - ✅ transcription locale sur le processeur de la VM (`aivc transcribe`, modèle `small` int8) : 1,3 à 1,7 s par phrase, post-traitement du français identique ;
   - 12 tests (logique testée aussi sous Linux, collage réel par le presse-papiers testé sur la VM) ;
   - ⬜ essai réel dans la VM (`aivc run`, puis `aivc tray`) une fois le runtime installé ;
-  - ⬜ fenêtre au premier plan sous Windows (`GetForegroundWindow`), verrou d'instance, presse-papiers, notifications
+  - ✅ fenêtre au premier plan sous Windows (`platform/windows/desktop.py`, pris par `wayland.front_window`) : poignée comme identifiant, titre, programme = nom de l'exécutable (« notepad ») ; bureau et barre des tâches → aucune ; applications du Store dans `ApplicationFrameHost` : le programme de la fenêtre enfant ; sert au contexte donné au modèle, à « nouvelle fenêtre de dictée », à `never_read` ;
+  - ✅ verrou d'instance sous Windows (`msvcrt.locking` sur un octet loin du PID, qui reste lisible) ; test du second lancement refusé actif sur les deux systèmes ;
+  - ✅ notifications sous Windows : messages de l'icône (Qt) d'emblée, pas de D-Bus ;
+  - ✅ clé OpenRouter copiée sur la VM (accord de l'utilisateur, 12 décembre 2026, fichier réservé à olivi) : `aivc ask` répond (chemin rapide, et muse-ember en 1,8 s) ; serveur d'outils « bureau » indisponible (AT-SPI, Linux) ;
+  - ✅ essai réel de `aivc tray` dans la VM (12 décembre 2026, utilisateur) : icône, dictée, commande vocale et sa réponse ; transcription imparfaite (modèle `small` sur processeur) ; Maj droite captée par VirtualBox (raccourci d'affichage de la machine virtuelle), rendue au système invité par l'utilisateur : la touche de commande marche ; `aivc hotkey --key` montre les touches de modification reçues (jamais les autres), pour un tel diagnostic
 - ⬜ GPU sur le PC réel (DLL CUDA des paquets `nvidia-*`)
 - ⬜ Outils Windows : applications (menu Démarrer), fichiers, fenêtres (UI Automation), système, mail ; un outil indisponible se déclare au modèle
 - ⬜ Archive et notice pour les bêta-testeurs

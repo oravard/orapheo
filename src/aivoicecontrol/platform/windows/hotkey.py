@@ -167,6 +167,10 @@ class WindowsHotkey(HotkeyBackend):
 
     def feed(self, vk: int, pressed: bool, injected: bool, time_ms: int) -> None:
         """One key from the hook (on the worker thread)."""
+        if vk == self._filter.key or vk in MODIFIERS:  # never the others: what is typed stays unknown
+            log.debug(
+                "Key %s %s%s", key_name(vk), "down" if pressed else "up", " (program)" if injected else ""
+            )
         if injected:
             return  # typed by a program, our own typing included
         if pressed:

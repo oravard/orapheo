@@ -433,13 +433,15 @@ def cmd_hotkey(args: argparse.Namespace) -> int:
     from aivoicecontrol.platform import create_hotkey
 
     config = load_config(args.config)
-    hotkey = create_hotkey(config)
+    key = args.key or config.hotkey.dictation_key
+    logging.getLogger("aivoicecontrol.platform").setLevel(logging.DEBUG)  # the modifier keys seen
+    hotkey = create_hotkey(config, key)
     hotkey.start(
         on_start=lambda: print("▶ début de capture", flush=True),
         on_finish=lambda: print("■ fin de capture (à traiter)", flush=True),
         on_cancel=lambda: print("✗ capture annulée", flush=True),
     )
-    print(f"Maintenir {config.hotkey.dictation_key} ; Ctrl+C pour quitter.", flush=True)
+    print(f"Maintenir {key} ; Ctrl+C pour quitter.", flush=True)
     try:
         wait_for_exit()
     finally:
@@ -542,6 +544,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_type)
 
     p = sub.add_parser("hotkey", help="show push-to-talk hotkey events")
+    p.add_argument("--key", help="key to watch (default: the dictation key), e.g. KEY_RIGHTSHIFT")
     p.set_defaults(func=cmd_hotkey)
 
     p = sub.add_parser("devices", help="list microphones and readable keyboards")

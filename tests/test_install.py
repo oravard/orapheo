@@ -51,7 +51,6 @@ def test_aivc_executable_is_found():
     assert install.aivc_executable().name == "aivc"
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock")
 def test_second_instance_is_refused(tmp_path):
     lock = tmp_path / "instance.lock"
     assert acquire_instance_lock(lock)

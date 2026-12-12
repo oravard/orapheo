@@ -10,6 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import logging
+import sys
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +23,9 @@ class Notifier:
     def __init__(self) -> None:
         self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="notify")
         self._connection = None
-        self.failed = False  # no notification daemon reachable: the caller falls back on the tray
+        # No notification daemon reachable: the caller falls back on the tray. Windows has no
+        # D-Bus: the tray's messages (Qt, Windows notifications) from the start.
+        self.failed = sys.platform == "win32"
 
     def show(self, summary: str, body: str = "", *, timeout_ms: int = 60000) -> concurrent.futures.Future:
         """Show a notification; the future gives its id (0 when it could not be shown)."""
