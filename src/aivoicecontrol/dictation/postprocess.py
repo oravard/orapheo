@@ -138,6 +138,11 @@ class DictationFormatter:
             (([w.lower() for w in t.split()], t.split()) for t in self.vocabulary), key=lambda v: -len(v[0])
         )
         self._hallucinations = {_normalize(h) for h in self.rules.hallucinations}
+        # Vocabulary terms as normalized words, longest first: a request made of them alone
+        # is Whisper copying the end of its prompt on a noise (« AIVoiceControl, DeepSeek. »).
+        self._vocab_words = sorted(
+            {tuple(w) for t in self.vocabulary if (w := _normalize(t).split())}, key=len, reverse=True
+        )
         self._voice_commands = {_normalize(k): v for k, v in self.rules.voice_commands.items()}
         self._mode_phrases = sorted(
             ((tuple(k.split()), v) for k, v in self._voice_commands.items() if v.startswith("punctuation_")),
@@ -179,13 +184,25 @@ class DictationFormatter:
         for pattern in self.rules.hallucination_patterns:
             text = pattern.sub(" ", text)
         key = _normalize(text)
-        if not key or key in self._hallucinations:
+        if not key or key in self._hallucinations or self._vocabulary_only(key.split()):
             return ""
         text = " ".join(text.split())
         if self.rules.path_separators:  # « Documents slash Factures » -> « Documents/Factures »
             words = "|".join(re.escape(w) for w in self.rules.path_separators)
             text = re.sub(rf"\s*\b(?:{words})\b\s*", "/", text, flags=re.IGNORECASE)
         return text
+
+    def _vocabulary_only(self, words: list[str]) -> bool:
+        """True when ``words`` are nothing but vocabulary terms: the vocabulary ends the
+        command prompt, and Whisper hearing no speech in a noise (a session opening, a sound
+        in the room) writes it back. Nobody asks for « AIVoiceControl. » alone."""
+        i = 0
+        while i < len(words):
+            term = next((t for t in self._vocab_words if tuple(words[i : i + len(t)]) == t), None)
+            if term is None:
+                return False
+            i += len(term)
+        return bool(words)
 
     # --- entry point ------------------------------------------------------------------
 

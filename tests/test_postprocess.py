@@ -319,3 +319,16 @@ def test_command_prompt_and_request_cleaning():
     assert f.clean_request("Ouvre le dossier slashdot") == "Ouvre le dossier slashdot"
     plain = PlainFormatter("x")
     assert plain.command_prompt == "x" and plain.clean_request(" a ") == "a"
+
+
+def test_request_of_vocabulary_alone_is_the_prompt_copied_back():
+    # Whisper hearing a noise writes back the end of the command prompt: the vocabulary.
+    f = DictationFormatter("fr", "dictee", ["AIVoiceControl", "DeepSeek", "Claude Code"])
+    assert f.clean_request("AIVoiceControl.") == ""
+    assert f.clean_request("AIVoiceControl, DeepSeek.") == ""
+    assert f.clean_request(" deepseek, AIVoiceControl ") == ""
+    assert f.clean_request("Claude Code.") == ""
+    assert f.clean_request("Claude.") == "Claude."  # part of a term only
+    assert f.clean_request("Ouvre le projet AIVoiceControl.") == "Ouvre le projet AIVoiceControl."
+    assert f.clean_request("DeepSeek ?") == ""
+    assert DictationFormatter("fr").clean_request("AIVoiceControl.") == "AIVoiceControl."
