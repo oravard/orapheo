@@ -150,6 +150,9 @@ class LlmConfig:
     plan_max_turns: int = 40  # for a command the model planned in several steps (agent/plan.py)
     context_exchanges: int = 5  # recent exchanges given to the model (0: each request on its own)
     context_minutes: float = 10.0  # the conversation is forgotten after this long without requests
+    # Frequent requests (the time, « ouvre le dossier Documents », « lance Writer »…) done at once,
+    # without the model (agent/quick.py)
+    quick_paths: bool = True
 
 
 @dataclass

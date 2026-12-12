@@ -12,6 +12,7 @@ from aivoicecontrol.i18n import (
     HelpCapability,
     HelpEntry,
     LanguageRules,
+    QuickPhrase,
     Spacing,
     SpokenSymbol,
 )
@@ -385,6 +386,66 @@ HELP_FILLERS = _words(
     devrais dire dis dit pour te t me m moi vous demander savoir y a"""
 )
 
+# Quick paths (agent/quick.py): frequent requests done at once, without the model. Seen in
+# the journal (12 December 2026): opening a folder or an application, closing one, the time,
+# the sound, locking the screen, going to sleep, said in many ways (« est-ce que tu peux
+# m'ouvrir… », « ouvre-moi… »). Folded words (no accents); the folder patterns come before the
+# application ones (« ouvre le dossier X » is never an application).
+_OPEN = "ouvre|ouvrir|ouvres|ouvrez"
+_LAUNCH = "lance|lancer|lances|lancez|demarre|demarrer|demarres|demarrez"
+_GO = "va|vas|aller|allez"
+_SOUND = "(le son|le volume)"
+_COMPUTER = "l'ordinateur|l'ordi|le pc|la machine|mon ordinateur|mon pc|ma machine"
+QUICK_PHRASES = (
+    QuickPhrase(("quelle heure est il", "quelle heure il est", "il est quelle heure", "tu as l'heure",
+                 "t'as l'heure", "donne moi l'heure", "dis moi l'heure", "dis moi quelle heure il est"),
+                "time", example="Quelle heure est-il ?"),
+    QuickPhrase(("quel jour sommes nous", "quel jour on est", "on est quel jour", "quel jour est on",
+                 "quel jour est il", "quel jour est on aujourd'hui", "quel jour sommes nous aujourd'hui",
+                 "on est quel jour aujourd'hui", "quelle est la date", "quelle est la date d'aujourd'hui",
+                 "quelle date sommes nous", "on est le combien", "quelle date on est", "on est quelle date"),
+                "date", example="Quel jour sommes-nous ?"),
+    QuickPhrase(("verrouille|verrouiller|verrouilles|verrouillez [l'ecran|mon ecran|la session|ma session|"
+                 + _COMPUTER + "]",),
+                "tool", "lock_screen", {}, example="Verrouille l'écran"),
+    QuickPhrase(("coupe|couper|coupes|coupez " + _SOUND, "mets|mettre|met|mettez [le son] en sourdine",
+                 "sourdine"),
+                "tool", "volume", {"action": "mute"}, example="Coupe le son"),
+    QuickPhrase(("remets|remettre|remet|remettez|retablis|retablir|rallume|rallumer " + _SOUND,
+                 "enleve|enlever|enlevez|retire|retirer|retirez|coupe|couper la sourdine"),
+                "tool", "volume", {"action": "unmute"}, example="Remets le son"),
+    QuickPhrase(("monte|monter|montes|montez|augmente|augmenter|augmentes|augmentez " + _SOUND,
+                 "plus fort", "parle plus fort", "mets|mettre le son plus fort"),
+                "tool", "volume", {"action": "up"}, example="Monte le son"),
+    QuickPhrase(("baisse|baisser|baisses|baissez|diminue|diminuer|diminues|diminuez " + _SOUND,
+                 "moins fort", "parle moins fort", "mets|mettre le son moins fort"),
+                "tool", "volume", {"action": "down"}, example="Baisse le son"),
+    QuickPhrase(("mets|mettre|met|mettez (" + _COMPUTER + ") en veille",
+                 "mets|mettre|met|mettez en veille [" + _COMPUTER + "]", "mise en veille"),
+                "tool", "power_action", {"action": "suspend"}, "Je mets l'ordinateur en veille.",
+                example="Mets l'ordinateur en veille"),
+    QuickPhrase((f"{_OPEN}|{_LAUNCH} [le|mon] dossier {{dossier}}",
+                 f"{_GO} dans [le|mon] dossier {{dossier}}", f"{_OPEN} mes {{dossier}}"),
+                "folder", answer="J'ouvre {name}.", example="Ouvre le dossier Documents"),
+    QuickPhrase((f"{_OPEN}|{_LAUNCH} [l'application|le logiciel|le programme] {{application}}",),
+                "app", answer="Je lance {name}.", example="Ouvre le navigateur, lance Writer"),
+    QuickPhrase(("ferme|fermer|fermes|fermez|quitte|quitter|quittes|quittez [l'application|le logiciel|"
+                 "le programme|la fenetre] {fenetre}",),
+                "close", answer="Je ferme {name}.", example="Ferme le gestionnaire de fichiers"),
+)  # fmt: skip
+QUICK_LEAD_INS = (
+    "est ce que tu peux", "est ce que tu pourrais", "est ce que tu veux bien", "est ce que tu voudrais",
+    "tu peux", "tu pourrais", "tu veux bien", "peux tu", "pourrais tu", "veux tu", "voudrais tu",
+    "je voudrais que tu", "je veux que tu", "j'aimerais que tu", "j'aimerais bien que tu",
+    "il faut que tu", "ok", "bon", "alors", "euh", "et", "oui", "maintenant",
+)  # fmt: skip
+# Words in a hole sending the request to the model: something more is asked
+# (« ouvre Firefox sur la météo », « ferme Writer dans 10 minutes », « lance Writer et écris… »).
+QUICK_STOPS = _words(
+    """et puis sur avec dans pour qui que quand si mais ensuite apres avant a au aux en pendant
+    jusqu ce cet cette ces ca cela celui celle tout tous toutes son sa ses leur"""
+)
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -502,4 +563,24 @@ RULES = LanguageRules(
         "la phrase. Pour tout abandonner : {name}, laisse tomber."
     ),
     help_capabilities_title="Ce que je sais faire",
+    quick_phrases=QUICK_PHRASES,
+    quick_lead_ins=QUICK_LEAD_INS,
+    quick_courtesy=("s'il te plait", "s'il vous plait", "stp", "svp", "merci", "maintenant", "vite"),
+    quick_pronoun_prefixes=("m'", "me "),
+    quick_pronouns=("moi",),
+    quick_stops=QUICK_STOPS,
+    quick_articles=("le", "la", "les", "l'", "mon", "ma", "mes", "un", "une"),
+    quick_home_words=frozenset({"personnel", "perso", "maison", "home", "utilisateur"}),
+    quick_home_name="le dossier personnel",
+    quick_time="Il est {time}.",
+    quick_date="Nous sommes le {date}.",
+    quick_refused="D'accord, je ne le fais pas.",
+    quick_denied="Je n'ai pas le droit de {action} : c'est interdit dans les autorisations.",
+    quick_failed="Ça n'a pas marché : {error}",
+    quick_save_question="J'enregistre la commande rapide « {name} » : {plan}. D'accord ?",
+    quick_replace_question="Je remplace la commande rapide « {name} » par : {plan}. D'accord ?",
+    quick_delete_question="Je supprime la commande rapide « {name} ». D'accord ?",
+    quick_title="Commandes rapides",
+    quick_explain="faites tout de suite, sans le modèle",
+    quick_own_explain="votre commande rapide",
 )

@@ -54,6 +54,20 @@ from aivoicecontrol.agent.plan import (
     mark_step,
     new_plan,
 )
+from aivoicecontrol.agent.quick import QUICK_MODEL, QuickPaths, core, first_line, fold, last_folder
+from aivoicecontrol.agent.quick_book import (
+    NOT_FROZEN,
+    SAVE_QUICK_SPEC,
+    SAVE_QUICK_TOOL,
+    QuickBook,
+    QuickCommand,
+    check_calls,
+    frozen_calls,
+    given_calls,
+    quick_key,
+    quick_rule,
+)
+from aivoicecontrol.agent.quick_book import listing as quick_listing
 from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tools import Tool, ToolHub
@@ -320,6 +334,7 @@ class Agent:
         commands: str = "",
         plan_max_turns: int = 40,
         macros: MacroBook | None = None,
+        quick: QuickPaths | None = None,
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -341,6 +356,7 @@ class Agent:
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
         self.macros = macros  # the user's macros (agent/macros.py); None: no macro tools
         self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
+        self.quick = quick  # frequent requests done without the model (agent/quick.py)
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny."""
@@ -348,9 +364,18 @@ class Agent:
         if not offered:
             return offered
         own = PLAN_TOOLS + (MACRO_TOOLS if self.macros is not None else ())
+        if self.macros is not None and self.quick_book is not None:
+            own += (SAVE_QUICK_SPEC,)
         return offered + [t.as_openai() for t in own]
 
+    @property
+    def quick_book(self) -> QuickBook | None:
+        """The user's quick commands (agent/quick_book.py), with the quick paths."""
+        return self.quick.book if self.quick is not None else None
+
     def _level(self, model: str, tool: Tool) -> Level:
+        if model == QUICK_MODEL:  # a quick path has the permissions of the first model
+            model = next(iter(getattr(self.llm, "models", None) or []), "")
         return self.policy.level(model, tool.name, tool.server, tool.risky)
 
     async def run(
@@ -384,6 +409,14 @@ class Agent:
             self.last_actions = []
             result.answer = FORGOTTEN
             return self._finish(result, start)
+        try:
+            quick = await self._quick_path(result, on_event, commit, request_id)
+        except RequestWithdrawn:
+            raise self._stopped(result, start) from None
+        if quick:
+            self.conversation.add(result)
+            self.last_actions = result.actions
+            return self._finish(result, start)
         exchanges = self.conversation.recent()
         result.context = len(exchanges)
         content = user_content(request, self.conversation.describe(exchanges), desktop)
@@ -399,7 +432,7 @@ class Agent:
                     plan=bool(self.hub.tools),
                     documents=self.hub.get("read_document") is not None,
                     dictate=self.hub.get("dictate") is not None,
-                    macros=macro_rule(self.macros) if self.macros is not None and self.hub.tools else "",
+                    macros=self._macro_rule(),
                 ),
             },
             {"role": "user", "content": content},
@@ -458,6 +491,59 @@ class Agent:
         self.last_actions = result.actions
         return self._finish(result, start)
 
+    def _macro_rule(self) -> str:
+        if self.macros is None or not self.hub.tools:
+            return ""
+        book = self.quick_book
+        return macro_rule(self.macros) + (quick_rule(book) if book is not None else "")
+
+    async def _quick_path(
+        self, result: AgentResult, on_event: EventCallback, commit: Callable[[], bool], request_id: str
+    ) -> bool:
+        """Done without the model (agent/quick.py) when the request is one of the quick paths;
+        False: the model takes it, also when the first call failed without doing anything (an
+        application closed meanwhile…)."""
+        if self.quick is None:
+            return False
+        exchanges = self.conversation.recent()
+        match = self.quick.match(result.request, last_folder(a for e in exchanges for a in e.actions))
+        if match is None:
+            return False
+        rules = self.quick.rules
+        missing = [tool for tool, _ in match.calls if self.hub.get(tool) is None]
+        if missing and not match.command:
+            return False
+        if not commit():
+            raise RequestWithdrawn
+        log.info("Quick path for « %s »: %s", result.request, match.calls or match.answer)
+        result.models.append(QUICK_MODEL)
+        if missing:  # the user's own command: the model would not know what it means
+            result.answer = rules.quick_failed.format(error=f"outil indisponible : {', '.join(missing)}.")
+            return True
+        answer = match.answer
+        for i, (tool, arguments) in enumerate(match.calls):
+            call = ToolCall(f"quick-{i}", tool, arguments, json.dumps(arguments, ensure_ascii=False))
+            action = await self._execute(call, QUICK_MODEL, on_event, commit, request_id)
+            result.actions.append(action)
+            if action.decision == REFUSED:
+                result.answer = rules.quick_refused
+                return True
+            if action.decision == DENIED:
+                from aivoicecontrol.agent.journal import action_request  # it imports this module
+
+                result.answer = rules.quick_denied.format(action=action_request(action))
+                return True
+            if not action.ok:
+                if i == 0 and not match.command:  # nothing done: the model will find what was meant
+                    log.info("Quick path failed (%s): left to the model", first_line(action.result))
+                    return False
+                result.answer = rules.quick_failed.format(error=first_line(action.result))
+                return True
+            if not match.answer:
+                answer = first_line(action.result)
+        result.answer = answer
+        return True
+
     def _stopped(self, result: AgentResult, start: float) -> RequestWithdrawn:
         """Stopped by the user: what was already done is remembered."""
         if result.actions:
@@ -501,6 +587,8 @@ class Agent:
         if call.name in (PLAN_TOOL, STEP_TOOL):
             return await self._plan_call(call, model, on_event)
         if call.name in MACRO_TOOL_NAMES and self.macros is not None:
+            return await self._macro_call(call, model, on_event)
+        if call.name == SAVE_QUICK_TOOL and self.quick_book is not None:
             return await self._macro_call(call, model, on_event)
         tool = self.hub.get(call.name)
         if tool is not None and call.arguments is not None:
@@ -593,14 +681,20 @@ class Agent:
             action.decision = INVALID
             action.result = f"Arguments invalides (JSON attendu) : {call.raw_arguments[:200]}"
         elif call.name == LIST_TOOL:
-            action.decision, action.ok, action.result = AUTO, True, listing(self.macros)
+            action.decision, action.ok, action.result = AUTO, True, self._listing()
+        elif call.name == SAVE_QUICK_TOOL:
+            await self._save_quick(action, args)
         elif call.name == RUN_TOOL:
             await self._run_macro(action, args, model)
         elif call.name == DELETE_TOOL:
             macro = self.macros.get(str(args.get("name") or ""))
-            if macro is None:
+            book = self.quick_book
+            command = book.get(str(args.get("name") or "")) if book is not None and macro is None else None
+            if command is not None:
+                await self._delete_quick(action, command)
+            elif macro is None:
                 action.decision = INVALID
-                action.result = f"Pas de macro « {args.get('name')} ». {listing(self.macros)}"
+                action.result = f"Pas de macro « {args.get('name')} ». {self._listing()}"
             else:
                 action.arguments = {"name": macro.name}
                 await self._confirmed(action, DELETE_SPEC)
@@ -692,6 +786,12 @@ class Agent:
         if why := check(name, steps, params):
             action.decision, action.result = INVALID, why
             return
+        if self.quick_book is not None and self.quick_book.get(name) is not None:
+            action.decision = INVALID
+            action.result = (
+                f"« {name} » est déjà une commande rapide : choisir un autre nom, ou la supprimer d'abord."
+            )
+            return
         replaces = self.macros.get(name) is not None
         action.arguments = {"name": name, "steps": steps, "params": params, "changes": changes}
         if replaces:
@@ -709,6 +809,80 @@ class Agent:
                 + (f" avec {', '.join(params)}" if params else "")
                 + "."
             )
+
+    def _listing(self) -> str:
+        book = self.quick_book
+        return listing(self.macros) + (f"\n{quick_listing(book)}" if book is not None else "")
+
+    async def _save_quick(self, action: Action, args: dict[str, Any]) -> None:
+        """A quick command (agent/quick_book.py): the calls of the previous request, or those the
+        model gives; saved once the user said yes (the question reads them)."""
+        book = self.quick_book
+        rules = self.quick.rules
+        name = clean_name(str(args.get("name") or ""))
+        answers = {fold(a) for a in rules.yes_answers + rules.no_answers + rules.cancel_phrases}
+        if not quick_key(name) or fold(core(name, rules)) in answers:
+            action.decision, action.result = (
+                INVALID,
+                "Nom manquant ou réservé (oui, non, annule…) : en demander un.",
+            )
+            return
+        if self.macros is not None and self.macros.get(name) is not None:
+            action.decision = INVALID
+            action.result = f"« {name} » est déjà une macro : choisir un autre nom, ou la supprimer d'abord."
+            return
+        if args.get("calls") and not args.get("from_previous"):
+            calls = given_calls(args["calls"])
+            if isinstance(calls, str):
+                action.decision, action.result = INVALID, calls
+                return
+            calls = [
+                (t, clean_arguments(a, tool.input_schema) if (tool := self.hub.get(t)) else a)
+                for t, a in calls
+            ]
+        elif args.get("from_previous"):
+            done = [a for a in self.last_actions if a.ok]
+            if blocked := sorted({a.tool for a in done if a.tool in NOT_FROZEN and a.tool not in LEFT_OUT}):
+                action.decision, action.result = INVALID, check_calls([(blocked[0], {})])
+                return
+            calls = frozen_calls(done, {t.name for t in self.hub.tools if t.read_only})
+            if not calls:
+                action.decision = INVALID
+                action.result = "Aucune action faite à la demande précédente : rien à retenir."
+                return
+        else:
+            action.decision, action.result = INVALID, "Donner calls, ou from_previous=true."
+            return
+        if why := check_calls(calls, {t.name for t in self.hub.tools}):
+            action.decision, action.result = INVALID, why
+            return
+        command = QuickCommand(name, calls)
+        replaces = book.get(name) is not None
+        action.arguments = {"name": name, "steps": command.steps(), "calls": [list(c) for c in calls]}
+        if replaces:
+            action.arguments["replaces"] = True
+        await self._confirmed(action, SAVE_QUICK_SPEC)
+        if action.ok:
+            try:
+                book.put(command)
+            except OSError as exc:
+                action.ok, action.result = False, f"Commande rapide non enregistrée : {exc}"
+                return
+            said = "remplacée" if replaces else "enregistrée"
+            action.result = (
+                f"Commande rapide « {name} » {said} : {' ; '.join(command.steps())}. Elle se fait en disant "
+                f"« {name} », tout de suite, sans le modèle."
+            )
+
+    async def _delete_quick(self, action: Action, command: QuickCommand) -> None:
+        action.arguments = {"name": command.name, "quick": True}
+        await self._confirmed(action, DELETE_SPEC)
+        if action.ok:
+            try:
+                self.quick_book.delete(command.name)
+                action.result = f"Commande rapide « {command.name} » supprimée."
+            except OSError as exc:
+                action.ok, action.result = False, f"Commande rapide non supprimée : {exc}"
 
     def _made_here(self, action: Action) -> bool:
         path = (action.arguments or {}).get("path")

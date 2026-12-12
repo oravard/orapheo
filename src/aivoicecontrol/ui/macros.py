@@ -4,6 +4,10 @@ The phrase, the steps one per line (added, moved, removed), the parameters taken
 braces, and whether the macro changes something. Checked as it is typed with the rules the
 file is read with (agent/macros.py): « Enregistrer » stays greyed while something is wrong.
 Follows the file when it changes (a macro saved by voice, the file edited by hand).
+
+A second tab holds the quick commands (agent/quick_book.py): their phrase can be changed and
+they can be deleted; their calls are shown in plain words only (changing them needs knowing
+the tools: they are made again by voice).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -41,6 +46,7 @@ from aivoicecontrol.agent.macros import (
     macro_key,
 )
 from aivoicecontrol.agent.plan import MAX_STEPS
+from aivoicecontrol.agent.quick_book import QuickBook, QuickCommand, quick_key
 
 NEW_LABEL = "(nouvelle macro)"
 ERROR_STYLE = "color: #c92a2a;"
@@ -158,10 +164,15 @@ class StepRows(QWidget):
 
 
 class MacrosWindow(QDialog):
-    def __init__(self, path: Path | None = None, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, path: Path | None = None, parent: QWidget | None = None, quick_path: Path | None = None
+    ) -> None:
+        """``quick_path``: the quick commands' file (by default next to ``path`` when given)."""
         super().__init__(parent)
         self.book = MacroBook(path)
-        self.setWindowTitle("AIVoiceControl — Macros")
+        if quick_path is None and path is not None:
+            quick_path = path.with_name("quick.toml")
+        self.setWindowTitle("AIVoiceControl — Macros et commandes rapides")
         self.resize(980, 560)
         self._macros: list[Macro] = []  # as in the file
         self._new: Macro | None = None  # a new macro not saved yet, listed last
@@ -269,9 +280,16 @@ class MacrosWindow(QDialog):
         bottom.addWidget(self.save_button)
         bottom.addWidget(self._button("Fermer", self.close))
 
+        macros_page = QWidget()
+        page = QVBoxLayout(macros_page)
+        page.addWidget(splitter, 1)
+        page.addLayout(bottom)
+        self.quick = QuickPanel(QuickBook(quick_path), self)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(macros_page, "Macros")
+        self.tabs.addTab(self.quick, "Commandes rapides")
         layout = QVBoxLayout(self)
-        layout.addWidget(splitter, 1)
-        layout.addLayout(bottom)
+        layout.addWidget(self.tabs, 1)
 
         # The file may change (a macro saved by voice, edited by hand): followed. Several
         # writes in a row: one reload.
@@ -302,12 +320,13 @@ class MacrosWindow(QDialog):
         )
         return {buttons.Save: "save", buttons.Discard: "discard"}.get(answer, "cancel")
 
-    def ask_delete(self, name: str) -> bool:
+    def ask_delete(self, name: str, quick: bool = False) -> bool:
         buttons = QMessageBox.StandardButton
+        what = "la commande rapide" if quick else "la macro"
         answer = QMessageBox.question(
             self,
-            "Supprimer la macro",
-            f"Supprimer la macro « {name} » ?",
+            f"Supprimer {what}",
+            f"Supprimer {what} « {name} » ?",
             buttons.Yes | buttons.No,
             buttons.No,
         )
@@ -597,6 +616,9 @@ class MacrosWindow(QDialog):
         self.message.setText("⚠ " + text)
 
     def closeEvent(self, event) -> None:
+        if not self.quick.leave():
+            event.ignore()
+            return
         if self.dirty():
             answer = self.ask_unsaved(self.edited().name)
             if answer == "cancel" or (answer == "save" and not self.save()):
@@ -609,3 +631,235 @@ class MacrosWindow(QDialog):
             self._new, self._loaded = None, None
             self.refresh()
         super().closeEvent(event)
+
+
+class QuickPanel(QWidget):
+    """The quick commands: the phrase renamed, the calls shown, deleted once confirmed."""
+
+    def __init__(self, book: QuickBook, window: MacrosWindow) -> None:
+        super().__init__()
+        self.book = book
+        self.window_ = window  # asks the user (replaced in tests)
+        self._commands: list[QuickCommand] = []
+        self._loaded: QuickCommand | None = None
+        self._row = -1
+
+        self.list = QListWidget()
+        self.list.currentRowChanged.connect(self._row_changed)
+        self.delete_button = self._button("Supprimer", self.delete_current)
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.addWidget(self.list, 1)
+        left_layout.addWidget(self.delete_button)
+
+        self.name_edit = QLineEdit()
+        self.name_edit.textChanged.connect(lambda _: self._changed())
+        self.steps = QLabel()
+        self.steps.setWordWrap(True)
+        self.steps.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.steps.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        steps_scroll = QScrollArea()
+        steps_scroll.setWidgetResizable(True)
+        steps_scroll.setWidget(self.steps)
+        explain = QLabel(
+            "Une commande rapide refait ces appels tels quels, tout de suite et sans le modèle. Pour les "
+            "changer, refaites la demande puis dites « retiens ça comme commande rapide » sous le même nom."
+        )
+        explain.setWordWrap(True)
+        explain.setStyleSheet(HINT_STYLE)
+        self.form = QWidget()
+        form = QVBoxLayout(self.form)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.addWidget(QLabel("<b>Phrase qui la lance</b>"))
+        form.addWidget(self.name_edit)
+        form.addSpacing(8)
+        form.addWidget(QLabel("<b>Ce qu'elle fait</b>"))
+        form.addWidget(steps_scroll, 1)
+        form.addWidget(explain)
+
+        splitter = QSplitter()
+        splitter.addWidget(left)
+        splitter.addWidget(self.form)
+        splitter.setSizes([280, 700])
+
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.revert_button = self._button("Annuler les modifications", self.revert)
+        self.save_button = self._button("Enregistrer", self.save)
+        file_button = self._button("Ouvrir le fichier…", self.open_file)
+        file_button.setToolTip(f"Le fichier des commandes rapides dans l'éditeur de texte : {self.book.path}")
+        bottom = QHBoxLayout()
+        bottom.addWidget(file_button)
+        bottom.addWidget(self.message, 1)
+        bottom.addWidget(self.revert_button)
+        bottom.addWidget(self.save_button)
+        bottom.addWidget(self._button("Fermer", window.close))
+        layout = QVBoxLayout(self)
+        layout.addWidget(splitter, 1)
+        layout.addLayout(bottom)
+
+        self._debounce = QTimer(self, singleShot=True, interval=300)
+        self._debounce.timeout.connect(self.refresh)
+        self._watcher = QFileSystemWatcher(self)
+        self._watcher.fileChanged.connect(lambda _: self._debounce.start())
+        self._watcher.directoryChanged.connect(lambda _: self._debounce.start())
+        self.refresh()
+
+    def _button(self, text: str, slot) -> QPushButton:
+        button = QPushButton(text)
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda _=False: slot())
+        return button
+
+    def _watch(self) -> None:
+        self.book.path.parent.mkdir(parents=True, exist_ok=True)
+        wanted = [str(self.book.path.parent)] + ([str(self.book.path)] if self.book.path.exists() else [])
+        missing = [p for p in wanted if p not in self._watcher.files() + self._watcher.directories()]
+        if missing:
+            self._watcher.addPaths(missing)
+
+    def refresh(self) -> None:
+        """The list as in the file; a phrase being changed kept."""
+        self._watch()
+        keep = self.dirty()
+        current = self._loaded.name if self._loaded is not None else None
+        self._commands = self.book.commands()
+        row = next(
+            (i for i, c in enumerate(self._commands) if current and quick_key(c.name) == quick_key(current)),
+            -1,
+        )
+        self.list.blockSignals(True)
+        self.list.clear()
+        for command in self._commands:
+            self.list.addItem(QListWidgetItem(command.name))
+        if row < 0 and self.list.count():
+            row = 0
+        self.list.setCurrentRow(row)
+        self.list.blockSignals(False)
+        if keep and row >= 0 and quick_key(self._commands[row].name) == quick_key(current):
+            self._row, self._loaded = row, self._commands[row]
+            self._show_steps()
+            self._changed()
+        else:
+            self._load(row)
+
+    def _row_changed(self, row: int) -> None:
+        if row == self._row:
+            return
+        if not self.leave():
+            self.list.blockSignals(True)
+            self.list.setCurrentRow(self._row)
+            self.list.blockSignals(False)
+            return
+        self._load(row)
+
+    def leave(self) -> bool:
+        """A phrase changed and not saved: asked about; False: stay."""
+        if not self.dirty():
+            return True
+        answer = self.window_.ask_unsaved(self.edited())
+        if answer == "cancel" or (answer == "save" and not self.save(reload=False)):
+            return False
+        if answer == "discard":
+            self.revert()
+        return True
+
+    def _load(self, row: int) -> None:
+        self._row = row
+        self._loaded = self._commands[row] if 0 <= row < len(self._commands) else None
+        self.form.setEnabled(self._loaded is not None)
+        self.name_edit.blockSignals(True)
+        self.name_edit.setText(self._loaded.name if self._loaded else "")
+        self.name_edit.blockSignals(False)
+        self._show_steps()
+        self._changed()
+
+    def _show_steps(self) -> None:
+        command = self._loaded
+        self.steps.setText(
+            "\n".join(f"{i}. {s}" for i, s in enumerate(command.steps(), 1)) if command else ""
+        )
+
+    def edited(self) -> str:
+        return clean_name(self.name_edit.text())
+
+    def dirty(self) -> bool:
+        return self._loaded is not None and self.edited() != self._loaded.name
+
+    def problem(self) -> str:
+        if self.book.problem:
+            return f"Fichier des commandes rapides illisible, à corriger à la main : {self.book.problem}"
+        name = self.edited()
+        if not quick_key(name):
+            return "Phrase manquante."
+        original = quick_key(self._loaded.name) if self._loaded else ""
+        if any(quick_key(c.name) == quick_key(name) != original for c in self._commands):
+            return f"Une autre commande rapide s'appelle déjà « {name} »."
+        if self.window_.book.get(name) is not None:
+            return f"Une macro s'appelle déjà « {name} »."
+        return ""
+
+    def _changed(self) -> None:
+        loaded = self._loaded is not None
+        dirty = self.dirty()
+        why = self.problem() if dirty else (self.book.problem and self.problem())
+        if why:
+            self.message.setStyleSheet(ERROR_STYLE)
+            self.message.setText("⚠ " + why)
+        elif not loaded:
+            self.message.setStyleSheet(HINT_STYLE)
+            self.message.setText(
+                "Aucune commande rapide. Après une demande, dites « retiens ça comme commande rapide »."
+            )
+        else:
+            self.message.setStyleSheet(HINT_STYLE)
+            self.message.setText("Modifications non enregistrées." if dirty else "")
+        self.save_button.setEnabled(dirty and not why)
+        self.revert_button.setEnabled(dirty)
+        self.delete_button.setEnabled(loaded)
+
+    def revert(self) -> None:
+        self._load(self._row)
+
+    def save(self, reload: bool = True) -> bool:
+        if self._loaded is None or self.problem():
+            return False
+        renamed = QuickCommand(self.edited(), list(self._loaded.calls))
+        try:
+            self.book.put(renamed, replacing=self._loaded.name)
+        except OSError as exc:
+            self._error(f"Commande rapide non enregistrée : {exc}")
+            return False
+        self._loaded = renamed
+        self._commands = self.book.commands()
+        if reload:
+            self.refresh()
+            self.message.setStyleSheet(HINT_STYLE)
+            self.message.setText(f"Commande rapide « {renamed.name} » enregistrée.")
+        return True
+
+    def delete_current(self) -> None:
+        if self._loaded is None or not self.window_.ask_delete(self._loaded.name, quick=True):
+            return
+        row = self._row
+        try:
+            self.book.delete(self._loaded.name)
+        except OSError as exc:
+            self._error(f"Commande rapide non supprimée : {exc}")
+            return
+        self._loaded = None
+        self._commands = self.book.commands()
+        self.refresh()
+        if self._commands:
+            self.list.setCurrentRow(min(row, len(self._commands) - 1))
+
+    def open_file(self) -> None:
+        if not self.book.path.exists():
+            self._error("Aucune commande rapide enregistrée pour l'instant.")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.book.path)))
+
+    def _error(self, text: str) -> None:
+        self.message.setStyleSheet(ERROR_STYLE)
+        self.message.setText("⚠ " + text)

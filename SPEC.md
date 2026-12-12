@@ -331,16 +331,18 @@ Le LLM met lui-même en place une tâche à partir d'une demande comme « rappel
 
 Idée de l'utilisateur (8 décembre 2026) : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est définie à la voix, enregistrée, déclenchée par sa phrase, et on peut la lister, la modifier et la supprimer. Piste proposée : le LLM traduit une fois la consigne en une **séquence d'appels d'outils avec paramètres** (« prépare le TP 3 »), montrée pour validation, puis rejouée sans le modèle (rapide, reproductible, vérifiable) ; le modèle seulement pour la créer, la modifier ou si une étape échoue. Une étape à risque est confirmée comme d'habitude ; une étape qui échoue arrête la suite. Il faudra des outils pour créer un dossier et copier un fichier.
 
-### 6.10 Chemins rapides [à décider]
+### 6.10 Chemins rapides [décidé le 11 décembre 2026 ; fait le 12 décembre]
 
 Idée de l'utilisateur (9 décembre 2026) : les commandes fréquentes et sans ambiguïté (« verrouille l'écran », « ouvre le navigateur », « monte le son », « coupe le son », « quelle heure est-il ? ») sont reconnues **sur la machine** et exécutées **sans le modèle** : réponse quasi immédiate, aucune requête consommée sur le quota gratuit d'OpenRouter, fonctionnement hors ligne.
 
-Piste proposée :
-- une liste de phrases par langue (`i18n/`), chacune liée à un appel d'outil figé (`lock_screen`, `launch_app(« navigateur »)`, `volume(+10)`), avec quelques variantes et politesses tolérées (« s'il te plaît », « Jason, ») ;
-- **seule une phrase reconnue en entier** prend le chemin rapide : « verrouille l'écran dans 10 minutes » ou « ouvre le navigateur sur la météo » vont au modèle ; dans le doute, le modèle ;
-- mêmes autorisations, confirmations, journal (décision « chemin rapide ») et compte rendu que par le modèle ; l'échange entre dans les échanges récents (§6.6), pour qu'une suite (« et va sur le site de la météo ») soit comprise ;
-- liste fournie, complétée d'après le journal (les demandes les plus fréquentes) ; l'utilisateur peut en ajouter, rejoignant les macros (§6.9), qui sont des chemins rapides définis à la voix ;
-- à mesurer : part des demandes du journal qui en relèveraient, et faux déclenchements.
+Relevé du journal (12 décembre 2026, 773 demandes dites, surtout des essais) : environ 20 % auraient pu s'en passer, mais une même commande se dit de nombreuses façons (« ouvre le dossier documents » sous une quinzaine de formes) : une liste de phrases exactes en prend 7 %, des phrases à un trou (dossier, application, fenêtre) environ 20 %.
+
+Décidé :
+- **liste fournie** (`i18n/`, `quick_phrases`), non modifiable : l'heure et la date (répondues sur place), verrouiller l'écran, le son (couper, remettre, monter, baisser), la mise en veille, **ouvrir un dossier**, **lancer une application**, **fermer une application** ; chaque phrase a ses variantes (infinitif, « -moi », « m'ouvrir »), les entrées (« est-ce que tu peux », « peux-tu ») et politesses (« s'il te plaît », « Jason, ») sont ignorées ; désactivable (`[llm] quick_paths`) ;
+- **seule une phrase reconnue en entier** prend le chemin rapide, et seulement si ce qu'elle nomme est trouvé **sans doute sur la machine** : une application qui correspond bien et seule (« ouvre LibreOffice » : Writer, Calc ou Impress ? le modèle), un dossier standard ou directement dans le dossier personnel, que le dossier ouvert juste avant ne contient pas sous ce nom, un nom qui n'est pas à la fois une application et un dossier (« ouvre Documents »), la seule fenêtre d'une application à fermer ; un trou contenant « sur », « avec », « dans », « et », « ce »… (« ouvre Firefox sur la météo », « ferme Writer dans 10 minutes ») ou un nombre va au modèle ; dans le doute, le modèle ;
+- mêmes autorisations (celles du premier modèle de la liste), confirmations, journal (« chemin rapide » à la place du modèle) et compte rendu que par le modèle ; l'échange entre dans les échanges récents (§6.6), pour qu'une suite (« et va sur le site de la météo ») soit comprise ; si le premier appel échoue sans rien avoir fait, la demande va au modèle ;
+- réponse courte dite (« Je lance Firefox. », « Il est 22 h 05. ») ; listés dans l'aide-mémoire (« Commandes rapides ») ;
+- **commandes rapides de l'utilisateur** (écrites le 12 décembre 2026) : « retiens ça comme commande rapide (sous le nom X) » d'après les appels réellement faits par la demande précédente, ou décrites (« quand je dis X, fais directement … ») et traduites une fois par le modèle (outil `save_quick_command`) ; la question de confirmation lit les étapes en clair, construites d'après les appels ; seulement des appels figés : d'une demande, les appels réussis qui changent quelque chose, les lectures qui n'ont servi qu'à trouver un nom laissées de côté (`list_windows` avant de fermer, `search_files` avant d'ouvrir), la dernière gardée si c'est une lecture (son résultat est la réponse) ; `act` (élément numéroté d'une lecture) et `dictate` refusés : c'est alors une macro (§6.9) ; nom refusé s'il est déjà celui d'une macro, ou « oui », « non », « annule » ; reconnues avant la liste fournie, par leur phrase entière (entrées et politesses ignorées) ; un appel en échec est dit (le modèle ne saurait pas ce que veut dire la phrase) ; listées et supprimées à la voix avec les macros (`list_macros`, `delete_macro`), dans l'aide-mémoire, et dans l'onglet « Commandes rapides » de la fenêtre des macros (phrase modifiable, étapes montrées en clair seulement, suppression) ; fichier `quick.toml` à côté de `macros.toml`.
 
 ## 7. Interface
 
@@ -416,7 +418,7 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 
 1. **Spécifications** : fonctionnalités, liste des outils, choix du langage. ✅
 2. **Dictée en push-to-talk** : qualité en français, saisie sous Wayland, ponctuation dictée, robustesse face aux silences ; validation en usage réel (en cours).
-3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros ; à faire : chemins rapides.
+3. **LLM et outils** : client MCP, serveurs d'outils, autorisations par modèle, journal, lecture des fenêtres ; version opérationnelle, avec en cours : bench des modèles sur tous les outils, macros, chemins rapides (liste fournie validée ; commandes rapides de l'utilisateur à essayer).
 4. **Mode mains libres** : prénom, fin de phrase, mots-clés, validation vocale, retour vocal, dictée en flux ; reste l'aide-mémoire des commandes.
    À faire aussi (interface et installation) : tests du micro et de la voix, assistant de premier lancement.
 5. **Portage Windows** : adaptateurs de plateforme, outils système Windows, distribution.
@@ -424,7 +426,6 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 ## 12. Questions ouvertes
 
 - **Macros** (§6.9) : séquence figée ou consigne rejouée par le modèle ; confirmation des actions à risque à l'enregistrement ou à chaque fois.
-- **Chemins rapides** (§6.10) : liste fournie seulement, ou aussi ajoutée par l'utilisateur ; lien avec les macros.
 - **Hallucinations en dictée mains libres** : filtre à régler sur des exemples réels (toux, « hmm »).
 - **Dictionnaire de mots-clés** : à compléter avec l'usage (fins naturelles : « merci » sera retiré si Whisper l'invente sur des silences).
 - **Prénom** : « Jason » par défaut (« Poséidon », « Orphéus » en choix secondaires) ; chacun peut choisir le sien, l'empreinte de voix est propre à chaque prénom.

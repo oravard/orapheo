@@ -123,11 +123,10 @@ def generic_app(query: str, apps: list[App], choices: dict[str, str] | None = No
     return None
 
 
-def _usual_ids(apps: list[App]) -> set[str]:
+def _usual_ids(apps: list[App], choices: dict[str, str]) -> set[str]:
     """The applications chosen for a usage (word processor, browser…): among names that match
     equally, the one the user works with."""
     installed = {a.id for a in apps}
-    choices = desktop_settings().apps
     return {chosen_app(r, choices, installed, lambda r=r: default_app_id(r.mime)) for r in ROLES} - {None}
 
 
@@ -149,25 +148,33 @@ def find_app(query: str, apps: list[App]) -> list[tuple[float, App]]:
     return [(s, a) for s, a in ranked if s >= MIN_SCORE]
 
 
+def choose_app(name: str, apps: list[App], choices: dict[str, str]) -> tuple[App | None, list[str], float]:
+    """The application ``name`` designates, the names of others matching as well (then the
+    choice is the user's), and how well it matched (1 for a usage: « navigateur »)."""
+    app = generic_app(name, apps, choices)
+    if app is not None:
+        return app, [], 1.0
+    matches = find_app(name, apps)
+    if not matches:
+        return None, [], 0.0
+    best_score, app = matches[0]
+    tied = [a for s, a in matches[:6] if s >= best_score - 0.02]
+    if len(tied) > 1 and (own := _desktop_own(tied)):  # e.g. COSMIC's settings among several
+        app, tied = own, [own]
+    if len(tied) > 1 and len(usual := [a for a in tied if a.id in _usual_ids(apps, choices)]) == 1:
+        app, tied = usual[0], usual  # « Writer »: LibreOffice Writer, not Fedora Media Writer
+    return app, [a.name for a in tied if a.id != app.id], best_score
+
+
 @server.tool(annotations=OPENS)
 def launch_app(name: Annotated[str, Field(description="Nom de l'application, ex. Firefox, terminal")]) -> str:
     """Lancer une application installée. Une demande générique (navigateur, traitement de texte, \
 tableur, présentation, messagerie, éditeur de texte, gestionnaire de fichiers, terminal) lance \
 l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."""
     apps = installed_apps()
-    app = generic_app(name, apps, desktop_settings().apps)
-    close: list[str] = []
+    app, close, _ = choose_app(name, apps, desktop_settings().apps)
     if app is None:
-        matches = find_app(name, apps)
-        if not matches:
-            raise ToolError(f"aucune application ne correspond à « {name} »")
-        best_score, app = matches[0]
-        tied = [a for s, a in matches[:6] if s >= best_score - 0.02]
-        if len(tied) > 1 and (own := _desktop_own(tied)):  # e.g. COSMIC's settings among several
-            app, tied = own, [own]
-        if len(tied) > 1 and len(usual := [a for a in tied if a.id in _usual_ids(apps)]) == 1:
-            app, tied = usual[0], usual  # « Writer »: LibreOffice Writer, not Fedora Media Writer
-        close = [a.name for a in tied if a.id != app.id]
+        raise ToolError(f"aucune application ne correspond à « {name} »")
     if close:
         names = ", ".join([app.name, *close])
         raise ToolError(

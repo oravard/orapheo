@@ -79,8 +79,12 @@ class HelpCatalog:
         dictation_key: str = "",
         command_key: str = "",
         available: Callable[[Iterable[str]], bool] | None = None,
+        quick: bool = True,
+        own_quick: Iterable[str] = (),
     ) -> None:
-        """``available``: whether one of these tools is offered to the model (None: all)."""
+        """``available``: whether one of these tools is offered to the model (None: all).
+        ``quick``: the quick paths are on (agent/quick.py); ``own_quick``: the user's quick
+        commands."""
         self.rules = rules
         self.name = name
         keys = {
@@ -96,6 +100,8 @@ class HelpCatalog:
             and not ("{command_key}" in entry.phrase and not command_key)
         ]
         self.capabilities = [c for c in rules.help_capabilities if available is None or available(c.tools)]
+        self.quick = [p.example for p in rules.quick_phrases if p.example] if quick else []
+        self.own_quick = list(own_quick)
         self._lead_ins = sorted((tokens(p) for p in rules.help_lead_ins), key=len, reverse=True)
 
     @staticmethod
@@ -119,6 +125,10 @@ class HelpCatalog:
             stems = tuple(s for groups in item.keywords for group in groups for s in group)
             sections.setdefault(item.section, []).append((item.phrase, item.explain, stems))
         result = list(sections.items())
+        if self.quick:
+            rows = [(f"« {e} »", self.rules.quick_explain, ()) for e in self.quick]
+            rows += [(f"« {name} »", self.rules.quick_own_explain, ()) for name in self.own_quick]
+            result.append((self.rules.quick_title, rows))
         if self.capabilities:
             rows = [(f"« {e} »", c.label, ()) for c in self.capabilities for e in c.examples]
             result.append((self.rules.help_capabilities_title, rows))
@@ -200,7 +210,16 @@ def catalog_for(config: Config, available: Callable[[Iterable[str]], bool] | Non
         dictation_key=config.hotkey.dictation_key,
         command_key=config.hotkey.command_key,
         available=available,
+        quick=config.llm.quick_paths,
+        own_quick=_own_quick() if config.llm.quick_paths else (),
     )
+
+
+def _own_quick() -> list[str]:
+    """The names of the user's quick commands (agent/quick_book.py)."""
+    from aivoicecontrol.agent.quick_book import QuickBook
+
+    return [c.name for c in QuickBook().commands()]
 
 
 def commands_for_model(rules: LanguageRules) -> str:

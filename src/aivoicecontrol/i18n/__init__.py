@@ -71,6 +71,29 @@ class HelpCapability:
 
 
 @dataclass(frozen=True)
+class QuickPhrase:
+    """A request done on the computer, without the model (agent/quick.py).
+
+    ``patterns``: the request as said, once the lead-ins are taken off (« est-ce que tu
+    peux… », courtesy words); words are folded (no accents, lower case), alternatives joined by
+    « | », optional words between brackets (``[le|mon]``), and at most one hole between braces,
+    whose kind is the ``action``: ``{application}``, ``{dossier}``, ``{fenetre}``.
+
+    ``action``: "time", "date" (answered here), "tool" (``tool`` with ``arguments``), "app"
+    (launch_app), "folder" (open_path), "close" (the only window of an application closed).
+    ``answer``: what is said, ``{name}`` being what the hole designates; empty: the tool's
+    result. ``example``: shown in the cheat sheet.
+    """
+
+    patterns: tuple[str, ...]
+    action: str
+    tool: str = ""
+    arguments: dict[str, object] = field(default_factory=dict)
+    answer: str = ""
+    example: str = ""
+
+
+@dataclass(frozen=True)
 class LanguageRules:
     code: str
     # Lowercase example text with spelled-out punctuation, used as Whisper prompt in "dictee" mode.
@@ -156,6 +179,31 @@ class LanguageRules:
     help_opened: str = ""
     help_in_dictation: str = ""  # the cheat sheet asked during a dictation: no window, said
     help_capabilities_title: str = ""
+    # Quick paths (agent/quick.py): requests done without the model. Lead-ins taken off the
+    # start (« est-ce que tu peux »), courtesy words off both ends, the pronoun glued to the verb
+    # (« m'ouvrir », « ouvre-moi »); a hole holding one of ``quick_stops`` (« ferme Firefox dans
+    # 10 minutes ») or more than ``quick_max_words`` words goes to the model.
+    quick_phrases: tuple[QuickPhrase, ...] = ()
+    quick_lead_ins: tuple[str, ...] = ()
+    quick_courtesy: tuple[str, ...] = ()
+    quick_pronoun_prefixes: tuple[str, ...] = ()
+    quick_pronouns: tuple[str, ...] = ()
+    quick_stops: frozenset[str] = frozenset()
+    quick_articles: tuple[str, ...] = ()  # taken off the start of a hole (« mes documents »)
+    quick_max_words: int = 5
+    quick_home_words: frozenset[str] = frozenset()  # « dossier personnel »: the home folder
+    quick_home_name: str = "home"  # said for it
+    quick_time: str = "It is {time}."
+    quick_date: str = "Today is {date}."
+    quick_refused: str = "All right, I won't."
+    quick_denied: str = "I am not allowed to: {action}."
+    quick_failed: str = "That did not work: {error}"
+    quick_save_question: str = "I save the quick command “{name}”: {plan}. All right?"
+    quick_replace_question: str = "I replace the quick command “{name}” with: {plan}. All right?"
+    quick_delete_question: str = "I delete the quick command “{name}”. All right?"
+    quick_title: str = "Quick commands"  # cheat sheet section
+    quick_explain: str = "done at once, without the model"
+    quick_own_explain: str = "your own quick command"
 
 
 DEFAULT_SPACING = {

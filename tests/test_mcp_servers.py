@@ -278,7 +278,7 @@ def test_launch_app_prefers_the_usual_application(desktop, tmp_path, monkeypatch
     write_desktop(tmp_path / "system", "libreoffice-writer.desktop", Name="LibreOffice Writer")
     write_desktop(tmp_path / "system", "org.fedoraproject.MediaWriter.desktop", Name="Fedora Media Writer")
     assert apps.launch_app("Writer") == "Lancé : LibreOffice Writer."  # the word processor in use
-    monkeypatch.setattr(apps, "_usual_ids", lambda installed: set())
+    monkeypatch.setattr(apps, "_usual_ids", lambda installed, choices: set())
     with pytest.raises(ToolError, match="plusieurs applications"):
         apps.launch_app("Writer")
 

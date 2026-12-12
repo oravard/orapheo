@@ -56,6 +56,7 @@ DECISION_LABELS = {
 TOOL_LABELS = {
     "web_search": "recherche web",
     "search_files": "recherche de fichiers",
+    "save_quick_command": "commande rapide",
     "open_path": "ouverture",
     "create_folder": "création de dossier",
     "copy_path": "copie",
@@ -307,6 +308,16 @@ def action_request(action: Action | dict[str, Any]) -> str:
         plan = Plan([str(step) for step in args["steps"]]).spoken()
         verb = "remplacer la macro « {} » par" if args.get("replaces") else "enregistrer la macro « {} » :"
         return f"{verb.format(args['name'])} {plan}"
+    if tool == "save_quick_command" and args.get("name") and args.get("steps"):
+        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        verb = (
+            "remplacer la commande rapide « {} » par"
+            if args.get("replaces")
+            else "enregistrer la commande rapide « {} » :"
+        )
+        return f"{verb.format(args['name'])} {plan}"
+    if tool == "delete_macro" and args.get("name") and args.get("quick"):
+        return f"supprimer la commande rapide « {args['name']} »"
     if tool == "delete_macro" and args.get("name"):
         return f"supprimer la macro « {args['name']} »"
     if tool == "run_macro" and args.get("name"):

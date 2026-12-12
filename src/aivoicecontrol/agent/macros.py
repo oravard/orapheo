@@ -290,7 +290,7 @@ class MacroBook:
 
 # --- from the previous request ---------------------------------------------------------------
 
-LEFT_OUT = {PLAN_TOOL, STEP_TOOL} | MACRO_TOOL_NAMES
+LEFT_OUT = {PLAN_TOOL, STEP_TOOL, "save_quick_command"} | MACRO_TOOL_NAMES  # the agent's own tools
 # Arguments the confirmation label leaves out, needed to do the step again
 EXTRA = {"folder": "dans", "subject": "objet", "cc": "copie à", "attachments": "pièces jointes"}
 SEARCH_TOOL = "search_files"

@@ -24,6 +24,8 @@ from aivoicecontrol.agent.journal import ActionJournal, account, read_journal
 from aivoicecontrol.agent.llm import LlmClient, LlmError
 from aivoicecontrol.agent.macros import MacroBook
 from aivoicecontrol.agent.permissions import Policy
+from aivoicecontrol.agent.quick import QuickPaths
+from aivoicecontrol.agent.quick_book import QuickBook
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
@@ -52,6 +54,23 @@ def create_llm(config: Config) -> LlmClient:
     except OSError as exc:
         raise LlmError(f"Cannot read the LLM API key file: {exc}") from exc
     return LlmClient(base_url=llm.api_base_url, api_key=key, models=llm.models, timeout_s=llm.timeout_s)
+
+
+def quick_paths(config: Config, desktop_file: Path) -> QuickPaths | None:
+    """Requests done without the model (agent/quick.py), with the applications chosen for each
+    usage as they are now (they can be changed by voice: written to ``desktop_file``), and the
+    user's own quick commands (agent/quick_book.py)."""
+    if not config.llm.quick_paths:
+        return None
+
+    def choices() -> dict[str, str]:
+        try:
+            apps = json.loads(desktop_file.read_text(encoding="utf-8")).get("apps")
+        except (OSError, ValueError, AttributeError):
+            apps = None
+        return apps if isinstance(apps, dict) else dict(config.desktop.apps)
+
+    return QuickPaths(get_rules(config.language), choices=choices, book=QuickBook())
 
 
 @asynccontextmanager
@@ -97,6 +116,7 @@ async def open_agent(
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
                 commands=commands_for_model(get_rules(config.language)),
                 macros=MacroBook(),
+                quick=quick_paths(config, desktop_file),
             )
             if scheduler is None:
                 yield agent

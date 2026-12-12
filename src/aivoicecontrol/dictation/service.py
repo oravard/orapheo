@@ -129,6 +129,12 @@ def _confirm_sentence(rules, action, label: str) -> str:
         plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         asked = rules.macro_replace_question if args.get("replaces") else rules.macro_save_question
         return asked.format(name=args["name"], plan=plan)
+    if action.tool == "save_quick_command" and args.get("name") and args.get("steps"):
+        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
+        asked = rules.quick_replace_question if args.get("replaces") else rules.quick_save_question
+        return asked.format(name=args["name"], plan=plan)
+    if action.tool == "delete_macro" and args.get("name") and args.get("quick"):
+        return rules.quick_delete_question.format(name=args["name"])
     if action.tool == "delete_macro" and args.get("name"):
         return rules.macro_delete_question.format(name=args["name"])
     return rules.confirm_question.format(action=label[:1].upper() + label[1:])
