@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
@@ -109,6 +110,7 @@ class ToolHub:
         self.tools: list[Tool] = []
         self._clients: dict[str, Any] = {}  # server name -> mcp.Client
         self._by_tool: dict[str, str] = {}  # tool name -> server name
+        self._server_names: dict[str, str] = {}  # tool name offered -> its name on its server
         self._stack = AsyncExitStack()
 
     async def __aenter__(self) -> ToolHub:
@@ -129,13 +131,17 @@ class ToolHub:
                 for t in listing.tools:
                     if t.name in self.hidden:
                         continue
-                    if t.name in self._by_tool:
-                        log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[t.name])
-                        continue
-                    self._by_tool[t.name] = spec.name
+                    name = t.name
+                    if name in self._by_tool:  # another server's tool (« type_text »): renamed
+                        name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{spec.name}_{t.name}")
+                        if name in self._by_tool:
+                            log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[name])
+                            continue
+                        self._server_names[name] = t.name
+                    self._by_tool[name] = spec.name
                     self.tools.append(
                         Tool(
-                            t.name,
+                            name,
                             t.description or "",
                             dict(t.input_schema),
                             spec.name,
@@ -164,7 +170,9 @@ class ToolHub:
         try:
             with anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None
-                result = await self._clients[server].call_tool(name, arguments, meta=meta)
+                result = await self._clients[server].call_tool(
+                    self._server_names.get(name, name), arguments, meta=meta
+                )
         except TimeoutError:
             return ToolResult(f"L'outil {name} n'a pas répondu en {timeout:.0f} s", is_error=True)
         except Exception as exc:

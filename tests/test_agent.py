@@ -219,6 +219,20 @@ def test_unavailable_server_is_skipped():
     assert sorted(asyncio.run(main())) == ["add", "make", "refuse", "search_files", "trash_path", "wipe"]
 
 
+def test_a_tool_named_like_another_servers_is_renamed():
+    """WordCraft's « type_text » beside the dictation's: offered under its server's name."""
+    other = ServerSpec("word craft", TEST_SERVER.command, TEST_SERVER.args)
+
+    async def main():
+        async with ToolHub([TEST_SERVER, other]) as hub:
+            names = [t.name for t in hub.tools]
+            return names, await hub.call("word_craft_add", {"a": 2, "b": 3}), hub.get("word_craft_add").server
+
+    names, result, server = asyncio.run(main())
+    assert names.count("add") == 1 and "word_craft_add" in names
+    assert result.text == "5" and not result.is_error and server == "word craft"
+
+
 # --- configuration and prompt ----------------------------------------------------------------
 
 
