@@ -314,11 +314,17 @@ def cmd_journal(args: argparse.Namespace) -> int:
         DECISION_LABELS,
         default_journal_path,
         describe_action,
+        describe_tokens,
         heard_differently,
         read_journal,
         short_model,
+        token_stats,
     )
 
+    if args.stats:
+        print("\n".join(token_stats(read_journal())))
+        print(f"\n({default_journal_path()})")
+        return 0
     records = read_journal(limit=args.n)
     if not records:
         print(f"Journal vide ({default_journal_path()})")
@@ -332,6 +338,8 @@ def cmd_journal(args: argparse.Namespace) -> int:
         turns = r.get("llm_s") or []
         if turns and max(turns) >= 10:  # slow model: show where the time went
             print("  ⏱ temps de réponse du modèle : " + ", ".join(f"{t:.1f}s" for t in turns))
+        if tokens := describe_tokens(r):
+            print(f"  🔢 {tokens}")
         if heard := heard_differently(r):
             print(f"  🎤 entendu : {heard}")
         if context := r.get("context"):
@@ -510,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("journal", help="show the journal of voice commands and their actions")
     p.add_argument("-n", type=int, default=20, help="number of requests (default: 20)")
+    p.add_argument(
+        "--stats", action="store_true", help="statistics of the tokens sent to the models (whole journal)"
+    )
     p.set_defaults(func=cmd_journal)
 
     p = sub.add_parser("setup", help="install the launcher and autostart entry, check the system")

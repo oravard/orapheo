@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.availability import system_name, unavailable_rule
+from aivoicecontrol.agent.connectors import USE_APP_TOOL, activation_text, named, use_app_spec
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.macros import (
@@ -243,6 +244,14 @@ FINAL_TURN = (
 NULL_WORDS = {"", "none", "null", "nil", "undefined"}
 
 
+def expand_home(arguments: dict[str, Any]) -> dict[str, Any]:
+    """Text arguments starting with « ~/ » given as full paths, for an application's server."""
+    return {
+        k: os.path.expanduser(v) if isinstance(v, str) and v.startswith("~/") else v
+        for k, v in arguments.items()
+    }
+
+
 def clean_arguments(arguments: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     """Drop optional arguments the model filled with a null word: models write "None" for
     "nothing" (``disk_usage(folder="None")``), which would cost a failed call and a retry."""
@@ -308,6 +317,8 @@ class AgentResult:
     actions: list[Action] = field(default_factory=list)
     models: list[str] = field(default_factory=list)  # model of each turn (fallbacks show here)
     llm_s: list[float] = field(default_factory=list)  # response time of each turn
+    usage: list[dict[str, Any]] = field(default_factory=list)  # tokens of each turn (Usage.as_record)
+    apps: list[str] = field(default_factory=list)  # applications whose tools were offered (connectors)
     fallbacks: list[str] = field(default_factory=list)  # "model: why it failed", before another answered
     turns: int = 0
     duration_s: float = 0.0
@@ -362,13 +373,22 @@ class Agent:
         self.macros = macros  # the user's macros (agent/macros.py); None: no macro tools
         self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
+        self.active_apps: set[str] = set()  # applications whose tools are offered (agent/connectors.py)
+        self._result: AgentResult | None = None  # of the request running
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
-        """Tools proposed to ``model``: those its permissions do not deny."""
-        offered = [t.as_openai() for t in self.hub.tools if self._level(model, t) != "deny"]
-        if not offered:
+        """Tools proposed to ``model``: those its permissions do not deny; an application's only
+        once activated, the others named in the catalog of ``use_app`` (agent/connectors.py)."""
+        allowed = [t for t in self.hub.tools if self._level(model, t) != "deny"]
+        waiting = getattr(self.hub, "on_demand", {})
+        offered = [t.as_openai() for t in allowed if t.server not in waiting or t.server in self.active_apps]
+        if not allowed:  # no tool at all (an LLM without tools): nor the agent's own
             return offered
         own = PLAN_TOOLS + (MACRO_TOOLS if self.macros is not None else ())
+        if apps := [
+            s for n, s in waiting.items() if n not in self.active_apps and any(t.server == n for t in allowed)
+        ]:
+            own += (use_app_spec(apps),)
         if self.macros is not None and self.quick_book is not None:
             own += (SAVE_QUICK_SPEC,)
         return offered + [t.as_openai() for t in own]
@@ -402,6 +422,7 @@ class Agent:
         ``desktop``: the window in front when the request was said (desktop/context.py)."""
         start = time.perf_counter()
         result = AgentResult(request, voice=voice, desktop=desktop)
+        self._result = result
         self.plan = None
         self.made = MadeHere(resolve_user_path)
         self.request = request
@@ -424,6 +445,12 @@ class Agent:
             return self._finish(result, start)
         exchanges = self.conversation.recent()
         result.context = len(exchanges)
+        if not exchanges:  # a new conversation: applications offered again on demand
+            self.active_apps.clear()
+        for name, spec in getattr(self.hub, "on_demand", {}).items():
+            if named(request, spec) or (desktop and named(desktop, spec)):
+                self.active_apps.add(name)
+        result.apps = sorted(self.active_apps)
         content = user_content(request, self.conversation.describe(exchanges), desktop)
         messages: list[dict[str, Any]] = [
             {
@@ -457,6 +484,8 @@ class Agent:
                 result.turns += 1
                 result.models.append(reply.model)
                 result.llm_s.append(round(reply.latency_s, 2))
+                if reply.usage is not None:
+                    result.usage.append({**reply.usage.as_record(), "model": reply.model})
                 result.fallbacks += [f for f in reply.failures if f not in result.fallbacks]
                 plan = self.plan
                 if (
@@ -597,7 +626,13 @@ class Agent:
             return await self._macro_call(call, model, on_event)
         if call.name == SAVE_QUICK_TOOL and self.quick_book is not None:
             return await self._macro_call(call, model, on_event)
+        if call.name == USE_APP_TOOL:
+            return self._use_app(call, model, on_event)
         tool = self.hub.get(call.name)
+        if tool is not None and tool.server in getattr(self.hub, "on_demand", {}):
+            self._activate(tool.server)  # called without use_app: it knew the tool
+            if call.arguments is not None:  # an application takes no « ~/ » (WordCraft refuses it)
+                call.arguments = expand_home(call.arguments)
         if tool is not None and call.arguments is not None:
             call.arguments = clean_arguments(call.arguments, tool.input_schema)
         action = Action(call.name, call.arguments, model=model)
@@ -630,6 +665,29 @@ class Agent:
             action.decision,
             action.result[:200],
         )
+        on_event("result", action)
+        return action
+
+    def _activate(self, name: str) -> None:
+        self.active_apps.add(name)
+        if self._result is not None and name not in self._result.apps:
+            self._result.apps.append(name)
+
+    def _use_app(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+        """``use_app``: the application's tools offered from the next turn on."""
+        action = Action(call.name, call.arguments, model=model, decision=AUTO)
+        on_event("tool", action)
+        name = (call.arguments or {}).get("app", "")
+        spec = getattr(self.hub, "on_demand", {}).get(name)
+        if spec is None:
+            known = ", ".join(getattr(self.hub, "on_demand", {})) or "aucune"
+            action.decision, action.result = INVALID, f"Application inconnue : {name} (connues : {known})"
+        else:
+            self._activate(name)
+            tools = [t.name for t in self.hub.tools if t.server == name and self._level(model, t) != "deny"]
+            action.result = activation_text(spec, tools, self.hub.instructions.get(name, ""))
+            action.ok = True
+        log.info("Connector %s -> %s", name, action.result[:200])
         on_event("result", action)
         return action
 

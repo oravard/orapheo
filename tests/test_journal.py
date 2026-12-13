@@ -125,6 +125,51 @@ def test_agent_records_every_request(tmp_path):
     ]
 
 
+def test_tokens_recorded_shown_and_counted(tmp_path):
+    import asyncio
+
+    from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
+
+    from aivoicecontrol.agent.agent import Agent
+    from aivoicecontrol.agent.journal import describe_tokens, token_stats
+    from aivoicecontrol.agent.llm import Usage
+    from aivoicecontrol.agent.tools import ToolHub
+
+    journal = ActionJournal(tmp_path / "a.jsonl")
+    first, second = reply("", ToolCall("1", "add", {"a": 1, "b": 2})), reply("3")
+    first.usage = Usage(9000, 100, reasoning=60, cost=0.0, tools=61)
+    second.usage = Usage(9500, 20, cached=9000, cost=0.0, tools=61)
+
+    async def main():
+        async with ToolHub([TEST_SERVER]) as hub:
+            await Agent(ScriptedLlm(first, second), hub, journal=journal).run("calcule")
+            await Agent(ScriptedLlm(reply("rien")), hub, journal=journal).run("sans décompte")
+
+    asyncio.run(main())
+    plain, record = read_journal(journal.path)
+    assert "tokens" not in plain and describe_tokens(plain) == ""
+    tokens = record["tokens"]
+    assert {k: v for k, v in tokens.items() if k != "turns"} == {
+        "in": 18500, "out": 120, "reasoning": 60, "cached": 9000, "cost": 0.0
+    }  # fmt: skip
+    assert tokens["turns"][0] == {
+        "in": 9000,
+        "out": 100,
+        "reasoning": 60,
+        "cost": 0.0,
+        "tools": 61,
+        "model": "m",
+    }
+    assert describe_tokens(record) == (
+        "18\u202f500 jetons envoyés (dont 9\u202f000 en cache), 120 reçus (dont 60 de réflexion), "
+        "61 outils offerts, gratuit"
+    )
+    stats = "\n".join(token_stats([plain, record]))
+    assert "1 demandes envoyées à un modèle, 2 échanges" in stats
+    assert "m : 2 échanges, 18\u202f500 envoyés (9\u202f250 par échange)" in stats
+    assert token_stats([plain]) == ["Aucune demande avec un décompte de jetons dans le journal."]
+
+
 # --- window ------------------------------------------------------------------------------------
 
 

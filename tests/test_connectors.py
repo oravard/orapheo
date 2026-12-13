@@ -1,0 +1,95 @@
+"""Applications' tools offered on demand (agent/connectors.py): kept back until use_app, or until
+the request or the window in front names the application."""
+
+import asyncio
+import os
+
+from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
+
+from aivoicecontrol.agent.agent import Agent
+from aivoicecontrol.agent.connectors import USE_APP_TOOL, named
+from aivoicecontrol.agent.journal import ActionJournal, read_journal
+from aivoicecontrol.agent.tools import ServerSpec, ToolHub
+
+CALC = ServerSpec(
+    "calculette",
+    TEST_SERVER.command,
+    TEST_SERVER.args,
+    on_demand=True,
+    description="calculs et fichiers d'essai",
+    keywords=["Calc Pro"],
+)
+
+
+class SeeingLlm(ScriptedLlm):
+    """Notes the names of the tools offered at each turn."""
+
+    def __init__(self, *replies):
+        super().__init__(*replies)
+        self.offered, self.definitions = [], []
+
+    async def chat(self, messages, tools, tool_choice="auto"):
+        self.definitions.append(tools("m"))
+        self.offered.append([t["function"]["name"] for t in self.definitions[-1]])
+        return await super().chat(messages, tools, tool_choice)
+
+
+def run(llm, request, desktop="", journal=None):
+    async def main():
+        async with ToolHub([CALC]) as hub:
+            agent = Agent(llm, hub, journal=journal)
+            result = await agent.run(request, prompt="système", desktop=desktop)
+            return result, agent
+
+    return asyncio.run(main())
+
+
+def test_tools_offered_once_the_model_asks(tmp_path):
+    llm = SeeingLlm(
+        reply("", ToolCall("1", USE_APP_TOOL, {"app": "calculette"})),
+        reply("", ToolCall("2", "add", {"a": 2, "b": 3})),
+        reply("5"),
+    )
+    journal = ActionJournal(tmp_path / "a.jsonl")
+    result, _ = run(llm, "additionne 2 et 3", journal=journal)
+    first, then, _ = llm.offered
+    assert "add" not in first and USE_APP_TOOL in first
+    assert "add" in then and USE_APP_TOOL not in then
+    catalog = next(t for t in llm.definitions[0] if t["function"]["name"] == USE_APP_TOOL)
+    assert "- calculette : calculs et fichiers d'essai" in catalog["function"]["description"]
+    assert result.actions[0].result.startswith("Outils de calculette disponibles : add, ")
+    assert [a.result for a in result.actions[1:]] == ["5"]
+    assert read_journal(journal.path)[0]["apps"] == ["calculette"]
+
+
+def test_tools_offered_at_once_when_the_request_or_the_window_names_it():
+    llm = SeeingLlm(reply("fait"))
+    result, _ = run(llm, "avec calc-pro, additionne 2 et 3")
+    assert "add" in llm.offered[0] and USE_APP_TOOL not in llm.offered[0] and result.apps == ["calculette"]
+    llm = SeeingLlm(reply("fait"))
+    run(llm, "additionne 2 et 3", desktop="Fenêtre au premier plan : « Calculette — essai »")
+    assert "add" in llm.offered[0]
+
+
+def test_unknown_application_and_new_conversation():
+    llm = SeeingLlm(reply("", ToolCall("1", USE_APP_TOOL, {"app": "tableur"})), reply("non"))
+    result, agent = run(llm, "ouvre le tableur")
+    assert result.actions[0].result == "Application inconnue : tableur (connues : calculette)"
+    assert "add" not in llm.offered[1] and not agent.active_apps
+
+
+def test_home_given_as_a_full_path_to_an_application():
+    from aivoicecontrol.agent.agent import expand_home
+
+    home = os.path.expanduser("~")
+    assert expand_home({"path": "~/Documents/a.docx", "n": 2, "text": "~ et ~/"}) == {
+        "path": f"{home}/Documents/a.docx",
+        "n": 2,
+        "text": "~ et ~/",
+    }
+
+
+def test_named():
+    assert named("Avec Word Craft, corrige le document", ServerSpec("wordcraft", "x"))
+    assert not named("corrige le document Word", ServerSpec("wordcraft", "x"))
+    assert not named("un oui", ServerSpec("oui", "x"))  # too short to be told apart

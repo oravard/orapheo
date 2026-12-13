@@ -32,6 +32,29 @@ class ToolCall:
 
 
 @dataclass
+class Usage:
+    """What a turn cost, as the API reports it (OpenRouter, OpenAI, Groq…; Ollama may not)."""
+
+    prompt: int = 0  # tokens sent: instructions, history, tool definitions
+    completion: int = 0  # tokens produced, reasoning included
+    cached: int = 0  # of the prompt, read from the provider's cache
+    reasoning: int = 0  # of the completion, the model's hidden reasoning
+    cost: float | None = None  # in the account's currency (OpenRouter: US dollars); None: not given
+    tools: int = 0  # tool definitions sent with the turn
+
+    def as_record(self) -> dict[str, Any]:
+        record = {"in": self.prompt, "out": self.completion}
+        if self.cached:
+            record["cached"] = self.cached
+        if self.reasoning:
+            record["reasoning"] = self.reasoning
+        if self.cost is not None:
+            record["cost"] = self.cost
+        record["tools"] = self.tools
+        return record
+
+
+@dataclass
 class LlmReply:
     content: str
     tool_calls: list[ToolCall]
@@ -39,6 +62,7 @@ class LlmReply:
     latency_s: float
     message: dict[str, Any] = field(default_factory=dict)  # assistant message, to send back as history
     failures: list[str] = field(default_factory=list)  # models tried before this one, and why they failed
+    usage: Usage | None = None  # None: the API did not say
 
 
 class LlmClient:
@@ -100,6 +124,8 @@ class LlmClient:
                 continue
             reply = _parse_reply(data, model, latency)
             reply.failures = failures
+            if reply.usage is not None:
+                reply.usage.tools = len(offered or [])
             return reply
         raise LlmError("No language model answered: " + "; ".join(failures))
 
@@ -109,6 +135,28 @@ def _json(resp: httpx.Response) -> Any:
         return resp.json()
     except ValueError:
         return {}
+
+
+def _number(value: Any) -> int:
+    return int(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0
+
+
+def _usage(data: dict[str, Any]) -> Usage | None:
+    usage = data.get("usage")
+    if not isinstance(usage, dict) or "prompt_tokens" not in usage:
+        return None
+    prompt_details = usage.get("prompt_tokens_details") or {}
+    completion_details = usage.get("completion_tokens_details") or {}
+    cost = usage.get("cost")
+    return Usage(
+        prompt=_number(usage.get("prompt_tokens")),
+        completion=_number(usage.get("completion_tokens")),
+        cached=_number(prompt_details.get("cached_tokens")) if isinstance(prompt_details, dict) else 0,
+        reasoning=_number(completion_details.get("reasoning_tokens"))
+        if isinstance(completion_details, dict)
+        else 0,
+        cost=float(cost) if isinstance(cost, int | float) and not isinstance(cost, bool) else None,
+    )
 
 
 def _parse_reply(data: dict[str, Any], model: str, latency: float) -> LlmReply:
@@ -136,4 +184,5 @@ def _parse_reply(data: dict[str, Any], model: str, latency: float) -> LlmReply:
         model=model,  # the id permissions are configured with (the API may report a variant)
         latency_s=latency,
         message=history,
+        usage=_usage(data),
     )

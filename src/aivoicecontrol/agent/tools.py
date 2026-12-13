@@ -39,6 +39,12 @@ class ServerSpec:
     args: list[str] = field(default_factory=list)
     env: dict[str, str] | None = None
     instance: Any = None  # an MCPServer run inside the application (no subprocess)
+    # An application's tools (a connector): offered only once the model asks for them (use_app)
+    # or the request names the application. ``description``: its line in the catalog the model
+    # sees; ``keywords``: words naming it in a request or a window title (its name by default).
+    on_demand: bool = False
+    description: str = ""
+    keywords: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -76,6 +82,8 @@ def is_risky(annotations: Any) -> bool:
 def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[ServerSpec]:
     """Built-in servers (run with this Python, so with this installation) then configured ones.
 
+    Configured servers are applications' tools, offered on demand unless ``on_demand = false``.
+
     Built-in servers get the whole environment: they open windows and talk to the desktop
     (WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS…). Other servers only get the SDK's minimal
     environment (HOME, PATH…) plus what their configuration gives them. ``env``: added for
@@ -89,7 +97,15 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
     for entry in config.servers:
         try:
             specs.append(
-                ServerSpec(entry["name"], entry["command"], list(entry.get("args", [])), entry.get("env"))
+                ServerSpec(
+                    entry["name"],
+                    entry["command"],
+                    list(entry.get("args", [])),
+                    entry.get("env"),
+                    on_demand=bool(entry.get("on_demand", True)),
+                    description=str(entry.get("description", "")),
+                    keywords=[str(k) for k in entry.get("keywords", [])],
+                )
             )
         except KeyError as exc:
             log.warning("MCP server ignored, %s missing: %r", exc, entry)
@@ -111,6 +127,8 @@ class ToolHub:
         self._clients: dict[str, Any] = {}  # server name -> mcp.Client
         self._by_tool: dict[str, str] = {}  # tool name -> server name
         self._server_names: dict[str, str] = {}  # tool name offered -> its name on its server
+        self.on_demand: dict[str, ServerSpec] = {}  # started servers whose tools wait for use_app
+        self.instructions: dict[str, str] = {}  # server name -> what it says of its use
         self._stack = AsyncExitStack()
 
     async def __aenter__(self) -> ToolHub:
@@ -128,6 +146,10 @@ class ToolHub:
                     log.warning("MCP server %s unavailable: %s", spec.name, exc)
                     continue
                 self._clients[spec.name] = client
+                if spec.on_demand:
+                    self.on_demand[spec.name] = spec
+                if text := (getattr(client, "instructions", None) or "").strip():
+                    self.instructions[spec.name] = text
                 for t in listing.tools:
                     if t.name in self.hidden:
                         continue

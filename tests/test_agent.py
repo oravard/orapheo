@@ -44,6 +44,30 @@ def test_llm_falls_back_to_the_next_model():
     assert reply.failures == ["a: HTTP 429 Provider returned error"]
 
 
+def test_llm_reply_counts_its_tokens():
+    usage = {
+        "prompt_tokens": 9800, "completion_tokens": 192, "cost": 0, "is_byok": False,
+        "prompt_tokens_details": {"cached_tokens": 4000},
+        "completion_tokens_details": {"reasoning_tokens": 182},
+    }  # fmt: skip
+    tools = [{"type": "function", "function": {"name": n}} for n in ("a", "b", "c")]
+
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}], "usage": usage})
+
+    reply = asyncio.run(llm_with(handler).chat([{"role": "user", "content": "x"}], tools))
+    assert reply.usage.as_record() == {
+        "in": 9800,
+        "out": 192,
+        "cached": 4000,
+        "reasoning": 182,
+        "cost": 0.0,
+        "tools": 3,
+    }
+    plain = asyncio.run(llm_with(lambda r: completion({"content": "OK"})).chat([], []))
+    assert plain.usage is None  # an API that does not count (Ollama)
+
+
 def test_llm_error_when_every_model_fails():
     llm = llm_with(lambda r: httpx.Response(503, text="down"))
     with pytest.raises(LlmError, match=r"a: HTTP 503.*b: HTTP 503"):

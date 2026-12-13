@@ -27,6 +27,7 @@ from aivoicecontrol.agent.journal import (
     DECISION_LABELS,
     TOOL_LABELS,
     default_journal_path,
+    describe_tokens,
     heard_differently,
     read_journal,
     short_model,
@@ -130,6 +131,8 @@ class JournalWindow(QDialog):
         tip = "Modèle(s) : " + (", ".join(models) or "-")
         if turns := record.get("llm_s"):
             tip += "\nTemps de réponse du modèle : " + ", ".join(f"{t:.1f} s" for t in turns)
+        if tokens := describe_tokens(record):
+            tip += "\nJetons : " + tokens
         if fallbacks:
             tip += "\n\nModèles en échec avant la réponse :\n" + "\n".join(fallbacks)
             item.setForeground(MODEL, QBrush(FALLBACK_COLOR))

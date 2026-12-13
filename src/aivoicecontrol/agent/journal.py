@@ -148,7 +148,91 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         **({"context": result.context} if result.context else {}),
         **({"desktop": result.desktop} if result.desktop else {}),
         **({"plan": result.plan} if result.plan else {}),
+        **({"apps": list(result.apps)} if result.apps else {}),
+        **({"tokens": token_totals(result.usage)} if result.usage else {}),
     }
+
+
+def token_totals(turns: list[dict[str, Any]]) -> dict[str, Any]:
+    """A request's tokens: its totals, then each turn (``Usage.as_record``) under « turns »."""
+    totals: dict[str, Any] = {"in": 0, "out": 0}
+    for turn in turns:
+        for key in ("in", "out", "cached", "reasoning"):
+            if turn.get(key):
+                totals[key] = totals.get(key, 0) + turn[key]
+        if turn.get("cost") is not None:
+            totals["cost"] = round(totals.get("cost", 0.0) + turn["cost"], 8)
+    totals["turns"] = list(turns)
+    return totals
+
+
+def thousands(n: float) -> str:
+    """« 52 300 »: French grouping by thin spaces."""
+    return f"{n:,.0f}".replace(",", "\u202f")
+
+
+def token_stats(records: list[dict[str, Any]]) -> list[str]:
+    """Lines of statistics on the tokens of the requests sent to a model: totals, per request,
+    per turn, per model. ``records``: as read from the journal (any order)."""
+    counted = [r for r in records if r.get("tokens")]
+    if not counted:
+        return ["Aucune demande avec un décompte de jetons dans le journal."]
+    times = sorted(r.get("time", "") for r in counted)
+    ins = sorted(r["tokens"].get("in", 0) for r in counted)
+    turns = [t for r in counted for t in r["tokens"].get("turns") or []]
+    total_in, total_out = sum(ins), sum(r["tokens"].get("out", 0) for r in counted)
+    costs = [r["tokens"]["cost"] for r in counted if r["tokens"].get("cost") is not None]
+    biggest = max(counted, key=lambda r: r["tokens"].get("in", 0))
+    lines = [
+        f"{len(counted)} demandes envoyées à un modèle, {len(turns)} échanges, "
+        f"du {times[0][:10]} au {times[-1][:10]}",
+        f"Total : {thousands(total_in)} jetons envoyés, {thousands(total_out)} reçus"
+        + (f", coût {sum(costs):.4f} $" if costs else ""),
+        f"Par demande : {thousands(total_in / len(counted))} envoyés en moyenne, "
+        f"médiane {thousands(ins[len(ins) // 2])}, au plus {thousands(ins[-1])} "
+        f"(« {biggest.get('request', '')[:60]} »)",
+    ]
+    if turns:
+        tools = [t.get("tools", 0) for t in turns]
+        lines.append(
+            f"Par échange : {thousands(sum(t.get('in', 0) for t in turns) / len(turns))} envoyés en moyenne, "
+            f"{sum(tools) / len(tools):.0f} outils offerts en moyenne"
+        )
+    by_model: dict[str, list[dict[str, Any]]] = {}
+    for turn in turns:
+        by_model.setdefault(turn.get("model") or "?", []).append(turn)
+    if by_model:
+        lines.append("Par modèle :")
+    for model, model_turns in sorted(by_model.items(), key=lambda kv: -sum(t.get("in", 0) for t in kv[1])):
+        sent = sum(t.get("in", 0) for t in model_turns)
+        received = sum(t.get("out", 0) for t in model_turns)
+        model_costs = [t["cost"] for t in model_turns if t.get("cost") is not None]
+        lines.append(
+            f"  {short_model(model)} : {len(model_turns)} échanges, {thousands(sent)} envoyés "
+            f"({thousands(sent / len(model_turns))} par échange), {thousands(received)} reçus"
+            + (f", coût {sum(model_costs):.4f} $" if model_costs else "")
+        )
+    return lines
+
+
+def describe_tokens(record: dict[str, Any]) -> str:
+    """« 52 300 jetons envoyés, 900 reçus (dont 600 de réflexion), 61 outils, 0 $ » ; empty when the
+    request was not sent to a model, or the API did not count."""
+    tokens = record.get("tokens")
+    if not tokens:
+        return ""
+    text = f"{thousands(tokens.get('in', 0))} jetons envoyés"
+    if cached := tokens.get("cached"):
+        text += f" (dont {thousands(cached)} en cache)"
+    text += f", {thousands(tokens.get('out', 0))} reçus"
+    if reasoning := tokens.get("reasoning"):
+        text += f" (dont {thousands(reasoning)} de réflexion)"
+    tools = [t.get("tools", 0) for t in tokens.get("turns") or []]
+    if tools and max(tools):
+        text += f", {max(tools)} outils offerts"
+    if (cost := tokens.get("cost")) is not None:
+        text += f", coût {cost:.4f} $" if cost else ", gratuit"
+    return text
 
 
 class ActionJournal:
