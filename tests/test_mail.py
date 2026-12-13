@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from pathlib import Path
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -19,6 +20,12 @@ def make_book(path, cards, *, keep_open=False):
         db.executemany("INSERT INTO properties VALUES (?, ?, ?)", [(card, k, v) for k, v in props.items()])
     db.commit()
     return db if keep_open else db.close()
+
+
+@pytest.fixture(autouse=True)
+def linux_launchers(monkeypatch):
+    """Launchers read from .desktop files (Windows: test_windows_mail.py)."""
+    monkeypatch.setattr(apps, "WINDOWS", False)
 
 
 @pytest.fixture
@@ -488,3 +495,15 @@ def test_a_message_just_arrived(profile, monkeypatch):
     )
     with pytest.raises(ToolError, match="non téléchargé"):  # only the reply names it now
         mail.read_email(sender="Arthur")
+
+
+def test_thunderbird_is_the_mail_application_unless_another_is_chosen(monkeypatch):
+    bird = apps.App("D78BF5DD33499EC2", Path("."), "Thunderbird")  # Windows: a Start menu id
+    other = apps.App("outlook", Path("."), "Outlook")
+    choices = {}
+    monkeypatch.setattr(apps, "installed_apps", lambda: [other, bird])
+    monkeypatch.setattr(mail, "desktop_settings", lambda: type("S", (), {"apps": choices})())
+    monkeypatch.setattr(apps, "generic_app", lambda query, installed, chosen=None: other)
+    assert mail._mail_app() is bird  # the system's would be Outlook: sending needs Thunderbird
+    choices["mail"] = "outlook"
+    assert mail._mail_app() is other  # the user's choice

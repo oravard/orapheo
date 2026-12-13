@@ -416,9 +416,7 @@ def _windows_services(name: str | None) -> str:
         more = f"\n… et {len(stopped) - MAX_SERVICES} autre(s)" if len(stopped) > MAX_SERVICES else ""
         return (
             "Services à démarrage automatique arrêtés (souvent normal : certains ne tournent "
-            "qu'au besoin) :\n"
-            + "\n".join(stopped[:MAX_SERVICES])
-            + more
+            "qu'au besoin) :\n" + "\n".join(stopped[:MAX_SERVICES]) + more
         )
     wanted = normalize(name.strip())
     names = [(s, normalize(s.name()), normalize(s.display_name())) for s in services]

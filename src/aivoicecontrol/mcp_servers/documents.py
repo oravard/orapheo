@@ -23,12 +23,13 @@ from pydantic import BaseModel, Field
 from aivoicecontrol import documents
 from aivoicecontrol.documents import Correction, DocumentError
 from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, desktop_settings
-from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
+from aivoicecontrol.userdirs import display_path, is_hidden, normalize, resolve_user_path
 
 log = logging.getLogger(__name__)
 
 server = MCPServer("documents", log_level="WARNING")
 
+WINDOWS = os.name == "nt"  # no accessibility tree to compare yet: only LibreOffice's recovery
 PART_CHARS = 15000  # characters of a document given at once
 SEARCH_DEPTH = 6
 LIST_MARK = re.compile(r"^\s*(?:[•◦▪‣·●○■□➢➤✓\-–—*]|\d+[.)]|[a-zA-Z][.)])\s+")
@@ -47,12 +48,19 @@ def _find(path: str) -> Path:
     found: list[Path] = []
     for root, dirs, files in os.walk(home):
         depth = len(Path(root).relative_to(home).parts)
-        dirs[:] = [d for d in dirs if not d.startswith(".") and depth < SEARCH_DEPTH]
+        if depth >= SEARCH_DEPTH:
+            dirs.clear()
+        dirs[:] = [d for d in dirs if not _skipped(Path(root) / d)]
         found += [Path(root) / f for f in files if normalize(f) == name]
     if not found:
         raise ToolError(f"document introuvable : {path} (chercher son chemin avec search_files)")
     found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0]
+
+
+def _skipped(folder: Path) -> bool:
+    """Hidden folders (dot ones, on Windows also AppData…) and Windows junctions."""
+    return is_hidden(folder) or (WINDOWS and folder.is_junction())
 
 
 # --- a document open with unsaved changes -------------------------------------------------------
@@ -77,6 +85,8 @@ async def unsaved_changes(path: Path, paragraphs: list[str]) -> str | None:
     recovering = [w for w in windows if apps.recovery_notice(w.title)]
     if not shown and not recovering:
         return None
+    if WINDOWS:  # the window's text is not read: only the recovery, which may be this document
+        return RECOVERY.format(window=recovering[0].title) if recovering else None
     saved = _plain(" ".join(paragraphs))
     try:
         async with Accessibility() as a11y:

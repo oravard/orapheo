@@ -458,6 +458,10 @@ def sent_messages(profile: Path, since: datetime) -> list[SentMessage]:
 
 
 def thunderbird_running() -> bool:
+    if os.name == "nt":
+        import psutil
+
+        return any((p.info["name"] or "").lower() == "thunderbird.exe" for p in psutil.process_iter(["name"]))
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             if (proc / "comm").read_text().strip().startswith("thunderbird"):

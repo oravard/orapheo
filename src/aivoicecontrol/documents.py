@@ -348,9 +348,20 @@ def soffice_profile() -> Path:
     return cache_dir() / "libreoffice-profile"
 
 
+def soffice_path() -> str | None:
+    """LibreOffice's program: in the PATH on Linux, where Windows registers it on Windows."""
+    found = shutil.which("soffice") or shutil.which("libreoffice")
+    if found is None and os.name == "nt":
+        from aivoicecontrol.platform.windows.apps import program_path
+
+        path = program_path("soffice.exe", "LibreOffice/program")
+        found = str(path) if path else None
+    return found
+
+
 def soffice_convert(source: Path, out_dir: Path, target: str) -> Path:
     """Convert with LibreOffice (``target``: « pdf », « odt », « txt:Text (encoded):UTF8 »)."""
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    soffice = soffice_path()
     if soffice is None:
         raise DocumentError("LibreOffice n'est pas installé : conversion impossible")
     cmd = [
@@ -389,8 +400,8 @@ def paragraphs_of(path: Path) -> list[str]:
     else:
         with tempfile.TemporaryDirectory(prefix="aivc-doc-") as tmp:
             text = soffice_convert(path, Path(tmp), "txt:Text (encoded):UTF8").read_text(
-                errors="replace", encoding="utf-8"
-            )
+                errors="replace", encoding="utf-8-sig"
+            )  # LibreOffice on Windows starts it with a byte order mark
     return [line for line in text.splitlines() if line.strip()]
 
 

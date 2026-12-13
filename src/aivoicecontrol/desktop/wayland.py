@@ -305,6 +305,11 @@ def active_window_id(path: str | None = None) -> str | None:
 
 def activate(window_id: str, path: str | None = None) -> None:
     """Bring a window to the front (and out of minimization)."""
+    if sys.platform == "win32":
+        from aivoicecontrol.platform.windows.desktop import activate as windows_activate
+
+        windows_activate(window_id)
+        return
     with Connection(path) as conn:
         session = _Session(conn, manage=True)
         window = next((w for w in session.windows.values() if w.id == window_id), None)

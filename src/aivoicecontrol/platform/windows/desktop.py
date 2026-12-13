@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import time
 from ctypes import wintypes
 
 from aivoicecontrol.desktop.wayland import ACTIVATED, MINIMIZED, Window
@@ -157,3 +158,56 @@ def list_windows() -> list[Window]:
             Window(id=str(hwnd), title=_text(u, hwnd), app_id=_program(u, enum_proc, hwnd), states=states)
         )
     return sorted(windows, key=lambda w: not w.active)
+
+
+SW_RESTORE = 9
+
+
+def activate(window_id: str) -> None:
+    """Bring a window to the front, out of minimization. Windows lets only the program in front
+    give the front away: the assistant's input thread is joined to the one in front for the
+    time of the call (the usual way), then a harmless key (F24, on no keyboard) makes it the
+    last one to have sent input, which Windows also accepts. Raises OSError when it stays behind."""
+    u, k, _ = _dlls()
+    hwnd = wintypes.HWND(int(window_id))
+    for name, args in (("IsWindow", [wintypes.HWND]), ("SetForegroundWindow", [wintypes.HWND]),
+                       ("BringWindowToTop", [wintypes.HWND]), ("ShowWindow", [wintypes.HWND, ctypes.c_int]),
+                       ("AttachThreadInput", [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL])):  # fmt: skip
+        getattr(u, name).argtypes = args
+    if not u.IsWindow(hwnd):
+        raise OSError("cette fenêtre est fermée")
+    if u.IsIconic(hwnd):
+        u.ShowWindow(hwnd, SW_RESTORE)
+    if _front_is(u, hwnd):
+        return
+    u.SetForegroundWindow(hwnd)
+    if _front_is(u, hwnd):
+        return
+    front_thread = u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
+    own_thread = k.GetCurrentThreadId()
+    attached = front_thread not in (0, own_thread) and u.AttachThreadInput(own_thread, front_thread, True)
+    try:
+        u.BringWindowToTop(hwnd)
+        u.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            u.AttachThreadInput(own_thread, front_thread, False)
+    if _front_is(u, hwnd):
+        return
+    from aivoicecontrol.platform.windows.sendinput import KEYEVENTF_KEYUP, _send_input
+
+    _send_input([(VK_F24, 0, 0), (VK_F24, 0, KEYEVENTF_KEYUP)])
+    u.SetForegroundWindow(hwnd)
+    if not _front_is(u, hwnd):
+        raise OSError("Windows garde une autre fenêtre au premier plan")
+
+
+VK_F24 = 0x87
+
+
+def _front_is(u, hwnd) -> bool:
+    for _ in range(10):  # the change takes effect within a few milliseconds
+        if u.GetForegroundWindow() == hwnd.value:
+            return True
+        time.sleep(0.02)
+    return False

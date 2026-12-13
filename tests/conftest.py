@@ -25,6 +25,18 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
 
 
+@pytest.fixture(autouse=True)
+def nothing_opened_on_windows(monkeypatch):
+    """On Windows, never open a file or a link on the real desktop (« mailto: » opened a
+    « how do you want to open this » window once): a test meaning to open asks it of a fake."""
+    if os.name == "nt":
+
+        def refuse(target, *args, **kwargs):
+            raise AssertionError(f"test opening {target} on the real desktop")
+
+        monkeypatch.setattr(os, "startfile", refuse)
+
+
 class FakeSpeaker:
     """Records what would be read aloud; ``sounding``: audio was just played."""
 

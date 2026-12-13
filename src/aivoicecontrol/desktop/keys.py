@@ -168,12 +168,16 @@ def _uinput_writable() -> bool:
 
 
 def available() -> bool:
-    return _uinput_writable() or shutil.which("wtype") is not None
+    return os.name == "nt" or _uinput_writable() or shutil.which("wtype") is not None
 
 
 def _backend() -> VirtualKeyboard | Wtype:
     global _keyboard
     with _backend_lock:
+        if _keyboard is None and os.name == "nt":
+            from aivoicecontrol.platform.windows.keypress import WindowsKeys
+
+            _keyboard = WindowsKeys()
         if _keyboard is None:
             if _uinput_writable():
                 try:

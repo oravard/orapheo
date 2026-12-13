@@ -21,22 +21,6 @@ class Capability:
 NOT_PORTED: dict[str, tuple[Capability, ...]] = {
     "win32": (
         Capability(
-            "lire, corriger ou convertir en PDF un document",
-            ("read_document", "save_corrected_copy", "export_pdf"),
-        ),
-        Capability(
-            "lire, écrire ou répondre à des mails, chercher un contact",
-            (
-                "list_emails",
-                "read_email",
-                "reply_email",
-                "find_contact",
-                "compose_email",
-                "send_email",
-                "send_open_email",
-            ),
-        ),
-        Capability(
             "lire les fenêtres ouvertes ou y agir (cliquer, écrire, changer de fenêtre, appuyer sur des "
             "touches), lire la sélection ou le presse-papiers",
             (

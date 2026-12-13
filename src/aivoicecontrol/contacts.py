@@ -8,6 +8,7 @@ latest changes in their write-ahead log: they are read from a temporary copy.
 from __future__ import annotations
 
 import configparser
+import os
 import re
 import shutil
 import sqlite3
@@ -23,6 +24,8 @@ THUNDERBIRD_HOMES = [
     "~/.var/app/org.mozilla.Thunderbird/.thunderbird",
     "~/snap/thunderbird/common/.thunderbird",
 ]
+if os.name == "nt":
+    THUNDERBIRD_HOMES = [os.path.join(os.environ.get("APPDATA", "~/AppData/Roaming"), "Thunderbird")]
 EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 
 

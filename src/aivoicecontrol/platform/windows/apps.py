@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 import re
 import subprocess
 import threading
@@ -134,6 +135,49 @@ def default_app_id(mime: str) -> str | None:
         _assoc(key, ASSOCSTR_EXECUTABLE),
     )
     return app.id if app else None
+
+
+def program_path(exe: str, folder: str) -> Path | None:
+    """A program installed for everyone or for the user (« soffice.exe »): where Windows
+    registers it (App Paths), else in its usual folder under Program Files (« LibreOffice/program »)."""
+    import winreg
+
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as key:
+                found = Path(winreg.QueryValue(key, None).strip('"'))
+        except OSError:
+            continue
+        if found.is_file():
+            return found
+    for base in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        if (root_dir := os.environ.get(base)) and (found := Path(root_dir, folder, exe)).is_file():
+            return found
+    return None
+
+
+def program_of(app: App) -> Path | None:
+    """The program of a Start menu entry, to start it with arguments (« thunderbird.exe
+    -compose … »): its id when it is a path (« {known folder}\\Mozilla Thunderbird\\thunderbird.exe »),
+    else the program Windows registers under its name (« Thunderbird » → thunderbird.exe).
+    None for a Store app or an unknown program."""
+    if app.id.lower().endswith(".exe"):
+        path = PureWindowsPath(app.id)
+        first = path.parts[0] if path.parts else ""
+        if re.fullmatch(r"\{[0-9A-Fa-f-]{36}\}", first):
+            from aivoicecontrol.platform.windows.shell import known_folder
+
+            base = known_folder(first.strip("{}"))
+            found = Path(base, *path.parts[1:]) if base else None
+        else:
+            found = Path(app.id)
+        if found is not None and found.is_file():
+            return found
+    words = re.findall(r"[a-z0-9]+", normalize(app.name))
+    for exe in dict.fromkeys(f"{w}.exe" for w in [*words[-1:], "".join(words)] if w):
+        if found := program_path(exe, app.name):
+            return found
+    return None
 
 
 def detached_flags() -> int:

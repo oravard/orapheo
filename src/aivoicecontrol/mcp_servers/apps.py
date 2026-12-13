@@ -29,6 +29,7 @@ from aivoicecontrol.desktop.recommended import ROLES, Role, chosen_app
 from aivoicecontrol.mcp_servers._common import OPENS, desktop_settings, launch_env
 from aivoicecontrol.userdirs import display_path, normalize
 
+WINDOWS = os.name == "nt"  # launchers are Start menu entries, not .desktop files
 server = MCPServer("apps", log_level="WARNING")  # expected tool errors are not logged
 
 DEFAULT_PROJECT_DIRS = [
@@ -222,7 +223,10 @@ def launch_with(app: App, uri: str) -> None:
 
 def launch_args(app: App, given: list[str]) -> None:
     """Start an application from its launcher's command, ``given`` in place of its file or URI
-    (``%u``): « thunderbird -compose … »."""
+    (``%u``): « thunderbird -compose … ». On Windows: its program, else (a URI alone) the
+    application Windows opens it with."""
+    if WINDOWS:
+        return _launch_args_windows(app, given)
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         parser.read(app.path, encoding="utf-8")
@@ -245,6 +249,18 @@ def launch_args(app: App, given: list[str]) -> None:
     if not placed:
         result += given
     _detached(result)
+
+
+def _launch_args_windows(app: App, given: list[str]) -> None:
+    from aivoicecontrol.platform.windows.apps import program_of
+
+    program = program_of(app)
+    if program is not None:
+        _detached([str(program), *given])
+    elif len(given) == 1 and re.match(r"^[a-z][a-z0-9+.-]*:", given[0]):
+        os.startfile(given[0])  # type: ignore[attr-defined]  # « mailto:… »: Windows' own choice
+    else:
+        raise ToolError(f"programme de {app.name} introuvable : lancement avec des arguments impossible")
 
 
 def app_for(role: Role, *, system: bool = True) -> App | None:

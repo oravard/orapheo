@@ -149,10 +149,10 @@ def _open_draft(
 
     recipients = [address(r) for r in to]
     copies = [address(r) for r in cc or []]
-    app = apps.generic_app("messagerie", apps.installed_apps(), desktop_settings().apps)
+    app = _mail_app()
     if app is None:
         raise ToolError("aucune application de messagerie installée (recommandée : Thunderbird)")
-    thunderbird = "thunderbird" in app.id.lower()
+    thunderbird = _is_thunderbird(app)
     if files and not thunderbird:
         raise ToolError(f"pièces jointes possibles seulement avec Thunderbird (messagerie : {app.name})")
     before = apps._window_ids()
@@ -170,6 +170,20 @@ def _open_draft(
         url = f"mailto:{quote(','.join(recipients), safe='@,')}" + ("?" + "&".join(query) if query else "")
         apps.launch_with(app, url)
     return Draft(recipients, app, _new_window(before), files)
+
+
+def _mail_app() -> apps.App | None:
+    """The mail application: the one chosen in the settings, else Thunderbird when installed
+    (sending and replying need it; Windows has no recommendation), else the system's."""
+    installed, choices = apps.installed_apps(), desktop_settings().apps
+    app = apps.generic_app("messagerie", installed, choices)
+    if choices.get("mail") or (app is not None and _is_thunderbird(app)):
+        return app
+    return next((a for a in installed if _is_thunderbird(a)), app)
+
+
+def _is_thunderbird(app: apps.App) -> bool:
+    return "thunderbird" in app.id.lower() or normalize(app.name) == "thunderbird"
 
 
 def _new_window(before: set[str] | None) -> wayland.Window | None:
@@ -213,7 +227,7 @@ envoyés. Pour « envoie … par mail à … ». Les fichiers à joindre doivent
 Un message déjà ouvert (texte dicté dedans) : send_open_email."""
     since = datetime.now()
     draft = await asyncio.to_thread(_open_draft, to, subject, body, cc, attachments)
-    if "thunderbird" not in draft.app.id.lower():
+    if not _is_thunderbird(draft.app):
         raise ToolError(
             f"envoi direct possible seulement avec Thunderbird ; message ouvert dans {draft.app.name}, "
             "non envoyé"
@@ -332,6 +346,14 @@ async def _confirmed(done: str, since: datetime, ours) -> str:
     return f"{done} (Thunderbird a fermé la fenêtre de rédaction après l'envoi)."
 
 
+def _front(windows: list[wayland.Window]) -> wayland.Window | None:
+    """The window in front. On Windows asked apart: a dialog (« envoyer maintenant ? ») belongs
+    to its window and is not in the list."""
+    if os.name == "nt":
+        return wayland.front_window()
+    return next((w for w in windows if w.active), None)
+
+
 async def _await_sending(compose_id: str) -> str:
     """Wait for Thunderbird to close the writing window (sent); answer its question « envoyer
     maintenant ? » when it asks. Returns what went wrong, or ''."""
@@ -342,7 +364,7 @@ async def _await_sending(compose_id: str) -> str:
         windows = wayland.list_windows()
         if not any(w.id == compose_id for w in windows):
             return ""
-        front = next((w for w in windows if w.active), None)
+        front = _front(windows)
         if front is not None and front.id != compose_id and "thunderbird" in front.app_id.lower():
             title = front.title.lower()
             if title.startswith(SENDING_TITLES):  # « Envoi du message - … »: progress, wait
@@ -616,7 +638,7 @@ async def _shown_message(key: str, before: set[str] | None) -> wayland.Window:
             windows = await asyncio.to_thread(wayland.list_windows)
         except (wayland.WindowsUnavailable, OSError) as exc:
             raise ToolError(f"fenêtres illisibles : {exc}") from exc
-        front = next((w for w in windows if w.active), None)
+        front = await asyncio.to_thread(_front, windows)
         if front is None or "thunderbird" not in front.app_id.lower():
             continue
         if key in _spaced(front.title) and not is_compose_window(front):
@@ -667,9 +689,9 @@ l'utilisateur), puis send_open_email si l'envoi est demandé."""
             f"« {reply.title} » reprise (aucune autre ouverte), au premier plan, non envoyée ; elle peut "
             "déjà contenir du texte : read_window pour le voir avant d'écrire."
         )
-    app = apps.generic_app("messagerie", apps.installed_apps(), desktop_settings().apps)
-    if app is None or "thunderbird" not in app.id.lower():
-        app = next((a for a in apps.installed_apps() if "thunderbird" in a.id.lower()), None)
+    app = _mail_app()
+    if app is None or not _is_thunderbird(app):
+        app = next((a for a in apps.installed_apps() if _is_thunderbird(a)), None)
     if app is None:
         raise ToolError("Thunderbird n'est pas installé : réponse impossible")
     before = apps._window_ids()
