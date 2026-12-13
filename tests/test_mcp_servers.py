@@ -501,11 +501,9 @@ def test_builtin_tools_declare_their_risk():
         "send_email": True,  # leaves the computer, cannot be taken back
         "send_open_email": True,
     }
-    hidden = availability.hidden_tools("win32")  # names of real tools: no typo hides nothing
-    assert hidden <= set(expected) | {"press_keys", "type_text", "replace_selection"}
-    if os.name == "nt":  # the desktop server (AT-SPI) is not ported yet: its tools are missing
-        expected = {name: risky for name, risky in expected.items() if name in tools}
-    assert tools == expected
+    for platform in availability.NOT_PORTED:  # names of real tools: a typo would hide nothing
+        assert availability.hidden_tools(platform) <= set(expected) | {"press_keys", "type_text"}
+    assert tools == expected  # on Windows too: every tool ported
 
 
 def test_paths_whose_separators_were_lost(home):

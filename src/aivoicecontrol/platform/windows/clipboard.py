@@ -19,6 +19,7 @@ import ctypes
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable
 from ctypes import wintypes
 from typing import Protocol
@@ -36,6 +37,12 @@ log = logging.getLogger(__name__)
 
 VK_V = 0x56
 PASTE_WAIT_S = 2.0  # for the application in front to paste
+# The text read by another program first (VirtualBox's clipboard sharing, a clipboard manager):
+# the application then pastes it without asking us, so we never learn when; Ctrl is released
+# after this (held 2 s, it turned the user's next keys into shortcuts).
+READ_ELSEWHERE_WAIT_S = 0.3
+OFFER_TRIES = 3  # another program taking the clipboard back right after us (VirtualBox)
+OWNED_SETTLE_S = 0.03
 RESTORE_AFTER_S = 1.0  # after the last paste, the previous clipboard contents come back
 
 
@@ -46,7 +53,11 @@ class Clipboard(Protocol):
 
     def wait_taken(self, timeout_s: float) -> bool: ...
 
+    def rendered_elsewhere(self) -> str: ...
+
     def owned(self) -> bool: ...
+
+    def owner_name(self) -> str: ...
 
     def restore(self, saved: list[tuple[int, bytes]]) -> None: ...
 
@@ -59,11 +70,13 @@ class ClipboardInjector(TextInjector):
         *,
         front_pid: Callable[[], int] | None = None,
         timer: Callable[[float, Callable[[], None]], threading.Timer] = threading.Timer,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.keys = keys
         self._clipboard = clipboard or WindowsClipboard()
         self._front_pid = front_pid or _front_pid
         self._timer = timer
+        self._sleep = sleep
         self._restore_timer: threading.Timer | None = None
         self._saved: list[tuple[int, bytes]] | None = None
         self._lock = threading.Lock()
@@ -93,15 +106,49 @@ class ClipboardInjector(TextInjector):
         self.keys.press_keys(keys)
 
     def _paste(self, text: str) -> None:
-        if self._saved is None or not self._clipboard.owned():  # someone copied since: theirs
-            self._saved = self._clipboard.snapshot()
-        self._clipboard.offer(text, self._front_pid())
+        """Paste ``text``; typed key by key when the clipboard cannot be kept for it (another
+        program holds it, or takes it back at once: Ctrl+V would paste *its* contents, an
+        old text)."""
+        try:
+            if self._saved is None or not self._clipboard.owned():  # someone copied since: theirs
+                self._saved = self._clipboard.snapshot()
+            for _ in range(OFFER_TRIES):
+                self._clipboard.offer(text, self._front_pid())
+                self._sleep(OWNED_SETTLE_S)
+                if self._clipboard.owned():
+                    break
+                log.warning("Clipboard taken back at once by %s", self._clipboard.owner_name())
+            else:
+                raise PlatformError("presse-papiers repris par un autre programme")
+        except PlatformError as exc:
+            log.warning("Text typed key by key instead of pasted: %s", exc)
+            self.keys.type_text(text)
+            return
         self.keys.send_events([(VK_LCONTROL, 0, 0), (VK_V, 0, 0), (VK_V, 0, KEYEVENTF_KEYUP)])
         try:
-            if not self._clipboard.wait_taken(PASTE_WAIT_S):
-                log.warning("The window in front did not paste within %.0f s", PASTE_WAIT_S)
+            self._wait_pasted()
         finally:
-            self.keys.send_events([(VK_LCONTROL, 0, KEYEVENTF_KEYUP)])
+            self._release_ctrl()
+        if not self._clipboard.owned():
+            log.warning("Clipboard taken by %s during the paste", self._clipboard.owner_name())
+
+    def _wait_pasted(self) -> None:
+        if self._clipboard.wait_taken(READ_ELSEWHERE_WAIT_S):
+            return
+        if reader := self._clipboard.rendered_elsewhere():
+            log.warning("Clipboard text read by %s before the window in front", reader)
+            return
+        if not self._clipboard.wait_taken(PASTE_WAIT_S - READ_ELSEWHERE_WAIT_S):
+            log.warning("The window in front did not paste within %.0f s", PASTE_WAIT_S)
+
+    def _release_ctrl(self) -> None:
+        for attempt in range(3):  # never leave Ctrl down: every key would become a shortcut
+            try:
+                self.keys.send_events([(VK_LCONTROL, 0, KEYEVENTF_KEYUP)])
+                return
+            except PlatformError as exc:
+                log.error("Ctrl not released (attempt %d): %s", attempt + 1, exc)
+                self._sleep(0.05)
 
     def _restore(self) -> None:
         with self._lock:
@@ -202,6 +249,16 @@ def _pid_of(u, hwnd) -> int:
     return pid.value
 
 
+def _program(pid: int) -> str:
+    """« VBoxTray » for the logs (never the text)."""
+    from aivoicecontrol.platform.windows.desktop import program_of
+
+    try:
+        return program_of(pid) or f"processus {pid}"
+    except OSError:
+        return f"processus {pid}"
+
+
 def _front_pid() -> int:
     u, _ = _dlls()
     return _pid_of(u, u.GetForegroundWindow())
@@ -215,6 +272,7 @@ class WindowsClipboard:
         self._u, self._k = _dlls()
         self._text = ""
         self._paster_pid = 0
+        self._read_by = ""
         self._taken = threading.Event()
         self._hwnd = None
         ready = threading.Event()
@@ -228,8 +286,10 @@ class WindowsClipboard:
         u, k = self._u, self._k
         self._proc = WNDPROC(self._window_proc)  # kept alive with the window
         hinst = k.GetModuleHandleW(None)
-        cls = _WNDCLASSW(lpfnWndProc=self._proc, hInstance=hinst, lpszClassName="AIVoiceControlClipboard")
-        u.RegisterClassW(ctypes.byref(cls))  # fails harmlessly when already registered
+        # A class per clipboard object: a registered class keeps the procedure of the first one
+        name = f"AIVoiceControlClipboard{id(self):x}"
+        cls = _WNDCLASSW(lpfnWndProc=self._proc, hInstance=hinst, lpszClassName=name)
+        u.RegisterClassW(ctypes.byref(cls))
         self._hwnd = u.CreateWindowExW(
             0, cls.lpszClassName, None, 0, 0, 0, 0, 0, HWND_MESSAGE, None, hinst, None
         )
@@ -248,8 +308,8 @@ class WindowsClipboard:
             asker = _pid_of(self._u, self._u.GetOpenClipboardWindow())
             if not self._paster_pid or not asker or asker == self._paster_pid:
                 self._taken.set()
-            else:  # a clipboard manager, not the application pasting
-                log.debug("Clipboard text read by process %d, not the window in front", asker)
+            else:  # VirtualBox's clipboard sharing, a clipboard manager: not the application pasting
+                self._read_by = _program(asker)
             return 0
         if message in (WM_RENDERALLFORMATS, WM_DESTROYCLIPBOARD):
             return 0
@@ -294,7 +354,7 @@ class WindowsClipboard:
 
     def offer(self, text: str, paster_pid: int) -> None:
         u = self._u
-        self._text, self._paster_pid = text, paster_pid
+        self._text, self._paster_pid, self._read_by = text, paster_pid, ""
         self._taken.clear()
         self._open()
         try:
@@ -308,8 +368,15 @@ class WindowsClipboard:
     def wait_taken(self, timeout_s: float) -> bool:
         return self._taken.wait(timeout_s)
 
+    def rendered_elsewhere(self) -> str:
+        """The program that read the text instead of the window in front, '' if none."""
+        return self._read_by
+
     def owned(self) -> bool:
         return bool(self._hwnd) and self._u.GetClipboardOwner() == self._hwnd
+
+    def owner_name(self) -> str:
+        return _program(_pid_of(self._u, self._u.GetClipboardOwner())) or "aucun programme"
 
     def restore(self, saved: list[tuple[int, bytes]]) -> None:
         self._open()
@@ -319,3 +386,87 @@ class WindowsClipboard:
                 self._set(fmt, data)
         finally:
             self._u.CloseClipboard()
+
+
+# --- reading and copying, for the assistant's tools ---------------------------------------------
+
+CF_BITMAP, CF_DIB, CF_HDROP, CF_DIBV5 = 2, 8, 15, 17
+SECRET_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing",)  # KeePass, KeePassXC, 1Password…
+_STANDARD_NAMES = {1: "CF_TEXT", 2: "CF_BITMAP", 7: "CF_OEMTEXT", 8: "CF_DIB", 13: "CF_UNICODETEXT",
+                   15: "CF_HDROP", 16: "CF_LOCALE", 17: "CF_DIBV5"}  # fmt: skip
+
+
+def _open_any(u) -> None:
+    for _ in range(50):  # another program may have it open for a moment
+        if u.OpenClipboard(None):
+            return
+        threading.Event().wait(0.02)
+    raise PlatformError("presse-papiers occupé par un autre programme")
+
+
+def _format_name(u, fmt: int) -> str:
+    if fmt in _STANDARD_NAMES:
+        return _STANDARD_NAMES[fmt]
+    buffer = ctypes.create_unicode_buffer(256)
+    u.GetClipboardFormatNameW.argtypes = [wintypes.UINT, wintypes.LPWSTR, ctypes.c_int]
+    return buffer.value if u.GetClipboardFormatNameW(fmt, buffer, 256) else f"format {fmt}"
+
+
+def read_clipboard() -> tuple[str, str, list[str], list[str]]:
+    """(kind, text, files, format names): kind « empty », « secret » (marked by a password
+    manager: never read), « files », « text », « image » or « other »."""
+    u, k = _dlls()
+    shell32 = ctypes.WinDLL("shell32")
+    shell32.DragQueryFileW.argtypes = [wintypes.HANDLE, wintypes.UINT, wintypes.LPWSTR, wintypes.UINT]
+    shell32.DragQueryFileW.restype = wintypes.UINT
+    _open_any(u)
+    try:
+        formats, fmt = [], 0
+        while fmt := u.EnumClipboardFormats(fmt):
+            formats.append(fmt)
+        names = [_format_name(u, f) for f in formats]
+        if not formats:
+            return "empty", "", [], []
+        if any(n in SECRET_FORMATS for n in names):
+            return "secret", "", [], names
+        if CF_HDROP in formats and (drop := u.GetClipboardData(CF_HDROP)):
+            count = shell32.DragQueryFileW(drop, 0xFFFFFFFF, None, 0)
+            files = []
+            for i in range(count):
+                buffer = ctypes.create_unicode_buffer(shell32.DragQueryFileW(drop, i, None, 0) + 1)
+                shell32.DragQueryFileW(drop, i, buffer, len(buffer))
+                files.append(buffer.value)
+            if files:
+                return "files", "", files, names
+        if CF_UNICODETEXT in formats and (handle := u.GetClipboardData(CF_UNICODETEXT)):
+            pointer = k.GlobalLock(handle)
+            try:
+                text = ctypes.wstring_at(pointer) if pointer else ""
+            finally:
+                k.GlobalUnlock(handle)
+            return ("text", text, [], names) if text.strip() else ("empty", "", [], names)
+        if {CF_BITMAP, CF_DIB, CF_DIBV5} & set(formats):
+            return "image", "", [], names
+        return "other", "", [], names
+    finally:
+        u.CloseClipboard()
+
+
+def copy_text(text: str) -> None:
+    """Put text in the clipboard, as a copy in any program does (kept in the history)."""
+    u, k = _dlls()
+    data = text.encode("utf-16-le") + b"\0\0"
+    _open_any(u)
+    try:
+        u.EmptyClipboard()
+        handle = k.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not handle:
+            raise PlatformError("mémoire refusée pour le presse-papiers")
+        pointer = k.GlobalLock(handle)
+        ctypes.memmove(pointer, data, len(data))
+        k.GlobalUnlock(handle)
+        if not u.SetClipboardData(CF_UNICODETEXT, handle):
+            k.GlobalFree(handle)
+            raise PlatformError(f"presse-papiers refusé (erreur {ctypes.get_last_error()})")
+    finally:
+        u.CloseClipboard()

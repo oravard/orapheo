@@ -34,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
+from aivoicecontrol.appdirs import replace_file
 from aivoicecontrol.audio.wav import SAMPLE_RATE
 
 log = logging.getLogger(__name__)
@@ -380,7 +381,7 @@ class VoiceModel:
         arrays = {f"t{i}": t for i, (_, t) in enumerate(self.templates)}
         tmp = path.with_suffix(".tmp.npz")
         np.savez_compressed(tmp, meta=np.array(json.dumps(meta)), **arrays)
-        tmp.replace(path)
+        replace_file(tmp, path)
         return path
 
     @classmethod

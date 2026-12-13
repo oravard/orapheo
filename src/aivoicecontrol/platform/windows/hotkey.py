@@ -4,8 +4,12 @@ The hook sees every key of the session, without grabbing it (the key still reach
 applications). Only the hotkey and "another key was pressed" are used: other keys are neither
 logged nor stored. Keys typed by a program (SendInput, our own typing included) are ignored.
 
-Windows silently removes a hook that is slow to answer: the hook only queues the key, the
-push-to-talk logic and the callbacks run on another thread.
+Windows silently removes a hook that is slow to answer (``LowLevelHooksTimeout``): the hook
+only queues the key, the push-to-talk logic and the callbacks run on another thread. Still, it
+needs Python's lock, which a long import or a busy processor (transcription on a computer
+without a graphics card) can hold back: dictation then stopped answering until the assistant
+was restarted. The hook thread runs at high priority, and the hook is set again every
+``REHOOK_S`` (the new one first, then the old one removed: no key missed).
 """
 
 from __future__ import annotations
@@ -26,6 +30,9 @@ WH_KEYBOARD_LL = 13
 WM_QUIT = 0x0012
 WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x0100, 0x0101, 0x0104, 0x0105
 LLKHF_INJECTED = 0x10
+WM_TIMER = 0x0113
+REHOOK_S = 30.0
+THREAD_PRIORITY_TIME_CRITICAL = 15
 
 
 class _KBDLLHOOKSTRUCT(ctypes.Structure):
@@ -74,6 +81,10 @@ class KeyboardHook:
         user32.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
         user32.CallNextHookEx.restype = lresult
         user32.UnhookWindowsHookEx.argtypes = [wintypes.HHOOK]
+        user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+        user32.SetTimer.restype = ctypes.c_size_t
+        kernel32.GetCurrentThread.restype = wintypes.HANDLE
+        kernel32.SetThreadPriority.argtypes = [wintypes.HANDLE, ctypes.c_int]
         user32.GetMessageW.argtypes = [
             ctypes.POINTER(wintypes.MSG),
             wintypes.HWND,
@@ -98,16 +109,25 @@ class KeyboardHook:
 
         callback = hookproc(proc)  # kept alive for the hook's lifetime
         self._thread_id = kernel32.GetCurrentThreadId()
-        hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, callback, kernel32.GetModuleHandleW(None), 0)
+        kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL)
+        module = kernel32.GetModuleHandleW(None)
+        hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, callback, module, 0)
         if not hook:
             self._error = f"keyboard hook refused (error {ctypes.get_last_error()})"
             self._ready.set()
             return
         self._ready.set()
+        user32.SetTimer(None, 0, int(REHOOK_S * 1000), None)  # WM_TIMER in this thread's queue
         msg = wintypes.MSG()
         try:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-                pass
+                if msg.message == WM_TIMER:  # set again, in case Windows removed it
+                    new = user32.SetWindowsHookExW(WH_KEYBOARD_LL, callback, module, 0)
+                    if new:
+                        user32.UnhookWindowsHookEx(hook)
+                        hook = new
+                    else:
+                        log.warning("Keyboard hook not set again (error %d)", ctypes.get_last_error())
         finally:
             user32.UnhookWindowsHookEx(hook)
 

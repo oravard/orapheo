@@ -8,6 +8,7 @@ on Windows too: one way to move the folders (tests, a portable setup).
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import platformdirs
@@ -43,3 +44,22 @@ def cache_dir() -> Path:
 def runtime_dir() -> Path:
     """Control channel, single-instance lock."""
     return _folder("XDG_RUNTIME_DIR", platformdirs.user_runtime_path)
+
+
+REPLACE_TRIES = 20
+REPLACE_WAIT_S = 0.05
+
+
+def replace_file(tmp: Path, path: Path) -> None:
+    """``tmp`` put in place of ``path`` at once (a file written whole first). On Windows the
+    replacement is refused while another program has the file open a moment (antivirus,
+    search indexer, a window following the file: a macro deletion failed 6 times out of 20):
+    tried again for up to a second."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(REPLACE_WAIT_S)

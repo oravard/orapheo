@@ -38,7 +38,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from aivoicecontrol.appdirs import state_dir
+from aivoicecontrol.appdirs import replace_file, state_dir
 from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK
 
 if TYPE_CHECKING:
@@ -395,7 +395,7 @@ class Scheduler:
             tmp = self.path.with_suffix(".tmp")
             data = {"tasks": [asdict(t) for t in sorted(self._tasks.values(), key=lambda t: t.id)]}
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-            tmp.replace(self.path)
+            replace_file(tmp, self.path)
         except OSError as exc:
             log.warning("Scheduled tasks not saved: %s", exc)
 

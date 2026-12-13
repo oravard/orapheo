@@ -29,7 +29,6 @@ log = logging.getLogger(__name__)
 
 server = MCPServer("documents", log_level="WARNING")
 
-WINDOWS = os.name == "nt"  # no accessibility tree to compare yet: only LibreOffice's recovery
 PART_CHARS = 15000  # characters of a document given at once
 SEARCH_DEPTH = 6
 LIST_MARK = re.compile(r"^\s*(?:[•◦▪‣·●○■□➢➤✓\-–—*]|\d+[.)]|[a-zA-Z][.)])\s+")
@@ -60,7 +59,7 @@ def _find(path: str) -> Path:
 
 def _skipped(folder: Path) -> bool:
     """Hidden folders (dot ones, on Windows also AppData…) and Windows junctions."""
-    return is_hidden(folder) or (WINDOWS and folder.is_junction())
+    return is_hidden(folder) or (os.name == "nt" and folder.is_junction())
 
 
 # --- a document open with unsaved changes -------------------------------------------------------
@@ -76,8 +75,10 @@ async def unsaved_changes(path: Path, paragraphs: list[str]) -> str | None:
     recover it (closed without saving). None when nothing says so, or nothing can be read."""
     if not desktop_settings().read_windows:
         return None
-    from aivoicecontrol.desktop.atspi import Accessibility, AccessibilityUnavailable
+    from aivoicecontrol.desktop.atspi import AccessibilityUnavailable
     from aivoicecontrol.mcp_servers import apps, desktop
+
+    Accessibility = desktop.Accessibility  # AT-SPI, or UI Automation on Windows
 
     windows = desktop._compositor_windows() or []
     name = normalize(path.name)
@@ -85,8 +86,6 @@ async def unsaved_changes(path: Path, paragraphs: list[str]) -> str | None:
     recovering = [w for w in windows if apps.recovery_notice(w.title)]
     if not shown and not recovering:
         return None
-    if WINDOWS:  # the window's text is not read: only the recovery, which may be this document
-        return RECOVERY.format(window=recovering[0].title) if recovering else None
     saved = _plain(" ".join(paragraphs))
     try:
         async with Accessibility() as a11y:
@@ -113,6 +112,8 @@ async def unsaved_changes(path: Path, paragraphs: list[str]) -> str | None:
                         return UNSAVED.format(window=f"« {window.title} » (par exemple : « {text[:80]} »)")
     except (AccessibilityUnavailable, RuntimeError, TimeoutError, OSError) as exc:
         log.debug("Window of %s not compared: %s", path, exc)
+        if recovering:  # unreadable: it may be this document
+            return RECOVERY.format(window=recovering[0].title)
     return None
 
 

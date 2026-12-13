@@ -14,6 +14,7 @@ import functools
 import inspect
 import logging
 import re
+import sys
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -44,6 +45,9 @@ from aivoicecontrol.desktop.wayland import Window, WindowsUnavailable, activate
 from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, desktop_settings
 from aivoicecontrol.mcp_servers.apps import MIN_SCORE, score
 from aivoicecontrol.userdirs import mask_private, normalize
+
+if sys.platform == "win32":  # UI Automation, with the same interface
+    from aivoicecontrol.desktop.uia import Accessibility
 
 log = logging.getLogger(__name__)
 
@@ -959,7 +963,7 @@ def _editable(node: Node) -> bool:
 
 
 def _primary() -> str | None:
-    if not clipboard.available():
+    if clipboard.WINDOWS or not clipboard.available():  # no primary selection on Windows
         return None
     try:
         content = clipboard.read(primary=True)
@@ -1184,6 +1188,6 @@ if keyboard.available():
 
 
 if __name__ == "__main__":
-    if desktop_settings().read_windows:
+    if desktop_settings().read_windows and sys.platform != "win32":
         _enable_accessibility()
     server.run()

@@ -130,3 +130,28 @@ def test_hands_free_defaults_and_loading(tmp_path):
     path.write_text('[wake]\nenabled = true\nname = "Poséidon"\nfollow_up_s = 0\n', encoding="utf-8")
     loaded = load_config(path)
     assert loaded.wake.enabled and loaded.wake.name == "Poséidon" and loaded.wake.follow_up_s == 0
+
+
+def test_a_file_held_a_moment_is_replaced_once_free(tmp_path, monkeypatch):
+    """Windows refuses the replacement while another program has the file open (antivirus,
+    indexer): tried again."""
+    from pathlib import Path
+
+    from aivoicecontrol import appdirs
+
+    target, tmp = tmp_path / "macros.toml", tmp_path / "macros.tmp"
+    target.write_text("old", encoding="utf-8")
+    tmp.write_text("new", encoding="utf-8")
+    refusals = [PermissionError(13, "Accès refusé")] * 2
+    real = Path.replace
+
+    def replace(self, other):
+        if refusals:
+            raise refusals.pop()
+        return real(self, other)
+
+    monkeypatch.setattr(appdirs.os, "name", "nt")
+    monkeypatch.setattr(appdirs.time, "sleep", lambda s: None)
+    monkeypatch.setattr(Path, "replace", replace)
+    appdirs.replace_file(tmp, target)
+    assert target.read_text(encoding="utf-8") == "new" and not refusals

@@ -31,16 +31,19 @@ def test_hidden_tools_are_not_offered():
     assert asyncio.run(main()) == (["system_status"], True)
 
 
-def test_what_is_missing_on_windows_is_told_to_the_model():
+def test_what_is_missing_is_told_to_the_model(monkeypatch):
     assert availability.system_name("win32") == "Windows" and availability.system_name("linux") == "Linux"
     assert availability.unavailable_rule("linux") == "" and availability.hidden_tools("linux") == set()
-    rule = availability.unavailable_rule("win32")
-    assert rule.startswith("\nPas encore possible dans la version Windows de l'assistant : ")
-    assert "lire les fenêtres ouvertes" in rule and "pas encore possible sous Windows" in rule
-    assert {"read_window", "press_keys"} <= availability.hidden_tools("win32")
-    ported = {"search_files", "read_document", "list_emails", "send_email"}
-    assert ported.isdisjoint(availability.hidden_tools("win32"))
-    prompt = system_prompt(system="Windows", unavailable=rule)
-    assert prompt.startswith("Tu es l'assistant vocal d'un ordinateur sous Windows.")
+    assert availability.unavailable_rule("win32") == "" and not availability.hidden_tools(
+        "win32"
+    )  # all ported
+    missing = availability.Capability("lire le contenu d'une fenêtre", ("read_window", "act"))
+    monkeypatch.setitem(availability.NOT_PORTED, "darwin", (missing,))
+    rule = availability.unavailable_rule("darwin")
+    assert rule.startswith("\nPas encore possible dans la version macOS de l'assistant : ")
+    assert "lire le contenu d'une fenêtre" in rule and "pas encore possible sous macOS" in rule
+    assert availability.hidden_tools("darwin") == {"read_window", "act"}
+    prompt = system_prompt(system="macOS", unavailable=rule)
+    assert prompt.startswith("Tu es l'assistant vocal d'un ordinateur sous macOS.")
     assert prompt.endswith(rule)
     assert system_prompt().startswith("Tu es l'assistant vocal d'un ordinateur sous Linux.")

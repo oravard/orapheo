@@ -230,8 +230,6 @@ def test_unsaved_changes_are_seen_in_the_window(odt, monkeypatch):
     """The window shows a paragraph the file does not have: the work is not saved."""
     from aivoicecontrol.mcp_servers import desktop
 
-    monkeypatch.setattr(server, "WINDOWS", False)  # the accessibility tree (Windows: titles only)
-
     window = Window("w", "Compte rendu.odt — LibreOffice Writer", "libreoffice-writer", {ACTIVATED})
     shown = ["• La sortie a était bien", "Une phrase ajoutée sans enregistrer."]
 
@@ -254,7 +252,7 @@ def test_unsaved_changes_are_seen_in_the_window(odt, monkeypatch):
             return Node(("bus", "/w"), role="frame", children=[doc])
 
     monkeypatch.setattr(desktop, "_compositor_windows", lambda: [window])
-    monkeypatch.setattr("aivoicecontrol.desktop.atspi.Accessibility", FakeA11y)
+    monkeypatch.setattr(desktop, "Accessibility", FakeA11y)  # AT-SPI or UI Automation alike
     paragraphs = paragraphs_of(odt)
     seen = asyncio.run(server.unsaved_changes(odt, paragraphs))
     assert seen.startswith(

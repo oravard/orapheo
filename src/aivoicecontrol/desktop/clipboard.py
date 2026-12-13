@@ -10,6 +10,7 @@ KeePassXC, KDE): they are never read.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -37,8 +38,11 @@ class Content:
     types: list[str] = field(default_factory=list)
 
 
+WINDOWS = os.name == "nt"  # the Windows clipboard itself (platform/windows/clipboard.py)
+
+
 def available() -> bool:
-    return shutil.which("wl-paste") is not None
+    return WINDOWS or shutil.which("wl-paste") is not None
 
 
 def _paste(*args: str) -> bytes | None:
@@ -69,7 +73,10 @@ def types(primary: bool = False) -> list[str]:
 
 def read(primary: bool = False) -> Content:
     """What the clipboard (or the primary selection) holds: text only is read; files are given
-    by their paths, an image or anything else by its type only."""
+    by their paths, an image or anything else by its type only. Windows has no primary
+    selection: empty."""
+    if WINDOWS:
+        return _read_windows(primary)
     offered = types(primary)
     extra = ["--primary"] if primary else []
     if not offered:
@@ -111,9 +118,31 @@ def _files(data: bytes | None) -> list[str]:
     return paths
 
 
+def _read_windows(primary: bool) -> Content:
+    from aivoicecontrol.platform.base import PlatformError
+    from aivoicecontrol.platform.windows.clipboard import read_clipboard
+
+    if primary:
+        return Content("empty")
+    try:
+        kind, text, files, names = read_clipboard()
+    except (PlatformError, OSError) as exc:
+        raise ClipboardUnavailable(str(exc)) from exc
+    return Content(kind, text=text, files=files, types=names)
+
+
 def copy(text: str) -> None:
     """Put text in the clipboard. wl-copy stays in the background to serve it: its output is not
     captured (reading it would wait for that process to end)."""
+    if WINDOWS:
+        from aivoicecontrol.platform.base import PlatformError
+        from aivoicecontrol.platform.windows.clipboard import copy_text
+
+        try:
+            copy_text(text)
+        except (PlatformError, OSError) as exc:
+            raise ClipboardUnavailable(str(exc)) from exc
+        return
     try:
         result = subprocess.run(
             ["wl-copy", "--type", "text/plain;charset=utf-8"],

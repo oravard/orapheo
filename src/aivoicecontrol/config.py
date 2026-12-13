@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from aivoicecontrol.appdirs import config_dir
+from aivoicecontrol.appdirs import config_dir, replace_file
 
 log = logging.getLogger(__name__)
 
@@ -316,7 +316,7 @@ def save_config(config: Config, path: Path | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
-    tmp.replace(path)
+    replace_file(tmp, path)
     return path
 
 

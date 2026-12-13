@@ -57,6 +57,7 @@ class WindowsKeys:
 
     def __init__(self) -> None:
         self.injector = SendInputInjector(key_delay_s=0.002)
+        self._paster = None
 
     def press(self, combos: list[tuple[list[str], str]]) -> None:
         resolve, scan_code = _front_layout()
@@ -69,4 +70,10 @@ class WindowsKeys:
         self.injector.send_events(events)
 
     def type_text(self, text: str) -> None:
-        self.injector.type_text(text)
+        """Pasted, as dictation does (typed key by key, an application lagging behind garbles
+        it: Windows 11 Notepad)."""
+        if self._paster is None:
+            from aivoicecontrol.platform.windows.clipboard import ClipboardInjector
+
+            self._paster = ClipboardInjector(self.injector)
+        self._paster.type_text(text)

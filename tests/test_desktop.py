@@ -1357,6 +1357,14 @@ def test_long_selection_is_cut(screen):
     assert out.endswith("[texte coupé : 25000 caractères, seuls les 20000 premiers sont donnés]")
 
 
+@pytest.fixture(autouse=True)
+def wayland_clipboard(monkeypatch):
+    """The clipboard through wl-clipboard, faked here (Windows: test_windows_desktop.py)."""
+    from aivoicecontrol.desktop import clipboard
+
+    monkeypatch.setattr(clipboard, "WINDOWS", False)
+
+
 class FakePaste:
     """wl-paste: ``offers`` by MIME type; nothing copied when empty."""
 

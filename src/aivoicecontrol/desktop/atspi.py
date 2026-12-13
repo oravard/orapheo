@@ -15,6 +15,7 @@ also want ``ACCESSIBILITY_ENABLED=1`` in their environment or ``--force-renderer
 from __future__ import annotations
 
 import asyncio
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -118,6 +119,8 @@ class Accessibility:
         self._numbered_roles: set[str] = set()  # applications without GetRoleName (AccessKit)
 
     async def __aenter__(self) -> Accessibility:
+        if sys.platform == "win32":
+            raise AccessibilityUnavailable("pas d'AT-SPI sous Windows")
         from jeepney.io.asyncio import open_dbus_router
 
         try:
@@ -365,6 +368,8 @@ STATUS = "org.a11y.Status"
 
 
 async def _session_call(method: str, interface: str, signature: str | None = None, body: tuple = ()) -> tuple:
+    if sys.platform == "win32":
+        raise AccessibilityUnavailable("pas d'AT-SPI sous Windows")
     from jeepney.io.asyncio import open_dbus_router
 
     try:

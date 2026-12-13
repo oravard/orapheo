@@ -26,7 +26,7 @@ import tomlkit
 from aivoicecontrol.agent.macros import LEFT_OUT, clean_name, name_key, needless_searches
 from aivoicecontrol.agent.plan import MAX_STEPS, PLAN_SERVER
 from aivoicecontrol.agent.tools import Tool
-from aivoicecontrol.appdirs import config_dir
+from aivoicecontrol.appdirs import config_dir, replace_file
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.agent import Action
@@ -177,7 +177,7 @@ class QuickBook:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
-        tmp.replace(self.path)
+        replace_file(tmp, self.path)
         stat = self.path.stat()
         self._stamp = (stat.st_mtime_ns, stat.st_size)
 

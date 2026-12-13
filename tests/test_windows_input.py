@@ -187,8 +187,9 @@ def test_input_structure_has_the_windows_size():
 
 
 class FakeClipboard:
-    def __init__(self, contents, takes=True):
+    def __init__(self, contents, takes=True, taken_back=0, read_by=""):
         self.contents, self.takes, self.mine, self.log = contents, takes, False, []
+        self.taken_back, self.read_by = taken_back, read_by  # VirtualBox's clipboard sharing
 
     def snapshot(self):
         self.log.append("snapshot")
@@ -197,13 +198,22 @@ class FakeClipboard:
     def offer(self, text, paster_pid):
         self.log.append(f"offer {text!r} to {paster_pid}")
         self.contents, self.mine = [(13, text)], True
+        if self.taken_back:
+            self.taken_back -= 1
+            self.contents, self.mine = [(13, "vieille phrase")], False
 
     def wait_taken(self, timeout_s):
         self.log.append("wait")
         return self.takes
 
+    def rendered_elsewhere(self):
+        return self.read_by
+
     def owned(self):
         return self.mine
+
+    def owner_name(self):
+        return "VBoxTray"
 
     def restore(self, saved):
         self.log.append("restore")
@@ -229,7 +239,7 @@ def paster(clipboard, sent):
 
     timers.clear()
     keys = injector(sent, Clock())
-    return ClipboardInjector(keys, clipboard, front_pid=lambda: 42, timer=FakeTimer)
+    return ClipboardInjector(keys, clipboard, front_pid=lambda: 42, timer=FakeTimer, sleep=lambda s: None)
 
 
 def test_text_is_pasted_ctrl_held_until_taken_then_the_clipboard_comes_back():
@@ -276,6 +286,50 @@ def test_a_copy_in_between_is_kept_and_ctrl_is_released_without_a_paste():
     assert board.contents == [(1, b"copied again")]
 
 
+def test_clipboard_taken_back_by_virtualbox():
+    """VirtualBox's clipboard sharing takes the clipboard back right after us: Ctrl+V would
+    paste its contents (an old sentence, every time). Offered again; else typed key by key."""
+    from aivoicecontrol.platform.windows.clipboard import OFFER_TRIES, VK_V
+
+    sent, board = [], FakeClipboard([(1, b"x")], taken_back=1)
+    paster(board, sent).type_text("bonjour")
+    assert board.log.count("offer 'bonjour' to 42") == 2 and sent[0][:2] == [
+        (VK_LCONTROL, 0, 0),
+        (VK_V, 0, 0),
+    ]
+    sent, board = [], FakeClipboard([(1, b"x")], taken_back=OFFER_TRIES)
+    paster(board, sent).type_text("ok")
+    assert "wait" not in board.log and sent and all(e[0] != VK_LCONTROL for b in sent for e in b)  # typed
+
+
+def test_text_read_by_another_program_first_ctrl_released_soon():
+    """Read by VirtualBox before the window in front: the window pastes without asking us, so
+    Ctrl is released after a short wait (held 2 s, the user's keys became shortcuts)."""
+    sent, board = [], FakeClipboard([(1, b"x")], takes=False, read_by="VBoxTray")
+    paster(board, sent).type_text("a")
+    assert board.log.count("wait") == 1 and sent[-1] == [(VK_LCONTROL, 0, KEYEVENTF_KEYUP)]
+
+
+def test_ctrl_release_is_retried():
+    from aivoicecontrol.platform.windows.clipboard import ClipboardInjector
+
+    class Keys:
+        def __init__(self):
+            self.sent, self.refusals = [], 1
+
+        def send_events(self, events):
+            if events == [(VK_LCONTROL, 0, KEYEVENTF_KEYUP)] and self.refusals:
+                self.refusals -= 1
+                raise PlatformError("refusé")
+            self.sent.append(events)
+
+    keys = Keys()
+    ClipboardInjector(
+        keys, FakeClipboard([]), front_pid=lambda: 1, timer=FakeTimer, sleep=lambda s: None
+    ).type_text("a")
+    assert keys.sent[-1] == [(VK_LCONTROL, 0, KEYEVENTF_KEYUP)]
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows clipboard")
 def test_windows_clipboard_hands_the_text_over_when_pasted():
     import ctypes
@@ -320,3 +374,33 @@ def test_window_in_front_and_program_names():
     assert program_of(os.getpid()) in ("python", "python3", "pytest")
     window = wayland.front_window()  # none in an SSH session; the window in front at the desk
     assert window is None or (window.active and window.id.isdigit())
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows keyboard hook")
+def test_keyboard_hook_is_set_again_and_stops(monkeypatch):
+    import time
+
+    from aivoicecontrol.platform.windows import hotkey
+
+    monkeypatch.setattr(hotkey, "REHOOK_S", 0.05)
+    hook = hotkey.KeyboardHook(lambda *key: None)
+    hook.start()
+    time.sleep(0.3)  # set again a few times
+    assert hook._thread.is_alive()
+    hook.stop()
+    assert hook._thread is None
+
+
+def test_without_a_console_warnings_go_to_a_file(tmp_path, monkeypatch):
+    import logging
+
+    from aivoicecontrol import __main__ as cli
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    handler = cli._log_file()
+    try:
+        handler.emit(logging.LogRecord("x", logging.WARNING, "", 0, "presse-papiers repris", None, None))
+        handler.flush()
+        assert "presse-papiers repris" in next(tmp_path.rglob("aivc.log")).read_text(encoding="utf-8")
+    finally:
+        handler.close()

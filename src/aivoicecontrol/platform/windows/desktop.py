@@ -4,6 +4,7 @@ handle as identifier, the title, and the program (the executable's name, « note
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
 import time
 from ctypes import wintypes
@@ -16,6 +17,8 @@ GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x80
 DWMWA_CLOAKED = 14  # a Store app's window kept while it is closed or suspended: not shown
 # The desktop and the taskbar: no window in front
+log = logging.getLogger(__name__)
+
 _SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 # Store apps are drawn inside a frame of this program: the app is its child window
 _FRAME_HOST = "applicationframehost"
@@ -198,6 +201,18 @@ def activate(window_id: str) -> None:
 
     _send_input([(VK_F24, 0, 0), (VK_F24, 0, KEYEVENTF_KEYUP)])
     u.SetForegroundWindow(hwnd)
+    if _front_is(u, hwnd):
+        return
+    try:  # UI Automation may give the focus where the program itself may not
+        from aivoicecontrol.desktop.uia import focus_window
+
+        focus_window(int(window_id))
+    except Exception as exc:
+        log.debug("Focus through UI Automation refused: %s", exc)
+    if _front_is(u, hwnd):
+        return
+    u.SwitchToThisWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
+    u.SwitchToThisWindow(hwnd, True)  # as Alt+Tab does
     if not _front_is(u, hwnd):
         raise OSError("Windows garde une autre fenêtre au premier plan")
 

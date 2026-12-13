@@ -1,5 +1,5 @@
 """Documents on Windows: LibreOffice found where Windows registers it, hidden folders not
-searched, its recovery window seen by its title."""
+searched, its recovery window seen by its title when the windows cannot be read."""
 
 import asyncio
 import os
@@ -45,7 +45,7 @@ def test_libreoffice_recovery_seen_by_its_title(tmp_path, monkeypatch):
     doc = tmp_path / "Compte rendu.odt"
     windows = [Window("1", "Compte rendu.odt - LibreOffice Writer", "soffice", {ACTIVATED})]
     monkeypatch.setattr(desktop, "_compositor_windows", lambda: windows)
-    assert asyncio.run(server.unsaved_changes(doc, ["x"])) is None  # its text is not compared
+    assert asyncio.run(server.unsaved_changes(doc, ["x"])) is None  # unreadable here: not compared
     windows.append(Window("2", "Récupération de documents LibreOffice 26.2", "soffice", set()))
     assert asyncio.run(server.unsaved_changes(doc, ["x"])).startswith(
         "ATTENTION : LibreOffice propose de récupérer"

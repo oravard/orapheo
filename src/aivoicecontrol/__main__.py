@@ -559,6 +559,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_devices)
 
     args = parser.parse_args(argv)
+    windowless = sys.stderr is None
     for name in ("stdout", "stderr"):
         stream = getattr(sys, name)
         if stream is None:  # pythonw.exe (Windows shortcut): no console at all
@@ -569,8 +570,33 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         datefmt="%H:%M:%S",  # to put the log beside the action journal and the system's (suspend)
+        handlers=[_log_file()] if windowless else None,
     )
     return args.func(args)
+
+
+LOG_FILE_BYTES = 1_000_000
+
+
+def _log_file() -> logging.Handler:
+    """Without a console (started from the Start menu), warnings go to a file beside the action
+    journal (``aivc.log``, kept small), to understand what went wrong afterwards."""
+    from logging.handlers import RotatingFileHandler
+
+    from aivoicecontrol.appdirs import state_dir
+
+    path = state_dir() / "aivc.log"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler: logging.Handler = RotatingFileHandler(
+            path, maxBytes=LOG_FILE_BYTES, backupCount=1, encoding="utf-8"
+        )
+    except OSError:
+        handler = logging.StreamHandler()
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%d/%m %H:%M:%S")
+    )
+    return handler
 
 
 if __name__ == "__main__":

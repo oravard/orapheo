@@ -19,24 +19,7 @@ class Capability:
 
 
 NOT_PORTED: dict[str, tuple[Capability, ...]] = {
-    "win32": (
-        Capability(
-            "lire les fenêtres ouvertes ou y agir (cliquer, écrire, changer de fenêtre, appuyer sur des "
-            "touches), lire la sélection ou le presse-papiers",
-            (
-                "list_windows",
-                "read_window",
-                "focus_window",
-                "act",
-                "press_keys",
-                "type_text",
-                "get_selection",
-                "get_clipboard",
-                "replace_selection",
-                "copy_to_clipboard",
-            ),
-        ),
-    ),
+    "win32": (),  # everything ported (December 2026)
 }
 
 SYSTEM_NAMES = {"win32": "Windows", "darwin": "macOS"}

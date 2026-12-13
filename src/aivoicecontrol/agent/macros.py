@@ -36,7 +36,7 @@ import tomlkit
 
 from aivoicecontrol.agent.plan import MAX_STEPS, PLAN_SERVER, PLAN_TOOL, STEP_TOOL
 from aivoicecontrol.agent.tools import Tool
-from aivoicecontrol.appdirs import config_dir
+from aivoicecontrol.appdirs import config_dir, replace_file
 from aivoicecontrol.userdirs import normalize
 
 if TYPE_CHECKING:
@@ -233,7 +233,7 @@ class MacroBook:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
-        tmp.replace(self.path)
+        replace_file(tmp, self.path)
         stat = self.path.stat()
         self._stamp = (stat.st_mtime_ns, stat.st_size)
 
