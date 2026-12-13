@@ -10,6 +10,22 @@ from aivoicecontrol.stt.base import SttEngine, SttError
 
 log = logging.getLogger(__name__)
 
+# On a GPU, in order of preference: float16 where the card computes it (from Volta on, compute
+# capability 7.0), else int8 weights computed in float32: a Pascal card (GTX 10xx) refuses
+# float16, and float32 does not fit beside the display in 4 GB (34 s a sentence on a GTX 1050 Ti,
+# 2 s in int8_float32).
+GPU_COMPUTE_TYPES = ("float16", "int8_float32", "int8", "float32")
+
+
+def _gpu_compute_type() -> str:
+    import ctranslate2
+
+    try:
+        supported = ctranslate2.get_supported_compute_types("cuda")
+    except Exception:  # no usable CUDA here: the model load will tell
+        return "float16"
+    return next((t for t in GPU_COMPUTE_TYPES if t in supported), "float32")
+
 
 class FasterWhisperEngine(SttEngine):
     name = "local"
@@ -57,7 +73,7 @@ class FasterWhisperEngine(SttEngine):
             device = "cuda" if has_gpu and not missing else "cpu"
         compute_type = self.compute_type
         if compute_type == "auto":
-            compute_type = "float16" if device == "cuda" else "int8"
+            compute_type = _gpu_compute_type() if device == "cuda" else "int8"
         return device, compute_type
 
     def load(self) -> None:

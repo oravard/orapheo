@@ -165,6 +165,28 @@ def test_local_engine_cuda_requested_without_libraries(monkeypatch):
         FasterWhisperEngine(device="cuda")._resolve_device()
 
 
+@pytest.mark.parametrize(
+    "supported, expected",
+    [
+        ({"float32", "float16", "int8_float16", "int8", "int8_float32", "bfloat16"}, "float16"),
+        ({"float32", "int8", "int8_float32"}, "int8_float32"),  # Pascal (GTX 1050 Ti): no float16
+        ({"float32"}, "float32"),
+    ],
+)
+def test_the_gpu_compute_type_is_one_the_card_supports(monkeypatch, supported, expected):
+    import ctranslate2
+
+    from aivoicecontrol.stt import cuda_libs
+    from aivoicecontrol.stt.local import FasterWhisperEngine
+
+    monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
+    monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: [])
+    monkeypatch.setattr(ctranslate2, "get_cuda_device_count", lambda: 1)
+    monkeypatch.setattr(ctranslate2, "get_supported_compute_types", lambda device: supported)
+    assert FasterWhisperEngine(device="auto")._resolve_device() == ("cuda", expected)
+    assert FasterWhisperEngine(device="cpu")._resolve_device() == ("cpu", "int8")
+
+
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="CUDA libraries named for Linux")
 def test_cuda_libs_are_loadable_in_the_dev_environment():
     from aivoicecontrol.stt import cuda_libs
