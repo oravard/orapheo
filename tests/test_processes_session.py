@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -82,6 +83,8 @@ def test_session_and_others_processes_refused(monkeypatch):
 
 @pytest.fixture
 def commands(monkeypatch):
+    if os.name == "nt":
+        pytest.skip("systemd and logind (Windows: test_windows_session.py)")
     calls = []
     state = {"timer": None}
 

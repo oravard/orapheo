@@ -36,8 +36,8 @@ def test_what_is_missing_on_windows_is_told_to_the_model():
     assert availability.unavailable_rule("linux") == "" and availability.hidden_tools("linux") == set()
     rule = availability.unavailable_rule("win32")
     assert rule.startswith("\nPas encore possible dans la version Windows de l'assistant : ")
-    assert "régler le volume du son" in rule and "pas encore possible sous Windows" in rule
-    assert {"volume", "read_window"} <= availability.hidden_tools("win32")
+    assert "lire, écrire ou répondre à des mails" in rule and "pas encore possible sous Windows" in rule
+    assert {"list_emails", "read_window"} <= availability.hidden_tools("win32")
     assert "search_files" not in availability.hidden_tools("win32")  # ported
     prompt = system_prompt(system="Windows", unavailable=rule)
     assert prompt.startswith("Tu es l'assistant vocal d'un ordinateur sous Windows.")

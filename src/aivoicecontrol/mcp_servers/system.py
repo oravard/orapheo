@@ -8,6 +8,7 @@ command must not wait longer.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -26,7 +27,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from aivoicecontrol.mcp_servers._common import READ_ONLY, human_size
-from aivoicecontrol.userdirs import display_path, resolve_user_path
+from aivoicecontrol.userdirs import display_path, normalize, resolve_user_path
 
 server = MCPServer("system", log_level="WARNING")  # expected tool errors are not logged
 
@@ -371,6 +372,66 @@ def _similar(pattern: str) -> list[str]:
     return list(found)
 
 
+WINDOWS_STATES = {
+    "running": "en cours",
+    "stopped": "arrêté",
+    "start_pending": "en cours de démarrage",
+    "stop_pending": "en cours d'arrêt",
+    "paused": "en pause",
+    "pause_pending": "en cours de mise en pause",
+    "continue_pending": "en cours de reprise",
+}
+WINDOWS_STARTS = {
+    "automatic": "démarre automatiquement",
+    "manual": "démarré à la demande",
+    "disabled": "désactivé",
+}
+MAX_SERVICES = 15
+
+
+def _windows_service(service) -> str:
+    try:
+        info = service.as_dict()
+    except psutil.Error:
+        return f"{service.display_name()} ({service.name()}) : état illisible."
+    state = WINDOWS_STATES.get(info.get("status") or "", info.get("status") or "?")
+    start = WINDOWS_STARTS.get(info.get("start_type") or "", info.get("start_type") or "?")
+    text = f"{info['display_name']} ({info['name']}) : {state}, {start}."
+    if description := (info.get("description") or "").strip():
+        text += f" {description[:200]}{'…' if len(description) > 200 else ''}"
+    return text
+
+
+def _windows_services(name: str | None) -> str:
+    """Windows has no « failed » services: without a name, the automatic ones that are stopped."""
+    services = list(psutil.win_service_iter())  # type: ignore[attr-defined]
+    if not name or not name.strip():
+        stopped = []
+        for service in services:
+            with contextlib.suppress(psutil.Error):
+                if service.start_type() == "automatic" and service.status() == "stopped":
+                    stopped.append(f"- {service.display_name()} ({service.name()})")
+        if not stopped:
+            return "Tous les services à démarrage automatique sont en cours."
+        more = f"\n… et {len(stopped) - MAX_SERVICES} autre(s)" if len(stopped) > MAX_SERVICES else ""
+        return (
+            "Services à démarrage automatique arrêtés (souvent normal : certains ne tournent "
+            "qu'au besoin) :\n"
+            + "\n".join(stopped[:MAX_SERVICES])
+            + more
+        )
+    wanted = normalize(name.strip())
+    names = [(s, normalize(s.name()), normalize(s.display_name())) for s in services]
+    exact = [s for s, short, shown in names if wanted in (short, shown)]
+    found = exact or [s for s, short, shown in names if wanted in short or wanted in shown]
+    if not found:
+        return f"Aucun service ne correspond à « {name} »."
+    if len(found) > 5:
+        names = ", ".join(f"{s.display_name()} ({s.name()})" for s in found[:20])
+        return f"Plusieurs services correspondent à « {name} » : {names}. Préciser lequel."
+    return "\n".join(_windows_service(s) for s in found)
+
+
 @server.tool(annotations=READ_ONLY)
 def service_status(
     name: Annotated[
@@ -382,6 +443,8 @@ def service_status(
 ) -> str:
     """État d'un service du système (systemd) : actif ou arrêté, démarrage automatique, derniers messages \
 en cas d'arrêt ou d'échec. Sans nom : la liste des services en échec."""
+    if os.name == "nt":
+        return _windows_services(name)
     if shutil.which("systemctl") is None:
         raise ToolError("systemd n'est pas disponible sur cet ordinateur")
     if not name or not name.strip():

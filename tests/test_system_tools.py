@@ -170,6 +170,7 @@ def systemctl(units, failed="", similar=""):
     return answer
 
 
+@pytest.mark.skipif(os.name == "nt", reason="systemd (Windows: test_windows_session.py)")
 def test_failed_services_are_grouped(commands):
     commands[("systemctl",)] = systemctl({}, failed=FAILED)
     text = system.service_status()
@@ -177,6 +178,7 @@ def test_failed_services_are_grouped(commands):
     assert "- cups.service : CUPS Scheduler" in text
 
 
+@pytest.mark.skipif(os.name == "nt", reason="systemd (Windows: test_windows_session.py)")
 def test_service_found_by_approximate_name(commands):
     commands[("systemctl",)] = systemctl(
         {"sshd.service": SSHD}, similar="sshd.service enabled disabled\nsshd-keygen@.service static -\n"
@@ -187,6 +189,7 @@ def test_service_found_by_approximate_name(commands):
     )
 
 
+@pytest.mark.skipif(os.name == "nt", reason="systemd (Windows: test_windows_session.py)")
 def test_stopped_service_shows_its_last_messages(commands):
     stopped = SSHD.replace("ActiveState=active", "ActiveState=failed").replace("running", "failed")
     commands[("systemctl",)] = systemctl({"sshd.service": stopped})
@@ -196,6 +199,7 @@ def test_stopped_service_shows_its_last_messages(commands):
     assert text.endswith("Derniers messages :\ndéc. 03 10:00:00 pc sshd[1]: fatal: port 22 already in use")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="systemd (Windows: test_windows_session.py)")
 def test_unknown_service(commands):
     similar = (
         "docker-desktop.service not-found inactive dead docker-desktop.service\nfoo-dock.socket enabled -\n"
@@ -207,6 +211,7 @@ def test_unknown_service(commands):
     assert system.service_status("docker") == "Aucun service ne correspond à « docker »."
 
 
+@pytest.mark.skipif(os.name == "nt", reason="systemd (Windows: test_windows_session.py)")
 def test_without_systemd(monkeypatch):
     monkeypatch.setattr(system.shutil, "which", lambda cmd: None)
     with pytest.raises(ToolError, match="systemd"):

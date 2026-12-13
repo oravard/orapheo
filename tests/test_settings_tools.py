@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -137,6 +138,7 @@ def mixer(monkeypatch):
     return state
 
 
+@pytest.mark.skipif(os.name == "nt", reason="wpctl (Windows: test_windows_session.py)")
 def test_volume(mixer):
     assert session.volume() == "Volume : 45 % (Haut-parleurs)."
     assert session.volume("up") == "Volume : 55 % (Haut-parleurs)."

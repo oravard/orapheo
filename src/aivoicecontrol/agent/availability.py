@@ -25,12 +25,6 @@ NOT_PORTED: dict[str, tuple[Capability, ...]] = {
             ("read_document", "save_corrected_copy", "export_pdf"),
         ),
         Capability(
-            "verrouiller l'écran, mettre en veille, éteindre, redémarrer ou empêcher la mise en veille",
-            ("session_info", "lock_screen", "power_action", "cancel_power_action", "keep_awake"),
-        ),
-        Capability("régler le volume du son", ("volume",)),
-        Capability("l'état des services du système", ("service_status",)),
-        Capability(
             "lire, écrire ou répondre à des mails, chercher un contact",
             (
                 "list_emails",

@@ -6,6 +6,9 @@ transient systemd timer of the user (``aivc-power``): it waits a few seconds eve
 « now », so that the assistant's answer is heard before the screen goes black, and a later
 one can be cancelled. Logging out asks the desktop (COSMIC, GNOME, KDE), so that programs
 close properly; ``loginctl terminate-session`` only as a last resort.
+
+Windows: the same tools through Windows itself (platform/windows/power.py, audio.py): a small
+waiting process of ours stands for systemd's timers.
 """
 
 from __future__ import annotations
@@ -23,6 +26,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY
+
+WINDOWS = os.name == "nt"
 
 server = MCPServer("session", log_level="WARNING")  # expected tool errors are not logged
 
@@ -109,6 +114,8 @@ def session_info() -> str:
     """État de la session : type, écran verrouillé ou non, ce qui empêche la mise en veille \
 (programmes qui la bloquent), action programmée (extinction, veille…), maintien éveillé en cours, \
 et ce que l'ordinateur permet (veille, hibernation)."""
+    if WINDOWS:
+        return _windows_session_info()
     lines = []
     session = os.environ.get("XDG_SESSION_ID")
     shown = run(
@@ -145,9 +152,30 @@ et ce que l'ordinateur permet (veille, hibernation)."""
     return "\n".join(lines) or "État de la session indisponible."
 
 
+def _windows_session_info() -> str:
+    from aivoicecontrol.platform.windows import power
+
+    lines = ["Session Windows."]
+    if scheduled := power.scheduled("power"):
+        lines.append(f"Programmé : {scheduled}.")
+    if awake := power.scheduled("awake"):
+        lines.append(f"Maintenu éveillé : {awake}.")
+    can = power.capabilities()
+    possible = [POWER[a][1].split(" (")[0] for a in ("suspend", "hibernate") if can.get(a)]
+    if possible:
+        lines.append("Possible : " + ", ".join(possible) + ".")
+    return "\n".join(lines)
+
+
 @server.tool(annotations=OPENS)
 def lock_screen() -> str:
     """Verrouiller l'écran (la session continue, le mot de passe sera demandé)."""
+    if WINDOWS:
+        import ctypes
+
+        if not ctypes.WinDLL("user32").LockWorkStation():
+            raise ToolError("verrouillage impossible")
+        return "Écran verrouillé."
     session = os.environ.get("XDG_SESSION_ID")
     done = run(["loginctl", "lock-session", session] if session else ["loginctl", "lock-sessions"])
     if done is None or done.returncode != 0:
@@ -175,6 +203,8 @@ ou plus tard (« éteins dans une heure »). Remplace une action déjà programm
 cancel_power_action l'annule. Les programmes ouverts sont fermés à l'extinction, au \
 redémarrage et à la déconnexion (travail non enregistré perdu)."""
     verb, phrase, can = POWER[action]
+    if WINDOWS:
+        return _windows_power(action, phrase, delay_minutes)
     if not shutil.which("systemd-run"):
         raise ToolError("systemd-run absent : action impossible sur ce système")
     if can and (answer := _logind(can)) not in (None, "yes", "challenge"):
@@ -196,9 +226,35 @@ redémarrage et à la déconnexion (travail non enregistré perdu)."""
     return head + (f" (remplace : {replaced})" if replaced else "")
 
 
+def _windows_power(action: str, phrase: str, delay_minutes: float) -> str:
+    from aivoicecontrol.platform.windows import power
+
+    if action in ("suspend", "hibernate") and not power.capabilities().get(action):
+        raise ToolError(f"{phrase} impossible sur cet ordinateur")
+    delay_s = max(delay_minutes * 60, NOW_DELAY_S)
+    replaced = power.scheduled("power")
+    if action in ("suspend", "hibernate"):
+        power.stop("awake")  # our own request would block the sleep asked for
+    description = f"{phrase} {_at(delay_s)}"
+    try:
+        power.start("power", action, delay_s, description)
+    except OSError as exc:
+        raise ToolError(f"{phrase} non programmée : {exc}") from exc
+    head = f"{phrase[0].upper()}{phrase[1:]} {_at(delay_s)}."
+    return head + (f" (remplace : {replaced})" if replaced else "")
+
+
 @server.tool(annotations=OPENS)
 def cancel_power_action() -> str:
     """Annuler la mise en veille, l'extinction, le redémarrage ou la déconnexion programmés."""
+    if WINDOWS:
+        from aivoicecontrol.platform.windows import power
+
+        scheduled = power.scheduled("power")
+        if scheduled is None:
+            return "Aucune action programmée."
+        power.stop("power")
+        return f"Annulé : {scheduled}."
     scheduled = _scheduled(POWER_UNIT)
     if scheduled is None:
         return "Aucune action programmée."
@@ -219,6 +275,8 @@ def keep_awake(
 ) -> str:
     """Empêcher la mise en veille automatique de l'ordinateur pendant un moment (téléchargement, \
 film, présentation), ou arrêter de l'empêcher. L'écran peut encore s'éteindre selon le bureau."""
+    if WINDOWS:
+        return _windows_keep_awake(minutes)
     was = _stop_unit(AWAKE_UNIT)
     if minutes <= 0:
         return "La mise en veille automatique est de nouveau permise." if was else "Rien ne la retenait."
@@ -236,6 +294,21 @@ film, présentation), ou arrêter de l'empêcher. L'écran peut encore s'éteind
     return f"Pas de mise en veille automatique {until}."
 
 
+def _windows_keep_awake(minutes: float) -> str:
+    from aivoicecontrol.platform.windows import power
+
+    was = power.stop("awake")
+    if minutes <= 0:
+        return "La mise en veille automatique est de nouveau permise." if was else "Rien ne la retenait."
+    seconds = int(minutes * 60)
+    until = f"jusqu'{_at(seconds)}" if seconds >= 60 else f"pendant {seconds} s"
+    try:
+        power.start("awake", "awake", seconds, until)
+    except OSError as exc:
+        raise ToolError(f"impossible : {exc}") from exc
+    return f"Pas de mise en veille automatique {until}."
+
+
 # --- sound volume -----------------------------------------------------------------------------
 
 SINK = "@DEFAULT_AUDIO_SINK@"  # wpctl (PipeWire)
@@ -246,6 +319,13 @@ MAX_VOLUME = 150  # %; above 100 the sound is amplified (may distort)
 
 def _volume_state() -> tuple[int, bool, str] | None:
     """Volume in %, muted, name of the output; None without wpctl nor pactl."""
+    if WINDOWS:
+        from aivoicecontrol.platform.windows import audio
+
+        try:
+            return audio.get_volume()
+        except OSError as exc:
+            raise ToolError(f"volume inaccessible : {exc}") from exc
     if (done := run(["wpctl", "get-volume", SINK])) is not None and done.returncode == 0:
         match = re.search(r"Volume:\s*([\d.]+)", done.stdout)
         if match:
@@ -263,6 +343,14 @@ def _volume_state() -> tuple[int, bool, str] | None:
 
 
 def _set_volume(percent: int | None = None, mute: bool | None = None) -> None:
+    if WINDOWS:
+        from aivoicecontrol.platform.windows import audio
+
+        try:
+            audio.set_volume(percent, mute)
+        except OSError as exc:
+            raise ToolError(f"volume non modifié : {exc}") from exc
+        return
     wp = shutil.which("wpctl") is not None
     commands = []
     if percent is not None:
