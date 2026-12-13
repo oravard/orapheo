@@ -1,0 +1,113 @@
+AIVoiceControl {version} : version bêta pour Windows 11
+========================================================
+
+AIVoiceControl est un assistant vocal en français :
+  - DICTÉE : tenir la touche Ctrl de droite enfoncée, parler, relâcher. Le texte est
+    tapé dans la fenêtre où se trouve le curseur.
+  - COMMANDES : tenir la touche Maj de droite, demander (« ouvre le dossier
+    Téléchargements », « monte le son », « lis-moi mes derniers mails »…), relâcher.
+    L'assistant agit et répond à voix haute.
+Merci d'essayer cette version bêta et de signaler ce qui ne va pas (voir plus bas).
+
+
+Ce qu'il faut
+-------------
+  - Windows 11, 64 bits (Windows 10 devrait marcher, mais n'a pas été essayé).
+  - Un micro (un micro-casque ou le micro d'un portable conviennent).
+  - Internet pendant l'installation et le premier lancement (environ 2 Go à télécharger, 4 Go avec une carte NVIDIA).
+  - Pour les commandes vocales : une clé OpenRouter (gratuite, voir plus bas).
+La dictée seule n'a besoin ni de clé ni d'Internet une fois installée.
+
+
+Installation
+------------
+  1. Extraire toute l'archive : clic droit sur le fichier .zip > « Extraire tout… ».
+  2. Dans le dossier extrait, double-cliquer sur « Installer.cmd ».
+     Si Windows affiche « Windows a protégé votre ordinateur » : « Informations
+     complémentaires » > « Exécuter quand même ».
+  3. Répondre aux questions dans la fenêtre noire (Entrée = oui). Le script installe,
+     après accord :
+       - le runtime Visual C++ de Microsoft, s'il est absent ou trop ancien
+         (Windows demande l'autorisation) ;
+       - uv, qui installe Python et les bibliothèques de l'assistant (dans votre
+         dossier personnel, sans droits d'administrateur) ;
+       - AIVoiceControl, avec une entrée dans le menu Démarrer et un démarrage
+         automatique avec Windows.
+  4. À la fin, accepter de lancer AIVoiceControl. Une icône apparaît près de l'horloge
+     (au besoin dans la flèche « ^ » des icônes cachées).
+  5. Au premier lancement, les modèles de reconnaissance vocale et de voix se
+     téléchargent : la première dictée peut prendre une ou deux minutes.
+
+Pour une nouvelle version : extraire la nouvelle archive et relancer son Installer.cmd.
+Les réglages sont conservés.
+
+
+Premiers réglages
+-----------------
+Clic droit sur l'icône > « Configuration… » :
+  - onglet « Écoute » : choisir le micro, puis « Tester le micro » (le niveau doit
+    rester dans la zone verte quand vous parlez) ;
+  - onglet « Commandes vocales » : saisir la clé OpenRouter (voir ci-dessous).
+
+Clé OpenRouter (pour les commandes vocales) :
+  1. Créer un compte sur https://openrouter.ai
+  2. Menu du compte > « Keys » > « Create Key » ; copier la clé (elle commence par « sk-or- »).
+  3. La coller dans « Configuration… » > « Commandes vocales » > « Clé API », puis « OK ».
+L'assistant utilise des modèles gratuits d'OpenRouter : rien à payer, mais un nombre
+de demandes par jour limité. La clé est gardée sur votre ordinateur, dans votre
+dossier de configuration, et n'est envoyée qu'à OpenRouter.
+
+Touches : Ctrl droite pour la dictée, Maj droite pour les commandes (modifiables dans
+l'onglet « Écoute »). Une pression trop courte est ignorée : tenir la touche pendant que l'on parle.
+Clic droit sur l'icône > « Aide-mémoire… » : ce que l'on peut demander.
+
+
+Vitesse de la transcription
+---------------------------
+Avec une carte graphique NVIDIA (pilote à jour), l'installateur le voit et la
+transcription tourne sur la carte avec le modèle « large-v3-turbo » : moins d'une
+demi-seconde par phrase, et juste.
+Sans carte NVIDIA, elle tourne sur le processeur avec le modèle « small » : une à deux
+secondes par phrase, et des erreurs bien plus fréquentes. Pour une transcription plus
+juste et plus rapide, on peut alors utiliser un service en ligne : « Configuration… » >
+« Transcription » > Moteur « Cloud (API compatible OpenAI) », par exemple Groq (adresse
+et modèle proposés par défaut, clé gratuite sur https://console.groq.com) ; le son de
+vos dictées est alors envoyé à ce service.
+
+
+Ce qui sort de l'ordinateur
+---------------------------
+  - Dictée : rien (transcription sur l'ordinateur), sauf si vous choisissez un moteur
+    de transcription en ligne.
+  - Commandes vocales : le texte de la demande, le titre de la fenêtre au premier plan
+    et ce que l'assistant lit pour y répondre (contenu d'une fenêtre, d'un mail, d'un
+    document…) sont envoyés au modèle choisi via OpenRouter. Les programmes de la liste
+    « Programmes jamais lus » (onglet « Bureau » : gestionnaires de mots de passe…) ne
+    sont jamais lus.
+  - Les actions qui modifient ou suppriment quelque chose demandent confirmation
+    (onglet « Autorisations »). Tout ce que fait l'assistant est noté dans le
+    « Journal des actions… » (clic droit sur l'icône).
+Conseil pour la bêta : éviter de faire lire par l'assistant des documents ou des mails
+confidentiels.
+
+
+Signaler un problème
+--------------------
+Noter ce que vous avez dit ou fait, l'heure, et ce qui s'est passé. Joindre si possible
+le fichier journal :
+  %LOCALAPPDATA%\aivoicecontrol\aivc.log
+(coller ce chemin dans la barre d'adresse de l'Explorateur). Il contient les
+avertissements de l'assistant, jamais le texte dicté.
+En cas de blocage : clic droit sur l'icône > « Relancer », ou « Quitter » puis le
+relancer depuis le menu Démarrer.
+
+
+Désinstallation
+---------------
+Double-cliquer sur « Desinstaller.cmd » (dans le dossier extrait de l'archive) : il
+quitte AIVoiceControl, retire ses entrées du menu Démarrer et du démarrage, puis
+l'application. Restent, à supprimer à la main si on le souhaite :
+  %APPDATA%\aivoicecontrol            réglages et clés
+  %LOCALAPPDATA%\aivoicecontrol       journal et historique
+  %USERPROFILE%\.cache\huggingface    modèles téléchargés
+uv lui-même : https://docs.astral.sh/uv/ (« Uninstallation »).

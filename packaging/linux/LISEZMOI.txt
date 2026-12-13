@@ -1,0 +1,77 @@
+AIVoiceControl {version} : version bêta pour Linux (bureau COSMIC)
+==================================================================
+
+AIVoiceControl est un assistant vocal en français :
+  - DICTÉE : tenir la touche Ctrl de droite enfoncée, parler, relâcher. Le texte est
+    tapé dans la fenêtre où se trouve le curseur.
+  - COMMANDES : tenir la touche Maj de droite, demander (« ouvre le dossier
+    Téléchargements », « monte le son », « lis-moi mes derniers mails »…), relâcher.
+    L'assistant agit et répond à voix haute.
+
+Essayé sur Fedora et Pop!_OS avec le bureau COSMIC. Une carte NVIDIA rend la
+transcription locale rapide ; sans elle, préférer un moteur de transcription en ligne.
+
+
+Installation
+------------
+  tar xzf AIVoiceControl-*.tar.gz
+  cd AIVoiceControl-*/
+  ./install.sh
+
+Le script demande le mot de passe (sudo) pour :
+  - installer les paquets système : compilateur C, PortAudio, wl-clipboard
+    (sélection et presse-papiers) et wtype (dnf sur Fedora, apt sur Pop!_OS, Ubuntu
+    ou Debian) ;
+  - ajouter l'utilisateur au groupe « input » ;
+  - installer la règle udev de /dev/uinput.
+Il installe ensuite uv s'il manque (après confirmation), puis l'application avec
+« uv tool install » : avec le GPU si une carte NVIDIA est détectée, sinon sur le
+processeur. Il lance enfin « aivc setup » : lanceur dans le menu, démarrage avec la
+session et vérification du système.
+Pour une nouvelle version : extraire la nouvelle archive et relancer son install.sh.
+
+
+Après l'installation
+--------------------
+  1. Si le script le demande, fermer la session puis la rouvrir (groupe input).
+  2. Lancer AIVoiceControl depuis le menu des applications.
+  3. Au premier lancement, les modèles se téléchargent (environ 2 Go en tout). Il faut
+     Internet, et la première dictée met du temps à arriver.
+  4. Icône dans la barre système > « Configuration… » :
+       - onglet « Écoute » : choisir le micro, puis « Tester le micro » ;
+       - onglet « Commandes vocales » : saisir la clé OpenRouter (voir ci-dessous).
+  5. Vérifier à tout moment : ~/.local/bin/aivc setup --check-only
+
+Clé OpenRouter (pour les commandes vocales) : créer un compte sur https://openrouter.ai,
+menu du compte > « Keys » > « Create Key », coller la clé (« sk-or-… ») dans
+« Configuration… » > « Commandes vocales » > « Clé API ». Les modèles gratuits ne
+coûtent rien, mais le nombre de demandes par jour est limité.
+
+Sans GPU NVIDIA, la transcription locale est lente : choisir le modèle « small »
+(onglet « Transcription »), ou le moteur « Cloud (API compatible OpenAI) », par exemple
+Groq (clé gratuite sur https://console.groq.com ; le son des dictées lui est alors envoyé).
+
+
+Ce qui sort de l'ordinateur
+---------------------------
+  - Dictée : rien, sauf avec un moteur de transcription en ligne.
+  - Commandes vocales : le texte de la demande, le titre de la fenêtre au premier plan
+    et ce que l'assistant lit pour y répondre sont envoyés au modèle via OpenRouter ;
+    jamais les programmes de « Programmes jamais lus » (onglet « Bureau »).
+  - Les actions qui modifient ou suppriment quelque chose demandent confirmation ; tout
+    est noté dans le « Journal des actions… » (menu de l'icône).
+
+
+Signaler un problème
+--------------------
+Noter ce que vous avez dit ou fait, l'heure, et ce qui s'est passé. Si le problème
+revient : quitter l'assistant (menu de l'icône > « Quitter »), le relancer depuis un
+terminal avec « ~/.local/bin/aivc tray », refaire l'essai et joindre ce qu'il affiche
+(avertissements, jamais le texte dicté).
+
+
+Désinstallation
+---------------
+  aivc setup --remove
+  uv tool uninstall aivoicecontrol
+  (réglages : ~/.config/aivoicecontrol ; modèles : ~/.cache/huggingface)

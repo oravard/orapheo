@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -170,3 +171,14 @@ def test_cuda_libs_are_loadable_in_the_dev_environment():
 
     cuda_libs.preload_nvidia_libs()
     assert cuda_libs.missing_cuda_libs() == []  # dev environment: uv sync --extra cuda
+
+
+def test_cuda_libs_are_preloaded_on_windows():
+    from aivoicecontrol.stt import cuda_libs
+
+    if sys.platform != "win32" or not cuda_libs._nvidia_dirs("bin"):
+        pytest.skip("Windows with the cuda option (uv sync --extra cuda)")
+    assert cuda_libs.preload_nvidia_libs() == ["cublasLt64_12.dll", "cublas64_12.dll"]
+    assert cuda_libs.missing_cuda_libs() == []
+    cuda_libs.preload_nvidia_libs()  # again: the folders are added once
+    assert os.environ["PATH"].count(str(cuda_libs._nvidia_dirs("bin")[0])) == 1

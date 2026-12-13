@@ -22,8 +22,11 @@ dependencies = [
 
 [project.optional-dependencies]
 cuda = [
-    "nvidia-cublas-cu12>=12.9.3.13",
-    "nvidia-cudnn-cu12>=9,<10",
+    "nvidia-cublas-cu12>=12.9.3.13 ; sys_platform == 'linux'",
+    # 12.9.3 has no Windows build
+    "nvidia-cublas-cu12>=12.9.2.10,<12.9.3 ; sys_platform == 'win32'",
+    # Windows: CTranslate2 brings the cudnn64_9.dll it loads, Whisper needs none of cuDNN's parts
+    "nvidia-cudnn-cu12>=9,<10 ; sys_platform == 'linux'",
 ]
 # Answers read aloud: Pocket TTS (Kyutai) on the processor
 tts = [

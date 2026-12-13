@@ -176,8 +176,9 @@ class TtsConfig:
 
 
 def _never_read() -> list[str]:
-    return ["keepassxc", "bitwarden", "1password", "seahorse", "kwalletmanager", "secrets", "enpass",
-            "proton pass"]  # fmt: skip
+    # « keepass »: KeePassXC and KeePass (Windows: KeePass.exe)
+    return ["keepass", "bitwarden", "1password", "seahorse", "kwalletmanager", "secrets", "enpass",
+            "proton pass", "dashlane"]  # fmt: skip
 
 
 @dataclass

@@ -243,7 +243,10 @@ def _llm_key_check(config: Config) -> Check:
     from aivoicecontrol.config import LLM_API_KEY_ENV, resolve_llm_api_key
 
     name = "Clé API du LLM (commandes vocales)"
-    fix = f"Indiquer le fichier de la clé dans [llm] api_key_file, ou la variable {LLM_API_KEY_ENV}"
+    fix = (
+        "Saisir la clé dans la fenêtre de configuration (onglet « Commandes vocales »), ou indiquer son"
+        f" fichier dans [llm] api_key_file, ou la variable {LLM_API_KEY_ENV}"
+    )
     try:
         key = resolve_llm_api_key(config.llm)
     except OSError as exc:
@@ -337,7 +340,13 @@ def _microphone_check(config: Config) -> Check:
         default = sd.query_devices(kind="input")
         return Check("Micro", True, f"{default['name']} (par défaut)")
     except Exception as exc:
-        return Check("Micro", False, str(exc), "Vérifier PipeWire / PulseAudio et le branchement du micro")
+        fix = (
+            "Vérifier le branchement du micro, et dans Paramètres > Confidentialité et sécurité > Microphone,"
+            " l'accès au micro des applications de bureau (par SSH, aucun micro n'est visible)"
+            if WINDOWS
+            else "Vérifier PipeWire / PulseAudio et le branchement du micro"
+        )
+        return Check("Micro", False, str(exc), fix)
 
 
 def _gpu_check(config: Config) -> Check:
