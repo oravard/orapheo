@@ -21,6 +21,7 @@ import asyncio
 import logging
 import sys
 import threading
+import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -86,6 +87,37 @@ ARIA_ROLES = {
 STATE_READONLY, STATE_FOCUSED = 0x40, 0x4  # MSAA states (LegacyIAccessible)
 TOGGLE_ON = 1
 EXPAND_COLLAPSED, EXPAND_LEAF = 0, 3
+
+# A Chromium or Electron page is drawn in a child window of this class
+PAGE_AREA_CLASS = "Chrome_RenderWidgetHostHWND"
+PAGE_WAIT_S, PAGE_TRIES = 0.4, 5  # the page published at most 2 s after the first reading
+
+
+def _has_document(node: Node) -> bool:
+    return node.role.startswith("document") or any(_has_document(c) for c in node.children)
+
+
+def _page_area(hwnd: int) -> bool:
+    """The window shows a Chromium or Electron page (whose tree may come later)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    found = []
+    name = ctypes.create_unicode_buffer(64)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(child, _):
+        user32.GetClassNameW(child, name, len(name))
+        if name.value == PAGE_AREA_CLASS:
+            found.append(child)
+            return False
+        return True
+
+    user32.EnumChildWindows(wintypes.HWND(hwnd), visit, 0)
+    return bool(found)
 
 
 class _Uia:
@@ -188,6 +220,21 @@ class _Uia:
     # --- reading --------------------------------------------------------------------------
 
     def tree(self, ref: Ref, max_nodes: int) -> Node:
+        """The window's tree. A Chromium or Electron window not read for a while publishes its
+        frame and toolbars but not yet its page: read again until the page comes (Chrome on
+        Windows, 0.7 s after the first reading), else the model sees no content."""
+        root = self._read(ref, max_nodes)
+        if ref[0] == "hwnd" and not _has_document(root) and _page_area(int(ref[1])):
+            for _ in range(PAGE_TRIES):
+                time.sleep(PAGE_WAIT_S)
+                root = self._read(ref, max_nodes)
+                if _has_document(root):
+                    break
+            else:
+                log.debug("Chromium page not published in window %s", ref[1])
+        return root
+
+    def _read(self, ref: Ref, max_nodes: int) -> Node:
         try:
             cached = self.element(ref).BuildUpdatedCache(self.subtree)
         except AccessibilityUnavailable:

@@ -22,6 +22,26 @@ def test_line_breaks_and_offsets():
     assert uia._line_breaks("a\nb", "xy") == "a\nb"
 
 
+def test_a_chromium_page_read_again_until_it_is_published(monkeypatch):
+    """Chrome on Windows, not read for a while: its first tree has the toolbars but no page."""
+    frame = uia.Node(("hwnd", "7"), role="frame", children=[uia.Node(("uia", "a"), role="tool bar")])
+    page = uia.Node(("hwnd", "7"), role="frame", children=[uia.Node(("uia", "b"), role="document web")])
+    reads = iter([frame, frame, page])
+    reader = uia._Uia()
+    monkeypatch.setattr(reader, "_read", lambda ref, max_nodes: next(reads))
+    monkeypatch.setattr(uia, "_page_area", lambda hwnd: hwnd == 7)
+    monkeypatch.setattr(uia.time, "sleep", lambda s: None)
+    assert reader.tree(("hwnd", "7"), 100) is page
+
+    reads = iter([frame])  # another program: read once
+    monkeypatch.setattr(uia, "_page_area", lambda hwnd: False)
+    assert reader.tree(("hwnd", "7"), 100) is frame
+
+    reads = iter([frame] * (uia.PAGE_TRIES + 1))  # the page never comes: the frame, in the end
+    monkeypatch.setattr(uia, "_page_area", lambda hwnd: True)
+    assert reader.tree(("hwnd", "7"), 100) is frame
+
+
 def _interactive() -> bool:
     """A desktop one sees (not session 0, where ssh runs: windows publish their frame only)."""
     if os.name != "nt":
