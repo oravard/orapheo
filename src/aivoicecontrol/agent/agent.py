@@ -266,6 +266,32 @@ def clean_arguments(arguments: dict[str, Any], schema: dict[str, Any]) -> dict[s
     }
 
 
+IMAGES_KEPT = 2  # images rendered by tools kept in a request's messages: older ones resent each turn
+IMAGE_REMOVED = "[image plus ancienne retirée]"
+
+
+def add_images(messages: list[dict[str, Any]], images: list[tuple[str, str, str]]) -> None:
+    """Images rendered by tools (GIMP's snapshot), as a message of their own after the tools'
+    answers: the content of a tool's answer is text only. Kept: the last ``IMAGES_KEPT``,
+    older ones turned into a line of text. A model that sees no images gets a line instead
+    (agent/llm.py, ``without_images``)."""
+    parts: list[dict[str, Any]] = []
+    for tool, media, data in images:
+        parts.append({"type": "text", "text": f"Image rendue par {tool} :"})
+        parts.append({"type": "image_url", "image_url": {"url": f"data:{media};base64,{data}"}})
+    messages.append({"role": "user", "content": parts})
+    seen = 0
+    for message in reversed(messages):
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for i in range(len(content) - 1, -1, -1):
+            if content[i].get("type") == "image_url":
+                seen += 1
+                if seen > IMAGES_KEPT:
+                    content[i] = {"type": "text", "text": IMAGE_REMOVED}
+
+
 # How a tool call was decided
 AUTO = "auto"  # allowed by the model's permissions
 CONFIRMED = "confirmed"  # the user said yes for this call
@@ -379,6 +405,7 @@ class Agent:
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
         self.active_apps: set[str] = set()  # applications whose tools are offered (agent/connectors.py)
         self._result: AgentResult | None = None  # of the request running
+        self._images: list[tuple[str, str, str]] = []  # (tool, media type, data) of this turn's calls
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny; an application's only
@@ -427,6 +454,7 @@ class Agent:
         start = time.perf_counter()
         result = AgentResult(request, voice=voice, desktop=desktop)
         self._result = result
+        self._images = []
         self.plan = None
         self.made = MadeHere(resolve_user_path)
         self.request = request
@@ -532,6 +560,9 @@ class Agent:
                     messages.append(
                         {"role": "tool", "tool_call_id": call.id, "content": action.result + reminder}
                     )
+                if self._images:  # a tool's content holds text only: images follow its answers
+                    add_images(messages, self._images)
+                    self._images = []
         except LlmError as exc:
             if not commit():
                 raise self._stopped(result, start) from None
@@ -669,6 +700,7 @@ class Agent:
             else:
                 outcome = await self.hub.call(call.name, call.arguments, request=request_id)
                 action.result, action.ok = outcome.text, not outcome.is_error
+                self._images += [(call.name, m, d) for m, d in getattr(outcome, "images", None) or []]
                 if action.ok:
                     self.made.note(action.result)
         action.duration_s = time.perf_counter() - t

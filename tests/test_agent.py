@@ -160,6 +160,7 @@ def test_agent_calls_tools_then_answers():
         "make",
         "refuse",
         "search_files",
+        "snapshot",
         "trash_path",
         "wipe",
     ]
@@ -167,6 +168,7 @@ def test_agent_calls_tools_then_answers():
         False,
         True,
         True,
+        False,
         False,
         False,
         True,
@@ -187,6 +189,7 @@ def test_agent_calls_tools_then_answers():
         "plan_steps",
         "refuse",
         "search_files",
+        "snapshot",
         "step_done",
     ]
 
@@ -242,7 +245,7 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "export_to", "make", "refuse", "search_files", "trash_path", "wipe"]
+    assert sorted(asyncio.run(main())) == ["add", "export_to", "make", "refuse", "search_files", "snapshot", "trash_path", "wipe"]
 
 
 def test_a_tool_named_like_another_servers_is_renamed():
@@ -713,3 +716,77 @@ def test_a_search_through_the_whole_home_folder_is_asked_unless_said(monkeypatch
     assert search("cherche le compte rendu du musée", "~/Documents").decision == "auto"
     assert search("cherche l'Homère", "~").decision == "refused"  # « home » as a word only
     assert len(asked) == 3
+
+
+def test_home_hidden_from_and_given_to_outside_servers(monkeypatch, tmp_path):
+    """GIMP answers with full paths (the user name), and takes none written with « ~ »."""
+    from aivoicecontrol.agent.tools import home_as_tilde, with_full_home
+
+    home = "/home/jdupont"
+    text = 'Exporté : /home/jdupont/Téléchargements/a.jpg, /home/jdupont, /home/jdupont2/x'
+    assert home_as_tilde(text, home) == "Exporté : ~/Téléchargements/a.jpg, ~, /home/jdupont2/x"
+    windows = "C:\\Users\\loulo"
+    assert home_as_tilde('{"p": "C:\\\\Users\\\\loulo\\\\Documents"} C:/Users/loulo/x', windows) == (
+        '{"p": "~\\\\Documents"} ~/x'
+    )
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert with_full_home({"a": ["~/Images", {"b": "~"}], "c": "texte ~/"}) == {
+        "a": [f"{tmp_path}/Images", {"b": str(tmp_path)}],
+        "c": "texte ~/",
+    }
+    assert ServerSpec("gimp", "uvx", ["gimp3-mcp"]).outside
+    assert not ServerSpec("web", sys.executable, ["-m", "aivoicecontrol.mcp_servers.web"]).outside
+
+
+# --- images rendered by tools (GIMP's snapshot) ------------------------------------------------
+
+
+def test_images_sent_only_to_models_that_see_them():
+    """The fallback model sees no images: it gets a line instead (its request would fail)."""
+    sent, lists = {}, []
+
+    def handler(request):
+        if request.url.path.endswith("/models"):
+            lists.append(1)
+            data = [
+                {"id": "a", "architecture": {"input_modalities": ["text", "image"]}},
+                {"id": "b", "architecture": {"input_modalities": ["text"]}},
+            ]
+            return httpx.Response(200, json={"data": data})
+        body = json.loads(request.content)
+        sent.setdefault(body["model"], body["messages"][-1]["content"])
+        if body["model"] == "a":
+            return httpx.Response(429, json={"error": {"message": "busy"}})
+        return completion({"content": "ok"}, "b")
+
+    llm = llm_with(handler)
+    image = [{"type": "text", "text": "Image :"}, {"type": "image_url", "image_url": {"url": "data:x"}}]
+    asyncio.run(llm.chat([{"role": "user", "content": image}], []))
+    asyncio.run(llm.chat([{"role": "user", "content": "sans image"}], []))
+    assert sent["a"][1]["type"] == "image_url"
+    assert sent["b"][1]["type"] == "text" and "ne voit pas les images" in sent["b"][1]["text"]
+    assert lists == [1]  # asked once, and not for messages without images
+
+
+def test_only_the_last_images_kept():
+    from aivoicecontrol.agent.agent import IMAGE_REMOVED, add_images
+
+    messages = [{"role": "user", "content": "voir"}]
+    for n in range(3):
+        add_images(messages, [("snapshot", "image/png", f"d{n}")])
+    urls = [p.get("image_url", {}).get("url") or p["text"] for m in messages[1:] for p in m["content"]]
+    assert urls == ["Image rendue par snapshot :", IMAGE_REMOVED, "Image rendue par snapshot :",
+                    "data:image/png;base64,d1", "Image rendue par snapshot :", "data:image/png;base64,d2"]
+
+
+def test_tool_image_follows_the_tools_answers():
+    llm = ScriptedLlm(reply("", ToolCall("1", "snapshot", {})), reply("Je vois l'image."))
+    hub, result, events = run_agent(llm)
+    messages = llm.received[1][0]
+    assert messages[-2]["role"] == "tool" and "jointe au message suivant" in messages[-2]["content"]
+    assert messages[-1]["role"] == "user" and messages[-1]["content"][1]["image_url"]["url"].startswith(
+        "data:image/png;base64,"
+    )
+    from aivoicecontrol.agent.journal import to_record
+
+    assert "base64" not in json.dumps(to_record(result))  # never in the journal

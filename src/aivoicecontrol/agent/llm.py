@@ -82,6 +82,21 @@ class LlmClient:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         self._client = client or httpx.AsyncClient(base_url=base_url, headers=headers, timeout=timeout_s)
+        self._vision: dict[str, bool] | None = None  # model id -> takes images (asked once)
+
+    async def accepts_images(self, model: str) -> bool:
+        """Whether ``model`` takes images, from the service's model list (OpenRouter's
+        ``architecture.input_modalities``), asked once; unknown: no."""
+        if self._vision is None:
+            self._vision = {}
+            try:
+                resp = await self._client.get("/models", timeout=10.0)
+                for entry in _json(resp).get("data", []) if resp.status_code == 200 else []:
+                    modalities = (entry.get("architecture") or {}).get("input_modalities") or []
+                    self._vision[str(entry.get("id"))] = "image" in modalities
+            except (httpx.HTTPError, AttributeError, LlmError) as exc:
+                log.warning("Model list unavailable, images not sent: %s", exc)
+        return self._vision.get(model, False)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -97,8 +112,12 @@ class LlmClient:
         offered to a given model (permissions differ between models). ``tool_choice="none"``
         forbids calls. The reply's ``model`` is the configured id of the model that answered."""
         failures = []
+        images = has_images(messages)
         for model in self.models:
-            body: dict[str, Any] = {"model": model, "messages": messages, "temperature": 0}
+            sent = messages
+            if images and not await self.accepts_images(model):
+                sent = without_images(messages)
+            body: dict[str, Any] = {"model": model, "messages": sent, "temperature": 0}
             offered = tools(model) if callable(tools) else tools
             if offered:
                 body["tools"] = offered
@@ -128,6 +147,34 @@ class LlmClient:
                 reply.usage.tools = len(offered or [])
             return reply
         raise LlmError("No language model answered: " + "; ".join(failures))
+
+
+IMAGE_NOT_SEEN = (
+    "[image non transmise : ce modèle ne voit pas les images ; juge avec les outils de mesure, "
+    "ou demande à l'utilisateur ce qu'il voit]"
+)
+
+
+def has_images(messages: list[dict[str, Any]]) -> bool:
+    return any(
+        isinstance(m.get("content"), list) and any(p.get("type") == "image_url" for p in m["content"])
+        for m in messages
+    )
+
+
+def without_images(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The messages for a model that sees no images: each image becomes a line of text."""
+    out = []
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, list):
+            parts = [
+                {"type": "text", "text": IMAGE_NOT_SEEN} if p.get("type") == "image_url" else p
+                for p in content
+            ]
+            message = {**message, "content": parts}
+        out.append(message)
+    return out
 
 
 def _json(resp: httpx.Response) -> Any:

@@ -1,6 +1,6 @@
 """Minimal MCP server for the agent tests (run as a subprocess)."""
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -42,6 +42,12 @@ def export_to(folder: str) -> str:
         f.write("exportée")
     os.replace(tmp, os.path.join(folder, "photo.jpg"))
     return "Exportée"
+
+
+@server.tool(annotations=SAFE)
+def snapshot() -> Image:
+    """Voir l'image (rendue en PNG, comme get_state_snapshot de GIMP)."""
+    return Image(data=b"\x89PNG-test", format="png")
 
 
 @server.tool()

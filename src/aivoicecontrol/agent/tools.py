@@ -58,6 +58,13 @@ class ServerSpec:
     check: Callable[[], str] | None = None
     unchecked_tools: list[str] = field(default_factory=list)
 
+    @property
+    def outside(self) -> bool:
+        """Another program's server (an application's, one the user added), not one of ours:
+        it neither takes « ~ » nor hides the home folder in what it answers."""
+        ours = self.args[:1] == ["-m"] and len(self.args) > 1 and self.args[1].startswith("aivoicecontrol.")
+        return self.instance is None and not ours
+
 
 @dataclass
 class Tool:
@@ -79,6 +86,7 @@ class Tool:
 class ToolResult:
     text: str
     is_error: bool = False
+    images: list[tuple[str, str]] = field(default_factory=list)  # (media type, base64 data)
 
 
 def is_risky(annotations: Any) -> bool:
@@ -127,6 +135,32 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
         except KeyError as exc:
             log.warning("MCP server ignored, %s missing: %r", exc, entry)
     return specs
+
+
+def with_full_home(value: Any) -> Any:
+    """« ~ » and « ~/… » text, at any depth, as full paths: another program's server doesn't
+    know « ~ » (WordCraft refuses it), and the model is only told paths written with it."""
+    if isinstance(value, str):
+        return os.path.expanduser(value) if value == "~" or value.startswith(("~/", "~\\")) else value
+    if isinstance(value, dict):
+        return {k: with_full_home(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [with_full_home(v) for v in value]
+    return value
+
+
+def home_as_tilde(text: str, home: str | None = None) -> str:
+    """The home folder written « ~ » in another program's answer (GIMP gives full paths)."""
+    home = home or os.path.expanduser("~")
+    forms = {home, home.replace("\\", "/"), home.replace("\\", "\\\\")}  # JSON doubles « \\ »
+    flags = re.IGNORECASE if sys.platform == "win32" else 0
+    for form in sorted(forms, key=len, reverse=True):
+        text = re.sub(re.escape(form) + r"(?![\w.-])", "~", text, flags=flags)
+    return text
+
+
+MAX_IMAGES = 2  # images kept from one call (GIMP's snapshot: one)
+IMAGE_NOTE = "(image rendue : jointe au message suivant)"
 
 
 # Tools waiting for the user, not for a program: a dictation lasts as long as the user speaks
@@ -214,6 +248,9 @@ class ToolHub:
         if checked and (problem := spec.check()):  # type: ignore[union-attr]
             return ToolResult(problem, is_error=True)
         timeout = LONG_TOOLS.get(name, self.call_timeout_s)
+        outside = spec is not None and spec.outside
+        if outside:
+            arguments = with_full_home(arguments)
         guarded = spec is not None and spec.guard_files and tool not in spec.safe_tools
         guard = FileGuard(arguments) if guarded else None
         try:
@@ -227,9 +264,18 @@ class ToolHub:
         except Exception as exc:
             return ToolResult(f"Échec de l'outil {name} : {exc}", is_error=True)
         texts = [block.text for block in result.content if getattr(block, "type", "") == "text"]
+        images = [
+            (getattr(block, "mime_type", None) or getattr(block, "mimeType", None) or "image/png", block.data)
+            for block in result.content
+            if getattr(block, "type", "") == "image" and getattr(block, "data", None)
+        ][-MAX_IMAGES:]
+        if images:
+            texts.append(IMAGE_NOTE)
         text = "\n".join(texts) or ("(erreur sans message)" if result.is_error else "(fait, sans résultat)")
         if len(text) > MAX_RESULT_CHARS:
             text = text[:MAX_RESULT_CHARS] + "\n[… résultat tronqué]"
+        if outside:  # the user name never goes to the model
+            text = home_as_tilde(text)
         if guard is not None:
             text += guard.report()
-        return ToolResult(text, bool(result.is_error))
+        return ToolResult(text, bool(result.is_error), images)
