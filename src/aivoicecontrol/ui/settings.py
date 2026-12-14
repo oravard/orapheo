@@ -46,7 +46,7 @@ from aivoicecontrol.config import (
     resolve_llm_api_key,
     resolve_tts_api_key,
 )
-from aivoicecontrol.connectors import CONNECTORS, is_connector_app, status_for
+from aivoicecontrol.connectors import CONNECTORS, agent_folder, is_connector_app, shown_path, status_for
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
 from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
 from aivoicecontrol.tts import azure, pocket
@@ -599,6 +599,21 @@ class SettingsDialog(QDialog):
             "directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs fenêtres."
         )
         layout.addWidget(self.connectors_label)
+        self.app_windows: dict[str, QCheckBox] = {}
+        for connector in CONNECTORS:
+            if not connector.window_advice:
+                continue
+            box = QCheckBox(f"Travailler dans la fenêtre de {connector.name} (expérimental)")
+            box.setToolTip(
+                f"L'assistant ouvre le document dans une fenêtre de {connector.name} et le modifie sous "
+                "vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le "
+                f"demandez, il en enregistre une copie dans {shown_path(agent_folder(connector))}. "
+                "Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée "
+                "dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
+            )
+            box.toggled.connect(self._update_connectors)
+            self.app_windows[connector.key] = box
+            layout.addWidget(box)
         layout.addStretch()
         return page
 
@@ -669,7 +684,13 @@ class SettingsDialog(QDialog):
         lines = []
         for connector in CONNECTORS:
             combo = self.app_choices.get(connector.role)
-            found = status_for(connector, combo.currentData() if combo else "", self._applications)
+            box = getattr(self, "app_windows", {}).get(connector.key)
+            window = box is not None and box.isChecked()
+            found = status_for(
+                connector, combo.currentData() if combo else "", self._applications, window=window
+            )
+            if box is not None:
+                box.setVisible(found is not None and found[0])
             if found is not None:
                 ok, text = found
                 mark = (
@@ -791,6 +812,8 @@ class SettingsDialog(QDialog):
         self.never_read.setText(", ".join(c.desktop.never_read))
         for key, combo in self.app_choices.items():
             _select(combo, c.desktop.apps.get(key, ""))
+        for key, box in self.app_windows.items():
+            box.setChecked(key in c.desktop.app_windows)
         self._update_desktop_widgets()
         self._update_connectors()
         self._update_engine_page()
@@ -850,6 +873,11 @@ class SettingsDialog(QDialog):
         c.desktop.apps = {
             key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
         }
+        shown = set(self.app_windows)
+        c.desktop.app_windows = [
+            *(k for k in c.desktop.app_windows if k not in shown),
+            *(k for k, box in self.app_windows.items() if box.isChecked()),
+        ]
         return c
 
     def new_api_key(self) -> str | None:

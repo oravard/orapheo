@@ -461,6 +461,7 @@ class Agent:
                 on_demand[name],
                 [t.name for t in self.hub.tools if t.server == name],
                 self.hub.instructions.get(name, ""),
+                hands_free=self._hands_free(),
             )
             for name in sorted(self.active_apps)
             if name in on_demand
@@ -687,6 +688,10 @@ class Agent:
         if self._result is not None and name not in self._result.apps:
             self._result.apps.append(name)
 
+    def _hands_free(self) -> bool:
+        """The request running was said hands-free: the user may be away from the screen."""
+        return bool(self._result is not None and (self._result.voice or {}).get("hands_free"))
+
     def _use_app(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
         """``use_app``: the application's tools offered from the next turn on."""
         action = Action(call.name, call.arguments, model=model, decision=AUTO)
@@ -699,7 +704,9 @@ class Agent:
         else:
             self._activate(name)
             tools = [t.name for t in self.hub.tools if t.server == name and self._level(model, t) != "deny"]
-            action.result = activation_text(spec, tools, self.hub.instructions.get(name, ""))
+            action.result = activation_text(
+                spec, tools, self.hub.instructions.get(name, ""), hands_free=self._hands_free()
+            )
             action.ok = True
         log.info("Connector %s -> %s", name, action.result[:200])
         on_event("result", action)

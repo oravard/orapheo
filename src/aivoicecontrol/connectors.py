@@ -9,10 +9,23 @@ then offered on demand (agent/connectors.py).
 
 WordCraft's server, without a window, reads only inside a read folder and writes only inside a
 write folder: the user's Documents, and a folder of its own in them.
+
+In its window (an option, experimental): the Craft applications let agents drive their open
+window once « Let AI agents use Craft apps » is on in ArtCraft Launcher. That switch is the
+``AI-MCP`` feature flag (``CRAFT_FLAGS``) and a list of the applications agents reach
+(``apps.json``, in ``CRAFT_MCP_DIR``), read by the window and by the server alike. The
+launcher's own list stays empty for AppImages, and its files are never changed here (another
+application's installation, updated every day): the assistant keeps a list of its own and
+starts both the application and its server with these two variables. Every path the agent
+gives then has to be inside the application's agent folder (its settings; by default
+Documents/ArtCraft/Agents/<App>), saving in place too, while a document already open in the
+window, wherever it is, can be read and changed: the assistant opens it (a new window, the one
+driven), changes it, and the user saves it.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -29,12 +42,13 @@ from aivoicecontrol.userdirs import normalize, user_dirs
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.tools import ServerSpec
-    from aivoicecontrol.config import Config
+    from aivoicecontrol.config import Config, DesktopConfig
     from aivoicecontrol.desktop.applications import App
 
 log = logging.getLogger(__name__)
 
 EXTRACT_TIMEOUT_S = 60
+AGENTS_FLAG = "AI-MCP"  # the Craft applications' feature flag letting agents drive their window
 
 
 @dataclass(frozen=True)
@@ -53,6 +67,15 @@ class Connector:
     # words of a request about its work: its tools then offered at once, with the advice (the
     # model otherwise starts with the general tools always offered, then changes its mind)
     topics: tuple[str, ...] = ()
+    # In its window (``desktop.app_windows``): catalog line and advice, {agent} being its agent
+    # folder; ``hands_free``: added for a request said hands-free (the user may be away from
+    # the screen); tools hidden besides ``hidden_tools``.
+    window_description: str = ""
+    window_advice: str = ""
+    hands_free: str = ""
+    window_hidden_tools: tuple[str, ...] = ()
+    # written by its window once agents can reach it, in the user's configuration folder
+    connection: str = ""
 
 
 WORDCRAFT = Connector(
@@ -72,6 +95,25 @@ WORDCRAFT = Connector(
     "que dans {write} : une copie ou un nouveau document y va (save_document avec un chemin complet "
     "dans ce dossier), jamais à côté de l'original.",
     ("document", "docx", "odt", "traitement de texte"),
+    "traitement de texte WordCraft, dans sa fenêtre : ouvrir un document (.docx, .odt, .rtf, .md, "
+    ".txt…), le modifier et le mettre en forme sous les yeux de l'utilisateur ; copies seulement "
+    "dans {agent} ; à préférer à read_document et save_corrected_copy pour ces documents",
+    "WordCraft travaille dans sa fenêtre. Pour un document : l'ouvrir avec open_path (une nouvelle "
+    "fenêtre WordCraft s'ouvre, c'est elle que ses outils pilotent), vérifier avec list_documents que "
+    "c'est le bon, puis le lire et le modifier avec les outils de WordCraft (pas read_document ni "
+    "save_corrected_copy) : corrections par execute edit.replaceAll (plusieurs à la fois avec batch). "
+    "Ne pas l'enregistrer : WordCraft n'écrit que dans {agent}. À la fin, dire que le document est "
+    "modifié à l'écran et que l'utilisateur peut l'enregistrer avec Ctrl+S s'il lui convient. Une "
+    "copie seulement si la demande en veut une : save_document avec un chemin complet dans {agent}. "
+    "Ne jamais taper ctrl+s (press_keys) dans WordCraft : enregistrer revient à l'utilisateur. Si un "
+    "outil de WordCraft répond qu'il n'est pas lancé, ouvrir le document avec open_path. Ne jamais "
+    "copier le document dans {agent} pour l'ouvrir (on corrigerait une copie, pas son document) : "
+    "s'il ne s'ouvre pas dans WordCraft, le dire à l'utilisateur.",
+    "Demande dite en mains libres : l'utilisateur n'est peut-être pas devant l'écran ; une fois le "
+    "document modifié, en enregistrer une copie dans {agent} (save_document, chemin complet) et dire "
+    "où elle est.",
+    ("open_document",),  # only inside its agent folder: documents are opened by open_path
+    "wordcraft/agent-connection.json",
 )
 CONNECTORS = (WORDCRAFT,)
 
@@ -183,16 +225,112 @@ def folders(connector: Connector, home: Path | None = None) -> tuple[Path, Path]
     return documents, documents / connector.folder
 
 
-def _shown(path: Path) -> str:
+def agent_folder(connector: Connector, home: Path | None = None) -> Path:
+    """Where the application lets an agent open and save in its window (its default: the
+    user may have chosen another in its settings)."""
+    home = home or Path.home()
+    documents = home / user_dirs(home).get("DOCUMENTS", "Documents")
+    return documents / "ArtCraft" / "Agents" / connector.name
+
+
+def in_window(connector: Connector, desktop: DesktopConfig) -> bool:
+    return connector.key in desktop.app_windows and bool(connector.window_advice)
+
+
+def agents_dir() -> Path:
+    """The assistant's own list of the applications agents reach (``CRAFT_MCP_DIR``)."""
+    return cache_dir() / "connectors" / "agents"
+
+
+def window_env(connector: Connector, command: list[str]) -> dict[str, str]:
+    """The variables the application and its server are started with to work in its window;
+    the list naming it written first."""
+    folder = agents_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "apps.json"
+    try:
+        apps = json.loads(path.read_text(encoding="utf-8")).get("apps", [])
+    except (OSError, ValueError, AttributeError):
+        apps = []
+    entry = {"id": connector.key, "command": command[0]}
+    others = [a for a in apps if isinstance(a, dict) and a.get("id") != connector.key]
+    wanted = {"version": 1, "apps": sorted([*others, entry], key=lambda a: str(a.get("id")))}
+    if apps != wanted["apps"]:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(wanted, indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+    flags = [f for f in re.split(r"[,\s]+", os.environ.get("CRAFT_FLAGS", "")) if f]
+    if AGENTS_FLAG not in flags:
+        flags.append(AGENTS_FLAG)
+    return {"CRAFT_FLAGS": ",".join(flags), "CRAFT_MCP_DIR": str(folder)}
+
+
+def window_connector(app: App, desktop: DesktopConfig) -> Connector | None:
+    """The connector driving ``app`` in its window: chosen for its role, window mode on."""
+    return next(
+        (
+            c
+            for c in CONNECTORS
+            if in_window(c, desktop) and desktop.apps.get(c.role) == app.id and is_connector_app(c, app)
+        ),
+        None,
+    )
+
+
+def launch_env(app: App, desktop: DesktopConfig) -> dict[str, str]:
+    """Variables to start ``app`` with: those of its window's agents when a connector drives it
+    in its window; else none."""
+    if (connector := window_connector(app, desktop)) and (command := server_command(connector, app)):
+        return window_env(connector, command)
+    return {}
+
+
+def _user_config() -> Path:
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home())
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def window_ready(connector: Connector, since: float) -> bool | None:
+    """Its window, started at ``since`` (time.time()), can be reached by agents: it rewrote its
+    connection file. None when that cannot be known (no such file where it is looked for)."""
+    if not connector.connection:
+        return None
+    path = _user_config() / connector.connection
+    if not path.parent.is_dir():
+        return None
+    try:
+        return path.stat().st_mtime >= since - 1.0
+    except OSError:
+        return False
+
+
+def shown_path(path: Path) -> str:
     try:
         return "~/" + path.relative_to(Path.home()).as_posix()
     except ValueError:
         return str(path)
 
 
-def connector_spec(connector: Connector, command: list[str], home: Path | None = None) -> ServerSpec:
+def connector_spec(
+    connector: Connector, command: list[str], home: Path | None = None, *, window: bool = False
+) -> ServerSpec:
     from aivoicecontrol.agent.tools import ServerSpec
 
+    if window:
+        agent = agent_folder(connector, home)
+        return ServerSpec(
+            connector.key,
+            command[0],
+            [*command[1:], "mcp"],
+            window_env(connector, command),
+            on_demand=True,
+            description=connector.window_description.format(agent=shown_path(agent)),
+            keywords=[connector.name, *connector.topics],
+            hidden_tools=[*connector.hidden_tools, *connector.window_hidden_tools],
+            advice=connector.window_advice.format(agent=agent),
+            hands_free=connector.hands_free.format(agent=agent),
+        )
     read, write = folders(connector, home)
     write.mkdir(parents=True, exist_ok=True)
     args = ["mcp", "--headless", "--automation-read-root", str(read), "--automation-write-root", str(write)]
@@ -201,7 +339,7 @@ def connector_spec(connector: Connector, command: list[str], home: Path | None =
         command[0],
         [*command[1:], *args],
         on_demand=True,
-        description=connector.description.format(read=_shown(read), write=_shown(write)),
+        description=connector.description.format(read=shown_path(read), write=shown_path(write)),
         keywords=[connector.name, *connector.topics],
         hidden_tools=list(connector.hidden_tools),
         advice=connector.advice.format(read=read, write=write),
@@ -228,19 +366,22 @@ def connector_specs(config: Config, apps: list[App] | None = None) -> list[Serve
                 "%s chosen, but its tool server (%s) was not found", connector.name, connector.program
             )
             continue
-        specs.append(connector_spec(connector, command))
+        specs.append(connector_spec(connector, command, window=in_window(connector, config.desktop)))
     return specs
 
 
 def status(connector: Connector, config: Config, apps: list[App]) -> tuple[bool, str] | None:
     """What ``aivc setup`` says of a connector: (working, text); None when its application is
     not installed."""
-    return status_for(connector, config.desktop.apps.get(connector.role, ""), apps)
+    window = in_window(connector, config.desktop)
+    return status_for(connector, config.desktop.apps.get(connector.role, ""), apps, window=window)
 
 
-def status_for(connector: Connector, chosen_id: str, apps: list[App]) -> tuple[bool, str] | None:
+def status_for(
+    connector: Connector, chosen_id: str, apps: list[App], *, window: bool = False
+) -> tuple[bool, str] | None:
     """The same, ``chosen_id`` being the application chosen for its role (the settings window,
-    before saving)."""
+    before saving), ``window`` whether it is driven in its window."""
     from aivoicecontrol.desktop.recommended import ROLES_BY_KEY
 
     installed = installed_app(connector, apps)
@@ -258,5 +399,10 @@ def status_for(connector: Connector, chosen_id: str, apps: list[App]) -> tuple[b
             False,
             f"{connector.name} choisi, mais son serveur d'outils ({connector.program}) est introuvable",
         )
+    if window:
+        return True, (
+            f"{connector.name} piloté par ses outils dans sa fenêtre ; vous enregistrez vous-même, "
+            f"ses copies vont dans {shown_path(agent_folder(connector))}"
+        )
     _, write = folders(connector)
-    return True, f"{connector.name} piloté par ses outils ; il enregistre dans {_shown(write)}"
+    return True, f"{connector.name} piloté par ses outils ; il enregistre dans {shown_path(write)}"

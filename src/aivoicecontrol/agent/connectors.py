@@ -55,12 +55,17 @@ def named(text: str, spec: ServerSpec) -> bool:
     return any(len(k) >= 4 and k in found for k in map(_compact, [spec.name, *spec.keywords]))
 
 
-def activation_text(spec: ServerSpec, tools: list[str], instructions: str = "") -> str:
+def activation_text(
+    spec: ServerSpec, tools: list[str], instructions: str = "", *, hands_free: bool = False
+) -> str:
     """What ``use_app`` answers, and the request carries when the application was activated in
-    advance: the tools now offered, when to prefer them, how the application wants them used."""
+    advance: the tools now offered, when to prefer them (``hands_free``: for a request said
+    hands-free), how the application wants them used."""
     text = f"Outils de {spec.name} disponibles : {', '.join(tools)}."
     if spec.advice:
         text += f" {spec.advice}"
+    if hands_free and spec.hands_free:
+        text += f" {spec.hands_free}"
     if instructions:
         if len(instructions) > MAX_INSTRUCTIONS:
             instructions = instructions[:MAX_INSTRUCTIONS] + " […]"

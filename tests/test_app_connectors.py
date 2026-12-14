@@ -127,3 +127,43 @@ def test_tools_of_no_use_never_offered():
 
     names = asyncio.run(main())
     assert "add" not in names and "wipe" not in names and "make" in names
+
+
+def test_in_its_window_when_chosen_so(home, monkeypatch):
+    """Its server and the application started with the agents' flag and a list of our own (the
+    launcher's own files never written), documents opened by open_path, saved by the user."""
+    import json
+
+    monkeypatch.setenv("CRAFT_FLAGS", "OTHER")
+    app = launcher(home, f'"{appimage(home, "0.21.0")}" %F')
+    config = Config()
+    config.desktop.apps["word_processor"] = app.id
+    config.desktop.app_windows = ["wordcraft"]
+    (spec,) = connector_specs(config, [app])
+    agents = home / "cache" / "aivoicecontrol" / "connectors" / "agents"
+    assert spec.args == ["mcp"]  # no folders: the window's own
+    assert spec.env == {"CRAFT_FLAGS": "OTHER,AI-MCP", "CRAFT_MCP_DIR": str(agents)}
+    listed = json.loads((agents / "apps.json").read_text())
+    assert listed == {"version": 1, "apps": [{"id": "wordcraft", "command": spec.command}]}
+    assert "open_document" in spec.hidden_tools and "key" in spec.hidden_tools
+    agent = home / "home" / "Documents" / "ArtCraft" / "Agents" / "WordCraft"
+    assert (
+        "dans sa fenêtre" in spec.description and "~/Documents/ArtCraft/Agents/WordCraft" in spec.description
+    )
+    assert "open_path" in spec.advice and "Ctrl+S" in spec.advice and f"dans {agent}" in spec.advice
+    assert f"copie dans {agent}" in spec.hands_free
+    assert f"Ne jamais copier le document dans {agent}" in spec.advice
+    assert not (home / "config" / "ArtCraft").exists()  # the launcher's files: never written
+    # the application started by the assistant gets the same variables; other applications not
+    assert connectors.launch_env(app, config.desktop) == spec.env
+    other = App("libreoffice-writer.desktop", home / "w.desktop", "LibreOffice Writer")
+    assert connectors.launch_env(other, config.desktop) == {}
+    config.desktop.app_windows = []
+    assert connectors.launch_env(app, config.desktop) == {}
+    assert connector_specs(config, [app])[0].args[:2] == ["mcp", "--headless"]
+
+
+def test_status_in_its_window(home):
+    app = launcher(home, f'"{appimage(home, "0.21.0")}" %F')
+    ok, text = status_for(WORDCRAFT, app.id, [app], window=True)
+    assert ok and "dans sa fenêtre" in text and "~/Documents/ArtCraft/Agents/WordCraft" in text

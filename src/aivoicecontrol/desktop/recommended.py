@@ -23,6 +23,9 @@ class Role:
     category: str  # freedesktop category of the alternatives
     recommended: tuple[str, ...]  # launcher ids, in order of preference (package, then Flatpak)
     install: str  # what to install
+    # documents it opens, besides those of ``mime`` (« .docx » for the word processor: the
+    # application chosen for the role opens them, not the system default)
+    extensions: tuple[str, ...] = ()
 
 
 ROLES = (
@@ -38,18 +41,21 @@ ROLES = (
         frozenset({"traitement de texte", "texteur", "word", "microsoft word"}),
         "application/vnd.oasis.opendocument.text", "WordProcessor",
         ("libreoffice-writer.desktop", "org.libreoffice.LibreOffice.writer.desktop"), "LibreOffice Writer",
+        (".odt", ".docx", ".doc", ".rtf", ".docm", ".dotx", ".ott"),
     ),
     Role(
         "spreadsheet", "Tableur",
         frozenset({"tableur", "feuille de calcul", "excel", "microsoft excel"}),
         "application/vnd.oasis.opendocument.spreadsheet", "Spreadsheet",
         ("libreoffice-calc.desktop", "org.libreoffice.LibreOffice.calc.desktop"), "LibreOffice Calc",
+        (".ods", ".xlsx", ".xls", ".xlsm", ".ots"),
     ),
     Role(
         "presentation", "Présentations",
         frozenset({"presentation", "diaporama", "powerpoint", "microsoft powerpoint"}),
         "application/vnd.oasis.opendocument.presentation", "Presentation",
         ("libreoffice-impress.desktop", "org.libreoffice.LibreOffice.impress.desktop"), "LibreOffice Impress",
+        (".odp", ".pptx", ".ppt", ".ppsx", ".otp"),
     ),
     Role(
         "mail", "Messagerie",

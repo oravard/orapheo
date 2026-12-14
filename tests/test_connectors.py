@@ -103,3 +103,24 @@ def test_named():
     assert named("Avec Word Craft, corrige le document", ServerSpec("wordcraft", "x"))
     assert not named("corrige le document Word", ServerSpec("wordcraft", "x"))
     assert not named("un oui", ServerSpec("oui", "x"))  # too short to be told apart
+
+
+def test_hands_free_advice_only_for_a_request_said_hands_free():
+    from dataclasses import replace
+
+    from aivoicecontrol.agent.connectors import activation_text
+
+    spec = replace(CALC, hands_free="Mains libres : en faire une copie.")
+    assert "Mains libres" not in activation_text(spec, ["add"])
+    assert activation_text(spec, ["add"], hands_free=True).endswith(
+        "Pour additionner, ses outils plutôt que de calculer de tête. Mains libres : en faire une copie."
+    )
+
+    async def main(voice):
+        async with ToolHub([spec]) as hub:
+            llm = SeeingLlm(reply("fait"))
+            await Agent(llm, hub).run("avec calc-pro, additionne", prompt="système", voice=voice)
+            return llm.received[0][0][-1]["content"]
+
+    assert "Mains libres" in asyncio.run(main({"hands_free": True}))
+    assert "Mains libres" not in asyncio.run(main({"heard": "x"}))

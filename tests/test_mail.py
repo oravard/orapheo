@@ -92,7 +92,7 @@ def test_compose_opens_a_filled_message(profile, monkeypatch):
     app = apps.App("net.thunderbird.Thunderbird.desktop", launcher, "Thunderbird")
     monkeypatch.setattr(apps, "generic_app", lambda query, installed, choices=None: app)
     monkeypatch.setattr(apps, "installed_apps", lambda: [app])
-    monkeypatch.setattr(apps, "_detached", launched.append)
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: launched.append(cmd))
     monkeypatch.setattr(apps, "_window_ids", lambda: None)
     out = mail.compose_email(
         ["Arthur Pinel", "x@example.com"], "Réunion d'équipe", "Bonjour,\nà demain & merci"
@@ -185,7 +185,7 @@ def test_send_the_open_message(monkeypatch):
 
 def test_launch_with_a_uri(tmp_path, monkeypatch):
     launched = []
-    monkeypatch.setattr(apps, "_detached", launched.append)
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: launched.append(cmd))
     flatpak = tmp_path / "f.desktop"
     flatpak.write_text(
         "[Desktop Entry]\nName=TB\nExec=/usr/bin/flatpak run --file-forwarding org.tb @@u %u @@ --x=100%%\n"
@@ -367,7 +367,7 @@ def test_reply_opens_the_message_then_its_answer(inbox, monkeypatch):
     monkeypatch.setattr(apps, "installed_apps", lambda: [app])
     monkeypatch.setattr(apps, "_window_ids", lambda: {w.id for w in windows})
 
-    def launch(cmd):  # Thunderbird shows the message in a tab of its window
+    def launch(cmd, app=None):  # Thunderbird shows the message in a tab of its window
         launched.append(cmd)
         windows[0] = tb("1", "Sortie au musée : deux questions - Mozilla Thunderbird", True)
 
@@ -397,7 +397,7 @@ def _thunderbird(inbox, monkeypatch, windows, launched):
     monkeypatch.setattr(apps, "installed_apps", lambda: [app])
     monkeypatch.setattr(apps, "_window_ids", lambda: {w.id for w in windows})
 
-    def launch(cmd):  # Thunderbird shows the message in a tab of its window
+    def launch(cmd, app=None):  # Thunderbird shows the message in a tab of its window
         launched.append(cmd)
         windows[0] = tb("1", "Sortie au musée : deux questions - Mozilla Thunderbird", True)
         windows[1:] = [tb(w.id, w.title) for w in windows[1:]]
@@ -450,7 +450,7 @@ def test_reply_never_answers_another_message(inbox, monkeypatch):
     monkeypatch.setattr(apps, "generic_app", lambda query, installed, choices=None: app)
     monkeypatch.setattr(apps, "installed_apps", lambda: [app])
     monkeypatch.setattr(apps, "_window_ids", lambda: {"1"})
-    monkeypatch.setattr(apps, "_detached", lambda cmd: windows.append(tb("9", "", True)))
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: windows.append(tb("9", "", True)))
     monkeypatch.setattr(wayland, "list_windows", lambda: list(windows))
     monkeypatch.setattr(mail.keyboard, "press", pressed.append)
     monkeypatch.setattr(mail, "SHOWN_WAIT_S", 2.0)

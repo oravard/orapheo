@@ -47,6 +47,7 @@ class ServerSpec:
     keywords: list[str] = field(default_factory=list)
     hidden_tools: list[str] = field(default_factory=list)  # never offered (of no use here)
     advice: str = ""  # told to the model with its tools: when to prefer them
+    hands_free: str = ""  # added to the advice for a request said hands-free
 
 
 @dataclass

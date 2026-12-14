@@ -195,6 +195,9 @@ class DesktopConfig:
     hide_background_tabs: bool = True  # titles of the tabs not shown are not sent to the model
     # Each request goes with the program and title of the window in front (desktop/context.py).
     window_context: bool = True
+    # Applications driven through their own tools (connectors.py) in their window rather than
+    # without one: their keys (« wordcraft »). Experimental: needs the application's agents on.
+    app_windows: list[str] = field(default_factory=list)
 
 
 @dataclass

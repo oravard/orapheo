@@ -7,10 +7,14 @@ import json
 import os
 import subprocess
 import sys
+from typing import TYPE_CHECKING
 
 from mcp.types import ToolAnnotations
 
 from aivoicecontrol.config import DesktopConfig
+
+if TYPE_CHECKING:
+    from aivoicecontrol.desktop.applications import App
 
 # Risk declared to the client (permissions): opening something changes nothing on disk.
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False)
@@ -41,13 +45,19 @@ def desktop_settings() -> DesktopConfig:
         return DesktopConfig()
 
 
-def launch_env() -> dict[str, str]:
+def launch_env(app: App | None = None) -> dict[str, str]:
     """Environment of the programs the assistant starts: with window reading on, Chromium and
     Electron programs (Chrome, VS Code, Obsidian…) publish their content, which they otherwise
-    only do with ``--force-renderer-accessibility``."""
+    only do with ``--force-renderer-accessibility``. ``app``: an application driven through its
+    own tools in its window gets what lets its agents in (connectors.py)."""
     env = dict(os.environ)
-    if desktop_settings().read_windows:
+    settings = desktop_settings()
+    if settings.read_windows:
         env["ACCESSIBILITY_ENABLED"] = "1"
+    if app is not None and settings.app_windows:
+        from aivoicecontrol.connectors import launch_env as connector_env
+
+        env.update(connector_env(app, settings))
     return env
 
 
@@ -71,7 +81,10 @@ def open_with_desktop(target: str) -> None:
             start_new_session=True,
         )
     elif sys.platform == "win32":
-        os.startfile(target)  # type: ignore[attr-defined]
+        from aivoicecontrol.mcp_servers.apps import open_in_window
+
+        if not open_in_window(target):
+            os.startfile(target)  # type: ignore[attr-defined]
     else:
         subprocess.Popen(["open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

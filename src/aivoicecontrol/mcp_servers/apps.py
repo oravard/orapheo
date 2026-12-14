@@ -48,7 +48,9 @@ EDITORS = {"vscode": "code", "vscodium": "codium"}  # tool value -> command
 MIN_SCORE = 0.75
 
 
-def _detached(cmd: list[str]) -> None:
+def _detached(cmd: list[str], app: App | None = None) -> None:
+    """Start ``cmd`` apart from the server; ``app``: the application it starts (its own
+    environment, launch_env)."""
     if os.name == "nt":
         from aivoicecontrol.platform.windows.apps import detached_flags
 
@@ -57,7 +59,7 @@ def _detached(cmd: list[str]) -> None:
         apart = {"start_new_session": True}
     subprocess.Popen(
         cmd,
-        env=launch_env(),
+        env=launch_env(app),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -198,18 +200,18 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
             "et les échanges récents (un fichier .doc dont on vient de parler → Writer, en proposant "
             "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
         )
-    before = _window_ids()
+    before, since = _window_ids(), time.time()
     if os.name == "nt":
         from aivoicecontrol.platform.windows.apps import launch_command
 
-        _detached(launch_command(app))
+        _detached(launch_command(app), app)
     elif shutil.which("gio"):
-        _detached(["gio", "launch", str(app.path)])
+        _detached(["gio", "launch", str(app.path)], app)
     elif shutil.which("gtk-launch"):
-        _detached(["gtk-launch", app.id])
+        _detached(["gtk-launch", app.id], app)
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
-    return f"Lancé : {app.name}.{_observe_launch(app, before)}"
+    return f"Lancé : {app.name}.{_observe_launch(app, before)}{wait_for_agents(app, since)}"
 
 
 def launch_with(app: App, uri: str) -> None:
@@ -248,7 +250,7 @@ def launch_args(app: App, given: list[str]) -> None:
             result.append(arg.replace("%%", "%"))
     if not placed:
         result += given
-    _detached(result)
+    _detached(result, app)
 
 
 def _launch_args_windows(app: App, given: list[str]) -> None:
@@ -256,7 +258,7 @@ def _launch_args_windows(app: App, given: list[str]) -> None:
 
     program = program_of(app)
     if program is not None:
-        _detached([str(program), *given])
+        _detached([str(program), *given], app)
     elif len(given) == 1 and re.match(r"^[a-z][a-z0-9+.-]*:", given[0]):
         os.startfile(given[0])  # type: ignore[attr-defined]  # « mailto:… »: Windows' own choice
     else:
@@ -280,6 +282,9 @@ def role_for(target: str) -> Role | None:
     elif os.path.isdir(target):
         mime = "inode/directory"
     else:
+        suffix = Path(target).suffix.lower()
+        if role := next((r for r in ROLES if suffix and suffix in r.extensions), None):
+            return role  # « .docx »: the word processor's, whatever MIME type the system gives it
         mime = mimetypes.guess_type(target)[0] or ""
     return next((r for r in ROLES if r.mime == mime), None)
 
@@ -291,9 +296,49 @@ def open_chosen(target: str) -> bool:
     if (role := role_for(target)) is None or (app := app_for(role, system=False)) is None:
         return False
     if "://" not in target and shutil.which("gio"):
-        _detached(["gio", "launch", str(app.path), target])  # files reach Flatpak apps too
+        _detached(["gio", "launch", str(app.path), target], app)  # files reach Flatpak apps too
     else:
         launch_with(app, target)
+    return True
+
+
+AGENTS_WAIT_S = 15.0
+
+
+def chosen_for(target: str) -> App | None:
+    """The application chosen in the settings to open ``target``, if any."""
+    role = role_for(target)
+    return app_for(role, system=False) if role is not None else None
+
+
+def wait_for_agents(app: App | None, since: float) -> str:
+    """An application driven through its tools in its window, just started: back once its
+    window can be reached by them (it takes a few seconds; the model otherwise concluded it
+    was not running); what to tell the model, "" for any other application."""
+    from aivoicecontrol import connectors
+
+    if app is None or (connector := connectors.window_connector(app, desktop_settings())) is None:
+        return ""
+    deadline = time.monotonic() + AGENTS_WAIT_S
+    while (ready := connectors.window_ready(connector, since)) is False and time.monotonic() < deadline:
+        time.sleep(0.25)
+    if ready is False:
+        return (
+            f" Les outils de {connector.name} ne joignent pas encore sa fenêtre : réessayer dans un moment."
+        )
+    return f" Sa fenêtre est pilotée par les outils de {connector.name}."
+
+
+def open_in_window(target: str) -> bool:
+    """Windows: a document for the application chosen for it when it is driven in its window
+    (connectors.py), started with what lets its agents in; else False (Windows opens it)."""
+    if (role := role_for(target)) is None or (app := app_for(role, system=False)) is None:
+        return False
+    from aivoicecontrol.connectors import launch_env as connector_env
+
+    if not connector_env(app, desktop_settings()):
+        return False
+    launch_args(app, [target])
     return True
 
 

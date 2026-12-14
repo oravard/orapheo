@@ -248,7 +248,7 @@ def desktop(tmp_path, monkeypatch):
     monkeypatch.setattr(applications, "_application_dirs", lambda: [user, system])
     monkeypatch.setattr(apps, "default_app_id", lambda mime: "org.mozilla.firefox.desktop")
     launched = []
-    monkeypatch.setattr(apps, "_detached", launched.append)
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: launched.append(cmd))
     monkeypatch.setattr(apps.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
     return launched
 
@@ -536,3 +536,54 @@ def test_paths_with_typographic_dashes_and_spaces(home):
         resolve_user_path("Documents/Facture\u00a0– mars.pdf", home)
         == home / "Documents" / "Facture – mars.pdf"
     )
+
+
+def test_an_application_driven_in_its_window_started_with_its_agents_variables(monkeypatch, tmp_path):
+    """open_path on a document for WordCraft driven in its window: the application started with
+    what lets its agents in (connectors.py); any other program without it."""
+    from aivoicecontrol import connectors
+    from aivoicecontrol.config import DesktopConfig
+    from aivoicecontrol.mcp_servers import _common
+
+    App = applications.App
+    word = App("ai.storyteller.wordcraft.desktop", Path("/x/wordcraft.desktop"), "WordCraft")
+    settings = DesktopConfig(apps={"word_processor": word.id}, app_windows=["wordcraft"])
+    monkeypatch.setattr(_common, "desktop_settings", lambda: settings)
+    monkeypatch.setattr(connectors, "server_command", lambda connector, app: ["/c/wordcraft-cli"])
+    monkeypatch.setattr(connectors, "agents_dir", lambda: tmp_path / "agents")
+    env = _common.launch_env(word)
+    assert "AI-MCP" in env["CRAFT_FLAGS"].split(",") and env["CRAFT_MCP_DIR"].endswith("agents")
+    other = App("org.gnome.TextEditor.desktop", Path("/x/te.desktop"), "Éditeur de texte")
+    assert "CRAFT_MCP_DIR" not in _common.launch_env(other)
+    assert "CRAFT_MCP_DIR" not in _common.launch_env()
+
+
+def test_office_documents_opened_by_the_application_chosen_for_their_kind():
+    """A .docx is the word processor's (the system default, OnlyOffice here, is not asked)."""
+    assert apps.role_for("/d/lettre.docx").key == "word_processor"
+    assert apps.role_for("/d/LETTRE.DOC").key == "word_processor"
+    assert apps.role_for("/d/a.odt").key == "word_processor"
+    assert apps.role_for("/d/budget.xlsx").key == "spreadsheet"
+    assert apps.role_for("/d/cours.pptx").key == "presentation"
+    assert apps.role_for("/d/notes.txt").key == "text_editor"
+    assert apps.role_for("/d/photo.png") is None
+
+
+def test_waits_until_the_window_driven_by_its_tools_can_be_reached(monkeypatch, tmp_path):
+    from aivoicecontrol import connectors
+    from aivoicecontrol.config import DesktopConfig
+
+    word = applications.App("ai.storyteller.wordcraft.desktop", Path("/x/wordcraft.desktop"), "WordCraft")
+    settings = DesktopConfig(apps={"word_processor": word.id}, app_windows=["wordcraft"])
+    monkeypatch.setattr(apps, "desktop_settings", lambda: settings)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(apps, "AGENTS_WAIT_S", 0.3)
+    since = time.time()
+    (tmp_path / "wordcraft").mkdir()
+    assert "ne joignent pas encore" in apps.wait_for_agents(word, since)  # never written
+    (tmp_path / "wordcraft" / "agent-connection.json").write_text("{}")
+    assert "pilotée par les outils de WordCraft" in apps.wait_for_agents(word, since)
+    assert apps.wait_for_agents(applications.App("x.desktop", Path("/x"), "X"), since) == ""
+    settings.app_windows = []
+    assert apps.wait_for_agents(word, since) == ""
+    assert connectors.window_ready(connectors.WORDCRAFT, time.time() + 60) is False  # an older one

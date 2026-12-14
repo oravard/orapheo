@@ -323,9 +323,11 @@ dans la fenêtre du gestionnaire de fichiers si elle est au premier plan, sinon 
         raise ToolError(f"introuvable : {display_path(target)}{_near_names(target)}")
     if target.is_dir() and (title := show_in_front_file_manager(target)) is not None:
         return f"Ouvert dans la fenêtre du gestionnaire de fichiers (« {title} ») : {display_path(target)}"
-    before = apps._window_ids()
+    before, since = apps._window_ids(), time.time()
     open_with_desktop(str(target))
-    return f"Ouvert : {display_path(target)}{apps.observe_opening(before, target.name)}"
+    opened = apps.observe_opening(before, target.name)
+    agents = apps.wait_for_agents(apps.chosen_for(str(target)), since) if target.is_file() else ""
+    return f"Ouvert : {display_path(target)}{opened}{agents}"
 
 
 def _near_names(target: Path) -> str:
