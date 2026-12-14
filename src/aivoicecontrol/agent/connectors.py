@@ -13,6 +13,7 @@ import re
 from typing import TYPE_CHECKING
 
 from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.agent.trust import NOT_ADDED, WHERE
 from aivoicecontrol.userdirs import normalize
 
 if TYPE_CHECKING:
@@ -23,20 +24,44 @@ CONNECTOR_SERVER = "agent"  # permissions category, as the plan's tools
 MAX_INSTRUCTIONS = 2500  # of what the application's server says of its use
 
 
-def catalog_line(spec: ServerSpec) -> str:
-    return f"- {spec.name} : {spec.description or f'outils de l’application {spec.name}'}"
+def catalog_line(spec: ServerSpec, *, awaiting: bool = False) -> str:
+    line = f"- {spec.name} : {spec.description or f'outils de l’application {spec.name}'}"
+    if not awaiting:
+        return line
+    if spec.offer_only:
+        return line + " (indisponible : l'utilisateur peut l'ajouter)"
+    return line + " (indisponible : attend l'accord de l'utilisateur)"
 
 
-def use_app_spec(specs: list[ServerSpec]) -> Tool:
-    """The tool adding an application's tools; its description is the catalog."""
+def awaiting_text(name: str, why: str) -> str:
+    """What ``use_app`` answers for a server the user added and has not approved (agent/trust.py),
+    or one of the catalog they could add (catalog.py)."""
+    if why == NOT_ADDED:
+        return (
+            f"Les outils de {name} ne sont pas disponibles : l'application est installée, mais son "
+            f"serveur d'outils n'est pas ajouté. Dis à l'utilisateur qu'il peut l'ajouter dans {WHERE} "
+            "(« Ajouter… »). Ne fais pas comme si tu pouvais le faire autrement."
+        )
+    return (
+        f"Les outils de {name} ne sont pas disponibles : ce serveur d'outils, ajouté par "
+        f"l'utilisateur, n'est lancé qu'avec son accord ({why}). Dis-lui qu'il peut l'approuver "
+        f"dans {WHERE} (« J'ai confiance »). Ne fais pas comme si tu pouvais le faire autrement."
+    )
+
+
+def use_app_spec(specs: list[ServerSpec], awaiting: list[ServerSpec] | None = None) -> Tool:
+    """The tool adding an application's tools; its description is the catalog (``awaiting``:
+    servers the user has not approved yet, said unavailable)."""
+    awaiting = awaiting or []
+    lines = [catalog_line(s) for s in specs] + [catalog_line(s, awaiting=True) for s in awaiting]
     return Tool(
         USE_APP_TOOL,
         "Rendre disponibles les outils d'une application, pour le reste de la demande. À appeler "
         "dès que la demande concerne l'une d'elles (ses outils agissent dans l'application, plus "
-        "sûrement que par ses fenêtres). Applications :\n" + "\n".join(catalog_line(s) for s in specs),
+        "sûrement que par ses fenêtres). Applications :\n" + "\n".join(lines),
         {
             "type": "object",
-            "properties": {"app": {"type": "string", "enum": [s.name for s in specs]}},
+            "properties": {"app": {"type": "string", "enum": [s.name for s in specs + awaiting]}},
             "required": ["app"],
         },
         CONNECTOR_SERVER,

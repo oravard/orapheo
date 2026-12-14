@@ -30,6 +30,8 @@ from aivoicecontrol.agent.quick import QuickPaths
 from aivoicecontrol.agent.quick_book import QuickBook
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
+from aivoicecontrol.agent.trust import NOT_ADDED, TrustStore
+from aivoicecontrol.catalog import catalog_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
 from aivoicecontrol.connectors import connector_specs
 from aivoicecontrol.help import commands_for_model
@@ -102,6 +104,10 @@ async def open_agent(
             specs += connector_specs(config)
         except Exception:  # never stops the assistant: it does without them
             log.exception("Connectors not set up")
+        try:  # servers of other programs we tried (catalog.py), added or that could be
+            specs += catalog_specs(config)
+        except Exception:
+            log.exception("Catalog servers not set up")
         scheduler = None
         if controls is not None:
             specs.append(ServerSpec("assistant", "", instance=build_server(controls, llm, desktop_file)))
@@ -112,7 +118,12 @@ async def open_agent(
                     announce=controls.announce_task, submit=getattr(controls, "submit_task_request", None)
                 )
                 specs.append(ServerSpec(tasks.SERVER, "", instance=tasks.build_server(scheduler)))
-        async with ToolHub(specs, call_timeout_s=config.mcp.call_timeout_s, hidden=hidden_tools()) as hub:
+        async with ToolHub(
+            specs, call_timeout_s=config.mcp.call_timeout_s, hidden=hidden_tools(), trust=TrustStore()
+        ) as hub:
+            waiting = {name: why for name, why in hub.awaiting.items() if why != NOT_ADDED}
+            if waiting and hasattr(controls, "servers_awaiting"):  # not those it could add
+                controls.servers_awaiting(waiting)
             policy = Policy(config.permissions)
             agent = Agent(
                 llm,

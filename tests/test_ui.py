@@ -575,3 +575,66 @@ def test_the_macros_open_in_their_window(qapp, tmp_path):
         window.close()
     finally:
         app.tray.hide()
+
+
+def test_settings_servers_the_user_added_approved_there(qapp, monkeypatch):
+    from aivoicecontrol.agent.tools import spec_from_entry
+    from aivoicecontrol.agent.trust import TrustStore
+
+    c = Config()
+    entry = {"name": "gimp", "command": "uvx", "args": ["gimp3-mcp"], "env": {"TOKEN": "secret"}}
+    c.mcp.servers = [entry]
+    spec = spec_from_entry(entry)
+    dialog = SettingsDialog(c, microphones=[])
+    assert dialog.server_state(spec) == ("en attente de votre accord : pas lancé", False)
+    text, details = dialog.trust_question(spec)
+    assert "uvx gimp3-mcp" in text and "avec vos droits" in text and details == ""
+    asked = []
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: asked.append(s.name) or False)
+    dialog._confirm_trust(spec)  # declined: nothing changes
+    assert asked == ["gimp"] and dialog.trust_decisions == {}
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: True)
+    dialog._confirm_trust(spec)
+    assert dialog.server_state(spec) == ("✔ approuvé (à l'enregistrement)", True)
+    assert TrustStore().blocked(spec)  # only once the window is saved
+    dialog.apply_trust()
+    assert TrustStore().blocked(spec) == ""
+    state, approved = SettingsDialog(c, microphones=[]).server_state(spec)
+    assert approved and state.startswith("✔ approuvé le ")
+
+
+def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from aivoicecontrol import catalog
+    from aivoicecontrol.agent.trust import TrustStore
+    from aivoicecontrol.desktop.applications import App
+    from aivoicecontrol.ui import settings
+
+    monkeypatch.setattr(settings, "gimp3_settings", lambda: tmp_path)  # GIMP 3 started once
+    monkeypatch.setattr(
+        settings, "plugin_state", lambda server: (False, "greffon pas encore installé dans GIMP")
+    )
+    installed = []
+    monkeypatch.setattr(settings, "install_plugin", lambda server: installed.append(server.key) or "ok")
+    gimp = App("gimp.desktop", Path("/usr/share/applications/gimp.desktop"), "Éditeur d’image GIMP")
+    dialog = SettingsDialog(Config(), microphones=[], applications=[gimp])
+    assert dialog.offered_servers() == [catalog.GIMP]
+    spec = catalog.spec_of(catalog.GIMP)
+    text, _ = dialog.trust_question(spec, catalog.GIMP)
+    assert "uvx gimp3-mcp==0.2.0" in text and "tifyr (licence GPL-3.0)" in text and "port local 9877" in text
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: True)
+    dialog._confirm_trust(spec, catalog.GIMP)
+    assert installed == ["gimp"]  # its plugin installed at once
+    assert dialog.offered_servers() == [] and dialog.result_config().mcp.catalog == ["gimp"]
+    dialog._undo("gimp")
+    assert dialog.result_config().mcp.catalog == [] and dialog.offered_servers() == [catalog.GIMP]
+    dialog._confirm_trust(spec, catalog.GIMP)
+    dialog.apply_trust()
+    assert TrustStore().blocked(spec) == ""
+    c = dialog.result_config()
+    dialog = SettingsDialog(c, microphones=[], applications=[gimp])
+    dialog._decide("gimp", ("remove", spec))  # taken away: trust forgotten, offered again
+    assert dialog.result_config().mcp.catalog == [] and dialog.offered_servers() == [catalog.GIMP]
+    dialog.apply_trust()
+    assert TrustStore().blocked(spec) == "jamais approuvé"

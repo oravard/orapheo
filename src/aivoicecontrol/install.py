@@ -236,6 +236,35 @@ def _connector_checks(config: Config) -> list[Check]:
         ok, text = found
         fix = "" if ok else "Réglages › Bureau › Applications pour les demandes génériques"
         checks.append(Check(f"Outils de {connector.name}", ok, text, fix, required=False))
+    return checks + _catalog_checks(config, apps)
+
+
+def _catalog_checks(config: Config, apps: list) -> list[Check]:
+    """Servers of other programs we tried (catalog.py), when their application is installed."""
+    from aivoicecontrol.agent.trust import REFUSED, WHERE, TrustStore
+    from aivoicecontrol.catalog import CATALOG, installed, plugin_state, spec_of, user_servers
+
+    trust = TrustStore()
+    checks = []
+    for server in CATALOG:
+        if server.key in user_servers(config) or installed(server, apps) is None:
+            continue
+        spec = spec_of(server)
+        why = trust.blocked(spec)
+        name = f"Outils de {server.name}"
+        if server.key not in config.mcp.catalog:
+            if why != REFUSED:
+                text = f"{server.name} est installé : son serveur d'outils peut être ajouté ({server.origin})"
+                checks.append(Check(name, False, text, f"{WHERE} › Ajouter…", required=False))
+            continue
+        ready, plugin = plugin_state(server)
+        if why:
+            checks.append(Check(name, False, f"en attente de votre accord : {why}", WHERE, required=False))
+        elif not ready:
+            checks.append(Check(name, False, plugin, f"{WHERE} › Installer le greffon", required=False))
+        else:
+            text = f"{server.name} piloté par ses outils ({plugin}) ; {server.ready}"
+            checks.append(Check(name, True, text, "", required=False))
     return checks
 
 

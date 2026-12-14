@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.availability import system_name, unavailable_rule
-from aivoicecontrol.agent.connectors import USE_APP_TOOL, activation_text, named, use_app_spec
+from aivoicecontrol.agent.connectors import USE_APP_TOOL, activation_text, awaiting_text, named, use_app_spec
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.macros import (
@@ -72,7 +72,7 @@ from aivoicecontrol.agent.quick_book import (
 from aivoicecontrol.agent.quick_book import listing as quick_listing
 from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
-from aivoicecontrol.agent.tools import Tool, ToolHub
+from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.desktop.context import FRONT_RULE
 from aivoicecontrol.userdirs import normalize, resolve_user_path, user_dirs
@@ -416,13 +416,20 @@ class Agent:
         if not allowed:  # no tool at all (an LLM without tools): nor the agent's own
             return offered
         own = PLAN_TOOLS + (MACRO_TOOLS if self.macros is not None else ())
-        if apps := [
+        apps = [
             s for n, s in waiting.items() if n not in self.active_apps and any(t.server == n for t in allowed)
-        ]:
-            own += (use_app_spec(apps),)
+        ]
+        awaiting = self._awaiting_specs()
+        if apps or awaiting:
+            own += (use_app_spec(apps, awaiting),)
         if self.macros is not None and self.quick_book is not None:
             own += (SAVE_QUICK_SPEC,)
         return offered + [t.as_openai() for t in own]
+
+    def _awaiting_specs(self) -> list[ServerSpec]:
+        """Servers the user added and has not approved yet (agent/trust.py)."""
+        awaiting = getattr(self.hub, "awaiting", {})
+        return [s for s in getattr(self.hub, "specs", []) if s.name in awaiting]
 
     @property
     def quick_book(self) -> QuickBook | None:
@@ -485,14 +492,21 @@ class Agent:
         result.apps = sorted(self.active_apps)
         on_demand = getattr(self.hub, "on_demand", {})
         apps = "\n\n".join(
-            activation_text(
-                on_demand[name],
-                [t.name for t in self.hub.tools if t.server == name],
-                self.hub.instructions.get(name, ""),
-                hands_free=self._hands_free(),
-            )
-            for name in sorted(self.active_apps)
-            if name in on_demand
+            [
+                activation_text(
+                    on_demand[name],
+                    [t.name for t in self.hub.tools if t.server == name],
+                    self.hub.instructions.get(name, ""),
+                    hands_free=self._hands_free(),
+                )
+                for name in sorted(self.active_apps)
+                if name in on_demand
+            ]
+            + [  # named but not approved: said so, rather than done some other way
+                awaiting_text(spec.name, getattr(self.hub, "awaiting", {})[spec.name])
+                for spec in self._awaiting_specs()
+                if named(request, spec) or (desktop and named(desktop, spec))
+            ]
         )
         content = user_content(request, self.conversation.describe(exchanges), desktop, apps)
         messages: list[dict[str, Any]] = [
@@ -730,7 +744,9 @@ class Agent:
         on_event("tool", action)
         name = (call.arguments or {}).get("app", "")
         spec = getattr(self.hub, "on_demand", {}).get(name)
-        if spec is None:
+        if spec is None and name in (awaiting := getattr(self.hub, "awaiting", {})):
+            action.decision, action.result = AUTO, awaiting_text(name, awaiting[name])
+        elif spec is None:
             known = ", ".join(getattr(self.hub, "on_demand", {})) or "aucune"
             action.decision, action.result = INVALID, f"Application inconnue : {name} (connues : {known})"
         else:

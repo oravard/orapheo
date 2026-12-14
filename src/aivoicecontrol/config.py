@@ -214,6 +214,8 @@ class McpConfig:
     # (its line in the model's catalog), keywords (words naming it, its name by default) and
     # advice (told with its tools: when to prefer them).
     servers: list[dict[str, Any]] = field(default_factory=list)
+    # servers of our catalog the user added (catalog.py: « gimp »), set up from there
+    catalog: list[str] = field(default_factory=list)
     call_timeout_s: float = 60.0  # a PDF made by LibreOffice, a mail sent and checked
 
 

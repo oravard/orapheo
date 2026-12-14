@@ -155,9 +155,7 @@ class FileGuard:
         """What the model must know, or ""."""
         if not self.replaced:
             return ""
-        lines = [
-            f"- {_home(path)} (ancien contenu gardé : {_home(copy)})" for path, copy in self.replaced
-        ]
+        lines = [f"- {_home(path)} (ancien contenu gardé : {_home(copy)})" for path, copy in self.replaced]
         return (
             "\n\nAttention : cet outil a remplacé ou supprimé des fichiers qui existaient déjà :\n"
             + "\n".join(lines)
@@ -178,7 +176,7 @@ def _home(path: Path) -> str:
     """Home written « ~ »: the user name never goes to the model."""
     home = str(Path.home())
     text = str(path)
-    return "~" + text[len(home):] if text == home or text.startswith(home + os.sep) else text
+    return "~" + text[len(home) :] if text == home or text.startswith(home + os.sep) else text
 
 
 def prune(base: Path, keep_days: float = KEEP_DAYS) -> None:

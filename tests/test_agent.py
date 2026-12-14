@@ -245,7 +245,16 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "export_to", "make", "refuse", "search_files", "snapshot", "trash_path", "wipe"]
+    assert sorted(asyncio.run(main())) == [
+        "add",
+        "export_to",
+        "make",
+        "refuse",
+        "search_files",
+        "snapshot",
+        "trash_path",
+        "wipe",
+    ]
 
 
 def test_a_tool_named_like_another_servers_is_renamed():
@@ -723,7 +732,7 @@ def test_home_hidden_from_and_given_to_outside_servers(monkeypatch, tmp_path):
     from aivoicecontrol.agent.tools import home_as_tilde, with_full_home
 
     home = "/home/jdupont"
-    text = 'Exporté : /home/jdupont/Téléchargements/a.jpg, /home/jdupont, /home/jdupont2/x'
+    text = "Exporté : /home/jdupont/Téléchargements/a.jpg, /home/jdupont, /home/jdupont2/x"
     assert home_as_tilde(text, home) == "Exporté : ~/Téléchargements/a.jpg, ~, /home/jdupont2/x"
     windows = "C:\\Users\\loulo"
     assert home_as_tilde('{"p": "C:\\\\Users\\\\loulo\\\\Documents"} C:/Users/loulo/x', windows) == (
@@ -775,8 +784,14 @@ def test_only_the_last_images_kept():
     for n in range(3):
         add_images(messages, [("snapshot", "image/png", f"d{n}")])
     urls = [p.get("image_url", {}).get("url") or p["text"] for m in messages[1:] for p in m["content"]]
-    assert urls == ["Image rendue par snapshot :", IMAGE_REMOVED, "Image rendue par snapshot :",
-                    "data:image/png;base64,d1", "Image rendue par snapshot :", "data:image/png;base64,d2"]
+    assert urls == [
+        "Image rendue par snapshot :",
+        IMAGE_REMOVED,
+        "Image rendue par snapshot :",
+        "data:image/png;base64,d1",
+        "Image rendue par snapshot :",
+        "data:image/png;base64,d2",
+    ]
 
 
 def test_tool_image_follows_the_tools_answers():

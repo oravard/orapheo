@@ -391,6 +391,10 @@ class TrayApp(QObject):
                 if key := dialog.new_tts_api_key():
                     store_tts_api_key(config.tts, key)
                 renamed = config.wake.name != self.config.wake.name
+                try:
+                    dialog.apply_trust()  # before the restart: the servers approved are started
+                except OSError:
+                    log.exception("Approvals of the tool servers not saved")
                 self.apply_config(config)
                 if renamed and config.wake.enabled and config.wake.voice:
                     self._warn_name_not_recorded(config.wake.name)

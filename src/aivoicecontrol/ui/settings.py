@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
@@ -34,6 +35,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from aivoicecontrol.agent.tools import ServerSpec, spec_from_entry
+from aivoicecontrol.agent.trust import (
+    COMMAND_CHANGED,
+    NEW,
+    REFUSED,
+    TrustStore,
+    changes_text,
+    command_line,
+)
+from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
+from aivoicecontrol.catalog import CatalogServer, gimp3_settings, install_plugin, plugin_state
+from aivoicecontrol.catalog import offered as catalog_offered
+from aivoicecontrol.catalog import spec_of as catalog_spec
 from aivoicecontrol.config import (
     API_KEY_ENV,
     HOTKEYS,
@@ -90,6 +104,10 @@ def list_microphones() -> list[str]:
     return [n for n in names if "(hw:" not in n] or names
 
 
+def _html(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _select(combo: QComboBox, value: object, label: str | None = None) -> None:
     """Select the item holding ``value``, adding it when unknown (custom value from the file)."""
     index = combo.findData(value)
@@ -138,6 +156,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._llm_tab(), "Commandes vocales")
         tabs.addTab(self._permissions_tab(), "Autorisations")
         tabs.addTab(self._desktop_tab(), "Bureau")
+        tabs.addTab(self._servers_tab(), "Outils ajoutés")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -620,6 +639,287 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
+    # --- servers the user added, ours of the catalog (agent/trust.py, catalog.py) -----------
+
+    def _servers_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        intro = QLabel(
+            "Serveurs d'outils d'autres programmes : ceux du catalogue de l'assistant que vous ajoutez, "
+            "et ceux que vous écrivez vous-même (section [[mcp.servers]] du fichier de configuration). "
+            "Chacun est un programme d'un autre éditeur, lancé avec vos droits : il peut lire et "
+            "modifier vos fichiers dès son lancement. L'assistant ne le lance qu'avec votre accord, "
+            "redemandé si sa commande ou ses outils changent."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        self._trust = TrustStore()
+        self.trust_decisions: dict[str, tuple[str, ServerSpec]] = {}  # name -> (decision, server)
+        self._catalog = [k for k in self._config.mcp.catalog if k in CATALOG_BY_KEY]
+        self._servers_layout = QVBoxLayout()
+        layout.addLayout(self._servers_layout)
+        layout.addStretch()
+        self._fill_servers()
+        return page
+
+    def _added_servers(self) -> list[tuple[ServerSpec, CatalogServer | None]]:
+        specs: list[tuple[ServerSpec, CatalogServer | None]] = []
+        for entry in self._config.mcp.servers:
+            try:
+                specs.append((spec_from_entry(entry), None))
+            except KeyError:
+                continue
+        own = {s.name for s, _ in specs}
+        return specs + [
+            (catalog_spec(CATALOG_BY_KEY[k]), CATALOG_BY_KEY[k]) for k in self._catalog if k not in own
+        ]
+
+    def offered_servers(self) -> list[CatalogServer]:
+        """Applications of the catalog installed, whose server is not added."""
+        config = copy.copy(self._config)
+        config.mcp = copy.copy(config.mcp)
+        config.mcp.catalog = list(self._catalog)
+        return catalog_offered(config, self._applications)
+
+    def _fill_servers(self) -> None:
+        while self._servers_layout.count():
+            item = self._servers_layout.takeAt(0)
+            if (widget := item.widget()) is not None:
+                widget.hide()  # at once: deleted only once back in the event loop
+                widget.deleteLater()
+        added = self._added_servers()
+        for spec, server in added:
+            self._servers_layout.addWidget(self._server_row(spec, server))
+        if offers := self.offered_servers():
+            title = QLabel("<b>Applications reconnues</b>")
+            self._servers_layout.addWidget(title)
+            for server in offers:
+                self._servers_layout.addWidget(self._offer_row(server))
+        if not added and not offers:
+            self._servers_layout.addWidget(QLabel("Aucun serveur ajouté."))
+
+    def server_state(self, spec: ServerSpec) -> tuple[str, bool]:
+        """(what is shown of the user's approval, approved)."""
+        decision = self.trust_decisions.get(spec.name, ("", spec))[0]
+        if decision in ("approve", "add"):
+            return "✔ approuvé (à l'enregistrement)", True
+        if decision == "refuse":
+            return "refusé (à l'enregistrement) : ni lancé, ni proposé", False
+        if decision == "forget":
+            return "accord retiré (à l'enregistrement)", False
+        why = self._trust.blocked(spec)
+        if not why:
+            date = str(self._trust.record(spec.name).get("approved", ""))[:10]
+            return (f"✔ approuvé le {date}" if date else "✔ approuvé"), True
+        if why == REFUSED:
+            return "refusé : ni lancé, ni proposé", False
+        if why == NEW:
+            return "en attente de votre accord : pas lancé", False
+        return f"en attente de votre accord : {why}", False
+
+    def _frame(self, lines: list[str]) -> tuple[QFrame, QHBoxLayout]:
+        frame = QFrame()
+        frame.setFrameShape(QFrame.Shape.StyledPanel)
+        column = QVBoxLayout(frame)
+        label = QLabel("<br>".join(lines))
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        column.addWidget(label)
+        buttons = QHBoxLayout()
+        column.addLayout(buttons)
+        return frame, buttons
+
+    @staticmethod
+    def _button(buttons: QHBoxLayout, text: str, action: Callable[[], None], tip: str = "") -> None:
+        button = QPushButton(text)
+        button.setAutoDefault(False)
+        if tip:
+            button.setToolTip(tip)
+        button.clicked.connect(lambda _=False: action())
+        buttons.addWidget(button)
+
+    @staticmethod
+    def _colored(text: str, ok: bool) -> str:
+        return f"<span style='color:{'#2f9e44' if ok else '#e8590c'}'>{_html(text)}</span>"
+
+    def _server_row(self, spec: ServerSpec, server: CatalogServer | None) -> QFrame:
+        state, approved = self.server_state(spec)
+        lines = [f"<b>{_html(spec.name)}</b>" + (f" — {_html(spec.description)}" if spec.description else "")]
+        if server is not None:
+            lines.append(f"Du catalogue de l'assistant : {_html(server.origin)}")
+        lines.append(f"<code>{_html(command_line(spec.command, spec.args))}</code>")
+        if spec.env:
+            lines.append("Variables : " + _html(", ".join(sorted(spec.env))))
+        lines.append(self._colored(state, approved))
+        plugin_ready = True
+        if server is not None:
+            plugin_ready, plugin = plugin_state(server)
+            if plugin:
+                lines.append(self._colored(plugin, plugin_ready))
+            if approved and plugin_ready and server.ready:
+                lines.append(_html(f"À faire : {server.ready}."))
+        frame, buttons = self._frame(lines)
+        decision = self.trust_decisions.get(spec.name, ("", spec))[0]
+        if decision:
+            self._button(buttons, "Annuler ce choix", lambda: self._undo(spec.name))
+        elif server is not None:  # of the catalog: added or taken away
+            if not approved:
+                self._button(buttons, "J'ai confiance…", lambda: self._confirm_trust(spec, server))
+            if not plugin_ready and gimp3_settings() is not None:
+                self._button(buttons, "Installer le greffon", lambda: self._install(server))
+            self._button(buttons, "Retirer", lambda: self._decide(spec.name, ("remove", spec)))
+        elif approved:
+            self._button(buttons, "Retirer mon accord", lambda: self._decide(spec.name, ("forget", spec)))
+        else:
+            self._button(buttons, "J'ai confiance…", lambda: self._confirm_trust(spec))
+            if self._trust.blocked(spec) != REFUSED:
+                self._button(
+                    buttons,
+                    "Refuser",
+                    lambda: self._decide(spec.name, ("refuse", spec)),
+                    "Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici.",
+                )
+        buttons.addStretch()
+        return frame
+
+    def _offer_row(self, server: CatalogServer) -> QFrame:
+        spec = catalog_spec(server)
+        refused = self.trust_decisions.get(server.key, ("", spec))[0] == "refuse" or (
+            server.key not in self.trust_decisions and self._trust.blocked(spec) == REFUSED
+        )
+        lines = [
+            f"<b>{_html(server.name)}</b> est installé : l'assistant peut le piloter par ses propres "
+            f"outils ({_html(spec.description.split(' : ', 1)[-1])}).",
+            f"Serveur d'outils : {_html(server.origin)} ; un programme à part, pas fourni avec l'assistant.",
+        ]
+        ready, plugin = plugin_state(server)
+        if plugin:
+            lines.append(self._colored(plugin, ready))
+        if refused:
+            lines.append(_html("Pas proposé à l'assistant."))
+        frame, buttons = self._frame(lines)
+        if server.key in self.trust_decisions:
+            self._button(buttons, "Annuler ce choix", lambda: self._undo(server.key))
+        else:
+            self._button(buttons, "Ajouter…", lambda: self._confirm_trust(spec, server))
+            if not refused:
+                self._button(
+                    buttons,
+                    "Ne pas proposer",
+                    lambda: self._decide(server.key, ("refuse", spec)),
+                    "L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici.",
+                )
+        buttons.addStretch()
+        return frame
+
+    def _decide(self, name: str, decision: tuple[str, ServerSpec]) -> None:
+        self.trust_decisions[name] = decision
+        if decision[0] == "add" and name not in self._catalog:
+            self._catalog.append(name)
+        elif decision[0] == "remove" and name in self._catalog:
+            self._catalog.remove(name)
+        self._fill_servers()
+
+    def _undo(self, name: str) -> None:
+        decision, _ = self.trust_decisions.pop(name, ("", None))
+        if decision == "add" and name in self._catalog:
+            self._catalog.remove(name)
+        elif decision == "remove" and name not in self._catalog:
+            self._catalog.append(name)
+        self._fill_servers()
+
+    def trust_question(self, spec: ServerSpec, server: CatalogServer | None = None) -> tuple[str, str]:
+        """The confirmation asked: (text, details: the tools changed and what they now say)."""
+        why = self._trust.blocked(spec)
+        text = (
+            f"L'assistant lancera ce programme avec vos droits :\n\n"
+            f"    {command_line(spec.command, spec.args)}\n\n"
+            "Un programme lancé ainsi peut lire et modifier vos fichiers et utiliser le réseau, "
+            "avant même que l'assistant se serve de ses outils. N'acceptez que si vous savez d'où "
+            "il vient et que vous lui faites confiance.\n\n"
+            "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose restent "
+            "confirmés selon vos autorisations, et les fichiers qu'il remplace sont gardés. Si sa "
+            "commande ou ses outils changent, votre accord sera redemandé."
+        )
+        if server is not None:
+            text = (
+                f"Ajouter les outils de {server.name}, du catalogue de l'assistant : {server.origin}. "
+                "Essayé avec l'assistant dans cette version, ce programme n'est pas fourni avec lui.\n\n"
+                + text
+            )
+            if not plugin_state(server)[0] and server.install_note:
+                text += f"\n\n{server.install_note}"
+            if server.warning:
+                text += f"\n\n{server.warning}"
+        details = ""
+        adding = server is not None and spec.name not in self._catalog  # not the same server
+        if why == COMMAND_CHANGED and not adding:
+            text = "Sa commande a changé depuis votre accord.\n\n" + text
+        changes, shown = self._trust.changes(spec.name)
+        if changes and not adding:
+            text = (
+                f"Ses outils ont changé depuis votre accord ({changes_text(changes)}) : une mise à "
+                "jour, ou un programme qui change ce qu'il dit à l'assistant. Ce que disent ces "
+                "outils est dans les détails.\n\n" + text
+            )
+            details = "\n\n".join(f"{name} :\n{desc}" for name, desc in shown.items())
+        return text, details
+
+    def _confirm_trust(self, spec: ServerSpec, server: CatalogServer | None = None) -> None:
+        if not self.ask_trust(spec, server):
+            return
+        if server is None:
+            self._decide(spec.name, ("approve", spec))
+            return
+        if not plugin_state(server)[0] and gimp3_settings() is not None and not self._install(server):
+            return
+        self._decide(spec.name, ("add" if spec.name not in self._catalog else "approve", spec))
+
+    def ask_trust(self, spec: ServerSpec, server: CatalogServer | None = None) -> bool:
+        text, details = self.trust_question(spec, server)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(f"Faire confiance à « {spec.name} » ?")
+        box.setText(text)
+        if details:
+            box.setDetailedText(details)
+        yes = box.addButton("J'ai confiance", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return box.clickedButton() is yes
+
+    def _install(self, server: CatalogServer) -> bool:
+        """The part running inside the application (GIMP's plugin), installed now: the user sees
+        at once whether it worked."""
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
+        try:
+            install_plugin(server)
+        except RuntimeError as exc:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(
+                self, server.name, f"Le greffon de {server.name} n'a pas été installé : {exc}"
+            )
+            return False
+        QApplication.restoreOverrideCursor()
+        self._fill_servers()
+        return True
+
+    def apply_trust(self) -> None:
+        """The approvals decided in the window (once it is saved)."""
+        for name, (decision, spec) in self.trust_decisions.items():
+            if decision in ("approve", "add"):
+                self._trust.approve(spec)
+            elif decision == "refuse":
+                self._trust.refuse(name)
+            elif decision in ("forget", "remove"):
+                self._trust.forget(name)
+        self.trust_decisions.clear()
+
     def _recommended_box(self) -> QFrame:
         """Says plainly which applications the desktop vision works with, and which are missing."""
         installed = {a.id: a.name for a in self._applications}
@@ -881,6 +1181,8 @@ class SettingsDialog(QDialog):
             *(k for k in c.desktop.app_windows if k not in shown),
             *(k for k, box in self.app_windows.items() if box.isChecked()),
         ]
+        unknown = [k for k in c.mcp.catalog if k not in CATALOG_BY_KEY]  # of a later version: kept
+        c.mcp.catalog = [*unknown, *self._catalog]
         return c
 
     def new_api_key(self) -> str | None:

@@ -21,6 +21,7 @@ from typing import Any
 import anyio
 
 from aivoicecontrol.agent.file_guard import FileGuard
+from aivoicecontrol.agent.trust import NOT_ADDED, REFUSED, WHERE, TrustStore, tool_print
 from aivoicecontrol.config import McpConfig
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,8 @@ class ServerSpec:
     only_tools: list[str] = field(default_factory=list)  # when given, the only ones offered
     safe_tools: list[str] = field(default_factory=list)  # only read, whatever the server says
     guard_files: bool = False  # files it replaces kept and reported (agent/file_guard.py)
+    needs_trust: bool = False  # started only once the user trusts it (agent/trust.py)
+    offer_only: bool = False  # never started: its application is installed, the user may add it
     advice: str = ""  # told to the model with its tools: when to prefer them
     hands_free: str = ""  # added to the advice for a request said hands-free
     # asked before each call: "" or why it cannot be made (answered at once, not called), but for
@@ -116,25 +119,30 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
     ]
     for entry in config.servers:
         try:
-            specs.append(
-                ServerSpec(
-                    entry["name"],
-                    entry["command"],
-                    list(entry.get("args", [])),
-                    entry.get("env"),
-                    on_demand=bool(entry.get("on_demand", True)),
-                    description=str(entry.get("description", "")),
-                    keywords=[str(k) for k in entry.get("keywords", [])],
-                    hidden_tools=[str(t) for t in entry.get("hidden_tools", [])],
-                    only_tools=[str(t) for t in entry.get("tools", [])],
-                    safe_tools=[str(t) for t in entry.get("safe_tools", [])],
-                    guard_files=True,  # a server the user added: we don't know what it writes
-                    advice=str(entry.get("advice", "")),
-                )
-            )
+            specs.append(spec_from_entry(entry))
         except KeyError as exc:
             log.warning("MCP server ignored, %s missing: %r", exc, entry)
     return specs
+
+
+def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
+    """A server the user added (``[[mcp.servers]]``): another program, so run only once they
+    trust it, the files it replaces kept. KeyError without its name or command."""
+    return ServerSpec(
+        entry["name"],
+        entry["command"],
+        list(entry.get("args", [])),
+        entry.get("env"),
+        on_demand=bool(entry.get("on_demand", True)),
+        description=str(entry.get("description", "")),
+        keywords=[str(k) for k in entry.get("keywords", [])],
+        hidden_tools=[str(t) for t in entry.get("hidden_tools", [])],
+        only_tools=[str(t) for t in entry.get("tools", [])],
+        safe_tools=[str(t) for t in entry.get("safe_tools", [])],
+        guard_files=True,  # we don't know what it writes
+        needs_trust=True,
+        advice=str(entry.get("advice", "")),
+    )
 
 
 def with_full_home(value: Any) -> Any:
@@ -169,9 +177,17 @@ LONG_TOOLS = {"dictate": 30 * 60.0}
 
 class ToolHub:
     def __init__(
-        self, specs: list[ServerSpec], *, call_timeout_s: float = 30.0, hidden: set[str] | None = None
+        self,
+        specs: list[ServerSpec],
+        *,
+        call_timeout_s: float = 30.0,
+        hidden: set[str] | None = None,
+        trust: TrustStore | None = None,
     ) -> None:
+        """``trust``: the user's approvals of the servers they added (``needs_trust``); without
+        it, every server is started (tests, the benches)."""
         self.specs = specs
+        self.trust = trust
         self.call_timeout_s = call_timeout_s
         self.hidden = hidden or set()  # never offered (agent/availability.py: not ported here yet)
         self.tools: list[Tool] = []
@@ -180,6 +196,8 @@ class ToolHub:
         self._server_names: dict[str, str] = {}  # tool name offered -> its name on its server
         self.on_demand: dict[str, ServerSpec] = {}  # started servers whose tools wait for use_app
         self.instructions: dict[str, str] = {}  # server name -> what it says of its use
+        # servers the user added, not started or stopped until they approve: name -> why
+        self.awaiting: dict[str, str] = {}
         self._stack = AsyncExitStack()
 
     async def __aenter__(self) -> ToolHub:
@@ -187,15 +205,37 @@ class ToolHub:
 
         try:
             for spec in self.specs:
+                if spec.offer_only:  # catalog.py: the model is only told it could be added
+                    if self.trust is None or self.trust.blocked(spec) != REFUSED:
+                        self.awaiting[spec.name] = NOT_ADDED
+                    continue
+                trusting = self.trust is not None and spec.needs_trust
+                if trusting and (why := self.trust.blocked(spec)):  # type: ignore[union-attr]
+                    self._wait_for_user(spec, why)
+                    continue
                 target = spec.instance or StdioServerParameters(
                     command=spec.command, args=spec.args, env=spec.env
                 )
+                own = AsyncExitStack()  # this server's: closed at once if it is stopped
                 try:
-                    client = await self._stack.enter_async_context(Client(target))
+                    client = await own.enter_async_context(Client(target))
                     listing = await client.list_tools()
                 except Exception as exc:
+                    await own.aclose()
                     log.warning("MCP server %s unavailable: %s", spec.name, exc)
                     continue
+                if trusting:
+                    prints = {
+                        t.name: (tool_print(t.description or "", dict(t.input_schema)), t.description or "")
+                        for t in listing.tools
+                        if t.name not in spec.hidden_tools
+                        and (not spec.only_tools or t.name in spec.only_tools)
+                    }
+                    if why := self.trust.check_tools(spec, prints):  # type: ignore[union-attr]
+                        await own.aclose()
+                        self._wait_for_user(spec, why)
+                        continue
+                self._stack.push_async_callback(own.aclose)
                 self._clients[spec.name] = client
                 if spec.on_demand:
                     self.on_demand[spec.name] = spec
@@ -232,6 +272,14 @@ class ToolHub:
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self._stack.aclose()
+
+    def _wait_for_user(self, spec: ServerSpec, why: str) -> None:
+        """Not started: the user's approval is missing. A server they refused is not mentioned."""
+        if why == REFUSED:
+            log.info("MCP server %s not started: refused by the user", spec.name)
+            return
+        self.awaiting[spec.name] = why
+        log.warning("MCP server %s not started, awaiting the user's approval (%s): %s", spec.name, WHERE, why)
 
     def get(self, name: str) -> Tool | None:
         return next((t for t in self.tools if t.name == name), None)

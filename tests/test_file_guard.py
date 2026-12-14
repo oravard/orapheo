@@ -24,7 +24,7 @@ def test_replaced_file_kept_unchanged_ones_let_go(tmp_path):
         tmp = folder / ".tmp"
         tmp.write_text("export")
         os.replace(tmp, folder / "photo.jpg")  # saved the usual way: a new file renamed
-    (path, copy), = guard.replaced
+    ((path, copy),) = guard.replaced
     assert path == folder / "photo.jpg" and copy.read_text() == "original"
     assert copy.name == "photo.jpg" and [p.name for p in copy.parent.iterdir()] == ["photo.jpg"]
     assert "remplacé ou supprimé" in guard.report() and "photo.jpg" in guard.report()
@@ -57,7 +57,9 @@ def test_tool_of_an_added_server_overwriting_a_file(tmp_path, monkeypatch):
     """GIMP's export wrote over the original: the model is told, the old content kept."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     (tmp_path / "photo.jpg").write_text("original")
-    config = McpConfig(builtin=[], servers=[{"name": "test", "command": TEST_SERVER.command, "args": TEST_SERVER.args}])
+    config = McpConfig(
+        builtin=[], servers=[{"name": "test", "command": TEST_SERVER.command, "args": TEST_SERVER.args}]
+    )
 
     async def main():
         async with ToolHub(server_specs(config)) as hub:

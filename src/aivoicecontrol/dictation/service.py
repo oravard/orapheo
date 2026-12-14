@@ -960,6 +960,25 @@ class DictationService:
 
     # --- scheduled tasks (agent/tasks.py) -----------------------------------------------
 
+    def servers_awaiting(self, awaiting: dict[str, str]) -> None:
+        """Tool servers the user added, not started until they approve them (agent/trust.py;
+        agent's thread, at its start): notified, not spoken."""
+        from aivoicecontrol.agent.trust import WHERE
+
+        names = ", ".join(f"« {name} » ({why})" for name, why in awaiting.items())
+        plural = len(awaiting) > 1
+        self._on_status(
+            Status(
+                Stage.NOTICE,
+                message=(
+                    f"{'Ces serveurs d’outils attendent' if plural else 'Ce serveur d’outils attend'} "
+                    f"votre accord avant d'être lancé{'s' if plural else ''} : {names}. {WHERE}."
+                ),
+                raw="Outils ajoutés en attente",
+                command=True,
+            )
+        )
+
     def announce_task(self, title: str, message: str, spoken: str) -> None:
         """A scheduled task speaks (agent's thread): notified at once; read aloud once the user
         is neither dictating nor waiting for an answer."""
