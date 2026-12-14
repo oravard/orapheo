@@ -63,6 +63,7 @@ from aivoicecontrol.config import (
 from aivoicecontrol.connectors import CONNECTORS, agent_folder, is_connector_app, shown_path, status_for
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
 from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
+from aivoicecontrol.pasted_servers import PasteError, parse_servers
 from aivoicecontrol.tts import azure, pocket
 
 LANGUAGES = [
@@ -658,9 +659,97 @@ class SettingsDialog(QDialog):
         self._catalog = [k for k in self._config.mcp.catalog if k in CATALOG_BY_KEY]
         self._servers_layout = QVBoxLayout()
         layout.addLayout(self._servers_layout)
+        paste = QPushButton("Ajouter un serveur (bloc JSON)…")
+        paste.setAutoDefault(False)
+        paste.setToolTip(
+            "Pour un serveur que le catalogue ne connaît pas : collez le bloc JSON que donne sa "
+            "documentation (« mcpServers »…)."
+        )
+        paste.clicked.connect(self._paste_server)
+        row = QHBoxLayout()
+        row.addWidget(paste)
+        row.addStretch()
+        layout.addLayout(row)
         layout.addStretch()
         self._fill_servers()
         return page
+
+    def taken_server_names(self) -> set[str]:
+        """Names a pasted server may not take: ours, the applications', those added."""
+        from aivoicecontrol.agent.tasks import SERVER as TASKS
+
+        names = {*self._config.mcp.builtin, "assistant", TASKS, "agent", *CATALOG_BY_KEY}
+        names |= {c.key for c in CONNECTORS}
+        return names | {str(e.get("name", "")) for e in self._config.mcp.servers}
+
+    def add_pasted(self, text: str, description: str = "") -> str:
+        """Servers of a pasted JSON block added (saved with the window), each one's trust asked
+        at once. What is wrong with the block, or ""."""
+        try:
+            entries = parse_servers(text, self.taken_server_names())
+        except PasteError as exc:
+            return str(exc)
+        if description.strip() and len(entries) == 1:
+            entries[0]["description"] = description.strip()
+        self._config.mcp.servers.extend(entries)
+        self._fill_servers()
+        for entry in entries:
+            self._confirm_trust(spec_from_entry(entry))
+        return ""
+
+    def _paste_server(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Ajouter un serveur d'outils")
+        dialog.setMinimumWidth(640)
+        layout = QVBoxLayout(dialog)
+        intro = QLabel(
+            "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…). Seuls les "
+            "serveurs lancés par une commande sont pris en charge, pas ceux joints par une adresse "
+            "(HTTP). Ses variables (clés d'API) sont gardées dans votre fichier de configuration, "
+            "lisible par vous seul. Votre accord sera demandé avant tout lancement."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        block = QPlainTextEdit()
+        block.setPlaceholderText(
+            '{\n  "mcpServers": {\n    "exemple": {\n      "command": "uvx",\n'
+            '      "args": ["exemple-mcp"]\n    }\n  }\n}'
+        )
+        layout.addWidget(block)
+        form = QFormLayout()
+        what = QLineEdit()
+        what.setPlaceholderText("ex. : tableur Calc : lire et modifier les feuilles de calcul")
+        what.setToolTip(
+            "Une ligne dite à l'assistant pour qu'il sache quand s'en servir (sinon : « outils de "
+            "l'application <nom> »)."
+        )
+        form.addRow("À quoi sert-il ?", what)
+        layout.addLayout(form)
+        problem = QLabel()
+        problem.setWordWrap(True)
+        problem.setStyleSheet("color:#e8590c")
+        problem.hide()
+        layout.addWidget(problem)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Ajouter")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        layout.addWidget(buttons)
+
+        def add() -> None:
+            try:
+                parse_servers(block.toPlainText(), self.taken_server_names())
+            except PasteError as exc:
+                problem.setText(str(exc))
+                problem.show()
+                return
+            dialog.accept()
+
+        buttons.accepted.connect(add)
+        buttons.rejected.connect(dialog.reject)
+        if dialog.exec():
+            self.add_pasted(block.toPlainText(), what.text())
 
     def _added_servers(self) -> list[tuple[ServerSpec, CatalogServer | None]]:
         specs: list[tuple[ServerSpec, CatalogServer | None]] = []
@@ -707,6 +796,8 @@ class SettingsDialog(QDialog):
             return "refusé (à l'enregistrement) : ni lancé, ni proposé", False
         if decision == "forget":
             return "accord retiré (à l'enregistrement)", False
+        if decision == "delete":
+            return "supprimé (à l'enregistrement)", False
         why = self._trust.blocked(spec)
         if not why:
             date = str(self._trust.record(spec.name).get("approved", ""))[:10]
@@ -780,6 +871,13 @@ class SettingsDialog(QDialog):
                     lambda: self._decide(spec.name, ("refuse", spec)),
                     "Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici.",
                 )
+        if server is None and not decision:
+            self._button(
+                buttons,
+                "Supprimer",
+                lambda: self._decide(spec.name, ("delete", spec)),
+                "Retiré du fichier de configuration (à l'enregistrement), votre accord oublié.",
+            )
         buttons.addStretch()
         return frame
 
@@ -916,7 +1014,7 @@ class SettingsDialog(QDialog):
                 self._trust.approve(spec)
             elif decision == "refuse":
                 self._trust.refuse(name)
-            elif decision in ("forget", "remove"):
+            elif decision in ("forget", "remove", "delete"):
                 self._trust.forget(name)
         self.trust_decisions.clear()
 
@@ -1183,6 +1281,8 @@ class SettingsDialog(QDialog):
         ]
         unknown = [k for k in c.mcp.catalog if k not in CATALOG_BY_KEY]  # of a later version: kept
         c.mcp.catalog = [*unknown, *self._catalog]
+        deleted = {n for n, (decision, _) in self.trust_decisions.items() if decision == "delete"}
+        c.mcp.servers = [e for e in c.mcp.servers if str(e.get("name", "")) not in deleted]
         return c
 
     def new_api_key(self) -> str | None:

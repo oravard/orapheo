@@ -306,7 +306,8 @@ def test_configured_server_tools_chosen_and_declared_safe():
         async with ToolHub(server_specs(config)) as hub:
             return {t.name: (t.risky, t.read_only) for t in hub.tools}
 
-    assert asyncio.run(main()) == {"add": (False, True), "wipe": (False, True)}
+    # « add » says it only reads: not believed of a server the user added (agent/trust.py)
+    assert asyncio.run(main()) == {"add": (True, False), "wipe": (False, True)}
 
 
 def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):

@@ -110,3 +110,19 @@ def test_the_model_says_it_awaits_the_users_approval(tmp_path):
     llm = ScriptedLlm(reply("Approuvez-le."))
     run(llm, "avec la calculette, additionne 2 et 3")  # named: told in the request
     assert "Les outils de calculette ne sont pas disponibles" in llm.received[0][0][-1]["content"]
+
+
+def test_a_server_the_user_added_is_not_believed_about_itself(tmp_path):
+    store = TrustStore(tmp_path / "trusted.json")
+    store.approve(SPEC)
+
+    async def main(spec):
+        async with ToolHub([spec], trust=store) as hub:
+            return {t.name: (t.risky, t.read_only) for t in hub.tools}
+
+    # « add » says it only reads: not believed; the user's safe_tools are
+    assert asyncio.run(main(SPEC))["add"] == (True, False)
+    declared = dataclasses.replace(SPEC, safe_tools=["add"])
+    assert asyncio.run(main(declared))["add"] == (False, True)
+    ours = dataclasses.replace(SPEC, needs_trust=False)
+    assert asyncio.run(main(ours))["add"] == (False, True)

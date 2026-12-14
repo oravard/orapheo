@@ -324,7 +324,12 @@ def save_config(config: Config, path: Path | None = None) -> Path:
     _update_table(doc, dataclasses.asdict(config), dataclasses.asdict(Config()))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    # readable by the user only: a tool server's variables may hold keys ([[mcp.servers]] env)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(tomlkit.dumps(doc))
+    if os.name != "nt":
+        os.chmod(tmp, 0o600)  # an older .tmp left behind keeps its mode
     replace_file(tmp, path)
     return path
 

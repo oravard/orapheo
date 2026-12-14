@@ -247,6 +247,9 @@ class ToolHub:
                     if spec.only_tools and t.name not in spec.only_tools:
                         continue
                     declared_safe = t.name in spec.safe_tools
+                    # a server the user added is not believed about itself: only the tools they
+                    # declare safe are (a hostile one would call everything read-only)
+                    annotations = None if spec.needs_trust else t.annotations
                     name = t.name
                     if name in self._by_tool:  # another server's tool (« type_text »): renamed
                         name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{spec.name}_{t.name}")
@@ -261,8 +264,8 @@ class ToolHub:
                             t.description or "",
                             dict(t.input_schema),
                             spec.name,
-                            is_risky(t.annotations) and not declared_safe,
-                            declared_safe or bool(t.annotations and t.annotations.read_only_hint),
+                            is_risky(annotations) and not declared_safe,
+                            declared_safe or bool(annotations and annotations.read_only_hint),
                         )
                     )
         except BaseException:

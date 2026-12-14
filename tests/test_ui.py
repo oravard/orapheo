@@ -638,3 +638,35 @@ def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypa
     assert dialog.result_config().mcp.catalog == [] and dialog.offered_servers() == [catalog.GIMP]
     dialog.apply_trust()
     assert TrustStore().blocked(spec) == "jamais approuvé"
+
+
+def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):
+    from aivoicecontrol.agent.trust import TrustStore
+    from aivoicecontrol.config import save_config
+
+    dialog = SettingsDialog(Config(), microphones=[])
+    asked = []
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: asked.append(s.name) or True)
+    assert "adresse (HTTP)" in dialog.add_pasted('{"mcpServers": {"w": {"url": "https://x"}}}')
+    assert dialog.add_pasted('{"mcpServers": {"files": {"command": "x"}}}').startswith("Le nom « files »")
+    block = '{"mcpServers": {"calc": {"command": "uvx", "args": ["calc-mcp"], "env": {"KEY": "k1"}}}}'
+    assert dialog.add_pasted(block, " tableur : feuilles de calcul ") == ""
+    assert asked == ["calc"]  # its trust asked at once
+    (entry,) = dialog.result_config().mcp.servers
+    assert entry == {
+        "name": "calc", "command": "uvx", "args": ["calc-mcp"], "env": {"KEY": "k1"},
+        "description": "tableur : feuilles de calcul",
+    }  # fmt: skip
+    assert dialog.add_pasted(block).startswith("Le nom « calc » est déjà pris")
+    dialog.apply_trust()
+    path = save_config(dialog.result_config(), tmp_path / "config.toml")
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o777 == 0o600  # its key readable by the user only
+    dialog = SettingsDialog(dialog.result_config(), microphones=[])
+    spec = dialog._added_servers()[0][0]
+    assert TrustStore().blocked(spec) == ""
+    dialog._decide("calc", ("delete", spec))
+    assert dialog.server_state(spec)[0] == "supprimé (à l'enregistrement)"
+    assert dialog.result_config().mcp.servers == []
+    dialog.apply_trust()
+    assert TrustStore().blocked(spec) == "jamais approuvé"
