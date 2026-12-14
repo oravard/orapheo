@@ -33,6 +33,18 @@ def make(path: str) -> str:
 
 
 @server.tool()
+def export_to(folder: str) -> str:
+    """Exporter l'image (écrit photo.jpg dans le dossier, comme l'export de GIMP)."""
+    import os
+
+    tmp = os.path.join(folder, ".photo.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("exportée")
+    os.replace(tmp, os.path.join(folder, "photo.jpg"))
+    return "Exportée"
+
+
+@server.tool()
 def trash_path(path: str) -> str:
     """Mettre à la corbeille."""
     return f"Mis à la corbeille : {path}"

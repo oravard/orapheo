@@ -541,6 +541,8 @@ def test_paths_with_typographic_dashes_and_spaces(home):
 def test_an_application_driven_in_its_window_started_with_its_agents_variables(monkeypatch, tmp_path):
     """open_path on a document for WordCraft driven in its window: the application started with
     what lets its agents in (connectors.py); any other program without it."""
+    for name in ("CRAFT_MCP_DIR", "CRAFT_FLAGS"):  # the session may have them (window mode on)
+        monkeypatch.delenv(name, raising=False)
     from aivoicecontrol import connectors
     from aivoicecontrol.config import DesktopConfig
     from aivoicecontrol.mcp_servers import _common

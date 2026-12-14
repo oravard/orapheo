@@ -156,6 +156,7 @@ def test_agent_calls_tools_then_answers():
     hub, result, events = run_agent(llm)
     assert sorted(t.name for t in hub.tools) == [
         "add",
+        "export_to",
         "make",
         "refuse",
         "search_files",
@@ -164,6 +165,7 @@ def test_agent_calls_tools_then_answers():
     ]
     assert [t.risky for t in sorted(hub.tools, key=lambda t: t.name)] == [
         False,
+        True,
         True,
         False,
         False,
@@ -240,7 +242,7 @@ def test_unavailable_server_is_skipped():
         async with ToolHub([broken, TEST_SERVER]) as hub:
             return [t.name for t in hub.tools]
 
-    assert sorted(asyncio.run(main())) == ["add", "make", "refuse", "search_files", "trash_path", "wipe"]
+    assert sorted(asyncio.run(main())) == ["add", "export_to", "make", "refuse", "search_files", "trash_path", "wipe"]
 
 
 def test_a_tool_named_like_another_servers_is_renamed():
@@ -270,6 +272,29 @@ def test_server_specs(monkeypatch):
     assert web.args == ["-m", "aivoicecontrol.mcp_servers.web"]
     assert web.env["WAYLAND_DISPLAY"] == "wayland-1"  # built-in: whole environment
     assert (other.command, other.args, other.env) == ("npx", ["srv"], {"K": "v"})
+
+
+def test_configured_server_tools_chosen_and_declared_safe():
+    """An advanced user trims a big server (GIMP: 80 tools) and marks what only reads."""
+    config = McpConfig(
+        builtin=[],
+        servers=[
+            {
+                "name": "test",
+                "command": TEST_SERVER.command,
+                "args": TEST_SERVER.args,
+                "tools": ["add", "wipe", "make"],
+                "hidden_tools": ["make"],
+                "safe_tools": ["wipe"],
+            }
+        ],
+    )
+
+    async def main():
+        async with ToolHub(server_specs(config)) as hub:
+            return {t.name: (t.risky, t.read_only) for t in hub.tools}
+
+    assert asyncio.run(main()) == {"add": (False, True), "wipe": (False, True)}
 
 
 def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):

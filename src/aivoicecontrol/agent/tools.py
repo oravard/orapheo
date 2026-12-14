@@ -14,12 +14,13 @@ import os
 import re
 import sys
 from collections.abc import Callable
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 
 import anyio
 
+from aivoicecontrol.agent.file_guard import FileGuard
 from aivoicecontrol.config import McpConfig
 
 log = logging.getLogger(__name__)
@@ -47,6 +48,9 @@ class ServerSpec:
     description: str = ""
     keywords: list[str] = field(default_factory=list)
     hidden_tools: list[str] = field(default_factory=list)  # never offered (of no use here)
+    only_tools: list[str] = field(default_factory=list)  # when given, the only ones offered
+    safe_tools: list[str] = field(default_factory=list)  # only read, whatever the server says
+    guard_files: bool = False  # files it replaces kept and reported (agent/file_guard.py)
     advice: str = ""  # told to the model with its tools: when to prefer them
     hands_free: str = ""  # added to the advice for a request said hands-free
     # asked before each call: "" or why it cannot be made (answered at once, not called), but for
@@ -113,6 +117,10 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
                     on_demand=bool(entry.get("on_demand", True)),
                     description=str(entry.get("description", "")),
                     keywords=[str(k) for k in entry.get("keywords", [])],
+                    hidden_tools=[str(t) for t in entry.get("hidden_tools", [])],
+                    only_tools=[str(t) for t in entry.get("tools", [])],
+                    safe_tools=[str(t) for t in entry.get("safe_tools", [])],
+                    guard_files=True,  # a server the user added: we don't know what it writes
                     advice=str(entry.get("advice", "")),
                 )
             )
@@ -162,6 +170,9 @@ class ToolHub:
                 for t in listing.tools:
                     if t.name in self.hidden or t.name in spec.hidden_tools:
                         continue
+                    if spec.only_tools and t.name not in spec.only_tools:
+                        continue
+                    declared_safe = t.name in spec.safe_tools
                     name = t.name
                     if name in self._by_tool:  # another server's tool (« type_text »): renamed
                         name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{spec.name}_{t.name}")
@@ -176,8 +187,8 @@ class ToolHub:
                             t.description or "",
                             dict(t.input_schema),
                             spec.name,
-                            is_risky(t.annotations),
-                            bool(t.annotations and t.annotations.read_only_hint),
+                            is_risky(t.annotations) and not declared_safe,
+                            declared_safe or bool(t.annotations and t.annotations.read_only_hint),
                         )
                     )
         except BaseException:
@@ -203,8 +214,10 @@ class ToolHub:
         if checked and (problem := spec.check()):  # type: ignore[union-attr]
             return ToolResult(problem, is_error=True)
         timeout = LONG_TOOLS.get(name, self.call_timeout_s)
+        guarded = spec is not None and spec.guard_files and tool not in spec.safe_tools
+        guard = FileGuard(arguments) if guarded else None
         try:
-            with anyio.fail_after(timeout):
+            with guard or nullcontext(), anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None
                 result = await self._clients[server].call_tool(
                     self._server_names.get(name, name), arguments, meta=meta
@@ -217,4 +230,6 @@ class ToolHub:
         text = "\n".join(texts) or ("(erreur sans message)" if result.is_error else "(fait, sans résultat)")
         if len(text) > MAX_RESULT_CHARS:
             text = text[:MAX_RESULT_CHARS] + "\n[… résultat tronqué]"
+        if guard is not None:
+            text += guard.report()
         return ToolResult(text, bool(result.is_error))
