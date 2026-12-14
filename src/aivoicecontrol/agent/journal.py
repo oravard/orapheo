@@ -130,6 +130,8 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
     for action in result.actions:
         entry = asdict(action)
         entry["duration_s"] = round(action.duration_s, 3)
+        if not entry["server"]:
+            del entry["server"]  # the agent's own tools: plan, macros
         if len(entry["result"]) > MAX_RESULT_CHARS:
             entry["result"] = entry["result"][:MAX_RESULT_CHARS] + " […]"
         actions.append(entry)
@@ -213,6 +215,12 @@ def token_stats(records: list[dict[str, Any]]) -> list[str]:
             + (f", coût {sum(model_costs):.4f} $" if model_costs else "")
         )
     return lines
+
+
+def application_of(action: dict[str, Any], record: dict[str, Any]) -> str:
+    """The application whose own tool did the action (agent/connectors.py), else empty."""
+    server = action.get("server", "")
+    return server if server and server in (record.get("apps") or []) else ""
 
 
 def describe_tokens(record: dict[str, Any]) -> str:

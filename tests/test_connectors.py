@@ -8,7 +8,7 @@ from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
 from aivoicecontrol.agent.agent import Agent
 from aivoicecontrol.agent.connectors import USE_APP_TOOL, named
-from aivoicecontrol.agent.journal import ActionJournal, read_journal
+from aivoicecontrol.agent.journal import ActionJournal, application_of, read_journal
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub
 
 CALC = ServerSpec(
@@ -18,6 +18,7 @@ CALC = ServerSpec(
     on_demand=True,
     description="calculs et fichiers d'essai",
     keywords=["Calc Pro"],
+    advice="Pour additionner, ses outils plutôt que de calculer de tête.",
 )
 
 
@@ -58,14 +59,23 @@ def test_tools_offered_once_the_model_asks(tmp_path):
     catalog = next(t for t in llm.definitions[0] if t["function"]["name"] == USE_APP_TOOL)
     assert "- calculette : calculs et fichiers d'essai" in catalog["function"]["description"]
     assert result.actions[0].result.startswith("Outils de calculette disponibles : add, ")
+    assert "Pour additionner, ses outils" in result.actions[0].result
     assert [a.result for a in result.actions[1:]] == ["5"]
     assert read_journal(journal.path)[0]["apps"] == ["calculette"]
 
 
-def test_tools_offered_at_once_when_the_request_or_the_window_names_it():
-    llm = SeeingLlm(reply("fait"))
-    result, _ = run(llm, "avec calc-pro, additionne 2 et 3")
+def test_tools_offered_at_once_when_the_request_or_the_window_names_it(tmp_path):
+    llm = SeeingLlm(reply("", ToolCall("1", "add", {"a": 2, "b": 3})), reply("fait"))
+    journal = ActionJournal(tmp_path / "a.jsonl")
+    result, _ = run(llm, "avec calc-pro, additionne 2 et 3", journal=journal)
     assert "add" in llm.offered[0] and USE_APP_TOOL not in llm.offered[0] and result.apps == ["calculette"]
+    request = llm.received[0][0][-1]["content"]  # its tools and advice, as use_app would say
+    assert "Outils de calculette disponibles : add, " in request
+    assert "Pour additionner, ses outils plutôt que de calculer de tête." in request
+    assert request.endswith("Demande : avec calc-pro, additionne 2 et 3")
+    record = read_journal(journal.path)[0]
+    assert record["actions"][0]["server"] == "calculette"
+    assert application_of(record["actions"][0], record) == "calculette"
     llm = SeeingLlm(reply("fait"))
     run(llm, "additionne 2 et 3", desktop="Fenêtre au premier plan : « Calculette — essai »")
     assert "add" in llm.offered[0]

@@ -45,6 +45,8 @@ class ServerSpec:
     on_demand: bool = False
     description: str = ""
     keywords: list[str] = field(default_factory=list)
+    hidden_tools: list[str] = field(default_factory=list)  # never offered (of no use here)
+    advice: str = ""  # told to the model with its tools: when to prefer them
 
 
 @dataclass
@@ -105,6 +107,7 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
                     on_demand=bool(entry.get("on_demand", True)),
                     description=str(entry.get("description", "")),
                     keywords=[str(k) for k in entry.get("keywords", [])],
+                    advice=str(entry.get("advice", "")),
                 )
             )
         except KeyError as exc:
@@ -151,7 +154,7 @@ class ToolHub:
                 if text := (getattr(client, "instructions", None) or "").strip():
                     self.instructions[spec.name] = text
                 for t in listing.tools:
-                    if t.name in self.hidden:
+                    if t.name in self.hidden or t.name in spec.hidden_tools:
                         continue
                     name = t.name
                     if name in self._by_tool:  # another server's tool (« type_text »): renamed

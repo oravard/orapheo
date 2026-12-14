@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 import dataclasses
 import json
+import logging
 import shutil
 import tempfile
 from collections.abc import AsyncIterator
@@ -30,8 +31,11 @@ from aivoicecontrol.agent.quick_book import QuickBook
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
 from aivoicecontrol.config import Config, resolve_llm_api_key
+from aivoicecontrol.connectors import connector_specs
 from aivoicecontrol.help import commands_for_model
 from aivoicecontrol.i18n import get_rules
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "Action",
@@ -94,6 +98,10 @@ async def open_agent(
             "AIVC_DESKTOP_FILE": str(desktop_file),
         }
         specs = server_specs(config.mcp, env)
+        try:  # applications driven through their own tools, chosen in the settings
+            specs += connector_specs(config)
+        except Exception:  # never stops the assistant: it does without them
+            log.exception("Connectors not set up")
         scheduler = None
         if controls is not None:
             specs.append(ServerSpec("assistant", "", instance=build_server(controls, llm, desktop_file)))

@@ -46,6 +46,7 @@ from aivoicecontrol.config import (
     resolve_llm_api_key,
     resolve_tts_api_key,
 )
+from aivoicecontrol.connectors import CONNECTORS, is_connector_app, status_for
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
 from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
 from aivoicecontrol.tts import azure, pocket
@@ -588,7 +589,16 @@ class SettingsDialog(QDialog):
             combo = self._role_combo(role)
             self.app_choices[role.key] = combo
             apps_form.addRow(f"{role.label} :", combo)
+            combo.currentIndexChanged.connect(self._update_connectors)
         layout.addLayout(apps_form)
+        self.connectors_label = QLabel()
+        self.connectors_label.setWordWrap(True)
+        self.connectors_label.setTextFormat(Qt.TextFormat.RichText)
+        self.connectors_label.setToolTip(
+            "Certaines applications ont leurs propres outils pour l'assistant : il les pilote alors "
+            "directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs fenêtres."
+        )
+        layout.addWidget(self.connectors_label)
         layout.addStretch()
         return page
 
@@ -650,8 +660,24 @@ class SettingsDialog(QDialog):
             key=lambda a: a.name.casefold(),
         )
         for app in others:
-            combo.addItem(app.name, app.id)
+            driven = any(c.role == role.key and is_connector_app(c, app) for c in CONNECTORS)
+            combo.addItem(f"{app.name} — piloté par ses propres outils" if driven else app.name, app.id)
         return combo
+
+    def _update_connectors(self) -> None:
+        """Whether the applications chosen are driven through their own tools (connectors.py)."""
+        lines = []
+        for connector in CONNECTORS:
+            combo = self.app_choices.get(connector.role)
+            found = status_for(connector, combo.currentData() if combo else "", self._applications)
+            if found is not None:
+                ok, text = found
+                mark = (
+                    "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>•</span>"
+                )
+                lines.append(f"{mark} {text}")
+        self.connectors_label.setText("<br>".join(lines))
+        self.connectors_label.setVisible(bool(lines))
 
     def _system_default(self, mime: str) -> str | None:
         if self._system_defaults is not None:
@@ -766,6 +792,7 @@ class SettingsDialog(QDialog):
         for key, combo in self.app_choices.items():
             _select(combo, c.desktop.apps.get(key, ""))
         self._update_desktop_widgets()
+        self._update_connectors()
         self._update_engine_page()
         self._update_language_note()
 

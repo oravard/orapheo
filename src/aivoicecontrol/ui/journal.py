@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from aivoicecontrol.agent.journal import (
     DECISION_LABELS,
     TOOL_LABELS,
+    application_of,
     default_journal_path,
     describe_tokens,
     heard_differently,
@@ -131,6 +132,8 @@ class JournalWindow(QDialog):
         tip = "Modèle(s) : " + (", ".join(models) or "-")
         if turns := record.get("llm_s"):
             tip += "\nTemps de réponse du modèle : " + ", ".join(f"{t:.1f} s" for t in turns)
+        if apps := record.get("apps"):
+            tip += "\nOutils d'application offerts : " + ", ".join(apps)
         if tokens := describe_tokens(record):
             tip += "\nJetons : " + tokens
         if fallbacks:
@@ -141,10 +144,11 @@ class JournalWindow(QDialog):
         if record.get("error"):
             item.setForeground(RESULT, QBrush(REFUSED_COLOR))
         for action in actions:
-            item.addChild(self._action_item(action))
+            item.addChild(self._action_item(action, application_of(action, record)))
         return item
 
-    def _action_item(self, action: dict[str, Any]) -> QTreeWidgetItem:
+    def _action_item(self, action: dict[str, Any], application: str = "") -> QTreeWidgetItem:
+        """``application``: the application whose own tool did it (agent/connectors.py)."""
         tool = action.get("tool", "")
         args = json.dumps(action.get("arguments"), ensure_ascii=False)
         decision = action.get("decision", "")
@@ -153,7 +157,8 @@ class JournalWindow(QDialog):
         item = QTreeWidgetItem(
             [
                 "",
-                f"{mark} {TOOL_LABELS.get(tool, tool)}  {_one_line(args, 100)}",
+                f"{mark} {'🧩 ' + application + ' › ' if application else ''}{TOOL_LABELS.get(tool, tool)}  "
+                f"{_one_line(args, 100)}",
                 short_model(model),
                 DECISION_LABELS.get(decision, decision),
                 _one_line(action.get("result", "")),

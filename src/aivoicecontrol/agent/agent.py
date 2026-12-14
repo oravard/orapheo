@@ -220,15 +220,18 @@ seulement si l'utilisateur le demande ou l'accepte quand tu le proposes (les nom
 sont privés).{screen_rule}"""
 
 
-def user_content(request: str, recent: str = "", desktop: str = "") -> str:
-    """The user's message: the recent exchanges (``recent``, Conversation.describe) and the
-    window in front (``desktop``), then the request. They go just before it: small models
-    overlook them at the end of the system prompt."""
+def user_content(request: str, recent: str = "", desktop: str = "", apps: str = "") -> str:
+    """The user's message: the recent exchanges (``recent``, Conversation.describe), the
+    window in front (``desktop``) and the applications whose tools are offered (``apps``), then
+    the request. They go just before it: small models overlook them at the end of the system
+    prompt."""
     sections = []
     if recent:
         sections.append(recent)
     if desktop:
         sections.append(f"{desktop} {FRONT_RULE}")
+    if apps:
+        sections.append(apps)
     if not sections:
         return request
     label = "Nouvelle demande" if recent else "Demande"
@@ -308,6 +311,7 @@ class Action:
     duration_s: float = 0.0
     model: str = ""
     decision: str = ""
+    server: str = ""  # of the tool (an application's: agent/connectors.py)
 
 
 @dataclass
@@ -451,7 +455,17 @@ class Agent:
             if named(request, spec) or (desktop and named(desktop, spec)):
                 self.active_apps.add(name)
         result.apps = sorted(self.active_apps)
-        content = user_content(request, self.conversation.describe(exchanges), desktop)
+        on_demand = getattr(self.hub, "on_demand", {})
+        apps = "\n\n".join(
+            activation_text(
+                on_demand[name],
+                [t.name for t in self.hub.tools if t.server == name],
+                self.hub.instructions.get(name, ""),
+            )
+            for name in sorted(self.active_apps)
+            if name in on_demand
+        )
+        content = user_content(request, self.conversation.describe(exchanges), desktop, apps)
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -635,7 +649,7 @@ class Agent:
                 call.arguments = expand_home(call.arguments)
         if tool is not None and call.arguments is not None:
             call.arguments = clean_arguments(call.arguments, tool.input_schema)
-        action = Action(call.name, call.arguments, model=model)
+        action = Action(call.name, call.arguments, model=model, server=tool.server if tool else "")
         on_event("tool", action)
         t = time.perf_counter()
         if call.arguments is None:

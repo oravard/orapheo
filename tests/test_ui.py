@@ -408,6 +408,22 @@ def test_settings_desktop(qapp):
     assert "Navigateur web : Firefox" in box and "<b>LibreOffice Calc</b>, à installer" in box
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
+def test_settings_word_processor_driven_by_its_tools(qapp, monkeypatch):
+    from aivoicecontrol import connectors
+    from aivoicecontrol.desktop.applications import App
+
+    monkeypatch.setattr(connectors, "server_command", lambda connector, app: ["/x/wordcraft-cli"])
+    wordcraft = App("ai.storyteller.wordcraft.desktop", None, "WordCraft", categories=["WordProcessor"])
+    dialog = SettingsDialog(Config(), microphones=[], applications=[wordcraft])
+    combo = dialog.app_choices["word_processor"]
+    assert combo.itemText(combo.findData(wordcraft.id)) == "WordCraft — piloté par ses propres outils"
+    assert "choisissez-le comme traitement de texte" in dialog.connectors_label.text()
+    combo.setCurrentIndex(combo.findData(wordcraft.id))
+    assert "WordCraft piloté par ses outils ; il enregistre dans ~/" in dialog.connectors_label.text()
+    assert dialog.result_config().desktop.apps == {"word_processor": wordcraft.id}
+
+
 def test_settings_filler_delay(qapp):
     c = Config()
     dialog = SettingsDialog(c, microphones=[], applications=[])

@@ -56,8 +56,11 @@ def named(text: str, spec: ServerSpec) -> bool:
 
 
 def activation_text(spec: ServerSpec, tools: list[str], instructions: str = "") -> str:
-    """What ``use_app`` answers: the tools now offered, and how the application wants them used."""
+    """What ``use_app`` answers, and the request carries when the application was activated in
+    advance: the tools now offered, when to prefer them, how the application wants them used."""
     text = f"Outils de {spec.name} disponibles : {', '.join(tools)}."
+    if spec.advice:
+        text += f" {spec.advice}"
     if instructions:
         if len(instructions) > MAX_INSTRUCTIONS:
             instructions = instructions[:MAX_INSTRUCTIONS] + " […]"

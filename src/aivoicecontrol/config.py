@@ -208,7 +208,8 @@ class McpConfig:
     )  # fmt: skip  # servers shipped with the application
     # Other servers: [[mcp.servers]] tables with name, command, args (list) and env (table);
     # an application's tools are offered on demand (on_demand = true by default): description
-    # (its line in the model's catalog) and keywords (words naming it, its name by default).
+    # (its line in the model's catalog), keywords (words naming it, its name by default) and
+    # advice (told with its tools: when to prefer them).
     servers: list[dict[str, Any]] = field(default_factory=list)
     call_timeout_s: float = 60.0  # a PDF made by LibreOffice, a mail sent and checked
 

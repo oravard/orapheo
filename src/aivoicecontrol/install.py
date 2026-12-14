@@ -12,6 +12,7 @@ menu and in the Startup folder, running ``pythonw.exe -m aivoicecontrol tray`` b
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import sys
@@ -19,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from aivoicecontrol.config import Config
+
+log = logging.getLogger(__name__)
 
 APP_ID = "aivoicecontrol"
 UDEV_RULE_NAME = "70-aivoicecontrol-uinput.rules"
@@ -212,6 +215,27 @@ def check_system(config: Config) -> list[Check]:
     if config.stt.engine == "local":
         checks.append(_gpu_check(config))
     checks.append(_llm_key_check(config))
+    checks += _connector_checks(config)
+    return checks
+
+
+def _connector_checks(config: Config) -> list[Check]:
+    """Applications driven through their own tools (connectors.py), when installed."""
+    from aivoicecontrol.connectors import CONNECTORS, status
+    from aivoicecontrol.desktop.applications import installed_apps
+
+    try:
+        apps = installed_apps()
+    except Exception as exc:  # the menu of applications unreadable: nothing to say
+        log.debug("Applications not listed: %s", exc)
+        return []
+    checks = []
+    for connector in CONNECTORS:
+        if (found := status(connector, config, apps)) is None:
+            continue
+        ok, text = found
+        fix = "" if ok else "Réglages › Bureau › Applications pour les demandes génériques"
+        checks.append(Check(f"Outils de {connector.name}", ok, text, fix, required=False))
     return checks
 
 

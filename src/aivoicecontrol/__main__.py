@@ -312,6 +312,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
 def cmd_journal(args: argparse.Namespace) -> int:
     from aivoicecontrol.agent.journal import (
         DECISION_LABELS,
+        application_of,
         default_journal_path,
         describe_action,
         describe_tokens,
@@ -340,6 +341,8 @@ def cmd_journal(args: argparse.Namespace) -> int:
             print("  ⏱ temps de réponse du modèle : " + ", ".join(f"{t:.1f}s" for t in turns))
         if tokens := describe_tokens(r):
             print(f"  🔢 {tokens}")
+        if apps := r.get("apps"):
+            print(f"  🧩 outils d'application offerts : {', '.join(apps)}")
         if heard := heard_differently(r):
             print(f"  🎤 entendu : {heard}")
         if context := r.get("context"):
@@ -351,7 +354,8 @@ def cmd_journal(args: argparse.Namespace) -> int:
             decision = a.get("decision", "")
             how = f"  ({DECISION_LABELS[decision]})" if decision in ("auto", "confirmed", "session") else ""
             who = f"  [{short_model(a.get('model', ''))}]" if len(models) > 1 else ""
-            print(f"  {mark} {describe_action(a)}{how}{who}")
+            app = f"  🧩 {application}" if (application := application_of(a, r)) else ""
+            print(f"  {mark} {describe_action(a)}{how}{who}{app}")
         if r.get("answer"):
             print(f"  → {r['answer']}")
         if r.get("error"):
