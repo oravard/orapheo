@@ -603,6 +603,47 @@ def test_settings_servers_the_user_added_approved_there(qapp, monkeypatch):
     assert approved and state.startswith("✔ approuvé le ")
 
 
+def test_settings_the_tools_of_a_server_the_user_added_chosen_there(qapp, monkeypatch):
+    from aivoicecontrol.agent.tools import spec_from_entry
+    from aivoicecontrol.agent.trust import TrustStore, listing_entry
+
+    entry = {"name": "blender", "command": "uvx", "args": ["blender-mcp"], "tools": ["a", "b", "c"]}
+    entry |= {"hidden_tools": ["d"], "safe_tools": ["a"]}
+    c = Config()
+    c.mcp.servers = [entry]
+    spec = spec_from_entry(entry)
+    store = TrustStore()
+    store.approve(spec)
+    dialog = SettingsDialog(c, microphones=[])
+    assert dialog.tool_table(spec) == []  # never started: listed after its first start
+    servers = store._load()
+    servers["blender"]["listing"] = {
+        name: listing_entry(f"fp-{name}", f"outil {name}", None) for name in ("a", "b", "c", "d", "e")
+    }
+    servers["blender"]["tools"] = {n: f"fp-{n}" for n in ("a", "b", "c")}
+    store._save(servers)
+    dialog = SettingsDialog(c, microphones=[])
+    table = dialog.tool_table(spec)
+    assert [(n, offered, safe) for n, _, _, offered, safe in table] == [
+        ("a", True, True), ("b", True, False), ("c", True, False), ("d", False, False), ("e", False, False),
+    ]  # fmt: skip
+    dialog.set_tools("blender", ["a", "d"], ["a", "c"])  # « c » not offered: not read-only either
+    (chosen,) = dialog.result_config().mcp.servers
+    assert chosen["tools"] == ["a", "d"] and chosen["safe_tools"] == ["a"] and "hidden_tools" not in chosen
+    assert c.mcp.servers[0] == entry  # the configuration given is not changed
+    dialog.set_tools("blender", ["a", "b", "c", "d", "e"], [])  # all: « tools » left out
+    (chosen,) = dialog.result_config().mcp.servers
+    assert not {"tools", "safe_tools", "hidden_tools"} & set(chosen)
+    from aivoicecontrol.ui import settings
+
+    monkeypatch.setattr(settings.QDialog, "exec", lambda self: 1)  # its table, accepted as it is
+    dialog._choose_tools(spec)
+    assert dialog.tool_choices["blender"] == (["a", "b", "c", "d", "e"], [])
+    dialog.set_tools("blender", ["a", "d"], ["a"])
+    dialog.apply_trust()  # « d » offered again: approved as listed, not « new »
+    assert set(store.record("blender")["tools"]) == {"a", "d"} and dialog.tool_choices == {}
+
+
 def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypatch, tmp_path):
     from pathlib import Path
 

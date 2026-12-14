@@ -8,8 +8,9 @@ tools the server showed at its first start after it (names, descriptions, parame
 either changes (an update, a server changing what it tells the model), the server is kept
 stopped until the user approves again, shown what changed.
 
-Only fingerprints and dates are kept (``trusted_servers.json`` in the state folder): never the
-command or its environment, which may hold keys.
+Only fingerprints, dates and the names and descriptions of its tools (for the user to choose
+them) are kept (``trusted_servers.json`` in the state folder): never the command or its
+environment, which may hold keys.
 """
 
 from __future__ import annotations
@@ -60,6 +61,18 @@ def tool_print(description: str, input_schema: dict[str, Any]) -> str:
 def command_line(command: str, args: list[str]) -> str:
     """The command as the user would type it (shown in the settings window)."""
     return shlex.join([command, *args]) if os.name != "nt" else " ".join([command, *args])
+
+
+def listing_entry(fingerprint: str, description: str, annotations: Any) -> dict[str, str]:
+    """One tool of a server, as kept for the user to choose: what it says of itself (« lecture
+    seule », « destructif ») is shown to them, never believed."""
+    says = ""
+    if annotations is not None:
+        if getattr(annotations, "read_only_hint", None):
+            says = "lecture seule"
+        elif getattr(annotations, "destructive_hint", None):
+            says = "destructif"
+    return {"print": fingerprint, "description": (description or "")[:SHOWN_DESCRIPTION], "says": says}
 
 
 def changes_text(changes: dict[str, list[str]]) -> str:
@@ -117,15 +130,25 @@ class TrustStore:
             return f"{TOOLS_CHANGED} ({changes_text(record.get('changes', {}))})"
         return ""
 
-    def check_tools(self, spec: ServerSpec, prints: dict[str, tuple[str, str]]) -> str:
+    def check_tools(
+        self,
+        spec: ServerSpec,
+        prints: dict[str, tuple[str, str]],
+        listing: dict[str, dict[str, str]] | None = None,
+    ) -> str:
         """The tools the started server offers (name -> (fingerprint, description)): recorded at
         its first start after the approval; "" when they are those approved, else what changed
         (kept for the user to approve). A tool taken away changes nothing the model can do
-        wrong: recorded without asking."""
+        wrong: recorded without asking. ``listing``: all the tools it has, offered or not
+        (name -> fingerprint, description, what it says of itself), kept for the user to choose
+        among them in the settings window (``listing``, ``choose``)."""
         servers = self._load()
         record = servers.get(spec.name)
         if not record:
             return NEW
+        if listing is not None and record.get("listing") != listing:
+            record["listing"] = listing
+            self._save(servers)
         now = {name: fp for name, (fp, _) in prints.items()}
         approved = record.get("tools")
         if approved is None:
@@ -152,7 +175,29 @@ class TrustStore:
             return {}, {}
         return record.get("changes", {}), record.get("shown", {})
 
+    def listing(self, name: str) -> dict[str, dict[str, str]]:
+        """All the tools of a server trusted and started once (name -> its ``listing_entry``),
+        {} before; {} too while its tools await the user's approval (they choose once they have
+        seen what changed)."""
+        record = self.record(name)
+        if record.get("refused") or record.get("pending") or not isinstance(record.get("listing"), dict):
+            return {}
+        return record["listing"]
+
     # --- the user's decisions (settings window) ------------------------------------------
+
+    def choose(self, name: str, offered: list[str]) -> None:
+        """The tools the user chose to offer, among those listed: approved as they were shown to
+        them (a tool offered again is not « new »; one changed since is still caught at the
+        next start, its fingerprint being the one listed)."""
+        servers = self._load()
+        record = servers.get(name, {})
+        listing = record.get("listing")
+        if record.get("refused") or record.get("pending") or not isinstance(listing, dict):
+            return
+        record["tools"] = {n: listing[n]["print"] for n in offered if n in listing}
+        self._save(servers)
+        log.info("Tools of %s chosen by the user: %s", name, ", ".join(offered) or "aucun")
 
     def approve(self, spec: ServerSpec) -> None:
         """Trusted, with all its tools: those it offers now if their change was shown, else
@@ -168,6 +213,8 @@ class TrustStore:
             "approved": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "tools": tools,
         }
+        if tools is not None and "listing" in old:  # the same program: its tools still to choose
+            servers[spec.name]["listing"] = old["listing"]
         self._save(servers)
         log.info("Tool server %s trusted by the user", spec.name)
 

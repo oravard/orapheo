@@ -21,7 +21,7 @@ from typing import Any
 import anyio
 
 from aivoicecontrol.agent.file_guard import FileGuard
-from aivoicecontrol.agent.trust import NOT_ADDED, REFUSED, WHERE, TrustStore, tool_print
+from aivoicecontrol.agent.trust import NOT_ADDED, REFUSED, WHERE, TrustStore, listing_entry, tool_print
 from aivoicecontrol.config import McpConfig
 
 log = logging.getLogger(__name__)
@@ -225,13 +225,20 @@ class ToolHub:
                     log.warning("MCP server %s unavailable: %s", spec.name, exc)
                     continue
                 if trusting:
-                    prints = {
+                    every = {
                         t.name: (tool_print(t.description or "", dict(t.input_schema)), t.description or "")
                         for t in listing.tools
-                        if t.name not in spec.hidden_tools
-                        and (not spec.only_tools or t.name in spec.only_tools)
                     }
-                    if why := self.trust.check_tools(spec, prints):  # type: ignore[union-attr]
+                    prints = {
+                        name: value
+                        for name, value in every.items()
+                        if name not in spec.hidden_tools and (not spec.only_tools or name in spec.only_tools)
+                    }
+                    kept = {
+                        t.name: listing_entry(every[t.name][0], t.description or "", t.annotations)
+                        for t in listing.tools
+                    }
+                    if why := self.trust.check_tools(spec, prints, kept):  # type: ignore[union-attr]
                         await own.aclose()
                         self._wait_for_user(spec, why)
                         continue

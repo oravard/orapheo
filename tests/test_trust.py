@@ -126,3 +126,31 @@ def test_a_server_the_user_added_is_not_believed_about_itself(tmp_path):
     assert asyncio.run(main(declared))["add"] == (False, True)
     ours = dataclasses.replace(SPEC, needs_trust=False)
     assert asyncio.run(main(ours))["add"] == (False, True)
+
+
+def test_all_its_tools_listed_for_the_user_to_choose(tmp_path):
+    store = TrustStore(tmp_path / "trusted.json")
+    assert store.listing("calculette") == {}
+    store.approve(SPEC)
+    assert store.listing("calculette") == {}  # never started: nothing to choose yet
+    start(store)
+    listing = store.listing("calculette")
+    assert {"add", "wipe", "make", "refuse"} <= set(listing)  # offered or not
+    assert listing["add"]["says"] == "lecture seule" and listing["wipe"]["says"] == ""
+    assert listing["make"]["description"] == "Copier un fichier (dit comme copy_path)."
+    store.approve(SPEC)  # approved again, same program: still listed
+    assert store.listing("calculette") == listing
+    # a tool offered again by the user's choice is not « new »: approved as listed
+    store.choose("calculette", ["add", "make"])
+    chosen = dataclasses.replace(SPEC, only_tools=["add", "make"])
+    assert start(store, chosen) == (["add", "make"], {})
+    # but one changed since it was listed still is
+    servers = store._load()
+    servers["calculette"]["listing"]["wipe"]["print"] = "other"
+    store._save(servers)
+    store.choose("calculette", ["add", "make", "wipe"])
+    names, awaiting = start(store, dataclasses.replace(SPEC, only_tools=["add", "make", "wipe"]))
+    assert names == [] and "descriptions changées : wipe" in awaiting["calculette"]
+    assert store.listing("calculette") == {}  # its change to be approved first
+    store.choose("calculette", ["add"])  # ignored meanwhile
+    assert store.changes("calculette")[0] == {"new": [], "changed": ["wipe"]}

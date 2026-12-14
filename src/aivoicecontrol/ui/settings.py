@@ -6,6 +6,7 @@ import copy
 import os
 import threading
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QObject, Qt, Signal
@@ -656,6 +657,8 @@ class SettingsDialog(QDialog):
         layout.addWidget(intro)
         self._trust = TrustStore()
         self.trust_decisions: dict[str, tuple[str, ServerSpec]] = {}  # name -> (decision, server)
+        # the tools chosen in the window, for the servers the user added: name -> (offered, safe)
+        self.tool_choices: dict[str, tuple[list[str], list[str]]] = {}
         self._catalog = [k for k in self._config.mcp.catalog if k in CATALOG_BY_KEY]
         self._servers_layout = QVBoxLayout()
         layout.addLayout(self._servers_layout)
@@ -843,6 +846,20 @@ class SettingsDialog(QDialog):
         if spec.env:
             lines.append("Variables : " + _html(", ".join(sorted(spec.env))))
         lines.append(self._colored(state, approved))
+        decision = self.trust_decisions.get(spec.name, ("", spec))[0]
+        choosing = server is None and approved and decision not in ("delete", "forget")
+        tools = self.tool_table(spec) if choosing else []
+        if tools:
+            offered = sum(1 for t in tools if t[3])
+            safe = sum(1 for t in tools if t[3] and t[4])
+            text = f"Outils : {offered} proposés sur {len(tools)}"
+            if safe:
+                text += f", dont {safe} en lecture seule (appelés sans confirmation)"
+            if spec.name in self.tool_choices:
+                text += " (à l'enregistrement)"
+            lines.append(_html(text + "."))
+        elif choosing:
+            lines.append(_html("Ses outils seront listés ici après son premier lancement, pour les choisir."))
         plugin_ready = True
         if server is not None:
             plugin_ready, plugin = plugin_state(server)
@@ -851,7 +868,13 @@ class SettingsDialog(QDialog):
             if approved and plugin_ready and server.ready:
                 lines.append(_html(f"À faire : {server.ready}."))
         frame, buttons = self._frame(lines)
-        decision = self.trust_decisions.get(spec.name, ("", spec))[0]
+        if tools:
+            self._button(
+                buttons,
+                "Choisir ses outils…",
+                lambda: self._choose_tools(spec),
+                "Ceux que l'assistant peut utiliser, et ceux qui ne font que lire (sans confirmation).",
+            )
         if decision:
             self._button(buttons, "Annuler ce choix", lambda: self._undo(spec.name))
         elif server is not None:  # of the catalog: added or taken away
@@ -1008,7 +1031,7 @@ class SettingsDialog(QDialog):
         return True
 
     def apply_trust(self) -> None:
-        """The approvals decided in the window (once it is saved)."""
+        """The approvals decided in the window (once it is saved), then the tools chosen."""
         for name, (decision, spec) in self.trust_decisions.items():
             if decision in ("approve", "add"):
                 self._trust.approve(spec)
@@ -1016,7 +1039,121 @@ class SettingsDialog(QDialog):
                 self._trust.refuse(name)
             elif decision in ("forget", "remove", "delete"):
                 self._trust.forget(name)
+        for name, (offered, _) in self.tool_choices.items():
+            if self.trust_decisions.get(name, ("",))[0] not in ("forget", "delete"):
+                self._trust.choose(name, offered)
         self.trust_decisions.clear()
+        self.tool_choices.clear()
+
+    # --- the tools of a server the user added -------------------------------------------------
+
+    def tool_table(self, spec: ServerSpec) -> list[tuple[str, str, str, bool, bool]]:
+        """Its tools as listed at its last start: (name, description, what it says of itself,
+        offered, read-only), as chosen in the window or in its configuration; [] before."""
+        listing = self._trust.listing(spec.name)
+        chosen = self.tool_choices.get(spec.name)
+        rows = []
+        for name, entry in listing.items():
+            if chosen is not None:
+                offered, safe = name in chosen[0], name in chosen[1]
+            else:
+                offered = name not in spec.hidden_tools and (not spec.only_tools or name in spec.only_tools)
+                safe = name in spec.safe_tools
+            rows.append((name, str(entry.get("description", "")), str(entry.get("says", "")), offered, safe))
+        return rows
+
+    def set_tools(self, name: str, offered: list[str], safe: list[str]) -> None:
+        """The tools chosen for a server the user added (written at the window's saving); only
+        an offered tool can be read-only."""
+        self.tool_choices[name] = (list(offered), [t for t in safe if t in offered])
+        self._fill_servers()
+
+    def _chosen_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """A server's configuration with the tools chosen in the window: ``tools`` left out when
+        all are offered (a tool it adds later is then asked about as new)."""
+        name = str(entry.get("name", ""))
+        if name not in self.tool_choices:
+            return entry
+        offered, safe = self.tool_choices[name]
+        listed = list(self._trust.listing(name))
+        if not listed:  # trust withdrawn meanwhile: kept as it was
+            return entry
+        entry = dict(entry)
+        if set(listed) <= set(offered):
+            entry.pop("tools", None)
+        else:
+            entry["tools"] = [t for t in listed if t in offered]
+        hidden = [t for t in entry.get("hidden_tools", []) if t not in offered]
+        entry.pop("hidden_tools", None)
+        if hidden:
+            entry["hidden_tools"] = hidden
+        entry.pop("safe_tools", None)
+        if safe:
+            entry["safe_tools"] = [t for t in listed if t in safe]
+        return entry
+
+    def _choose_tools(self, spec: ServerSpec) -> None:
+        rows = self.tool_table(spec)
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Outils de « {spec.name} »")
+        dialog.setMinimumSize(760, 520)
+        layout = QVBoxLayout(dialog)
+        intro = QLabel(
+            "« Proposé » : l'assistant peut s'en servir. « Lecture seule » : appelé sans vous demander "
+            "confirmation ; ne le cochez que pour un outil qui ne modifie rien (lire, lister, "
+            "regarder). Ce que le serveur dit de ses outils est indiqué, mais l'assistant ne le croit "
+            "pas sur parole : un outil non coché « lecture seule » reste confirmé selon vos "
+            "autorisations, et les fichiers qu'il remplace sont gardés."
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        table = QTableWidget(len(rows), 5)
+        table.setHorizontalHeaderLabels(["Proposé", "Lecture seule", "Outil", "Selon lui", "Ce qu'il fait"])
+        table.verticalHeader().hide()
+        checkable = Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
+        for i, (name, description, says, offered, safe) in enumerate(rows):
+            for column, checked in ((0, offered), (1, safe)):
+                item = QTableWidgetItem()
+                item.setFlags(checkable)
+                item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
+                table.setItem(i, column, item)
+            for column, text in ((2, name), (3, says), (4, " ".join(description.split()))):
+                item = QTableWidgetItem(text)
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                if column == 4:
+                    item.setToolTip(description)
+                table.setItem(i, column, item)
+        header = table.horizontalHeader()
+        for column in range(4):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(table)
+        row = QHBoxLayout()
+        everything = (("Tout proposer", Qt.CheckState.Checked), ("Ne rien proposer", Qt.CheckState.Unchecked))
+        for text, state in everything:
+            button = QPushButton(text)
+            button.setAutoDefault(False)
+            button.clicked.connect(
+                lambda _=False, state=state: [table.item(i, 0).setCheckState(state) for i in range(len(rows))]
+            )
+            row.addWidget(button)
+        row.addStretch()
+        layout.addLayout(row)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if not dialog.exec():
+            return
+
+        def checked(column: int) -> list[str]:
+            on = Qt.CheckState.Checked
+            return [rows[i][0] for i in range(len(rows)) if table.item(i, column).checkState() == on]
+
+        self.set_tools(spec.name, checked(0), checked(1))
 
     def _recommended_box(self) -> QFrame:
         """Says plainly which applications the desktop vision works with, and which are missing."""
@@ -1282,7 +1419,8 @@ class SettingsDialog(QDialog):
         unknown = [k for k in c.mcp.catalog if k not in CATALOG_BY_KEY]  # of a later version: kept
         c.mcp.catalog = [*unknown, *self._catalog]
         deleted = {n for n, (decision, _) in self.trust_decisions.items() if decision == "delete"}
-        c.mcp.servers = [e for e in c.mcp.servers if str(e.get("name", "")) not in deleted]
+        kept = [e for e in c.mcp.servers if str(e.get("name", "")) not in deleted]
+        c.mcp.servers = [self._chosen_entry(e) for e in kept]
         return c
 
     def new_api_key(self) -> str | None:
