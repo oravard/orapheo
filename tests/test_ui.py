@@ -555,8 +555,8 @@ def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
     VoiceModel("Jason", [("near", np.ones((10, 512), np.float32))] * 6, created="2026-12-06 20:00").save()
     settings.wake_name.setText("Jason ")
     assert "6 prises" in settings.voice_status.text()
-    settings.wake_name.setText("Orphéus")
-    assert "Pas encore" in settings.voice_status.text()
+    settings.wake_name.setText("Orphéus")  # recorded for another name: the slower wake said
+    assert "enregistrée pour « Jason », pas pour « Orphéus »" in settings.voice_status.text()
 
 
 def test_the_macros_open_in_their_window(qapp, tmp_path):

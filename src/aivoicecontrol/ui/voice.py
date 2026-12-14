@@ -264,12 +264,29 @@ class VoiceDialog(QDialog):
             self._on_recording = None
 
 
+def name_not_recorded(name: str) -> str:
+    """The warning when the user's voice is recorded for another name than ``name``; "" when
+    ``name`` is recorded, or no name is."""
+    from aivoicecontrol.wake.voice import other_recorded_names
+
+    others = other_recorded_names(name)
+    if not others:
+        return ""
+    recorded = ", ".join(f"« {n} »" for n in others)
+    return (
+        f"Votre voix est enregistrée pour {recorded}, pas pour « {name} » : le réveil sera plus lent "
+        "(jusqu'à 3 s après le prénom) tant que vous n'enregistrez pas ce prénom."
+    )
+
+
 def voice_summary(name: str) -> str:
     """One line for the settings: is the name recorded in the user's voice?"""
     from aivoicecontrol.wake.voice import VoiceModel
 
     model = VoiceModel.for_name(name)
     if model is None:
+        if warning := name_not_recorded(name):
+            return f"<span style='color:#e8590c'>⚠ {warning}</span>"
         return "Pas encore enregistrée : le prénom est cherché en transcrivant le début de chaque phrase."
     when = f" le {model.created}" if model.created else ""
     return f"Enregistrée{when} ({len(model.templates)} prises) : le prénom est reconnu à votre voix."

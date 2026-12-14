@@ -411,6 +411,32 @@ class VoiceModel:
         return sum(p == position for p, _ in self.templates)
 
 
+def recorded_names() -> list[str]:
+    """The names recorded in the user's voice and usable with this encoder."""
+    folder = voice_dir()
+    if not folder.is_dir():
+        return []
+    names = []
+    for path in sorted(folder.glob("*.npz")):
+        if path.name.endswith(".tmp.npz"):
+            continue
+        try:
+            model = VoiceModel.load(path)
+        except Exception:
+            continue
+        if model.encoder == ENCODER_ID and model.templates:
+            names.append(model.name)
+    return names
+
+
+def other_recorded_names(name: str) -> list[str]:
+    """The names recorded in the user's voice when ``name`` is not: changing the name without
+    recording it again leaves the slower wake by transcription (up to ~3 s after the name)."""
+    if voice_path(name).exists() and VoiceModel.for_name(name) is not None:
+        return []
+    return [n for n in recorded_names() if _slug(n) != _slug(name)]
+
+
 # --- the tuning: takes found in a recording, checked, made into templates -----------------
 
 

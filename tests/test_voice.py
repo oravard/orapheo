@@ -162,6 +162,15 @@ def test_voice_model_saved_and_loaded():
     assert v.VoiceModel.for_name("Jason") is None
 
 
+def test_names_recorded_for_another_name():
+    assert v.other_recorded_names("Lucia") == []  # nothing recorded: no warning
+    v.VoiceModel("Jason", [("near", np.ones((5, 512), np.float32))]).save()
+    v.VoiceModel("Orphéus", [("near", np.ones((5, 512), np.float32))], encoder="other").save()  # unusable
+    assert v.recorded_names() == ["Jason"]
+    assert v.other_recorded_names("Lucia") == ["Jason"]
+    assert v.other_recorded_names("jason") == []  # recorded: no warning
+
+
 def test_voice_model_of_another_encoder_is_ignored():
     v.VoiceModel("Jason", [("near", np.ones((5, 512), np.float32))], encoder="other").save()
     assert v.VoiceModel.for_name("Jason") is None

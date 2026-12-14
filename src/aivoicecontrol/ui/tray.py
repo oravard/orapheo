@@ -390,11 +390,26 @@ class TrayApp(QObject):
                     store_llm_api_key(config.llm, key)
                 if key := dialog.new_tts_api_key():
                     store_tts_api_key(config.tts, key)
+                renamed = config.wake.name != self.config.wake.name
                 self.apply_config(config)
+                if renamed and config.wake.enabled and config.wake.voice:
+                    self._warn_name_not_recorded(config.wake.name)
             dialog.deleteLater()
 
         dialog.finished.connect(done)
         dialog.show()
+
+    def _warn_name_not_recorded(self, name: str) -> None:
+        """A new name the user's voice is not recorded for: said, the wake is slower."""
+        from aivoicecontrol.ui.voice import name_not_recorded
+
+        if warning := name_not_recorded(name):
+            self.tray.showMessage(
+                "AIVoiceControl",
+                f"{warning} Réglages › Écoute › « Enregistrer ma voix… ».",
+                QSystemTrayIcon.MessageIcon.Warning,
+                NOTIFY_MS * 2,
+            )
 
     def _transcribe_sample(self, audio) -> str:
         """The microphone test of the settings: what the running dictation hears (any thread)."""

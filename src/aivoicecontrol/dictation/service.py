@@ -708,9 +708,15 @@ class DictationService:
         if not w.voice:
             return None, None
         from aivoicecontrol.stt.local import FasterWhisperEngine
-        from aivoicecontrol.wake.voice import Encoder, VoiceMatcher, VoiceModel
+        from aivoicecontrol.wake.voice import Encoder, VoiceMatcher, VoiceModel, other_recorded_names
 
         model = VoiceModel.for_name(w.name)
+        if model is None and (others := other_recorded_names(w.name)):
+            log.warning(
+                "Voice recorded for %s, not for « %s »: wake by transcription (slower)",
+                ", ".join(f"« {n} »" for n in others),
+                w.name,
+            )
         if model is None or not isinstance(engine, FasterWhisperEngine):
             return None, None
         from aivoicecontrol.wake.names import name_starts_sentence

@@ -47,7 +47,9 @@ class Connector:
     description: str  # its line in the model's catalog; {read} and {write}: its folders
     folder: str  # its write folder, in the user's Documents
     hidden_tools: tuple[str, ...] = ()  # of no use without a window
-    advice: str = ""  # told to the model with its tools (agent/connectors.py)
+    # told to the model with its tools (agent/connectors.py); {read} and {write}: its folders,
+    # full paths (the model otherwise saves beside the original, refused: one more turn)
+    advice: str = ""
     # words of a request about its work: its tools then offered at once, with the advice (the
     # model otherwise starts with the general tools always offered, then changes its mind)
     topics: tuple[str, ...] = ()
@@ -66,8 +68,9 @@ WORDCRAFT = Connector(
     ("screenshot", "click", "key", "ui_inspect"),
     "Pour ouvrir, lire, corriger, modifier, mettre en forme ou enregistrer un document, utilise les "
     "outils de WordCraft du début à la fin (pas read_document ni save_corrected_copy) : corrections "
-    "par execute edit.replaceAll (plusieurs à la fois avec batch), copie par save_document dans son "
-    "dossier d'enregistrement, chemins complets.",
+    "par execute edit.replaceAll (plusieurs à la fois avec batch), chemins complets. Il n'enregistre "
+    "que dans {write} : une copie ou un nouveau document y va (save_document avec un chemin complet "
+    "dans ce dossier), jamais à côté de l'original.",
     ("document", "docx", "odt", "traitement de texte"),
 )
 CONNECTORS = (WORDCRAFT,)
@@ -201,7 +204,7 @@ def connector_spec(connector: Connector, command: list[str], home: Path | None =
         description=connector.description.format(read=_shown(read), write=_shown(write)),
         keywords=[connector.name, *connector.topics],
         hidden_tools=list(connector.hidden_tools),
-        advice=connector.advice,
+        advice=connector.advice.format(read=read, write=write),
     )
 
 

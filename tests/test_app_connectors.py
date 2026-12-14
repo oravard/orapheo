@@ -94,6 +94,7 @@ def test_given_to_the_agent_when_chosen_as_word_processor(home):
         "~/Documents (.docx" in spec.description
         and "seulement dans ~/Documents/WordCraft-assistant" in spec.description
     )
+    assert f"que dans {documents / 'WordCraft-assistant'} :" in spec.advice  # full path, for save_document
     assert set(spec.hidden_tools) == {"screenshot", "click", "key", "ui_inspect"}
     from aivoicecontrol.agent.connectors import named
 
