@@ -93,7 +93,8 @@ WORDCRAFT = Connector(
     "outils de WordCraft du début à la fin (pas read_document ni save_corrected_copy) : corrections "
     "par execute edit.replaceAll (plusieurs à la fois avec batch), chemins complets. Il n'enregistre "
     "que dans {write} : une copie ou un nouveau document y va (save_document avec un chemin complet "
-    "dans ce dossier), jamais à côté de l'original.",
+    "dans ce dossier), jamais à côté de l'original. Ces outils travaillent sans fenêtre, invisibles "
+    "pour l'utilisateur : pour lui montrer un document (« ouvre… »), open_path.",
     ("document", "docx", "odt", "traitement de texte"),
     "traitement de texte WordCraft, dans sa fenêtre : ouvrir un document (.docx, .odt, .rtf, .md, "
     ".txt…), le modifier et le mettre en forme sous les yeux de l'utilisateur ; copies seulement "
@@ -291,6 +292,37 @@ def _user_config() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
+NO_WINDOW = (
+    "Aucune fenêtre de {name} joignable par ses outils (une fenêtre ouverte autrement que par "
+    "l'assistant peut ne pas l'être). Pour travailler sur un document : open_path, qui l'ouvre dans "
+    "une nouvelle fenêtre pilotée. Si une fenêtre de {name} montre déjà ce document, le dire dans la "
+    "réponse : il est ouvert une seconde fois, l'autre fenêtre est à fermer sans l'enregistrer."
+)
+UNCHECKED = ("agent_folders",)  # answered without a window
+
+
+def window_alive(connector: Connector) -> bool | None:
+    """A window its tools can reach is open: the last one to announce itself still runs (its
+    server otherwise waits 45 s for one, at each call). None when that cannot be known."""
+    if not connector.connection:
+        return None
+    path = _user_config() / connector.connection
+    if not path.parent.is_dir():
+        return None
+    try:
+        pid = int(json.loads(path.read_text(encoding="utf-8"))["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    import psutil
+
+    return psutil.pid_exists(pid)
+
+
+def window_problem(connector: Connector) -> str:
+    """What the model is told at once when no window can be reached; "" otherwise."""
+    return NO_WINDOW.format(name=connector.name) if window_alive(connector) is False else ""
+
+
 def window_ready(connector: Connector, since: float) -> bool | None:
     """Its window, started at ``since`` (time.time()), can be reached by agents: it rewrote its
     connection file. None when that cannot be known (no such file where it is looked for)."""
@@ -330,6 +362,8 @@ def connector_spec(
             hidden_tools=[*connector.hidden_tools, *connector.window_hidden_tools],
             advice=connector.window_advice.format(agent=agent),
             hands_free=connector.hands_free.format(agent=agent),
+            check=lambda: window_problem(connector),
+            unchecked_tools=list(UNCHECKED),
         )
     read, write = folders(connector, home)
     write.mkdir(parents=True, exist_ok=True)
@@ -352,6 +386,7 @@ def connector_specs(config: Config, apps: list[App] | None = None) -> list[Serve
     configured = {str(entry.get("name", "")) for entry in config.mcp.servers}
     wanted = [c for c in CONNECTORS if config.desktop.apps.get(c.role) and c.key not in configured]
     if not wanted:
+        _session(None)
         return []
     if apps is None:
         from aivoicecontrol.desktop.applications import installed_apps
@@ -367,7 +402,19 @@ def connector_specs(config: Config, apps: list[App] | None = None) -> list[Serve
             )
             continue
         specs.append(connector_spec(connector, command, window=in_window(connector, config.desktop)))
+    _session(next((s.env for s in specs if s.env and "CRAFT_MCP_DIR" in s.env), None))
     return specs
+
+
+def _session(env: dict[str, str] | None) -> None:
+    """The windows the user opens reachable too: the variables in the session (session_env.py),
+    or taken away when no application is driven in its window."""
+    from aivoicecontrol import session_env
+
+    try:
+        session_env.apply(env)
+    except Exception:
+        log.exception("Session variables not set")
 
 
 def status(connector: Connector, config: Config, apps: list[App]) -> tuple[bool, str] | None:
@@ -401,8 +448,9 @@ def status_for(
         )
     if window:
         return True, (
-            f"{connector.name} piloté par ses outils dans sa fenêtre ; vous enregistrez vous-même, "
-            f"ses copies vont dans {shown_path(agent_folder(connector))}"
+            f"{connector.name} piloté par ses outils dans sa fenêtre, aussi celles que vous ouvrez "
+            f"(sous Linux, après une nouvelle session) ; vous enregistrez vous-même, ses copies vont "
+            f"dans {shown_path(agent_folder(connector))}"
         )
     _, write = folders(connector)
     return True, f"{connector.name} piloté par ses outils ; il enregistre dans {shown_path(write)}"

@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import sys
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from typing import Any
@@ -48,6 +49,10 @@ class ServerSpec:
     hidden_tools: list[str] = field(default_factory=list)  # never offered (of no use here)
     advice: str = ""  # told to the model with its tools: when to prefer them
     hands_free: str = ""  # added to the advice for a request said hands-free
+    # asked before each call: "" or why it cannot be made (answered at once, not called), but for
+    # ``unchecked_tools`` (server-side names)
+    check: Callable[[], str] | None = None
+    unchecked_tools: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -192,6 +197,11 @@ class ToolHub:
         server = self._by_tool.get(name)
         if server is None:
             return ToolResult(f"Outil inconnu : {name}", is_error=True)
+        spec = next((s for s in self.specs if s.name == server), None)
+        tool = self._server_names.get(name, name)
+        checked = spec is not None and spec.check is not None and tool not in spec.unchecked_tools
+        if checked and (problem := spec.check()):  # type: ignore[union-attr]
+            return ToolResult(problem, is_error=True)
         timeout = LONG_TOOLS.get(name, self.call_timeout_s)
         try:
             with anyio.fail_after(timeout):

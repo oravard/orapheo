@@ -608,6 +608,9 @@ class SettingsDialog(QDialog):
                 f"L'assistant ouvre le document dans une fenêtre de {connector.name} et le modifie sous "
                 "vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le "
                 f"demandez, il en enregistre une copie dans {shown_path(agent_folder(connector))}. "
+                f"Les fenêtres de {connector.name} que vous ouvrez vous-même deviennent pilotables "
+                "aussi : l'assistant ajoute deux variables à votre session (CRAFT_FLAGS, CRAFT_MCP_DIR ; "
+                "sous Linux, à partir de la prochaine session), retirées si vous décochez. "
                 "Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée "
                 "dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
             )

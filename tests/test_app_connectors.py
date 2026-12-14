@@ -167,3 +167,39 @@ def test_status_in_its_window(home):
     app = launcher(home, f'"{appimage(home, "0.21.0")}" %F')
     ok, text = status_for(WORDCRAFT, app.id, [app], window=True)
     assert ok and "dans sa fenêtre" in text and "~/Documents/ArtCraft/Agents/WordCraft" in text
+
+
+def test_no_window_to_reach_answered_at_once(home, monkeypatch, tmp_path):
+    """Its server waits 45 s for a window at each call: without one, the model is told at once
+    (a window the user opened without the agents' variables is not one)."""
+    import json
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    connection = tmp_path / "cfg" / "wordcraft" / "agent-connection.json"
+    connection.parent.mkdir(parents=True)
+    assert connectors.window_alive(WORDCRAFT) is False  # never announced
+    assert "open_path" in connectors.window_problem(WORDCRAFT)
+    assert "seconde fois" in connectors.window_problem(WORDCRAFT)
+    connection.write_text(json.dumps({"pid": os.getpid()}))
+    assert connectors.window_alive(WORDCRAFT) and connectors.window_problem(WORDCRAFT) == ""
+    connection.write_text(json.dumps({"pid": 2**22 + 12345}))  # closed since
+    assert connectors.window_alive(WORDCRAFT) is False
+
+
+def test_the_hub_answers_a_failed_check_without_calling():
+    from test_agent import TEST_SERVER
+
+    problems = ["Aucune fenêtre."]
+    spec = ServerSpec(
+        "calc", TEST_SERVER.command, TEST_SERVER.args, check=lambda: problems[0], unchecked_tools=["echo"]
+    )
+
+    async def main():
+        async with ToolHub([spec]) as hub:
+            refused = await hub.call("add", {"a": 2, "b": 3})
+            problems[0] = ""
+            return refused, await hub.call("add", {"a": 2, "b": 3})
+
+    refused, done = asyncio.run(main())
+    assert refused.is_error and refused.text == "Aucune fenêtre."
+    assert not done.is_error and done.text == "5"
