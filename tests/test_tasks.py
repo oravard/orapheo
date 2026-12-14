@@ -391,6 +391,17 @@ def test_scheduling_tools(tmp_path):
     assert kept[1]["arguments"] == {"target": "x"}  # given as a JSON string
 
 
+def test_a_tool_is_not_scheduled_to_wait_within_a_request(tmp_path):
+    """Seen live: a page read « in 0.1 minute » to wait for it to load, announced later, out of
+    the request. A reminder in 30 seconds stays possible."""
+    _s, (wait, reminder) = call_tools(tmp_path, [
+        ("schedule_tool", {"tool": "status", "arguments": {"name": "page"}, "in_minutes": 0.1}),
+        ("schedule_reminder", {"message": "Sortir.", "in_minutes": 0.5}),
+    ])  # fmt: skip
+    assert wait.is_error and "act attend déjà la fin du chargement" in wait.text
+    assert not reminder.is_error
+
+
 # --- the permission of a scheduled call is that of the tool it runs ------------------------
 
 

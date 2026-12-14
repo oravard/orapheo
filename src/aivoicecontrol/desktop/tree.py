@@ -52,6 +52,15 @@ NAMED_CONTAINERS = {
     "list", "list box", "tree", "tree table", "table", "form", "landmark", "panel", "section", "grouping",
     "scroll pane", "split pane", "internal frame", "group",
 }  # fmt: skip
+# Pages read only for what can be used (« controls only »: [desktop] buttons_only, pages that
+# may show pupils' data): no text, no field's value, no table or list content, no heading.
+CONTROLS = {
+    "push button", "button", "toggle button", "check box", "radio button", "switch", "menu item",
+    "check menu item", "radio menu item", "menu", "combo box", "entry", "password text",
+    "search box", "spin button", "slider", "link", "page tab",
+}  # fmt: skip
+CONTROL_CONTAINERS = {"frame", "window", "dialog", "alert dialog", "file chooser", "tool bar",
+                      "menu bar", "page tab list"}  # fmt: skip
 WRAPPERS = {"list item", "table cell", "section", "panel", "grouping", "landmark", "group"}
 # Containers that may hold text of their own: an HTML mail written in <div> (Thunderbird) has
 # its text, links included, in sections, without any paragraph.
@@ -109,8 +118,9 @@ class Rendered:
 
 
 class _Builder:
-    def __init__(self, hide_background_tabs: bool, query: str) -> None:
+    def __init__(self, hide_background_tabs: bool, query: str, controls_only: bool = False) -> None:
         self.hide_tabs = hide_background_tabs
+        self.controls_only = controls_only
         self.query = [w for w in fold(query).split() if w]
         self.hidden_tabs = 0
         self.fields: set[str] = set()  # multi-line texts already written (an editor's minimap)
@@ -125,13 +135,16 @@ class _Builder:
         if role == "page tab" and self.hide_tabs and not node.has(SELECTED) and not self._matches(name):
             self.hidden_tabs += 1
             return []
-        lines = _field_lines(node)
+        lines = None if self.controls_only else _field_lines(node)
         if lines is not None:
             if node.text in self.fields:  # the same text again: an overview of the editor
                 return []
             self.fields.add(node.text)
             name = name or UNNAMED_FIELD
-        text, inline, inlined = ("", [], set()) if lines is not None else self._text(node)
+        if lines is not None or self.controls_only:  # controls only: no text, links read apart
+            text, inline, inlined = "", [], set()
+        else:
+            text, inline, inlined = self._text(node)
         if not name and not text and node.role in INTERACTIVE:
             name = _content_name(node) or inherited
         line_text = "" if role == "password text" else text
@@ -166,6 +179,8 @@ class _Builder:
         role = node.role
         if role.startswith("document"):
             return True
+        if self.controls_only:
+            return bool(name) and (role in CONTROLS or role in CONTROL_CONTAINERS)
         if role in INTERACTIVE:
             return bool(name or text)  # an element without a name cannot be designated
         if role in TEXTUAL:
@@ -357,12 +372,15 @@ def render(
     hide_background_tabs: bool = True,
     numbers: Numbers | None = None,
     part: int = 1,
+    controls_only: bool = False,
 ) -> Rendered:
     """Write the visible tree of a window; ``query`` keeps the lines containing all its words
     (with their containers, for context). ``numbers``: those of earlier readings of the window.
-    A long window (a whole web page) is cut in parts of about ``max_chars``: ``part`` chooses."""
+    A long window (a whole web page) is cut in parts of about ``max_chars``: ``part`` chooses.
+    ``controls_only``: only what can be used (buttons, links, tabs, menus, fields' names), for
+    a page whose content must not leave the computer."""
     numbers = numbers if numbers is not None else Numbers()
-    builder = _Builder(hide_background_tabs, query)
+    builder = _Builder(hide_background_tabs, query, controls_only)
     items = builder.visit(root, 0, is_root=True)
     total = len(items)
     if builder.query:
@@ -387,6 +405,11 @@ def render(
     if len(chunks) > 1:
         follow = f"la suite avec part={part + 1}" if part < len(chunks) else "fin de la fenêtre"
         lines.append(f"(partie {part}/{len(chunks)} : {follow})")
+    if controls_only:
+        lines.append(
+            "(Page lue seulement pour ses boutons, liens et champs, sans ses textes : ses données "
+            "ne sont pas transmises. Ne pas en déduire ce qu'elle affiche.)"
+        )
     if builder.hidden_tabs:
         lines.append(
             f"({builder.hidden_tabs} autre(s) onglet(s), titres non transmis : les chercher avec « query ».)"

@@ -569,6 +569,8 @@ class Scheduler:
 
 # --- tools offered to the model ------------------------------------------------------------
 
+MIN_TOOL_DELAY_S = 60.0  # a tool called sooner is the model waiting within its request (seen live)
+
 InMinutes = Annotated[
     float | None, Field(description="Dans combien de minutes (ex. 10 ; 0,5 pour 30 secondes)", ge=0)
 ]
@@ -686,6 +688,12 @@ minutes de… », « à 17 h, dis-moi… »), éventuellement répétée."""
 l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être répétés."""
         if scheduler.hub is None:
             raise ToolError("outils indisponibles")
+        if in_minutes and float(in_minutes) * 60 < MIN_TOOL_DELAY_S and not (at or every_minutes):
+            raise ToolError(
+                "pas pour attendre pendant une demande : une tâche dans moins d'une minute s'annonce "
+                "plus tard, hors de la demande. Après un clic, act attend déjà la fin du chargement "
+                "de la page ; pour vérifier, relire la fenêtre avec read_window maintenant."
+            )
         call_arguments = scheduled_arguments(arguments)
         if report != "always" and not (in_minutes or at or every_minutes):
             every_minutes = WATCH_EVERY_MINUTES  # small models often leave it out (bench 3.8)

@@ -391,7 +391,7 @@ class FakeBrowser:
         self.keys.append(f"type:{text}")
         self.typed = text
 
-    async def read_page(self, choose, max_chars=5000):
+    async def read_page(self, choose, max_chars=5000, controls_only=None):
         from aivoicecontrol.desktop.page import PageRead
 
         window = next((w for w in self.windows if choose(w)), None)

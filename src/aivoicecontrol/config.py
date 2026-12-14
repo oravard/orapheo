@@ -193,6 +193,9 @@ class DesktopConfig:
     apps: dict[str, str] = field(default_factory=dict)
     never_read: list[str] = field(default_factory=_never_read)  # programs never read (name or id)
     hide_background_tabs: bool = True  # titles of the tabs not shown are not sent to the model
+    # Windows (pages) read only for their buttons, links and fields, never their text: a word of
+    # their title. Pronote shows pupils' data (names, marks), not to be sent to an online model.
+    buttons_only: list[str] = field(default_factory=lambda: ["pronote"])
     # Each request goes with the program and title of the window in front (desktop/context.py).
     window_context: bool = True
     # Applications driven through their own tools (connectors.py) in their window rather than

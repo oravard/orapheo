@@ -27,6 +27,15 @@ CREATES = ToolAnnotations(read_only_hint=False, destructive_hint=False)
 REMARK = "Remarque : "
 
 
+def buttons_only(*titles: str) -> bool:
+    """A window (a page) read only for its buttons, links and fields: a word of ``[desktop]
+    buttons_only`` in its title (Pronote: pupils' data never sent to the model)."""
+    from aivoicecontrol.userdirs import normalize
+
+    folded = normalize(" ".join(titles))
+    return any(normalize(w) in folded for w in desktop_settings().buttons_only if w.strip())
+
+
 def desktop_settings() -> DesktopConfig:
     """The ``[desktop]`` settings, given by the application in the file ``AIVC_DESKTOP_FILE``
     (JSON, rewritten when they are changed by voice), else in ``AIVC_DESKTOP``."""

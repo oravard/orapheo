@@ -22,9 +22,10 @@ LOAD_WAIT_S = 8.0  # for the window, then for the page to stop changing
 POLL_S = 0.4
 
 
-def page_text(document: Node, max_chars: int) -> str:
-    """The page as plain text, without the element numbers (they would mean nothing here)."""
-    text = render(document, max_chars=max_chars).text
+def page_text(document: Node, max_chars: int, controls_only: bool = False) -> str:
+    """The page as plain text, without the element numbers (they would mean nothing here).
+    ``controls_only``: only its buttons, links and fields (tree.render)."""
+    text = render(document, max_chars=max_chars, controls_only=controls_only).text
     lines = []
     for line in text.splitlines():
         line = re.sub(r"^(\s*)\[\d+\] ", r"\1", line)
@@ -61,10 +62,12 @@ async def read_page(
     max_chars: int = 5000,
     wait_s: float = LOAD_WAIT_S,
     clock: Callable[[], float] = time.monotonic,
+    controls_only: Callable[[str], bool] = lambda title: False,
 ) -> PageRead | None:
     """The page shown in the first browser window ``choose`` accepts, read once it stops
     changing (title and text), or None: no such window in ``wait_s``, browser not readable,
-    other desktop. The window is looked up again at each try: its title changes as it loads."""
+    other desktop. The window is looked up again at each try: its title changes as it loads.
+    ``controls_only(title)``: a page read only for its buttons, links and fields."""
     deadline = clock() + wait_s
     previous: tuple[str, str] | None = None
     try:
@@ -85,7 +88,9 @@ async def read_page(
                     if found is not None:
                         document = _shown_document(await a11y.tree(found.ref))
                         read = PageRead(
-                            page_text(document, max_chars) if document else "", window.id, window.title
+                            page_text(document, max_chars, controls_only(window.title)) if document else "",
+                            window.id,
+                            window.title,
                         )
                 if read is not None and read.text and (read.title, read.text) == previous:
                     return read

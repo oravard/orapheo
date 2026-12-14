@@ -589,6 +589,13 @@ class SettingsDialog(QDialog):
             "Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)"
         )
         form.addRow("Programmes jamais lus :", self.never_read)
+        self.buttons_only = QLineEdit()
+        self.buttons_only.setToolTip(
+            "Mots du titre de la page ou de la fenêtre, séparés par des virgules (ex. : pronote). "
+            "L'assistant n'en lit que les boutons, liens et champs pour y cliquer : ni textes, ni "
+            "tableaux, ni valeurs (données d'élèves…). Le nom d'un lien reste lu."
+        )
+        form.addRow("Pages lues sans leur texte :", self.buttons_only)
         layout.addLayout(form)
         self.window_context = QCheckBox("Joindre à chaque demande la fenêtre au premier plan")
         self.window_context.setToolTip(
@@ -1245,7 +1252,7 @@ class SettingsDialog(QDialog):
 
     def _update_desktop_widgets(self) -> None:
         on = self.read_windows.isChecked()
-        for widget in (self.confirm_reading, self.hide_tabs):
+        for widget in (self.confirm_reading, self.hide_tabs, self.buttons_only):
             widget.setEnabled(on)
         self.never_read.setEnabled(on or self.window_context.isChecked())  # titles left out too
 
@@ -1348,6 +1355,7 @@ class SettingsDialog(QDialog):
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
         self.never_read.setText(", ".join(c.desktop.never_read))
+        self.buttons_only.setText(", ".join(c.desktop.buttons_only))
         for key, combo in self.app_choices.items():
             _select(combo, c.desktop.apps.get(key, ""))
         for key, box in self.app_windows.items():
@@ -1408,6 +1416,7 @@ class SettingsDialog(QDialog):
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
+        c.desktop.buttons_only = [p.strip() for p in self.buttons_only.text().split(",") if p.strip()]
         c.desktop.apps = {
             key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
         }

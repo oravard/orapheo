@@ -846,7 +846,12 @@ def test_act_and_see_what_changed(screen, monkeypatch):
     with pytest.raises(ToolError, match="n° 4 est push button « Valider », pas « Annuler »"):
         asyncio.run(screen.act(4, "Annuler"))
     with pytest.raises(ToolError, match="pas d'élément n° 42"):
-        asyncio.run(screen.act(42, "Valider"))
+        asyncio.run(screen.act(42, "Envoyer"))
+    # a wrong number with the only element of that name (a number guessed after open_url): found
+    out = asyncio.run(screen.act(42, "valider"))
+    assert out.startswith(
+        "(n° 42 inexact : élément trouvé par son nom, n° 4) Cliqué sur push button « Valider »"
+    )
     with pytest.raises(ToolError, match="pas un champ de saisie"):
         asyncio.run(screen.act(4, "Valider", "saisir", "x"))
 
@@ -1468,3 +1473,140 @@ def test_clipboard_is_confirmed_by_default():
         action_request({"tool": "replace_selection", "arguments": {"text": "x"}})
         == "remplacement de la sélection"
     )
+
+
+def browser(screen, monkeypatch, title="Accueil - toutatice.fr — Mozilla Firefox"):
+    """Firefox in front, showing a page with a link; its stop button while it loads."""
+    link = node("link", "Pronote")
+    reload = node("push button", "Actualiser")
+    page = node("document web", "Accueil - toutatice.fr", children=[link], actions=())
+    page.in_document = link.in_document = True
+    for n in (link, reload):
+        n.interfaces = ["org.a11y.atspi.Action"]
+    root = window(reload, page, name=title)
+    FakeAccessibility.trees[root.ref] = root
+    FakeAccessibility.published.append(AppWindow("Firefox", title, root.ref, True))
+    windows = [wayland.Window("ff", title, "org.mozilla.firefox", {wayland.ACTIVATED})]
+    monkeypatch.setattr(screen, "_compositor_windows", lambda: windows)
+    monkeypatch.setattr(screen, "LOAD_POLL_S", 0)
+    return types.SimpleNamespace(root=root, link=link, reload=reload, page=page, windows=windows)
+
+
+def test_a_click_waits_for_the_page_to_load(screen, monkeypatch):
+    """Seen live (Pronote): the result of a click was the page still loading (« Arrêter », an
+    empty document), the model had to read it again."""
+    b = browser(screen, monkeypatch)
+    asyncio.run(screen.read_window())
+    loading = [3]  # readings while it loads
+
+    def click():
+        b.reload.name = "Arrêter"
+        b.page.children = []
+        b.root.name = "Mozilla Firefox"
+
+    real_tree = FakeAccessibility.tree
+
+    async def tree(self, ref):
+        if b.reload.name == "Arrêter":
+            loading[0] -= 1
+            if loading[0] == 0:  # loaded
+                b.reload.name = "Actualiser"
+                timetable = node("link", "Emploi du temps")
+                timetable.in_document = True
+                timetable.interfaces = ["org.a11y.atspi.Action"]
+                b.page.children = [timetable]
+                b.page.name = b.root.name = "Page d'accueil - Espace Professeurs - PRONOTE"
+                b.windows[0].title = b.root.name
+                FakeAccessibility.published[-1] = AppWindow("Firefox", b.root.name, b.root.ref, True)
+        return await real_tree(self, ref)
+
+    monkeypatch.setattr(FakeAccessibility, "tree", tree)
+    FakeAccessibility.on_action[b.link.ref] = click
+    out = asyncio.run(screen.act(screen.last_read.numbers.by_ref[b.link.ref], "Pronote"))
+    assert "Arrêter" not in out and "Emploi du temps" in out and "charge encore" not in out
+    assert "Page d'accueil - Espace Professeurs - PRONOTE" in out
+    # loaded, but nothing to use yet (Pronote's « Connexion » page, built by its scripts): waited for
+    asyncio.run(screen.read_window())
+    building = [3]
+
+    def opens_pronote():
+        b.page.children = []
+        b.root.name = "Connexion - Espace Professeurs - PRONOTE"
+
+    async def tree_building(self, ref):
+        if not b.page.children:
+            building[0] -= 1
+            if building[0] == 0:
+                home = node("menu item", "Mon emploi du temps")
+                home.in_document = True
+                b.page.children = [home]
+        return await real_tree(self, ref)
+
+    monkeypatch.setattr(FakeAccessibility, "tree", tree_building)
+    timetable_ref = next(n.ref for n in _walk(b.page) if n.name == "Emploi du temps")
+    FakeAccessibility.on_action[timetable_ref] = opens_pronote
+    out = asyncio.run(screen.act(screen.last_read.numbers.by_ref[timetable_ref], "Emploi du temps"))
+    assert "Mon emploi du temps" in out and "se construit" not in out
+    monkeypatch.setattr(FakeAccessibility, "tree", tree)
+    # still loading after the longest wait: said
+    monkeypatch.setattr(screen, "LOAD_WAIT_S", 0)
+    loading[0] = 100
+    FakeAccessibility.on_action[b.reload.ref] = click
+    asyncio.run(screen.read_window())
+    out = asyncio.run(screen.act(screen.last_read.numbers.by_ref[b.reload.ref], "Actualiser"))
+    assert "La page charge encore ou se construit" in out
+
+
+def test_a_window_found_again_by_an_older_title(screen, monkeypatch):
+    """The model asks for the browser by the title it read (« toutatice ») once the page, hence
+    the title, changed."""
+    b = browser(screen, monkeypatch)
+    asyncio.run(screen.read_window("toutatice"))
+    b.root.name = b.windows[0].title = "Page d'accueil - Espace Professeurs - PRONOTE"
+    FakeAccessibility.published[-1] = AppWindow("Firefox", b.root.name, b.root.ref, True)
+    out = asyncio.run(screen.read_window("toutatice"))
+    assert out.startswith(
+        "Fenêtre « Page d'accueil - Espace Professeurs - PRONOTE » (Firefox) (titre changé depuis "
+        "« Accueil - toutatice.fr — Mozilla Firefox ») (au premier plan) :"
+    )
+    with pytest.raises(ToolError, match="aucune fenêtre ne correspond"):
+        asyncio.run(screen.read_window("gitlab"))
+
+
+def test_pages_read_only_for_their_buttons(screen, monkeypatch):
+    """Pronote shows pupils' data: only its buttons, links and fields are read, never its text."""
+    b = browser(screen, monkeypatch, title="Page d'accueil - Espace Professeurs - PRONOTE")
+    para = node("paragraph", text="Absence de Martin Dupont", actions=())
+    cell = node("table cell", "12,5", actions=())
+    grade = node("entry", "Note", text="14", states=1 << EDITABLE | 1 << ENABLED, actions=())
+    heading = node("heading", "Classe de 2nde 4", actions=())
+    for n in (para, cell, grade, heading):
+        n.in_document = True
+    b.page.children += [heading, para, node("table", "Notes", children=[cell], actions=()), grade]
+    out = asyncio.run(screen.read_window())
+    assert "link « Pronote »" in out and "entry « Note »" in out and "push button « Actualiser »" in out
+    for secret in ("Martin", "12,5", "14", "2nde"):
+        assert secret not in out
+    assert "sans ses textes" in out
+    from aivoicecontrol.desktop.page import page_text  # opened by open_url: the same
+
+    text = page_text(b.page, 5000, controls_only=True)
+    assert "Pronote" in text and "Martin" not in text and "2nde" not in text
+    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"buttons_only": []}))
+    out = asyncio.run(screen.read_window())
+    assert "Martin Dupont" in out and "2nde 4" in out
+
+
+def test_a_number_guessed_before_any_reading(screen, monkeypatch):
+    """Seen live three times: « act 1 Je me connecte » right after open_url, nothing read yet. The
+    only element of that name in the window in front is the one meant; two of them: asked to read."""
+    b = browser(screen, monkeypatch)
+    out = asyncio.run(screen.act(1, "Pronote"))
+    assert out.startswith("(n° 1 inexact : élément trouvé par son nom, n° ")
+    assert "Cliqué sur link « Pronote »" in out and screen.last_read.title.startswith("Accueil - toutatice")
+    monkeypatch.setattr(screen, "last_read", None)
+    twin = node("link", "Pronote")
+    twin.in_document = True
+    b.page.children.append(twin)
+    with pytest.raises(ToolError, match="aucune fenêtre lue"):
+        asyncio.run(screen.act(1, "Pronote"))

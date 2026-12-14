@@ -214,8 +214,20 @@ def test_plan_helpers():
     )
     assert mark_step(plan, {"step": 9}) == "Pas d'étape n° 9 : le plan en a 3."
     assert mark_step(None, {"step": 1}).startswith("Aucun plan")
-    assert mark_step(plan, {"step": 2}) == "Étape 2/3 notée faite. Suite : étape 1 : ouvrir le document."
+    assert mark_step(plan, {"step": 2}) == (
+        "Étape 2/3 notée faite. L'étape 1 n'est pas encore notée : la noter avant les suivantes. "
+        "Suite : étape 1 : ouvrir le document."
+    )  # out of order: said
     assert plan.listing() == "1. ouvrir le document ; 2. corriger les fautes (fait) ; 3. l'envoyer à Gérard"
+    # a step a condition leaves out (« si je suis connecté… sinon… »): neither done nor failed
+    assert mark_step(plan, {"step": 1}).startswith("Étape 1/3 notée faite. Suite : étape 3")
+    said = mark_step(plan, {"step": 3, "skipped": True, "ok": False, "note": "déjà connecté"})
+    assert said.startswith("Étape 3/3 notée sans objet. Toutes les étapes sont terminées")
+    assert plan.finished and not plan.failed and plan.listing().endswith("3. l'envoyer à Gérard (sans objet)")
+    # noted impossible when only useless (seen live): told it can be noted again
+    assert "la renoter avec skipped=true" in mark_step(plan, {"step": 3, "ok": False})
+    mark_step(plan, {"step": 3, "skipped": True})
+    assert not plan.failed
     assert plan.spoken() == "ouvrir le document, corriger les fautes, puis l'envoyer à Gérard"
     assert Plan(["un"]).spoken() == "un"
 

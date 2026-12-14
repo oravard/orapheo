@@ -33,7 +33,7 @@ MAX_STEPS = 12
 # shutting down), or the assistant's own rights would change.
 PLAN_STILL_CONFIRMS = ALWAYS_CONFIRM | {"signal_process", "power_action"}
 
-DONE, FAILED = "fait", "échec"
+DONE, FAILED, SKIPPED = "fait", "échec", "sans objet"
 
 # Put in the trash within an approved plan without a question only when the request itself made
 # it (a wrong copy redone, seen live): an existing file is asked even then (user's rule).
@@ -97,13 +97,19 @@ PLAN_SPEC = Tool(
 
 STEP_SPEC = Tool(
     STEP_TOOL,
-    "Noter qu'une étape du plan est finie (ok=true), ou impossible (ok=false, avec la raison dans note). "
-    "L'appeler dans le même tour que l'outil de l'étape suivante, pour aller plus vite.",
+    "Noter qu'une étape du plan est finie (ok=true), impossible (ok=false, avec la raison dans note), ou "
+    "sans objet (skipped=true : une condition l'écarte, « si… sinon… », ou le but est déjà atteint). "
+    "Les noter dans l'ordre, dans le même tour que l'outil de l'étape suivante, pour aller plus vite.",
     {
         "type": "object",
         "properties": {
             "step": {"type": "integer", "description": "Numéro de l'étape (1, 2…)"},
             "ok": {"type": "boolean", "description": "true : faite ; false : impossible"},
+            "skipped": {
+                "type": "boolean",
+                "description": "true : étape inutile ici (condition non remplie, but déjà atteint) : ni "
+                "faite ni échouée",
+            },
             "note": {
                 "type": "string",
                 "description": "Résultat utile pour la suite (fichier créé…), ou la raison de l'échec",
@@ -122,7 +128,7 @@ PLAN_TOOLS = (PLAN_SPEC, STEP_SPEC)
 class Plan:
     steps: list[str]
     changes: bool = False
-    status: list[str] = field(default_factory=list)  # "" (to do), DONE, FAILED
+    status: list[str] = field(default_factory=list)  # "" (to do), DONE, FAILED, SKIPPED
     notes: list[str] = field(default_factory=list)
     approved: bool = False  # the user said yes to the plan: its confirmations are given
     refused: bool = False
@@ -134,7 +140,7 @@ class Plan:
 
     @property
     def left(self) -> list[int]:
-        """Numbers (from 1) of the steps neither done nor failed."""
+        """Numbers (from 1) of the steps neither done, failed nor skipped."""
         return [i + 1 for i, s in enumerate(self.status) if not s]
 
     @property
@@ -149,7 +155,7 @@ class Plan:
 
     def listing(self) -> str:
         """« 1. ouvrir le document (fait) ; 2. corriger… »."""
-        marks = {DONE: " (fait)", FAILED: " (impossible)"}
+        marks = {DONE: " (fait)", FAILED: " (impossible)", SKIPPED: " (sans objet)"}
         return " ; ".join(f"{i}. {s}{marks.get(self.status[i - 1], '')}" for i, s in enumerate(self.steps, 1))
 
     def spoken(self, most: int = 0) -> str:
@@ -167,8 +173,8 @@ class Plan:
         current = self.left[0]
         return (
             f"\n\n[Plan : étape {current}/{len(self.steps)} : {self.steps[current - 1]}. "
-            f"Étapes : {self.listing()}. Appeler step_done à la fin de chaque étape, avec l'outil "
-            "de l'étape suivante.]"
+            f"Étapes : {self.listing()}. Appeler step_done à la fin de chaque étape, dans l'ordre, "
+            "avec l'outil de l'étape suivante.]"
         )
 
     def unfinished(self) -> str:
@@ -176,8 +182,9 @@ class Plan:
         left = " ; ".join(f"{i}. {self.steps[i - 1]}" for i in self.left)
         return (
             f"Étapes du plan pas encore faites : {left}. Fais-les maintenant avec les outils. Si c'est "
-            "impossible, appelle step_done avec ok=false et la raison, puis réponds en disant ce qui a "
-            "été fait (fichiers créés : leur nom) et ce qui ne l'a pas été."
+            "impossible, appelle step_done avec ok=false et la raison ; si elles sont inutiles (condition "
+            "non remplie, but atteint), avec skipped=true ; puis réponds en disant ce qui a été fait "
+            "(fichiers créés : leur nom) et ce qui ne l'a pas été."
         )
 
     def record(self) -> list[dict[str, Any]]:
@@ -207,16 +214,23 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
         return "Numéro d'étape manquant (step)."
     if not 1 <= n <= len(plan.steps):
         return f"Pas d'étape n° {n} : le plan en a {len(plan.steps)}."
-    ok = arguments.get("ok", True) is not False
-    plan.status[n - 1] = DONE if ok else FAILED
+    skipped = arguments.get("skipped") is True
+    ok = skipped or arguments.get("ok", True) is not False
+    earlier = [i for i in plan.left if i < n]
+    plan.status[n - 1] = SKIPPED if skipped else DONE if ok else FAILED
     plan.notes[n - 1] = str(arguments.get("note") or "")
-    said = f"Étape {n}/{len(plan.steps)} notée {'faite' if ok else 'impossible'}."
+    marked = "sans objet" if skipped else "faite" if ok else "impossible"
+    said = f"Étape {n}/{len(plan.steps)} notée {marked}."
+    if earlier:
+        said += f" L'étape {earlier[0]} n'est pas encore notée : la noter avant les suivantes."
     if not ok:
         said += (
             " Les étapes qui en dépendent (le même fichier, dossier ou contact) sont impossibles aussi : "
             "step_done ok=false pour elles, sans les faire. Ne prends jamais un autre fichier, dossier ou "
             "contact que celui demandé sans le demander à l'utilisateur. Le plan n'est plus approuvé : "
-            "chaque action qui change quelque chose sera confirmée."
+            "chaque action qui change quelque chose sera confirmée. Si l'étape est seulement inutile "
+            "(condition non remplie, but déjà atteint), la renoter avec skipped=true : elle n'est alors "
+            "pas un échec."
         )
     if plan.finished:
         return (

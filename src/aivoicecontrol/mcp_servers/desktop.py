@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import inspect
 import logging
 import re
 import sys
+import time
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -26,6 +28,7 @@ from aivoicecontrol.desktop import clipboard, wayland
 from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop.atspi import (
     ACTION,
+    BUSY,
     CHECKED,
     EDITABLE,
     EDITABLE_TEXT,
@@ -40,9 +43,9 @@ from aivoicecontrol.desktop.atspi import (
     enable,
 )
 from aivoicecontrol.desktop.recommended import ROLES
-from aivoicecontrol.desktop.tree import UNNAMED_FIELD, Numbers, changes, clean, render
+from aivoicecontrol.desktop.tree import INTERACTIVE, UNNAMED_FIELD, Numbers, changes, clean, render
 from aivoicecontrol.desktop.wayland import Window, WindowsUnavailable, activate
-from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, desktop_settings
+from aivoicecontrol.mcp_servers._common import DESTRUCTIVE, OPENS, READ_ONLY, buttons_only, desktop_settings
 from aivoicecontrol.mcp_servers.apps import MIN_SCORE, score
 from aivoicecontrol.userdirs import mask_private, normalize
 
@@ -72,6 +75,42 @@ class Reading:
 
 last_read: Reading | None = None
 _numbers: dict[Ref, Numbers] = {}  # per window, kept between readings
+# Titles each window (compositor's id) had when read or acted on: a browser's changes with
+# each page, the model asks for it by an older one (« toutatice » once on Pronote)
+_titles: dict[str, list[str]] = {}
+MAX_TITLES = 20
+
+
+def _seen(window_id: str | None, title: str) -> None:
+    if not window_id or not title:
+        return
+    titles = _titles.setdefault(window_id, [])
+    if title in titles:
+        titles.remove(title)
+    titles.append(title)
+    del titles[:-MAX_TITLES]
+
+
+def _former(windows: list[Window], name: str) -> tuple[Window, str] | None:
+    """The window once read under a title ``name`` matches, still open with another title:
+    (the window, that title). The most recently seen first."""
+    folded = normalize(name)
+    if not folded:
+        return None
+    found = []
+    for window in windows:
+        for i, title in enumerate(_titles.get(window.id, [])):
+            if folded in normalize(title):
+                found.append((i - len(_titles[window.id]), window, title))
+    if not found:
+        return None
+    _, window, title = max(found, key=lambda f: f[0])
+    return window, title
+
+
+def _controls_only(root: Node, *titles: str) -> bool:
+    """A page read only for its buttons, links and fields ([desktop] buttons_only)."""
+    return buttons_only(clean(root.name), *titles)
 
 
 def _compositor_windows() -> list[Window] | None:
@@ -120,6 +159,9 @@ def _app_label(window: Window) -> str:
     return window.label
 
 
+NO_MATCH = "aucune fenêtre ne correspond à"
+
+
 def _pick(windows: list[Window], name: str) -> Window:
     ranked = sorted(
         ((max(score(name, _app_label(w), w.app_id), 0.95 * score(name, w.title)), w) for w in windows),
@@ -131,7 +173,7 @@ def _pick(windows: list[Window], name: str) -> Window:
         found = [w for w in windows if folded and folded in normalize(f"{w.title} {w.app_id}")]
         if not found:
             names = "; ".join(f"{_app_label(w)} « {w.title} »" for w in windows)
-            raise ToolError(f"aucune fenêtre ne correspond à « {name} ». Fenêtres ouvertes : {names}")
+            raise ToolError(f"{NO_MATCH} « {name} ». Fenêtres ouvertes : {names}")
         return found[0]
     best = ranked[0][0]
     tied = [w for s, w in ranked if s >= best - 0.02]
@@ -234,10 +276,18 @@ affichée ou à vérifier le résultat d'une action."""
     if not settings.read_windows:
         raise ToolError("lecture des fenêtres désactivée dans la configuration")
     windows = _compositor_windows()
+    renamed = ""
     try:
         async with Accessibility() as a11y:
             published = await a11y.windows()
-            target_title, app, active, ref, window_id = _target(windows, published, window)
+            try:
+                target_title, app, active, ref, window_id = _target(windows, published, window)
+            except ToolError as exc:
+                former = _former(windows or [], window or "") if NO_MATCH in str(exc) else None
+                if former is None:
+                    raise
+                target_title, app, active, ref, window_id = _target(windows, published, window, former[0])
+                renamed = f" (titre changé depuis « {former[1]} »)"
             if _never_read(app, target_title):
                 raise ToolError(f"lecture de « {target_title} » interdite par la configuration ({app})")
             root = await a11y.tree(ref)
@@ -249,8 +299,9 @@ affichée ou à vérifier le résultat d'une action."""
     rendered = _remember(ref, app, target_title, root, part=1 if query else part, window_id=window_id)
     if query:
         rendered = render(root, query=query, max_chars=MAX_CHARS, numbers=last_read.numbers, part=part,
-                          hide_background_tabs=settings.hide_background_tabs)  # fmt: skip
-    where = " (au premier plan)" if active else ""
+                          hide_background_tabs=settings.hide_background_tabs,
+                          controls_only=_controls_only(root, target_title))  # fmt: skip
+    where = renamed + (" (au premier plan)" if active else "")
     if _hidden_editor(root):
         where += f" ; {EDITOR_HIDDEN}"
     if query and not rendered.shown:
@@ -285,7 +336,9 @@ WHOLE = 10**9  # all the parts: the text compared after an action, never sent as
 def _whole(root: Node, numbers: Numbers) -> str:
     """The whole window, numbered in reading order (so are the parts then shown)."""
     hide = desktop_settings().hide_background_tabs
-    return render(root, max_chars=WHOLE, numbers=numbers, hide_background_tabs=hide).text
+    return render(
+        root, max_chars=WHOLE, numbers=numbers, hide_background_tabs=hide, controls_only=_controls_only(root)
+    ).text
 
 
 def _remember(ref: Ref, app: str, title: str, root: Node, part: int = 1, window_id: str | None = None):
@@ -294,19 +347,25 @@ def _remember(ref: Ref, app: str, title: str, root: Node, part: int = 1, window_
     numbers = _numbers.setdefault(ref, Numbers())
     whole = _whole(root, numbers)
     rendered = render(root, max_chars=MAX_CHARS, numbers=numbers, part=part,
-                      hide_background_tabs=desktop_settings().hide_background_tabs)  # fmt: skip
+                      hide_background_tabs=desktop_settings().hide_background_tabs,
+                      controls_only=_controls_only(root, title))  # fmt: skip
     last_read = Reading(ref, app, title, whole, numbers, part, window_id)
+    _seen(window_id, title)
     return rendered
 
 
 def _target(
-    windows: list[Window] | None, published: list[AppWindow], name: str | None
+    windows: list[Window] | None, published: list[AppWindow], name: str | None, chosen: Window | None = None
 ) -> tuple[str, str, bool, Ref, str | None]:
-    """The window to read: (title, program, in front, accessibility node, compositor's id)."""
+    """The window to read: (title, program, in front, accessibility node, compositor's id).
+    ``chosen``: that window (found by an older title)."""
     if windows is not None:  # the compositor knows the active window and every window
         if not windows:
             raise ToolError("aucune fenêtre ouverte")
-        window = _pick(windows, name) if name else next((w for w in windows if w.active), None)
+        if chosen is not None:
+            window = chosen
+        else:
+            window = _pick(windows, name) if name else next((w for w in windows if w.active), None)
         if window is None:
             raise ToolError("aucune fenêtre au premier plan : préciser laquelle lire")
         found = _published(window, published, windows)
@@ -365,6 +424,33 @@ def _enable_accessibility() -> None:
 
 SETTLE_S = 0.5  # before reading the window again after an action
 SLOW_SETTLE_S = 1.5  # a page loading: one more reading
+LOAD_WAIT_S = 15.0  # at most, for a browser to load the page an action opened (Pronote: slow)
+LOAD_POLL_S = 0.5
+# A browser's button while it loads (« Actualiser » once loaded): Firefox, Chromium (fr, en)
+STOP_BUTTONS = {"arreter", "stop", "arreter le chargement de cette page", "stop loading this page"}
+
+
+def _loading(node: Node) -> bool:
+    """A browser still loading its page: its stop button shown, or its page busy, or shown
+    without anything to use yet (loaded, but still built by its scripts: Pronote's « Connexion »
+    page, seen live, before its home page)."""
+    if node.role in ("push button", "button") and node.shown and normalize(clean(node.name)) in STOP_BUTTONS:
+        return True
+    if node.role == "document web" and node.shown:
+        return node.has(BUSY) or not _usable(node)
+    return any(_loading(child) for child in node.children)
+
+
+def _usable(node: Node) -> bool:
+    """Something named to click or fill below ``node``."""
+    for child in node.children:
+        if not child.shown:
+            continue
+        if (child.role in INTERACTIVE and clean(child.name or child.text)) or _usable(child):
+            return True
+    return False
+
+
 DEFAULT_ACTIONS = ["press", "click", "activate", "jump", "switch", "toggle", "open", "select",
                    "cliquer", "appuyer", "activer", "ouvrir"]  # fmt: skip
 
@@ -424,33 +510,89 @@ ou quelle nouvelle fenêtre s'est ouverte. Dans un document (éditeur de texte),
 remplacer ou inserer plutôt que saisir : seul le passage change. Une nouvelle ligne s'insère \
 après une ligne avec un texte qui commence par un saut de ligne."""
     reading = last_read
-    if reading is None:
-        raise ToolError("aucune fenêtre lue : la lire d'abord avec read_window")
-    ref = reading.numbers.refs.get(element)
-    if ref is None:
-        raise ToolError(f"pas d'élément n° {element} dans la fenêtre « {reading.title} » : la relire")
-    if _never_read(reading.app, reading.title):
-        raise ToolError(f"action dans « {reading.title} » interdite par la configuration")
     try:
         async with Accessibility() as a11y:
-            try:
-                node = await a11y.element(ref)
-            except (AccessibilityUnavailable, RuntimeError, TimeoutError):
-                raise ToolError(f"l'élément n° {element} n'existe plus : relire la fenêtre") from None
-            if not _matches_label(label, node):
-                current = clean(node.name) or clean(node.text)[:60] or "sans nom"
-                raise ToolError(
-                    f"l'élément n° {element} est {node.role} « {current} », pas « {label} » : "
-                    "relire la fenêtre (read_window) pour avoir les bons numéros"
-                )
+            node, found = None, ""
+            ref = reading.numbers.refs.get(element) if reading is not None else None
+            if ref is not None:
+                try:
+                    node = await a11y.element(ref)
+                except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+                    node = None
+            if node is None or not _matches_label(label, node):
+                # a number guessed (after open_url, seen live) or stale: the element named so, if
+                # only one has that name in the window in front (or the one read)
+                named = await _by_label(a11y, label, reading)
+                if named is not None:
+                    reading, node, number = named
+                    found = f"(n° {element} inexact : élément trouvé par son nom, n° {number}) "
+                elif reading is None:
+                    raise ToolError(
+                        "aucune fenêtre lue : la lire d'abord avec read_window (les numéros viennent de sa "
+                        "lecture, pas d'open_url ni de web_search)"
+                    )
+                elif node is None:
+                    raise ToolError(
+                        f"pas d'élément n° {element} dans la fenêtre « {reading.title} » : la relire"
+                    )
+                else:
+                    current = clean(node.name) or clean(node.text)[:60] or "sans nom"
+                    raise ToolError(
+                        f"l'élément n° {element} est {node.role} « {current} », pas « {label} » : "
+                        "relire la fenêtre (read_window) pour avoir les bons numéros"
+                    )
+            if _never_read(reading.app, reading.title):
+                raise ToolError(f"action dans « {reading.title} » interdite par la configuration")
             before = _window_ids()
             if action in ("remplacer", "inserer"):
                 done, acted = await _edit(a11y, node, action, text, find, position, reading), True
             else:
                 done, acted = await _do(a11y, node, action, text, submit, reading)
+            done = found + done
             return f"{done}\n{await _observe(a11y, reading, before)}" if acted else done
     except AccessibilityUnavailable as exc:
         raise ToolError(f"action impossible : {exc}") from exc
+
+
+async def _by_label(
+    a11y: Accessibility, label: str, reading: Reading | None
+) -> tuple[Reading, Node, int] | None:
+    """The only element named ``label`` (exactly, accents and case aside) in the window in front,
+    else in the window last read: read again, (its reading, the element, its number)."""
+    wanted = normalize(clean(label))
+    if not wanted:
+        return None
+    windows = _compositor_windows()
+    published = await a11y.windows()
+    places = []
+    with contextlib.suppress(ToolError):  # no window in front: the one read only
+        places.append(_target(windows, published, None))
+    if reading is not None and all(p[3] != reading.ref for p in places):
+        places.append((reading.title, reading.app, False, reading.ref, reading.window_id))
+    for title, app, _active, ref, window_id in places:
+        if _never_read(app, title):
+            continue
+        try:
+            root = await a11y.tree(ref)
+        except Exception:
+            continue
+        _remember(ref, app, title, root, window_id=window_id)
+        numbers = last_read.numbers
+        named = [
+            n
+            for n in _shown_nodes(root)
+            if n.ref in numbers.by_ref and normalize(clean(n.name) or clean(n.text)) == wanted
+        ]
+        if len(named) == 1:
+            return last_read, named[0], numbers.by_ref[named[0].ref]
+    return None
+
+
+def _shown_nodes(node: Node):
+    yield node
+    for child in node.children:
+        if child.shown:
+            yield from _shown_nodes(child)
 
 
 async def _do(
@@ -761,6 +903,10 @@ async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | 
             return await _new_window(a11y, next((w for w in opened if w.active), opened[0]), windows)
         try:
             root = await a11y.tree(before.ref)
+            deadline = time.monotonic() + LOAD_WAIT_S
+            while root is not None and _loading(root) and time.monotonic() < deadline:
+                await asyncio.sleep(LOAD_POLL_S)  # a browser loading the page: its result is wanted
+                root = await a11y.tree(before.ref)
         except Exception:
             root = None
         if root is None or not root.role or not root.children:  # gone (a dialog closed)
@@ -783,10 +929,17 @@ async def _observe(a11y: Accessibility, before: Reading, window_ids: set[str] | 
             before.part,
             before.window_id,
         )
+        _seen(before.window_id, title)
         renamed = f" Nouveau titre : « {title} »." if title and title != before.title else ""
+        if _loading(root):
+            renamed += (
+                " La page charge encore ou se construit (aucun bouton ni lien encore) : la relire dans "
+                "un instant avec read_window avant de conclure."
+            )
         if diff is None:  # a new page: its first part
             hide = desktop_settings().hide_background_tabs
-            first = render(root, max_chars=MAX_CHARS, numbers=before.numbers, hide_background_tabs=hide)
+            first = render(root, max_chars=MAX_CHARS, numbers=before.numbers, hide_background_tabs=hide,
+                           controls_only=_controls_only(root))  # fmt: skip
             return f"La fenêtre a changé.{renamed}\n{first.text}"
         if diff == "":
             return f"Aucun changement visible dans la fenêtre.{renamed}"

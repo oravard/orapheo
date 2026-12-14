@@ -34,7 +34,7 @@ MAX_TEXT = 2000  # characters of text read per node
 MAX_EDITABLE_TEXT = 20000  # ... in an editable field: the whole document of a text editor
 
 # AT-SPI states (bit numbers of the state set)
-ACTIVE, CHECKED, COLLAPSED, EDITABLE, ENABLED = 1, 4, 5, 7, 8
+ACTIVE, BUSY, CHECKED, COLLAPSED, EDITABLE, ENABLED = 1, 3, 4, 5, 7, 8
 EXPANDABLE, EXPANDED, FOCUSED, MANAGES_DESCENDANTS = 9, 10, 12, 31
 PRESSED, SELECTED, SENSITIVE, SHOWING, VISIBLE = 20, 23, 24, 25, 30
 

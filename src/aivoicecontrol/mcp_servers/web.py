@@ -23,7 +23,7 @@ from pydantic import Field
 from aivoicecontrol.agent.tools import REQUEST_META
 from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
-from aivoicecontrol.mcp_servers._common import OPENS, desktop_settings, open_with_desktop
+from aivoicecontrol.mcp_servers._common import OPENS, buttons_only, desktop_settings, open_with_desktop
 
 SEARCH_URL = os.environ.get("AIVC_SEARCH_URL", "https://duckduckgo.com/?q={query}")
 PAGE_CHARS = 6000  # text of a page sent back (the agent cuts tool results at 8000)
@@ -141,7 +141,7 @@ async def show(url: str, request: str | None, words: list[str] | None = None) ->
             return window.title != tab.title
         return window.active and (window.id, window.title) not in before
 
-    read = await read_page(choose, max_chars=PAGE_CHARS)
+    read = await read_page(choose, max_chars=PAGE_CHARS, controls_only=buttons_only)
     if read is not None and request is not None:
         _tab = Tab(request, read.window, read.title)
     return tab is not None, read.text if read else None
@@ -160,7 +160,10 @@ async def _open_address(url: str, ctx: Context | None) -> str:
         return opened
     if not text:
         return f"{opened} Page non lue (navigateur non lisible ou lent) : la lire avec read_window."
-    return f"{opened} Contenu :\n{mask_private(text)}"
+    return (
+        f"{opened} Pour y cliquer ou saisir : d'abord read_window sur le navigateur, qui donne les "
+        f"numéros des éléments pour act. Contenu :\n{mask_private(text)}"
+    )
 
 
 @server.tool(annotations=OPENS)
