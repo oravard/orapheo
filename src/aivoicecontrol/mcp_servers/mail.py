@@ -2,6 +2,9 @@
 (a new one, or the one open in a writing window), list and read the messages received
 (Thunderbird's copy on this computer: no password, see mailstore.py), open the reply to one.
 
+With ``[desktop] gmail`` (an account's address), the same tools work with Gmail in the
+browser instead (gmailweb.py): no password either, the browser keeps the account signed in.
+
 Addresses are dictated badly (« olivier point ravart gmail point com »): the model gives a
 name, looked up in the user's address books (Thunderbird). The message opens in the mail
 application chosen for mail (Thunderbird, recommended); sending (Thunderbird only) is a
@@ -14,6 +17,7 @@ import asyncio
 import contextlib
 import os
 import re
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,12 +25,13 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from aivoicecontrol import mailstore
+from aivoicecontrol import gmailweb, mailstore
+from aivoicecontrol.agent.tools import REQUEST_META
 from aivoicecontrol.appdirs import runtime_dir
 from aivoicecontrol.contacts import EMAIL, Contact, all_contacts, find_contacts, thunderbird_profile
 from aivoicecontrol.desktop import keys as keyboard
@@ -42,13 +47,53 @@ SURE = 0.95  # a name matching one contact this well is used without asking…
 MARGIN = 0.08  # …unless another one comes this close (« Ravard »: two people of the family)
 
 
+def _gmail() -> gmailweb.Gmail | None:
+    """Gmail in the browser, when the settings name its account; None: Thunderbird."""
+    account = desktop_settings().gmail.strip()
+    if not account:
+        return None
+    if not EMAIL.fullmatch(account):
+        raise ToolError(f"adresse du compte Gmail invalide dans les réglages : « {account} »")
+    if not sys.platform.startswith("linux"):
+        raise ToolError("le mail avec Gmail dans le navigateur n'est pas encore possible sous Windows")
+    return gmailweb.Gmail(account)
+
+
+def _run(coroutine):
+    """A coroutine run from a tool written without async (run by the server in a thread)."""
+    return asyncio.run(coroutine)
+
+
+def _scheduled(ctx: Context | None) -> bool:
+    """A call replayed by a scheduled task (no request of the user behind it)."""
+    try:
+        meta = ctx.request_context.meta if ctx is not None else None
+    except (AttributeError, ValueError):
+        return False
+    return not (meta or {}).get(REQUEST_META)
+
+
+async def _gmail_address(gmail: gmailweb.Gmail, recipient: str) -> str:
+    if EMAIL.fullmatch(recipient.strip()):
+        return recipient.strip()
+    if "@" in recipient:
+        return resolve(recipient, [])  # the error for a badly heard address
+    return resolve(recipient, await gmailweb.find_contacts_page(gmail, recipient))
+
+
 @server.tool(annotations=READ_ONLY)
 def find_contact(name: Annotated[str, Field(description="Nom de la personne, même approximatif")]) -> str:
     """Chercher l'adresse e-mail d'une personne dans les contacts de l'utilisateur (carnets \
-d'adresses de Thunderbird). À utiliser au lieu d'une adresse dictée."""
+d'adresses de Thunderbird, ou Google Contacts avec Gmail). À utiliser au lieu d'une adresse dictée."""
     name = name.strip()
     if len(name) < 2:
         raise ToolError("nom trop court")
+    if (gmail := _gmail()) is not None:
+        listed = _run(gmailweb.find_contacts_page(gmail, name))
+        ranked = [c for _, c in find_contacts(name, listed)] or listed
+        if not ranked:
+            raise ToolError(f"aucun contact ne correspond à « {name} » dans Google Contacts")
+        return "Contacts trouvés (Google Contacts) :\n" + "\n".join(f"- {c}" for c in ranked)
     found = find_contacts(name, all_contacts())
     if not found:
         raise ToolError(f"aucun contact ne correspond à « {name} »")
@@ -212,19 +257,51 @@ def compose_email(
     """Ouvrir un nouveau message prêt à envoyer dans l'application de messagerie, rempli \
 (destinataires, objet, texte, pièces jointes). Le message n'est PAS envoyé : l'utilisateur le \
 relit. Quand l'utilisateur demande d'envoyer (« envoie… par mail à… »), utiliser send_email."""
+    if (gmail := _gmail()) is not None:
+        return _run(_gmail_compose(gmail, to, subject, body, cc, attachments))[1]
     draft = _open_draft(to, subject, body, cc, attachments)
     seen = f" Fenêtre « {draft.window.title} » ouverte." if draft.window else ""
     who = ", ".join(draft.recipients)
     return f"Message ouvert dans {draft.app.name} pour {who}{_joined(draft.files)}, non envoyé.{seen}"
 
 
+async def _gmail_compose(
+    gmail: gmailweb.Gmail,
+    to: list[str],
+    subject: str,
+    body: str,
+    cc: list[str] | None,
+    attachments: list[str] | None,
+) -> tuple[gmailweb.Draft, str]:
+    if not to:
+        raise ToolError("aucun destinataire")
+    files = _attachments(attachments)
+    recipients = [await _gmail_address(gmail, r) for r in to]
+    copies = [await _gmail_address(gmail, r) for r in cc or []]
+    draft = await gmailweb.new_message(gmail, recipients, copies, subject, body, files)
+    who = ", ".join(recipients)
+    return draft, (
+        f"Message ouvert dans Gmail (onglet « Nouveau message ») pour {who}{_joined(files)}, non envoyé ; "
+        "le curseur est dans le texte."
+    )
+
+
 @server.tool(annotations=SENDS)
 async def send_email(
     to: Recipients, subject: Subject, body: Body, cc: Copies = None, attachments: Attachments = None
 ) -> str:
-    """Envoyer un message (Thunderbird) : il est écrit, envoyé, puis retrouvé dans les messages \
-envoyés. Pour « envoie … par mail à … ». Les fichiers à joindre doivent exister (chemins). \
+    """Envoyer un message (Thunderbird, ou Gmail selon les réglages) : il est écrit, envoyé, puis \
+confirmé. Pour « envoie … par mail à … ». Les fichiers à joindre doivent exister (chemins). \
 Un message déjà ouvert (texte dicté dedans) : send_open_email."""
+    if (gmail := _gmail()) is not None:
+        draft, _ = await _gmail_compose(gmail, to, subject, body, cc, attachments)
+        problem = await gmailweb.send(gmail, draft.place, None)
+        if problem:
+            raise ToolError(f"{problem} ; le message reste ouvert dans Gmail")
+        files = _attachments(attachments)
+        return (
+            f"Message « {subject} » envoyé avec Gmail{_joined(files)} : Gmail a confirmé « Message envoyé »."
+        )
     since = datetime.now()
     draft = await asyncio.to_thread(_open_draft, to, subject, body, cc, attachments)
     if not _is_thunderbird(draft.app):
@@ -299,7 +376,10 @@ async def send_open_email(
     ] = None,
 ) -> str:
     """Envoyer le message déjà ouvert dans une fenêtre de rédaction de Thunderbird, tel qu'il est \
-(destinataires, objet, pièces jointes et texte déjà dedans, par exemple dicté avec dictate)."""
+(destinataires, objet, pièces jointes et texte déjà dedans, par exemple dicté avec dictate). Avec \
+Gmail : le nouveau message ou la réponse en cours dans Gmail."""
+    if (gmail := _gmail()) is not None:
+        return await _gmail_send_open(gmail, window)
     since = datetime.now()
     try:
         chosen = compose_window(await asyncio.to_thread(wayland.list_windows), window)
@@ -313,6 +393,36 @@ async def send_open_email(
         return known and m.subject.strip().lower() == subject.lower()
 
     return await _confirmed(f"Message « {subject} » envoyé", since, ours)
+
+
+async def _gmail_send_open(gmail: gmailweb.Gmail, wanted: str | None) -> str:
+    open_ = await gmailweb.drafts(gmail)
+    if not open_:
+        raise ToolError(
+            "aucun message en cours de rédaction dans Gmail (compose_email ou reply_email d'abord)"
+        )
+
+    def label(place: gmailweb.Place, compose) -> str:
+        return compose.name or gmailweb.page_title(place.title, gmail.account)
+
+    if wanted and wanted.strip():
+        key = _spaced(wanted)
+        named = [(p, c) for p, c in open_ if key in _spaced(label(p, c))]
+        if not named:
+            titles = "; ".join(f"« {label(p, c)} »" for p, c in open_)
+            raise ToolError(f"aucun message en cours nommé « {wanted} » dans Gmail ; en cours : {titles}")
+        open_ = named
+    if len(open_) > 1:
+        shown = [(p, c) for p, c in open_ if p.shown]
+        open_ = shown if len(shown) == 1 else open_
+    if len(open_) > 1:
+        titles = "; ".join(f"« {label(p, c)} »" for p, c in open_)
+        raise ToolError(f"plusieurs messages en cours dans Gmail : {titles}. Dire lequel (window).")
+    place, compose = open_[0]
+    problem = await gmailweb.send(gmail, place, compose.name or None)
+    if problem:
+        raise ToolError(problem)
+    return f"Message « {label(place, compose)} » envoyé avec Gmail : Gmail a confirmé « Message envoyé »."
 
 
 async def _send_window(window: wayland.Window) -> None:
@@ -395,10 +505,14 @@ def list_emails(
         str | None, Field(description="Dossier de messagerie ; par défaut la boîte de réception")
     ] = None,
     count: Annotated[int, Field(description="Nombre de messages, les plus récents d'abord", ge=1)] = 10,
+    ctx: Context = None,
 ) -> str:
-    """Messages reçus (date, expéditeur, objet), d'après Thunderbird sur cet ordinateur : \
-« ai-je des mails ? », « qui m'a écrit ? ». Pour être prévenu des nouveaux messages, \
-schedule_tool avec unread_only=true et report=new. Pour lire un message : read_email."""
+    """Messages reçus (date, expéditeur, objet), d'après Thunderbird sur cet ordinateur (ou Gmail \
+dans le navigateur, selon les réglages) : « ai-je des mails ? », « qui m'a écrit ? ». Pour être \
+prévenu des nouveaux messages, schedule_tool avec unread_only=true et report=new. Pour lire un \
+message : read_email."""
+    if (gmail := _gmail()) is not None:
+        return _gmail_list(gmail, unread_only, folder, count, _scheduled(ctx))
     profile = thunderbird_profile()
     if profile is None:
         raise ToolError("Thunderbird n'est pas configuré sur cet ordinateur (aucun profil)")
@@ -429,6 +543,45 @@ schedule_tool avec unread_only=true et report=new. Pour lire un message : read_e
         since = f" (le {when.day}/{when.month} à {when:%H:%M})" if when else ""
         lines.append(f"{REMARK}Thunderbird est fermé, liste telle qu'il l'a laissée{since}.")
     return "\n".join(lines)
+
+
+def _gmail_list(
+    gmail: gmailweb.Gmail, unread_only: bool, folder: str | None, count: int, scheduled: bool
+) -> str:
+    """With Gmail. A scheduled call (a watch, every minute) never takes the screen: Gmail's tab
+    read as it is, the inbox's lines when it shows them, else the unread count only."""
+    inbox = gmailweb.find_folder(folder, []) == gmailweb.INBOX
+    if scheduled:
+        if not inbox:
+            raise ToolError("avec Gmail, seule la boîte de réception se surveille (sans prendre l'écran)")
+        unread, listed, tree = _run(gmailweb.watch_rows(gmail))
+        where = gmailweb.INBOX.label
+        if listed is None:
+            if unread_only:
+                if not unread:
+                    return f"Aucun message non lu ({where})."
+                return f"Messages non lus ({where}) :\n- {unread} message(s) non lu(s)"
+            raise ToolError(
+                "l'onglet de Gmail n'affiche pas la boîte de réception : liste illisible sans l'afficher"
+            )
+        chosen_rows = [r for r in listed if r.unread] if unread_only else listed
+    else:
+        chosen, chosen_rows, tree = _run(gmailweb.list_rows(gmail, folder, unread_only))
+        where = chosen.label
+    own = _gmail_own(gmail, tree)
+    shown = chosen_rows[: min(count, MAX_LISTED)]
+    if not shown:
+        return f"Aucun message {'non lu' if unread_only else 'reçu'} ({where})."
+    kind = "non lus " if unread_only else ""
+    lines = [f"Messages {kind}les plus récents ({where}, Gmail) :"]
+    lines += [r.line(unread_mark=not unread_only) for r in shown]
+    return _private("\n".join(lines), own)
+
+
+def _gmail_own(gmail: gmailweb.Gmail, tree) -> list[mailstore.Person]:
+    identity = gmailweb.own_identity(tree)
+    name = identity[0] if identity else ""
+    return [mailstore.Person(name, gmail.account)]
 
 
 # --- one message: read it, reply to it ---------------------------------------------------------
@@ -557,9 +710,12 @@ def read_email(
     rank: Rank = 1,
 ) -> str:
     """Lire un message reçu en entier (expéditeur, objet, date, texte, pièces jointes), d'après \
-la copie de Thunderbird sur cet ordinateur, sans rien ouvrir : « lis le dernier mail de Paul », \
-« résume le mail sur la réunion ». Par défaut le plus récent qui correspond. Y répondre : \
-reply_email (mêmes critères)."""
+la copie de Thunderbird sur cet ordinateur, sans rien ouvrir (ou Gmail dans le navigateur) : \
+« lis le dernier mail de Paul », « résume le mail sur la réunion ». Par défaut le plus récent \
+qui correspond. Y répondre : reply_email (mêmes critères). Avec Gmail : la conversation \
+s'affiche et est marquée lue."""
+    if (gmail := _gmail()) is not None:
+        return _run(_gmail_read(gmail, sender, subject, folder, unread_only, rank))
     found = find_message(sender, subject, folder, unread_only, rank)
     message = found.message
     try:
@@ -585,6 +741,45 @@ reply_email (mêmes critères)."""
     body = text.text
     if len(body) > MAX_TEXT:
         body = body[:MAX_TEXT] + f"\n[… texte coupé : {len(text.text)} caractères en tout]"
+    lines += ["", body or "(aucun texte : seulement des images ou des pièces jointes)"]
+    return _private("\n".join(lines), own)
+
+
+EARLIER_CHARS = 400  # of each earlier message of a Gmail conversation
+
+
+async def _gmail_read(
+    gmail: gmailweb.Gmail,
+    sender: str | None,
+    subject: str | None,
+    folder: str | None,
+    unread_only: bool,
+    rank: int,
+) -> str:
+    row, shown = await gmailweb.open_conversation(gmail, sender, subject, folder, unread_only, rank)
+    found = gmailweb.messages(shown.tree)
+    if not found:
+        raise ToolError("conversation ouverte dans Gmail, mais ses messages sont illisibles : read_window")
+    last = found[-1]
+    own = _gmail_own(gmail, shown.tree)
+    title = gmailweb.page_title(shown.place.title, gmail.account)
+    who = f"{last.sender} <{last.address}>" if last.address else last.sender
+    lines = [
+        f"Message de {who}, reçu {last.when or '?'}"
+        + (" (non lu, maintenant marqué lu)" if row.unread else "")
+    ]
+    lines.append(f"Objet : {title}")
+    if len(found) > 1:
+        lines.append(f"Conversation de {len(found)} messages ; les précédents :")
+        for m in found[:-1]:
+            text = " ".join(m.text.split())
+            text = text[:EARLIER_CHARS] + ("…" if len(text) > EARLIER_CHARS else "")
+            lines.append(f"- {m.sender}, {m.when} : {text}")
+    if row.attachments:
+        lines.append(f"Pièces jointes : {', '.join(row.attachments)}")
+    body = last.text
+    if len(body) > MAX_TEXT:
+        body = body[:MAX_TEXT] + f"\n[… texte coupé : {len(last.text)} caractères en tout]"
     lines += ["", body or "(aucun texte : seulement des images ou des pièces jointes)"]
     return _private("\n".join(lines), own)
 
@@ -657,10 +852,20 @@ async def reply_email(
     rank: Rank = 1,
     reply_all: Annotated[bool, Field(description="true : répondre à tous (destinataires et copies)")] = False,
 ) -> str:
-    """Ouvrir la réponse à un message reçu dans Thunderbird (fenêtre de rédaction « Re: … » \
+    """Ouvrir la réponse à un message reçu dans Thunderbird (ou Gmail) (fenêtre de rédaction « Re: … » \
 avec le destinataire et le message cité), sans l'envoyer : le curseur est dans le texte. Mêmes \
 critères que read_email. Ensuite : dictate (réponse dictée) ou type_text (texte donné par \
-l'utilisateur), puis send_open_email si l'envoi est demandé."""
+l'utilisateur), puis send_open_email si l'envoi est demandé. Avec Gmail : la réponse s'ouvre \
+sous la conversation, dans Gmail."""
+    if (gmail := _gmail()) is not None:
+        row, shown = await gmailweb.open_conversation(gmail, sender, subject, folder, False, rank)
+        await gmailweb.reply(gmail, shown, reply_all)
+        everyone = " à tous" if reply_all else ""
+        return _private(
+            f"Réponse{everyone} au message « {row.subject} » ({row.senders}) ouverte dans Gmail, sous la "
+            "conversation, non envoyée ; le curseur est dans le texte.",
+            _gmail_own(gmail, shown.tree),
+        )
     found = await asyncio.to_thread(find_message, sender, subject, folder, False, rank)
     message = found.message
     key = _subject_key(message.subject)

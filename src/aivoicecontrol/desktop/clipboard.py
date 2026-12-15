@@ -157,3 +157,53 @@ def copy(text: str) -> None:
         raise ClipboardUnavailable("wl-copy ne répond pas") from exc
     if result.returncode != 0:
         raise ClipboardUnavailable(f"wl-copy : code {result.returncode}")
+
+
+def copy_files(paths: list) -> None:
+    """Put files in the clipboard as a file manager does (a list of their addresses): pasted in
+    a web page, they come as files (Gmail attaches them). Linux only."""
+    from pathlib import Path
+
+    if WINDOWS:
+        raise ClipboardUnavailable("copie de fichiers pas encore possible sous Windows")
+    uris = "".join(Path(p).resolve().as_uri() + "\r\n" for p in paths)
+    _copy(uris.encode(), URI_LIST)
+
+
+def restore(saved: Content) -> bool:
+    """Give the clipboard back what ``read`` found in it: text, files, or nothing. False for
+    what cannot be put back (an image, a password, another format): left as it is now."""
+    try:
+        if saved.kind == "text":
+            copy(saved.text)
+        elif saved.kind == "files":
+            copy_files(saved.files)
+        elif saved.kind == "empty" and not WINDOWS:
+            subprocess.run(
+                ["wl-copy", "--clear"],
+                timeout=TIMEOUT_S,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            return saved.kind == "empty"
+    except (ClipboardUnavailable, OSError, subprocess.TimeoutExpired):
+        return False
+    return True
+
+
+def _copy(data: bytes, mime: str) -> None:
+    try:
+        result = subprocess.run(
+            ["wl-copy", "--type", mime],
+            input=data,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=TIMEOUT_S,
+        )
+    except FileNotFoundError as exc:
+        raise ClipboardUnavailable(f"wl-clipboard n'est pas installé ({INSTALL})") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ClipboardUnavailable("wl-copy ne répond pas") from exc
+    if result.returncode != 0:
+        raise ClipboardUnavailable(f"wl-copy : code {result.returncode}")

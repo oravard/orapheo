@@ -21,6 +21,7 @@ from typing import Any
 
 ACCESSIBLE = "org.a11y.atspi.Accessible"
 PROPERTIES = "org.freedesktop.DBus.Properties"
+DOCUMENT = "org.a11y.atspi.Document"
 REGISTRY = ("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")
 TEXT = "org.a11y.atspi.Text"
 ACTION = "org.a11y.atspi.Action"
@@ -153,6 +154,15 @@ class Accessibility:
             )
             return {"Name": name, "ChildCount": count}
 
+    async def document_url(self, ref: Ref) -> str:
+        """The address of a web page (Firefox's « DocURL »), shown or in a tab behind; "" if
+        not known."""
+        try:
+            (url,) = await self.call(ref, DOCUMENT, "GetAttributeValue", "s", ("DocURL",))
+        except Exception:
+            return ""
+        return str(url)
+
     # --- windows ---------------------------------------------------------------------------
 
     async def windows(self) -> list[AppWindow]:
@@ -201,6 +211,26 @@ class Accessibility:
             await asyncio.gather(*(self._read_children(n) for n in visible))
             level = [child for n in visible for child in n.children]
         return root
+
+    async def documents(self, ref: Ref, *, max_nodes: int = 3000) -> tuple[list[Node], list[Node]]:
+        """The web documents of a browser window, the hidden tabs' too (``tree`` skips them:
+        not shown), and its page tabs. Only the names and states: not read inside."""
+        root = Node(ref)
+        level, documents, tabs, count = [root], [], [], 0
+        while level and count < max_nodes:
+            count += len(level)
+            await asyncio.gather(*(self._fill(node) for node in level))
+            inside = []
+            for node in level:
+                if node.role.startswith("document"):
+                    documents.append(node)
+                    continue
+                if node.role == "page tab":
+                    tabs.append(node)
+                inside.append(node)
+            await asyncio.gather(*(self._list_children(node) for node in inside))
+            level = [child for node in inside for child in node.children]
+        return documents, tabs
 
     async def _fill(self, node: Node) -> None:
         try:

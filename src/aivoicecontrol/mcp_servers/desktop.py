@@ -464,9 +464,10 @@ def _default_action(actions: list[str]) -> int | None:
 
 
 def _matches_label(label: str, node: Node) -> bool:
-    """The element the model names is the one behind the number (numbers can be stale)."""
+    """The element the model names is the one behind the number (numbers can be stale). The
+    model saw the names masked (« utilisateur » for the user's name): compared so."""
     wanted = normalize(clean(label))
-    shown = normalize(clean(f"{node.name} {node.text}"))
+    shown = normalize(clean(mask_private(f"{node.name} {node.text}")))
     if not clean(node.name) and wanted == normalize(UNNAMED_FIELD):  # an editor's unnamed body
         return EDITABLE_TEXT in node.interfaces
     return bool(wanted) and (wanted in shown or (shown and shown in wanted))
@@ -578,14 +579,15 @@ async def _by_label(
             continue
         _remember(ref, app, title, root, window_id=window_id)
         numbers = last_read.numbers
-        named = [
-            n
-            for n in _shown_nodes(root)
-            if n.ref in numbers.by_ref and normalize(clean(n.name) or clean(n.text)) == wanted
-        ]
+        named = [n for n in _shown_nodes(root) if n.ref in numbers.by_ref and _shown_name(n) == wanted]
         if len(named) == 1:
             return last_read, named[0], numbers.by_ref[named[0].ref]
     return None
+
+
+def _shown_name(node: Node) -> str:
+    """An element's name as the model saw it in a reading (masked), for comparing."""
+    return normalize(clean(mask_private(node.name)) or clean(mask_private(node.text)))
 
 
 def _shown_nodes(node: Node):

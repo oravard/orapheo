@@ -618,6 +618,16 @@ class SettingsDialog(QDialog):
             self.app_choices[role.key] = combo
             apps_form.addRow(f"{role.label} :", combo)
             combo.currentIndexChanged.connect(self._update_connectors)
+        self.gmail = QLineEdit()
+        self.gmail.setPlaceholderText("adresse du compte ; vide : l'application de messagerie ci-dessus")
+        self.gmail.setToolTip(
+            "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec "
+            "une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant "
+            "ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, "
+            "objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il "
+            "n'y en a pas."
+        )
+        apps_form.addRow("Mail avec Gmail (navigateur) :", self.gmail)
         layout.addLayout(apps_form)
         self.connectors_label = QLabel()
         self.connectors_label.setWordWrap(True)
@@ -1360,6 +1370,7 @@ class SettingsDialog(QDialog):
             _select(combo, c.desktop.apps.get(key, ""))
         for key, box in self.app_windows.items():
             box.setChecked(key in c.desktop.app_windows)
+        self.gmail.setText(c.desktop.gmail)
         self._update_desktop_widgets()
         self._update_connectors()
         self._update_engine_page()
@@ -1420,6 +1431,7 @@ class SettingsDialog(QDialog):
         c.desktop.apps = {
             key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
         }
+        c.desktop.gmail = self.gmail.text().strip().lower()
         shown = set(self.app_windows)
         c.desktop.app_windows = [
             *(k for k in c.desktop.app_windows if k not in shown),

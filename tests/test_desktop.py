@@ -1610,3 +1610,14 @@ def test_a_number_guessed_before_any_reading(screen, monkeypatch):
     b.page.children.append(twin)
     with pytest.raises(ToolError, match="aucune fenêtre lue"):
         asyncio.run(screen.act(1, "Pronote"))
+
+
+def test_element_named_with_the_user_s_name_matched_as_the_model_saw_it(screen):
+    import getpass
+
+    user = getpass.getuser()
+    if len(user) < 3:
+        pytest.skip("user name too short to be masked")
+    suggestion = node("list item", f"olivier {user} olivier.{user}@gmail.com")
+    # the reading said « utilisateur » for the user's name: the model gives that back
+    assert screen._matches_label("olivier utilisateur olivier.utilisateur@gmail.com", suggestion)

@@ -201,6 +201,10 @@ class DesktopConfig:
     # Applications driven through their own tools (connectors.py) in their window rather than
     # without one: their keys (« wordcraft »). Experimental: needs the application's agents on.
     app_windows: list[str] = field(default_factory=list)
+    # Mail read and sent with Gmail in the browser, for this account (its address): the browser
+    # keeps it signed in, the assistant never gets a password (gmailweb.py). Empty: the mail
+    # application (Thunderbird).
+    gmail: str = ""
 
 
 @dataclass

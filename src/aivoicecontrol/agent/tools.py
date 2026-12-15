@@ -172,7 +172,17 @@ IMAGE_NOTE = "(image rendue : jointe au message suivant)"
 
 
 # Tools waiting for the user, not for a program: a dictation lasts as long as the user speaks
-LONG_TOOLS = {"dictate": 30 * 60.0}
+# Mail with Gmail in the browser: a tab to open (Gmail starts in ~5 s), files to upload
+LONG_TOOLS = {
+    "dictate": 30 * 60.0,
+    "send_email": 150.0,
+    "compose_email": 110.0,
+    "send_open_email": 60.0,
+    "reply_email": 60.0,
+    "read_email": 60.0,
+    "list_emails": 60.0,
+    "find_contact": 45.0,
+}
 
 
 class ToolHub:
