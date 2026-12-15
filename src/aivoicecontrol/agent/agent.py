@@ -72,6 +72,14 @@ from aivoicecontrol.agent.quick_book import (
 from aivoicecontrol.agent.quick_book import listing as quick_listing
 from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
+from aivoicecontrol.agent.tidy import (
+    KEEP_ARG,
+    TIDY_RULE,
+    Tidy,
+    macro_keeps,
+    opening_default,
+    with_keep_open,
+)
 from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.desktop.context import FRONT_RULE
@@ -132,7 +140,7 @@ PLAN_RULE = (
     "Une étape impossible (fichier, dossier ou contact introuvable…) : step_done avec ok=false et la "
     "raison, et continue seulement si la suite a encore un sens ; ne remplace jamais ce qui est demandé "
     "par un autre fichier, dossier ou contact sans le demander. À la fin, dis ce qui a été fait, les "
-    "fichiers et dossiers créés (leur nom) et ce qui ne l'a pas été."
+    "fichiers et dossiers créés (leur nom) et ce qui ne l'a pas été (une macro : voir plus bas)."
 )
 
 
@@ -144,6 +152,13 @@ DOCUMENT_RULE = (
     "envoi) et tu dis son nom. Un PDF : export_pdf. « Envoie … par mail » : send_email (attachments "
     "pour joindre un fichier) ; compose_email seulement pour préparer un message sans l'envoyer. Un "
     "fichier à mettre ailleurs sans changer l'original : copy_path (create_folder pour un nouveau dossier)."
+)
+
+
+TEXT_FILE_RULE = (
+    "\nÉcrire un fichier texte (.txt, .md, .csv, .json…) : write_text_file (create, replace pour "
+    "remplacer son texte, append pour ajouter à la fin) ; jamais par une commande tapée dans un terminal, "
+    "ni en l'ouvrant dans un éditeur pour y taper."
 )
 
 
@@ -179,6 +194,8 @@ def system_prompt(
     macros: str = "",
     system: str = "Linux",
     unavailable: str = "",
+    tidy: bool = False,
+    text_files: bool = False,
 ) -> str:
     """French system prompt. The home folder is written ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
@@ -186,7 +203,9 @@ def system_prompt(
     commands (help.commands_for_model), for questions about them; ``plan``: it can plan a request
     in several steps (agent/plan.py); ``documents``: it can read, correct and convert documents;
     ``macros``: the user's macros and how to make one (macros.macro_rule); ``system``: the
-    operating system; ``unavailable``: what cannot be done on it yet (availability.py)."""
+    operating system; ``unavailable``: what cannot be done on it yet (availability.py);
+    ``tidy``: what is opened as a means is closed at the end (agent/tidy.py); ``text_files``:
+    it can write a text file (files server)."""
     now = now or datetime.now()
     folders = standard_folders(home)
     date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
@@ -196,7 +215,9 @@ def system_prompt(
         + (TASKS_RULE if tasks else "")
         + (PLAN_RULE if plan else "")
         + (DOCUMENT_RULE if documents else "")
+        + (TEXT_FILE_RULE if text_files else "")
         + (DICTATE_RULE if dictate else "")
+        + (TIDY_RULE if tidy else "")
         + macros
         + (HELP_RULE.format(commands=commands) if commands else "")
         + unavailable
@@ -358,6 +379,7 @@ class AgentResult:
     desktop: str = ""  # the window in front when it was said, as given to the model
     cancelled: bool = False  # stopped by the user (« laisse tomber »): no answer
     plan: list[dict[str, Any]] = field(default_factory=list)  # steps and their status (agent/plan.py)
+    closed: list[str] = field(default_factory=list)  # what the request opened, closed or left (agent/tidy.py)
 
 
 # Progress events for interfaces: ("tool", Action before the call) / ("result", Action).
@@ -381,6 +403,7 @@ class Agent:
         plan_max_turns: int = 40,
         macros: MacroBook | None = None,
         quick: QuickPaths | None = None,
+        tidy: Tidy | None = None,
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -404,6 +427,7 @@ class Agent:
         self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
         self.active_apps: set[str] = set()  # applications whose tools are offered (agent/connectors.py)
+        self.tidy = tidy  # what a request opens as a means, closed at its end (agent/tidy.py)
         self._result: AgentResult | None = None  # of the request running
         self._images: list[tuple[str, str, str]] = []  # (tool, media type, data) of this turn's calls
 
@@ -412,7 +436,9 @@ class Agent:
         once activated, the others named in the catalog of ``use_app`` (agent/connectors.py)."""
         allowed = [t for t in self.hub.tools if self._level(model, t) != "deny"]
         waiting = getattr(self.hub, "on_demand", {})
-        offered = [t.as_openai() for t in allowed if t.server not in waiting or t.server in self.active_apps]
+        offered = [
+            self._as_offered(t) for t in allowed if t.server not in waiting or t.server in self.active_apps
+        ]
         if not allowed:  # no tool at all (an LLM without tools): nor the agent's own
             return offered
         own = PLAN_TOOLS + (MACRO_TOOLS if self.macros is not None else ())
@@ -425,6 +451,21 @@ class Agent:
         if self.macros is not None and self.quick_book is not None:
             own += (SAVE_QUICK_SPEC,)
         return offered + [t.as_openai() for t in own]
+
+    def _macro_keeps(self) -> bool | None:
+        """In a macro, whether what its current step opens is kept (agent/tidy.py); None outside."""
+        plan = self.plan
+        if plan is None or not plan.macro:
+            return None
+        return macro_keeps(plan.steps, plan.left[0] if plan.left else len(plan.steps))
+
+    def _tidying(self) -> bool:
+        return self.tidy is not None and self.tidy.enabled()
+
+    def _as_offered(self, tool: Tool) -> dict[str, Any]:
+        """An opening tool gets ``keep_open`` when what a request opens is tidied away."""
+        offered = tool.as_openai()
+        return with_keep_open(offered, tool.server) if self._tidying() else offered
 
     def _awaiting_specs(self) -> list[ServerSpec]:
         """Servers the user added and has not approved yet (agent/trust.py)."""
@@ -524,11 +565,15 @@ class Agent:
                     macros=self._macro_rule(),
                     system=system_name(),
                     unavailable=unavailable_rule(),
+                    tidy=self._tidying(),
+                    text_files=self.hub.get("write_text_file") is not None,
                 ),
             },
             {"role": "user", "content": content},
         ]
         tools = self.offered_tools
+        if self.tidy is not None:
+            await self.tidy.begin()
         try:
             while True:
                 limit = self.plan_max_turns if self.plan is not None else self.max_turns
@@ -582,7 +627,11 @@ class Agent:
                 raise self._stopped(result, start) from None
             result.error = str(exc)
         except RequestWithdrawn:
+            if self.tidy is not None:
+                await self.tidy.drop()  # stopped: nothing closed
             raise self._stopped(result, start) from None
+        if self.tidy is not None:
+            result.closed = await self.tidy.end()
         self.conversation.add(result)
         self.last_actions = result.actions
         return self._finish(result, start)
@@ -712,8 +761,13 @@ class Agent:
             if action.decision in (DENIED, REFUSED):
                 action.result = REFUSAL_MESSAGES[action.decision]
             else:
-                outcome = await self.hub.call(call.name, call.arguments, request=request_id)
+                sent = call.arguments
+                if KEEP_ARG in sent and opening_default(tool.server, call.name) is not None:
+                    sent = {k: v for k, v in sent.items() if k != KEEP_ARG}  # the agent's, not the tool's
+                outcome = await self.hub.call(call.name, sent, request=request_id)
                 action.result, action.ok = outcome.text, not outcome.is_error
+                if self.tidy is not None:
+                    await self.tidy.after(tool.server, call.name, call.arguments, self._macro_keeps())
                 self._images += [(call.name, m, d) for m, d in getattr(outcome, "images", None) or []]
                 if action.ok:
                     self.made.note(action.result)
@@ -794,6 +848,8 @@ class Agent:
         it changes something that would otherwise be confirmed step by step."""
         if self.plan is not None and self.plan.approved and not self.plan.failed:
             plan.approved = True  # planned again: already approved (not after a failed step)
+        if self.plan is not None and not plan.macro:
+            plan.macro = self.plan.macro  # a macro's steps planned again: still the macro
         self.plan = plan
         action.decision = AUTO
         if plan.changes and not plan.approved and self._plan_needs_approval(model):
@@ -872,7 +928,7 @@ class Agent:
                 "(une question courte), sans rien faire d'autre."
             )
             return
-        plan = Plan(steps, changes=macro.changes)
+        plan = Plan(steps, changes=macro.changes, macro=macro.name)
         # said in the question: « Je lance la macro « … », numéro 6 ? », those of its name in it
         in_name = {name_key(p) for p in PARAM.findall(macro.name)}
         given = {p: v for p, v in macro.values(values).items() if name_key(p) not in in_name}

@@ -1,4 +1,5 @@
-"""File tools: search, open, create a folder, copy, move or rename, move to the trash.
+"""File tools: search, open, create a folder, copy, move or rename, move to the trash, write a
+text file.
 
 Hidden folders (``.cache``, ``.local``…) and bulky build folders are not searched. Paths are
 shown with ``~`` for the home folder. Whatever the model asks, modifications stay inside the
@@ -491,6 +492,84 @@ change pas ; n'écrase jamais."""
     except OSError as exc:
         raise ToolError(f"copie impossible : {exc}") from exc
     return f"Copié : {display_path(src)} → {display_path(dest)}"
+
+
+# Text files the model may write (an office document: the documents tools)
+WRITABLE_SUFFIXES = (TEXT_SUFFIXES - {".rtf"}) | {".html", ".htm"}
+MAX_WRITE_CHARS = 1_000_000
+
+
+def _keep_old(target: Path) -> Path:
+    """The file's present content kept where the file guard keeps what tools replace
+    (agent/file_guard.py: a reflink or a copy, deleted after 14 days)."""
+    from aivoicecontrol.agent import file_guard
+
+    folder = file_guard._free(file_guard.base_dir() / time.strftime("%Y%m%d-%H%M%S"))
+    folder.mkdir(parents=True)
+    kept = folder / target.name
+    if not file_guard._reflink(target, kept):
+        shutil.copy2(target, kept)
+    file_guard.prune(file_guard.base_dir())
+    return kept
+
+
+@server.tool(annotations=DESTRUCTIVE)
+def write_text_file(
+    path: Annotated[str, Field(description="Chemin du fichier texte, ex. ~/symbolical/bugs.md")],
+    text: Annotated[str, Field(description="Le texte à écrire")],
+    mode: Annotated[
+        Literal["create", "replace", "append"],
+        Field(
+            description="create : nouveau fichier (refusé s'il existe) ; replace : remplacer tout le texte "
+            "d'un fichier existant (l'ancien est gardé) ; append : ajouter à la fin (le fichier est créé "
+            "s'il n'existe pas)"
+        ),
+    ] = "create",
+) -> str:
+    """Écrire un fichier texte (.txt, .md, .csv, .json, code…) dans le dossier personnel : le \
+créer, remplacer son texte ou y ajouter à la fin, sans l'ouvrir dans un éditeur. Un document \
+de bureautique (.odt, .docx) : outils de documents."""
+    target = modifiable(resolve_user_path(path))
+    if target.suffix.lower() not in WRITABLE_SUFFIXES:
+        raise ToolError(
+            f"pas un fichier texte : {display_path(target)} (extensions possibles : .txt, .md, .csv, .json…)"
+        )
+    if len(text) > MAX_WRITE_CHARS:
+        raise ToolError(f"texte trop long ({len(text)} caractères, {MAX_WRITE_CHARS} au plus)")
+    if target.is_dir():
+        raise ToolError(f"c'est un dossier : {display_path(target)}")
+    exists = target.exists()
+    if mode == "create" and exists:
+        raise ToolError(
+            f"le fichier existe déjà : {display_path(target)} (mode replace pour remplacer son texte, "
+            "append pour ajouter à la fin)"
+        )
+    if mode == "replace" and not exists:
+        raise ToolError(
+            f"introuvable : {display_path(target)}{_near_names(target)} (mode create pour le créer)"
+        )
+    if not target.parent.is_dir():
+        raise ToolError(f"dossier introuvable : {display_path(target.parent)} (create_folder d'abord)")
+    try:
+        if mode == "append" and exists:
+            old = target.read_text(encoding="utf-8")
+            joined = text if not old or old.endswith("\n") else "\n" + text
+            with target.open("a", encoding="utf-8") as file:
+                file.write(joined)
+            return f"Texte ajouté à la fin : {display_path(target)} ({len(text)} caractères)"
+        kept = _keep_old(target) if exists else None
+        tmp = target.with_name(f".{target.name}.aivc-tmp")
+        tmp.write_text(text, encoding="utf-8")
+        if exists:
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
+    except UnicodeDecodeError as exc:
+        raise ToolError(f"pas un fichier texte UTF-8 : {display_path(target)}") from exc
+    except OSError as exc:
+        raise ToolError(f"écriture impossible : {exc}") from exc
+    if kept is not None:
+        return f"Texte remplacé : {display_path(target)} (ancien texte gardé : {display_path(kept)})"
+    return f"Fichier créé : {display_path(target)} ({len(text)} caractères)"
 
 
 @server.tool(annotations=DESTRUCTIVE)

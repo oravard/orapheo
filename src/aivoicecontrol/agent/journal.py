@@ -58,6 +58,7 @@ TOOL_LABELS = {
     "save_quick_command": "commande rapide",
     "open_path": "ouverture",
     "create_folder": "création de dossier",
+    "write_text_file": "écriture de fichier texte",
     "copy_path": "copie",
     "move_path": "déplacement",
     "trash_path": "mise à la corbeille",
@@ -151,6 +152,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         **({"context": result.context} if result.context else {}),
         **({"desktop": result.desktop} if result.desktop else {}),
         **({"plan": result.plan} if result.plan else {}),
+        **({"closed": list(result.closed)} if result.closed else {}),
         **({"apps": list(result.apps)} if result.apps else {}),
         **({"tokens": token_totals(result.usage)} if result.usage else {}),
     }
@@ -447,6 +449,9 @@ def action_request(action: Action | dict[str, Any]) -> str:
         return f"copier « {args['source']} » vers « {args['destination']} »"
     if tool == "create_folder" and args.get("path"):
         return f"créer le dossier « {args['path']} »"
+    if tool == "write_text_file" and args.get("path"):
+        verb = {"replace": "remplacer le texte de", "append": "ajouter du texte à la fin de"}
+        return f"{verb.get(str(args.get('mode')), 'créer le fichier')} « {args['path']} »"
     if tool == "move_path" and args.get("source") and args.get("destination"):
         source, dest = args["source"], str(args["destination"])
         if "/" not in dest and not dest.startswith("~"):

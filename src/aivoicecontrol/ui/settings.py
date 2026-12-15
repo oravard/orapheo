@@ -605,6 +605,14 @@ class SettingsDialog(QDialog):
             "seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
         )
         layout.addWidget(self.window_context)
+        self.tidy_up = QCheckBox("Refermer à la fin d'une demande ce qui n'a servi qu'à la faire")
+        self.tidy_up.setToolTip(
+            "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : "
+            "refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, "
+            "comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et "
+            "ce qui demande d'enregistrer."
+        )
+        layout.addWidget(self.tidy_up)
         layout.addWidget(self.confirm_clipboard)
         self.read_windows.toggled.connect(self._update_desktop_widgets)
         self.window_context.toggled.connect(self._update_desktop_widgets)
@@ -1364,6 +1372,7 @@ class SettingsDialog(QDialog):
         self.confirm_clipboard.setChecked(c.permissions.tools.get("get_clipboard", "allow") != "allow")
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
+        self.tidy_up.setChecked(c.desktop.tidy_up)
         self.never_read.setText(", ".join(c.desktop.never_read))
         self.buttons_only.setText(", ".join(c.desktop.buttons_only))
         for key, combo in self.app_choices.items():
@@ -1426,6 +1435,7 @@ class SettingsDialog(QDialog):
         c.permissions.tools["get_clipboard"] = "confirm" if self.confirm_clipboard.isChecked() else "allow"
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
+        c.desktop.tidy_up = self.tidy_up.isChecked()
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
         c.desktop.buttons_only = [p.strip() for p in self.buttons_only.text().split(",") if p.strip()]
         c.desktop.apps = {

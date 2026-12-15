@@ -29,6 +29,7 @@ from aivoicecontrol.agent.permissions import Policy
 from aivoicecontrol.agent.quick import QuickPaths
 from aivoicecontrol.agent.quick_book import QuickBook
 from aivoicecontrol.agent.settings_tools import Controls, build_server, write_desktop_settings
+from aivoicecontrol.agent.tidy import Desktop, Tidy
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
 from aivoicecontrol.agent.trust import NOT_ADDED, TrustStore
 from aivoicecontrol.catalog import catalog_specs
@@ -137,6 +138,10 @@ async def open_agent(
                 commands=commands_for_model(get_rules(config.language)),
                 macros=MacroBook(),
                 quick=quick_paths(config, desktop_file),
+                tidy=Tidy(
+                    Desktop(getattr(controls, "open_windows", None)),
+                    enabled=lambda: getattr(controls, "config", config).desktop.tidy_up,
+                ),
             )
             if scheduler is None:
                 yield agent

@@ -349,6 +349,39 @@ def test_move_and_rename(home):
         files.move_path("~/Documents/rapport-final.odt", "~/Nulle/part.odt")
 
 
+def test_write_text_file(home, monkeypatch):
+    """Instead of a command typed in a terminal (seen in « bugs symbolicals »): created, replaced
+    (the old text kept), added to; never outside the home folder nor a hidden or office file."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(home / ".local" / "state"))
+    path = home / "symbolical" / "bugs.md"
+    with pytest.raises(ToolError, match="dossier introuvable"):
+        files.write_text_file("~/symbolical/bugs.md", "# Bugs\n")
+    path.parent.mkdir()
+    assert files.write_text_file("~/symbolical/bugs.md", "# Bugs\n") == (
+        "Fichier créé : ~/symbolical/bugs.md (7 caractères)"
+    )
+    with pytest.raises(ToolError, match=r"existe déjà.*replace"):
+        files.write_text_file("~/symbolical/bugs.md", "autre")
+    said = files.write_text_file("~/symbolical/bugs.md", "# Bugs\n#44\n", mode="replace")
+    assert said.startswith("Texte remplacé : ~/symbolical/bugs.md (ancien texte gardé : ~/.local/state/")
+    assert path.read_text(encoding="utf-8") == "# Bugs\n#44\n"
+    kept = home / said.split("ancien texte gardé : ~/")[1].rstrip(")")
+    assert kept.read_text(encoding="utf-8") == "# Bugs\n"
+    path.write_text("# Bugs", encoding="utf-8")  # no line end: one added before the new text
+    assert files.write_text_file("~/symbolical/bugs.md", "#37", mode="append").startswith("Texte ajouté")
+    assert path.read_text(encoding="utf-8") == "# Bugs\n#37"
+    assert files.write_text_file("~/Documents/new.txt", "a", mode="append").startswith("Fichier créé")
+    with pytest.raises(ToolError, match="introuvable"):
+        files.write_text_file("~/Documents/absent.txt", "a", mode="replace")
+    with pytest.raises(ToolError, match="pas un fichier texte"):
+        files.write_text_file("~/Documents/rapport.odt", "a")
+    with pytest.raises(ToolError, match="caché"):
+        files.write_text_file("~/.bashrc.txt", "a")
+    with pytest.raises(ToolError, match="hors du dossier personnel"):
+        files.write_text_file("/tmp/x.txt", "a")
+    assert not list(path.parent.glob(".*aivc-tmp"))
+
+
 def test_create_folder(home):
     assert files.create_folder("documents/Sortie musée") == "Dossier créé : ~/Documents/Sortie musée"
     assert (home / "Documents" / "Sortie musée").is_dir()
@@ -469,6 +502,7 @@ def test_builtin_tools_declare_their_risk():
         "save_corrected_copy": False,  # a new file next to the original, never overwritten
         "export_pdf": False,
         "create_folder": False,  # something new, nothing overwritten
+        "write_text_file": True,  # may replace a file's text
         "copy_path": False,
         "move_path": True,
         "trash_path": True,

@@ -198,6 +198,9 @@ class DesktopConfig:
     buttons_only: list[str] = field(default_factory=lambda: ["pronote"])
     # Each request goes with the program and title of the window in front (desktop/context.py).
     window_context: bool = True
+    # What a request opens only as a means (a search's tab, a page read) closed at its end
+    # (agent/tidy.py); what the user wants to see stays.
+    tidy_up: bool = True
     # Applications driven through their own tools (connectors.py) in their window rather than
     # without one: their keys (« wordcraft »). Experimental: needs the application's agents on.
     app_windows: list[str] = field(default_factory=list)

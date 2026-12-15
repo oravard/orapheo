@@ -481,7 +481,9 @@ def macro_rule(book: MacroBook) -> str:
     )
     return (
         rule + f" Macros enregistrées : {listed}. Quand la demande dit l'une d'elles (même mal transcrite, "
-        "avec ses paramètres), appelle run_macro, puis fais ses étapes. Un paramètre peut être un mot, un "
+        "avec ses paramètres), appelle run_macro, puis fais ses étapes ; à la fin, réponds brièvement "
+        "(« C'est fait. »), sans raconter les étapes : seulement ce qu'une étape demande de dire et les "
+        "problèmes rencontrés. Un paramètre peut être un mot, un "
         "nombre ou toute une phrase : entre accolades dans le nom, c'est ce que l'utilisateur dit à cette "
         "place (« demande à Paul {question} » : question = tout ce qui suit « demande à Paul »)."
     )

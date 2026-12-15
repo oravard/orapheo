@@ -127,6 +127,47 @@ def test_a_macro_runs_as_an_approved_plan(tmp_path):
     assert {"run_macro", "save_macro", "list_macros", "delete_macro"} <= set(tools)
 
 
+def test_the_end_of_a_macro_is_said_briefly(tmp_path):
+    """The user wrote its steps: « C'est fait », what a step asks to tell and what went wrong, not
+    the steps told again (long answers seen in the journal)."""
+    book = MacroBook(tmp_path / "macros.toml")
+    book.put(TP)
+    llm = ScriptedLlm(
+        reply("", ToolCall("m", "run_macro", {"name": "prépare le TP", "values": {"numéro": "3"}})),
+        reply("", ToolCall("1", "wipe", {"target": "TP 3"}), ToolCall("2", "step_done", {"step": 1})),
+        reply("C'est fait."),  # step 2 forgotten: sent back once
+        reply("", ToolCall("3", "step_done", {"step": 2, "skipped": True})),
+        reply("C'est fait."),
+    )
+    [result] = run_requests(llm, ["prépare le TP 3"], book, policy=FREE)
+    assert result.answer == "C'est fait."
+    sent_back = llm.received[3][0][-1]["content"]
+    assert sent_back.startswith("Étapes du plan pas encore faites : 2. effacer b.")
+    assert "sans raconter les étapes" in sent_back
+    end = llm.received[4][0][-1]["content"]
+    assert end.startswith("Étape 2/2 notée sans objet. Toutes les étapes de la macro sont terminées")
+    assert "« C'est fait. »" in end and "fichiers et dossiers créés" not in end
+
+
+def test_a_macro_planned_again_is_still_a_macro(tmp_path):
+    book = MacroBook(tmp_path / "macros.toml")
+    book.put(TP)
+    llm = ScriptedLlm(
+        reply("", ToolCall("m", "run_macro", {"name": "prépare le TP", "values": {"numéro": "3"}})),
+        reply("", ToolCall("p", "plan_steps", {"steps": ["effacer le TP 3"], "changes": True})),
+        reply("", ToolCall("1", "wipe", {"target": "TP 3"}), ToolCall("2", "step_done", {"step": 1})),
+        reply("C'est fait."),
+    )
+    run_requests(llm, ["prépare le TP 3"], book, policy=FREE)
+    assert "Toutes les étapes de la macro sont terminées" in llm.received[3][0][-1]["content"]
+
+
+def test_the_prompt_asks_a_short_answer_after_a_macro(tmp_path):
+    book = MacroBook(tmp_path / "macros.toml")
+    book.put(TP)
+    assert "réponds brièvement" in macro_rule(book)
+
+
 def test_a_macro_needs_its_values_and_its_name(tmp_path):
     book = MacroBook(tmp_path / "macros.toml")
     book.put(TP)

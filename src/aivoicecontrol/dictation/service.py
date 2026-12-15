@@ -1137,6 +1137,11 @@ class DictationService:
 
         return wayland.front_window(self._windows)
 
+    def open_windows(self):
+        """The open windows as followed, at once (agent/tidy.py); None while unknown: asked then."""
+        watcher = self._windows
+        return watcher.windows() if watcher is not None and watcher.ready else None
+
     def _check_window(self) -> None:
         """A dictation starts: if another window is in front than at the previous one, the
         formatter forgets the text typed (no capital at a new message's start, or a space left

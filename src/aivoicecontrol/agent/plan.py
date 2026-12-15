@@ -35,6 +35,17 @@ PLAN_STILL_CONFIRMS = ALWAYS_CONFIRM | {"signal_process", "power_action"}
 
 DONE, FAILED, SKIPPED = "fait", "échec", "sans objet"
 
+# The end of a macro: the user wrote its steps and knows what it does; telling them again made
+# long answers read aloud (« Macro terminée : la page… aucun nouveau bug, donc pas de mail… »,
+# journal of 13-15 December 2026). Said briefly, with only what a step asks to tell and what
+# went wrong.
+MACRO_ANSWER = (
+    "L'utilisateur a écrit les étapes de sa macro et sait ce qu'elle fait : réponds en une phrase courte, "
+    "« C'est fait. », sans raconter les étapes faites ni celles sans objet ; ajoute seulement ce qu'une "
+    "étape demande de lui dire (« tu me dis… »), et les problèmes s'il y en a eu (étape impossible, "
+    "résultat inattendu), décrits simplement."
+)
+
 # Put in the trash within an approved plan without a question only when the request itself made
 # it (a wrong copy redone, seen live): an existing file is asked even then (user's rule).
 TRASH_TOOLS = frozenset({"trash_path"})
@@ -42,7 +53,8 @@ TRASH_TOOLS = frozenset({"trash_path"})
 MADE = re.compile(
     r"^(?:Dossier créé|PDF créé) : (?P<one>.+)$"
     r"|^Copié : .+ → (?P<copy>.+)$"
-    r"|^Copie corrigée enregistrée : (?P<fixed>.+?) \(\d+ correction",
+    r"|^Copie corrigée enregistrée : (?P<fixed>.+?) \(\d+ correction"
+    r"|^Fichier créé : (?P<text>.+?) \(\d+ caractères\)$",
     re.MULTILINE,
 )
 MOVED = re.compile(r"^Déplacé : .+ → (?P<dest>.+)$", re.MULTILINE)
@@ -59,7 +71,8 @@ class MadeHere:
 
     def note(self, result: str) -> None:
         for m in MADE.finditer(result):
-            self.paths.add(self.resolve(m.group("one") or m.group("copy") or m.group("fixed")))
+            made = m.group("one") or m.group("copy") or m.group("fixed") or m.group("text")
+            self.paths.add(self.resolve(made))
         for m in MOVED.finditer(result):
             dest = self.resolve(m.group("dest"))
             self.paths -= {p for p in self.paths if dest.is_relative_to(p)}
@@ -133,6 +146,7 @@ class Plan:
     approved: bool = False  # the user said yes to the plan: its confirmations are given
     refused: bool = False
     reminded: bool = False  # an answer was sent back once for the steps left
+    macro: str = ""  # the user's macro these steps come from: answered briefly (MACRO_ANSWER)
 
     def __post_init__(self) -> None:
         self.status = self.status or [""] * len(self.steps)
@@ -180,11 +194,25 @@ class Plan:
     def unfinished(self) -> str:
         """Sent back once when the model answers with steps left."""
         left = " ; ".join(f"{i}. {self.steps[i - 1]}" for i in self.left)
+        answer = (
+            f"puis réponds. {MACRO_ANSWER}"
+            if self.macro
+            else "puis réponds en disant ce qui a été fait (fichiers créés : leur nom) et ce qui ne "
+            "l'a pas été."
+        )
         return (
             f"Étapes du plan pas encore faites : {left}. Fais-les maintenant avec les outils. Si c'est "
             "impossible, appelle step_done avec ok=false et la raison ; si elles sont inutiles (condition "
-            "non remplie, but atteint), avec skipped=true ; puis réponds en disant ce qui a été fait "
-            "(fichiers créés : leur nom) et ce qui ne l'a pas été."
+            f"non remplie, but atteint), avec skipped=true ; {answer}"
+        )
+
+    def final(self) -> str:
+        """Said to the model once every step is marked."""
+        if self.macro:
+            return f"Toutes les étapes de la macro sont terminées : réponds à l'utilisateur. {MACRO_ANSWER}"
+        return (
+            "Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, fichiers et "
+            "dossiers créés avec leur nom, ce qui a échoué)."
         )
 
     def record(self) -> list[dict[str, Any]]:
@@ -233,9 +261,6 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
             "pas un échec."
         )
     if plan.finished:
-        return (
-            f"{said} Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, "
-            "fichiers et dossiers créés avec leur nom, ce qui a échoué)."
-        )
+        return f"{said} {plan.final()}"
     following = plan.left[0]
     return f"{said} Suite : étape {following} : {plan.steps[following - 1]}."
