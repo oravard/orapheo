@@ -483,6 +483,7 @@ def test_builtin_tools_declare_their_risk():
         "list_emails": False,
         "read_email": False,
         "reply_email": False,  # opens the answer, does not send it
+        "save_attachment": False,  # a new file, nothing replaced
         "session_info": False,
         "lock_screen": False,
         "power_action": True,

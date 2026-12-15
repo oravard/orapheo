@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import os
 import re
+import shutil
 import sys
 import time
 from dataclasses import dataclass
@@ -36,9 +37,11 @@ from aivoicecontrol.appdirs import runtime_dir
 from aivoicecontrol.contacts import EMAIL, Contact, all_contacts, find_contacts, thunderbird_profile
 from aivoicecontrol.desktop import keys as keyboard
 from aivoicecontrol.desktop import wayland
+from aivoicecontrol.documents import free_name
 from aivoicecontrol.mcp_servers import apps
-from aivoicecontrol.mcp_servers._common import OPENS, READ_ONLY, REMARK, desktop_settings
-from aivoicecontrol.userdirs import display_path, mask_private, normalize, resolve_user_path
+from aivoicecontrol.mcp_servers._common import CREATES, OPENS, READ_ONLY, REMARK, desktop_settings
+from aivoicecontrol.mcp_servers.files import modifiable
+from aivoicecontrol.userdirs import display_path, mask_private, normalize, resolve_user_path, user_dirs
 
 server = MCPServer("mail", log_level="WARNING")  # expected tool errors are not logged
 
@@ -422,6 +425,7 @@ async def _gmail_send_open(gmail: gmailweb.Gmail, wanted: str | None) -> str:
     problem = await gmailweb.send(gmail, place, compose.name or None)
     if problem:
         raise ToolError(problem)
+    await gmailweb.back_home(gmail)
     return f"Message « {label(place, compose)} » envoyé avec Gmail : Gmail a confirmé « Message envoyé »."
 
 
@@ -566,7 +570,7 @@ def _gmail_list(
             )
         chosen_rows = [r for r in listed if r.unread] if unread_only else listed
     else:
-        chosen, chosen_rows, tree = _run(gmailweb.list_rows(gmail, folder, unread_only))
+        chosen, chosen_rows, tree = _run(_listed_then_home(gmail, folder, unread_only))
         where = chosen.label
     own = _gmail_own(gmail, tree)
     shown = chosen_rows[: min(count, MAX_LISTED)]
@@ -576,6 +580,12 @@ def _gmail_list(
     lines = [f"Messages {kind}les plus récents ({where}, Gmail) :"]
     lines += [r.line(unread_mark=not unread_only) for r in shown]
     return _private("\n".join(lines), own)
+
+
+async def _listed_then_home(gmail: gmailweb.Gmail, folder: str | None, unread_only: bool):
+    listed = await gmailweb.list_rows(gmail, folder, unread_only)
+    await gmailweb.back_home(gmail)
+    return listed
 
 
 def _gmail_own(gmail: gmailweb.Gmail, tree) -> list[mailstore.Person]:
@@ -770,6 +780,7 @@ async def _gmail_read(
     ]
     if row.unread and await gmailweb.keep_unread(gmail, shown):
         lines[0] = lines[0].replace("maintenant marqué lu", "laissé non lu")
+    await gmailweb.back_home(gmail)
     lines.append(f"Objet : {title}")
     if len(found) > 1:
         lines.append(f"Conversation de {len(found)} messages ; les précédents :")
@@ -784,6 +795,141 @@ async def _gmail_read(
         body = body[:MAX_TEXT] + f"\n[… texte coupé : {len(last.text)} caractères en tout]"
     lines += ["", body or "(aucun texte : seulement des images ou des pièces jointes)"]
     return _private("\n".join(lines), own)
+
+
+AttachmentNames = Annotated[
+    list[str] | None, Field(description="Noms des pièces jointes à enregistrer ; par défaut toutes")
+]
+Destination = Annotated[
+    str | None, Field(description="Dossier où les enregistrer (~/Documents/…) ; par défaut Téléchargements")
+]
+
+
+@server.tool(annotations=CREATES)
+def save_attachment(
+    sender: Sender = None,
+    subject: SubjectWords = None,
+    folder: FolderName = None,
+    unread_only: Annotated[bool, Field(description="true : parmi les messages non lus seulement")] = False,
+    rank: Rank = 1,
+    names: AttachmentNames = None,
+    destination: Destination = None,
+) -> str:
+    """Enregistrer les pièces jointes d'un message reçu dans un dossier (message choisi comme \
+read_email) : « enregistre la pièce jointe du mail de Paul dans Documents ». Ne remplace jamais \
+un fichier : un nom déjà pris est numéroté. Ensuite, pour l'ouvrir : open_path avec le chemin \
+donné."""
+    target = _attachment_folder(destination)
+    if (gmail := _gmail()) is not None:
+        saved = _run(_gmail_save(gmail, sender, subject, folder, unread_only, rank, names, target))
+    else:
+        saved = _thunderbird_save(sender, subject, folder, unread_only, rank, names, target)
+    return "Enregistré :\n" + "\n".join(f"- {display_path(p)}" for p in saved)
+
+
+def _attachment_folder(destination: str | None) -> Path:
+    if destination and destination.strip():
+        folder = resolve_user_path(destination)
+    else:
+        download = user_dirs().get("DOWNLOAD")
+        folder = Path.home() / download if download else Path.home()
+    if not folder.is_dir():
+        raise ToolError(
+            f"dossier introuvable : {display_path(folder)} (create_folder d'abord s'il est nouveau, "
+            "sinon demander à l'utilisateur)"
+        )
+    if folder.resolve() != Path.home().resolve():
+        modifiable(folder)
+    return folder
+
+
+def _chosen(available: list[str], names: list[str] | None) -> list[str]:
+    """The attachments asked for (by their names, even partly given), all by default."""
+    if not available:
+        raise ToolError("ce message n'a pas de pièce jointe")
+    if not names:
+        return available
+    chosen = []
+    for wanted in names:
+        key = normalize(Path(wanted.strip()).name)
+        matching = [a for a in available if normalize(a) == key] or [
+            a for a in available if key and key in normalize(a)
+        ]
+        if not matching:
+            raise ToolError(f"aucune pièce jointe « {wanted} » ; ce message a : {', '.join(available)}")
+        chosen += [m for m in matching if m not in chosen]
+    return chosen
+
+
+def _safe_name(name: str) -> str:
+    """A file name from a message, made harmless (no folder, nothing hidden)."""
+    bare = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name).strip().lstrip(".")
+    return bare or "piece-jointe"
+
+
+def _thunderbird_save(
+    sender: str | None,
+    subject: str | None,
+    folder: str | None,
+    unread_only: bool,
+    rank: int,
+    names: list[str] | None,
+    target: Path,
+) -> list[Path]:
+    """From Thunderbird's copy on this computer: nothing opened, the message left as it was."""
+    message = find_message(sender, subject, folder, unread_only, rank).message
+    try:
+        files = mailstore.attachment_files(mailstore.message_source(message))
+    except mailstore.NotStored as exc:
+        raise ToolError(
+            f"message « {message.subject} » illisible : {exc} ; l'ouvrir dans Thunderbird"
+        ) from exc
+    except OSError as exc:
+        raise ToolError(f"copie locale du message illisible : {exc}") from exc
+    wanted = set(_chosen([name for name, _ in files], names))
+    saved = []
+    for name, content in files:
+        if name not in wanted:
+            continue
+        path = Path(_safe_name(name))
+        dest = free_name(target, path.stem, path.suffix)
+        dest.write_bytes(content)
+        saved.append(dest)
+    return saved
+
+
+async def _gmail_save(
+    gmail: gmailweb.Gmail,
+    sender: str | None,
+    subject: str | None,
+    folder: str | None,
+    unread_only: bool,
+    rank: int,
+    names: list[str] | None,
+    target: Path,
+) -> list[Path]:
+    """Downloaded by the browser (its « Télécharger » buttons), then put in ``target``."""
+    row, shown = await gmailweb.open_conversation(gmail, sender, subject, folder, unread_only, rank)
+    home = Path.home()
+    download = user_dirs().get("DOWNLOAD")
+    where = [home / download] if download else []
+    wider = [home / d for d in user_dirs().values()] + [home]
+    saved = []
+    try:
+        shown = await gmailweb.expand_all(gmail, shown)
+        buttons = gmailweb.attachment_buttons(shown.tree)
+        for name in _chosen(list(buttons), names):
+            file = await gmailweb.download(buttons[name], name, [*where, target], wider)
+            if file.parent.resolve() != target.resolve():
+                dest = free_name(target, Path(name).stem, Path(name).suffix)
+                shutil.move(file, dest)
+                file = dest
+            saved.append(file)
+    finally:
+        if row.unread:
+            await gmailweb.keep_unread(gmail, shown)
+        await gmailweb.back_home(gmail)
+    return saved
 
 
 REPLY_KEYS = {False: "ctrl+r", True: "ctrl+shift+r"}

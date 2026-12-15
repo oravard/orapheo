@@ -182,6 +182,7 @@ LONG_TOOLS = {
     "read_email": 60.0,
     "list_emails": 60.0,
     "find_contact": 45.0,
+    "save_attachment": 150.0,
 }
 
 

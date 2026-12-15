@@ -249,6 +249,12 @@ def with_gmail(monkeypatch):
 
     gmail = g.Gmail(ACCOUNT, open_url=lambda url: None)
     monkeypatch.setattr(mail, "_gmail", lambda: gmail)
+    mail.went_home = []
+
+    async def back_home(gmail_):
+        mail.went_home.append(gmail_)
+
+    monkeypatch.setattr(g, "back_home", back_home)
     return mail
 
 
@@ -309,6 +315,7 @@ def test_list_asked_by_the_user_shows_the_folder(with_gmail, monkeypatch):
     monkeypatch.setattr(g, "list_rows", listing)
     out = mail.list_emails(count=2, ctx=_Ctx("r1"))
     assert asked == [(None, False)]
+    assert len(mail.went_home) == 1
     assert out.splitlines() == [
         "Messages les plus récents (boîte de réception, Gmail) :",
         "- 14/12 20:09 · moi · Sonde 3.19 pièce jointe (pièce jointe) (non lu)",
@@ -343,6 +350,7 @@ def test_read_email_gives_the_last_message_and_the_earlier_ones_shortly(with_gma
     # the account's full name is hidden, not a first name alone (as with Thunderbird)
     assert lines[3] == "- l'utilisateur, 20:06 : Bonjour, ceci est un essai à 10 €. Camille"
     assert lines[-1] == "Réponse de sonde : ça marche, à bientôt."
+    assert len(mail.went_home) == 1
 
     async def not_kept(gmail, shown):
         return False
@@ -404,6 +412,7 @@ def test_send_open_email_picks_the_message_being_written(with_gmail, monkeypatch
     assert asyncio.run(mail.send_open_email()).startswith("Message « Re: Sortie » envoyé avec Gmail")
     assert asyncio.run(mail.send_open_email("capture")).startswith("Message « Capture » envoyé")
     assert sent == ["Re: Sortie", "Capture"]
+    assert len(mail.went_home) == 2  # Gmail's tab back to the inbox (a watch reads its lines)
     with pytest.raises(ToolError, match="aucun message en cours nommé « Vacances »"):
         asyncio.run(mail.send_open_email("Vacances"))
 
@@ -432,3 +441,157 @@ def test_clipboard_given_back_after_pasting_files(monkeypatch):
     assert not clipboard.restore(clipboard.Content("image", types=["image/png"]))
     assert not clipboard.restore(clipboard.Content("secret"))
     assert copied == [("text", "avant"), ("files", ["/tmp/a.pdf"])]
+
+
+# --- attachments, and the tab back to the inbox ----------------------------------------------
+
+
+def test_attachment_buttons_by_file_name():
+    tree = _n(
+        "document web", "", "",
+        _n("button", "Télécharger la pièce jointe Fiche.odt"),
+        _n("button", "Télécharger toutes les pièces jointes"),
+        _n("button", "Ajouter la pièce jointe Fiche.odt à Drive"),
+        _n("button", "Télécharger la pièce jointe Plan (v2).pdf"),
+    )  # fmt: skip
+    assert list(g.attachment_buttons(tree)) == ["Fiche.odt", "Plan (v2).pdf"]
+
+
+def test_file_downloaded_once_the_browser_has_finished(tmp_path):
+    import os
+    import time
+
+    since = time.time()
+    part = tmp_path / "Fiche.odt.part"
+    (tmp_path / "Fiche.odt").write_bytes(b"")  # the browser's place holder
+    part.write_bytes(b"x")
+    assert g.downloaded([tmp_path], "Fiche.odt", since) is None
+    part.unlink()
+    (tmp_path / "Fiche.odt").write_bytes(b"PK")
+    assert g.downloaded([tmp_path], "Fiche.odt", since) == tmp_path / "Fiche.odt"
+    old = tmp_path / "Plan.pdf"
+    old.write_bytes(b"%PDF")
+    os.utime(old, (since - 3600, since - 3600))
+    (tmp_path / "Plan(1).pdf").write_bytes(b"%PDF")  # taken: the browser numbers it
+    assert g.downloaded([tmp_path], "Plan.pdf", since) == tmp_path / "Plan(1).pdf"
+    deep = tmp_path / "Documents" / "Sorties"
+    deep.mkdir(parents=True)
+    (deep / "Note.txt").write_text("x")
+    assert g.downloaded([tmp_path], "Note.txt", since) is None  # not looked for below
+    assert g.downloaded([tmp_path], "Note.txt", since, depth=3) == deep / "Note.txt"
+
+
+def test_window_choosing_where_to_save():
+    from aivoicecontrol.desktop import wayland
+
+    assert g._save_dialog(wayland.Window("1", "", "com.system76.CosmicFilesDialog"))
+    assert g._save_dialog(wayland.Window("2", "Enregistrer", "xdg-desktop-portal-gnome"))
+    assert not g._save_dialog(wayland.Window("3", "Gmail", "firefox"))
+    assert not g._save_dialog(None)
+
+
+class _NoBus:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+def test_name_taken_given_a_free_one_in_the_window_choosing_where_to_save(monkeypatch, tmp_path):
+    from aivoicecontrol.desktop import wayland
+
+    (tmp_path / "Fiche.odt").write_bytes(b"old")  # in the browser's folder: never replaced
+    dialog = wayland.Window("9", "Enregistrer", "com.system76.CosmicFilesDialog")
+    browser = wayland.Window("1", "Gmail", "org.mozilla.firefox")
+    front, typed, pressed = [dialog], [], []
+
+    async def click(a11y, ref):
+        return True
+
+    def press_in(window, keys):
+        assert window is front[0]
+        pressed.append(keys)
+        if keys == "Return":  # the browser saves under the name typed, the window closes
+            (tmp_path / typed[-1]).write_bytes(b"new")
+            front[0] = browser
+
+    monkeypatch.setattr(g, "Accessibility", _NoBus)
+    monkeypatch.setattr(g, "click", click)
+    monkeypatch.setattr(wayland, "front_window", lambda: front[0])
+    monkeypatch.setattr(g, "press_in", press_in)
+    monkeypatch.setattr(g, "_name_in", lambda window, name: typed.append(name))
+    button = _n("button", "Télécharger la pièce jointe Fiche.odt")
+    file = asyncio.run(g.download(button, "Fiche.odt", [tmp_path], []))
+    assert typed == ["Fiche (2).odt"] and pressed == ["Return"]
+    assert file == tmp_path / "Fiche (2).odt" and file.read_bytes() == b"new"
+    assert (tmp_path / "Fiche.odt").read_bytes() == b"old"
+
+
+def test_folded_messages_unfolded_for_their_attachments(monkeypatch):
+    folded = _n("document web", "", "", _n("button", "Tout développer"))
+    unfolded = _n("document web", "", "", _n("button", "Télécharger la pièce jointe Fiche.odt"))
+    place = _place(f"Sortie - {ACCOUNT} - Gmail", shown=True)
+    clicked = []
+
+    async def click(a11y, ref):
+        clicked.append(ref)
+        return True
+
+    async def wait(a11y, accept, **kw):
+        assert not accept(place, folded) and accept(place, unfolded)
+        return place, unfolded
+
+    async def full_texts(a11y, node):
+        pass
+
+    gmail = g.Gmail(ACCOUNT, open_url=lambda url: None)
+    monkeypatch.setattr(g, "Accessibility", _NoBus)
+    monkeypatch.setattr(g, "click", click)
+    monkeypatch.setattr(g, "full_texts", full_texts)
+    monkeypatch.setattr(gmail, "wait", wait)
+    shown = asyncio.run(g.expand_all(gmail, g.Shown(place, folded, None)))
+    assert shown.tree is unfolded and len(clicked) == 1
+    already = g.Shown(place, unfolded, None)
+    assert asyncio.run(g.expand_all(gmail, already)) is already and len(clicked) == 1
+
+
+def test_attachment_saved_from_gmail_into_the_folder_asked(with_gmail, monkeypatch, tmp_path):
+    mail = with_gmail
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / ".config").mkdir()
+    (tmp_path / ".config" / "user-dirs.dirs").write_text('XDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n')
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    downloads, documents = tmp_path / "Téléchargements", tmp_path / "Documents"
+    downloads.mkdir()
+    documents.mkdir()
+    (documents / "Fiche.odt").write_bytes(b"old")  # never replaced
+    tree = _n("document web", "", "", _n("button", "Télécharger la pièce jointe Fiche.odt"))
+    row = g.Row(True, "Camille", "Sortie", "", None)
+    place = _place(f"Sortie - {ACCOUNT} - Gmail", shown=True)
+    kept = []
+
+    async def opened(gmail, sender, subject, folder, unread_only, rank):
+        return row, g.Shown(place, tree, None)
+
+    async def download(button, name, folders, wider):
+        assert folders == [downloads, documents]
+        (downloads / name).write_bytes(b"new")
+        return downloads / name
+
+    async def keep_unread(gmail, shown):
+        kept.append(shown)
+        return True
+
+    monkeypatch.setattr(g, "open_conversation", opened)
+    monkeypatch.setattr(g, "download", download)
+    monkeypatch.setattr(g, "keep_unread", keep_unread)
+    out = mail.save_attachment(sender="Camille", destination="~/Documents")
+    assert out == "Enregistré :\n- ~/Documents/Fiche (2).odt"
+    assert (documents / "Fiche.odt").read_bytes() == b"old"
+    assert (documents / "Fiche (2).odt").read_bytes() == b"new"
+    assert not (downloads / "Fiche.odt").exists()
+    assert len(kept) == 1 and len(mail.went_home) == 1  # left unread, Gmail back to the inbox
+    with pytest.raises(ToolError, match="aucune pièce jointe « devis »"):
+        mail.save_attachment(sender="Camille", names=["devis"])
+    assert len(kept) == 2 and len(mail.went_home) == 2  # opened all the same: put back

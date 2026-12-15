@@ -339,6 +339,37 @@ def test_read_an_html_mail_with_an_attachment(inbox):
     assert mail.read_email(rank=2) == out
 
 
+def test_attachment_saved_from_thunderbird_s_copy_never_replacing(inbox, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    downloads = tmp_path / "Téléchargements"
+    downloads.mkdir()
+    (tmp_path / ".config").mkdir(exist_ok=True)
+    (tmp_path / ".config" / "user-dirs.dirs").write_text('XDG_DOWNLOAD_DIR="$HOME/Téléchargements"\n')
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    out = mail.save_attachment(sender="Arthur")
+    assert out == "Enregistré :\n- ~/Téléchargements/planning.pdf"
+    assert (downloads / "planning.pdf").read_bytes() == b"%PDF"
+    assert mail.save_attachment(subject="planning", names=["planning"]).endswith("planning (2).pdf")
+    (tmp_path / "Documents").mkdir()
+    assert mail.save_attachment(sender="Arthur", destination="~/Documents").endswith(
+        "~/Documents/planning.pdf"
+    )
+    with pytest.raises(ToolError, match=r"aucune pièce jointe « devis » ; ce message a : planning\.pdf"):
+        mail.save_attachment(sender="Arthur", names=["devis"])
+    with pytest.raises(ToolError, match="dossier introuvable"):
+        mail.save_attachment(sender="Arthur", destination="~/Classement")
+    with pytest.raises(ToolError, match="pas de pièce jointe"):
+        mail.save_attachment(sender="Gérard")
+    with pytest.raises(ToolError, match="hors du dossier personnel"):
+        mail.save_attachment(sender="Arthur", destination="/tmp")
+
+
+def test_attachment_names_made_harmless():
+    assert mail._safe_name("../../.bashrc") == "_.._.bashrc"
+    assert mail._safe_name(".cache") == "cache"
+    assert mail._safe_name("a/b:c.pdf") == "a_b_c.pdf"
+
+
 def test_the_message_meant(inbox):
     with pytest.raises(ToolError, match="aucun message de « Zébulon »"):
         mail.read_email(sender="Zébulon")

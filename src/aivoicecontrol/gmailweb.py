@@ -23,6 +23,9 @@ not understood. Linux only for now (AT-SPI).
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import logging
+import os
 import re
 import time
 from collections.abc import Callable, Iterator
@@ -49,7 +52,10 @@ from aivoicecontrol.desktop.atspi import (
     Ref,
 )
 from aivoicecontrol.desktop.tree import clean
-from aivoicecontrol.userdirs import normalize
+from aivoicecontrol.documents import free_name
+from aivoicecontrol.userdirs import is_hidden, normalize
+
+log = logging.getLogger(__name__)
 
 GMAIL = "https://mail.google.com/mail/?authuser={account}"  # (« /u/<address>/ »: « Temporary Error »)
 GMAIL_AT = re.compile(r"https://mail\.google\.com/mail/u/(\d+)/")  # a tab's address: the account's number
@@ -58,6 +64,7 @@ LOAD_WAIT_S = 20.0  # a page of Gmail shown (a new tab: Gmail starts, ~5 s)
 POLL_S = 0.3
 SEND_WAIT_S = 30.0  # « Message envoyé » shown, or the message's tab closed
 ATTACH_WAIT_S = 60.0  # the files pasted are uploaded
+DOWNLOAD_WAIT_S = 60.0  # an attachment downloaded by the browser
 BROWSERS = ("firefox", "librewolf", "waterfox", "floorp", "zen", "chromium", "chrome", "brave", "vivaldi")
 OBJECT = "￼"  # stands for a child element in an accessible text
 
@@ -828,6 +835,142 @@ async def open_conversation(
         return row, Shown(place, tree, shown.window)
 
 
+# -- attachments ------------------------------------------------------------------------------
+
+DOWNLOAD = re.compile(r"t[ée]l[ée]charger la pi[èe]ce jointe (.+)", re.IGNORECASE)
+
+
+def attachment_buttons(tree: Node) -> dict[str, Node]:
+    """The conversation's « Télécharger la pièce jointe <name> » buttons by file name (the
+    latest message's, when a file comes again)."""
+    found: dict[str, Node] = {}
+    for node in walk(tree):
+        if node.role == "button" and (named := DOWNLOAD.fullmatch(_name(node).strip())):
+            found[named.group(1).strip()] = node
+    return found
+
+
+EXPAND_ALL = "tout developper"
+
+
+def _expand_button(tree: Node) -> Node | None:
+    return next((n for n in walk(tree) if n.role == "button" and normalize(_name(n)) == EXPAND_ALL), None)
+
+
+async def expand_all(gmail: Gmail, shown: Shown) -> Shown:
+    """The conversation with its earlier messages unfolded (Gmail folds them, their attachments
+    with them) when none of its « Télécharger » buttons shows: « Tout développer »."""
+    button = None if attachment_buttons(shown.tree) else _expand_button(shown.tree)
+    if button is None:
+        return shown
+    async with Accessibility() as a11y:
+        if not await click(a11y, button.ref):
+            return shown
+        try:
+            place, tree = await gmail.wait(
+                a11y,
+                lambda p, t: bool(attachment_buttons(t)) or _expand_button(t) is None,
+                among=gmail.shown,
+                wait_s=10,
+                what="la conversation développée",
+            )
+        except ToolError:
+            return shown
+        await full_texts(a11y, tree)
+        return Shown(place, tree, shown.window)
+
+
+def _save_dialog(window: wayland.Window | None) -> bool:
+    """The desktop's window choosing where to save (COSMIC's, GNOME's portal…)."""
+    app = (window.app_id if window else "").lower()
+    return "filesdialog" in app or "portal" in app or "filechooser" in app
+
+
+def _download_name(name: str) -> re.Pattern[str]:
+    """The file as the browser names it: « x.odt », or « x(1).odt » when taken."""
+    path = Path(name)
+    return re.compile(re.escape(path.stem) + r" ?(\(\d+\))?" + re.escape(path.suffix), re.IGNORECASE)
+
+
+def downloaded(folders: list[Path], name: str, since: float, depth: int = 0) -> Path | None:
+    """The file ``name`` the browser has finished writing (no « .part » beside) since ``since``,
+    in ``folders`` (and their subfolders down to ``depth``, hidden ones aside)."""
+    pattern = _download_name(name)
+    for folder in folders:
+        for root, dirs, files in os.walk(folder):
+            level = len(Path(root).relative_to(folder).parts)
+            dirs[:] = [] if level >= depth else [d for d in dirs if not is_hidden(Path(root, d))]
+            for file in files:
+                if not pattern.fullmatch(file) or file + ".part" in files:
+                    continue
+                path = Path(root, file)
+                try:
+                    stat = path.stat()
+                except OSError:
+                    continue
+                if stat.st_size > 0 and max(stat.st_mtime, stat.st_ctime) >= since - 1:
+                    return path
+    return None
+
+
+async def download(button: Node, name: str, folders: list[Path], wider: list[Path]) -> Path:
+    """Click the attachment's « Télécharger » and wait for its file: in ``folders`` (where the
+    browser saves), else in ``wider`` (where its window choosing the place may have been). That
+    window, when the browser opens one, is accepted with Entrée, the file renamed there first
+    when its name is taken in the first of ``folders`` (« x (2).odt »); never to replace a file:
+    a second question (« Remplacer ? ») is cancelled."""
+    taken = next((folder for folder in folders[:1] if (folder / name).exists()), None)
+    look_for = name
+    async with Accessibility() as a11y:
+        since = time.time()
+        if not await click(a11y, button.ref):
+            raise ToolError(f"le bouton « Télécharger » de « {name} » ne répond pas")
+        accepted = 0.0  # when Entrée was pressed in that window
+        deadline = time.monotonic() + DOWNLOAD_WAIT_S
+        last_wide = 0.0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.5)
+            front = await asyncio.to_thread(wayland.front_window)
+            if _save_dialog(front):
+                if not accepted:
+                    await asyncio.sleep(0.5)  # its name field filled
+                    if taken is not None:
+                        look_for = free_name(taken, Path(name).stem, Path(name).suffix).name
+                        await asyncio.to_thread(_name_in, front, look_for)
+                    await asyncio.to_thread(press_in, front, "Return")
+                    accepted = time.monotonic()
+                elif time.monotonic() - accepted > 2.0:
+                    # still there: it asks something (« Remplacer ? »): never replace
+                    await asyncio.to_thread(press_in, front, "Escape")
+                    await asyncio.sleep(0.5)
+                    front = await asyncio.to_thread(wayland.front_window)
+                    if _save_dialog(front):
+                        await asyncio.to_thread(press_in, front, "Escape")
+                    raise ToolError(
+                        f"« {name} » non enregistré : la fenêtre d'enregistrement du navigateur posait "
+                        "une question (un fichier du même nom ?), annulée : rien n'a été remplacé"
+                    )
+                continue
+            if found := await asyncio.to_thread(downloaded, folders, look_for, since):
+                return found
+            if time.monotonic() - last_wide > 3.0:
+                last_wide = time.monotonic()
+                if found := await asyncio.to_thread(downloaded, wider, look_for, since, 3):
+                    return found
+        raise ToolError(
+            f"« {name} » : téléchargement non terminé à temps (voir les téléchargements du navigateur)"
+        )
+
+
+def _name_in(window: wayland.Window, name: str) -> None:
+    """The name field of the window choosing where to save (focused as it opens) given ``name``."""
+    press_in(window, "ctrl+a")
+    time.sleep(0.1)
+    press_in(window, "BackSpace")
+    keyboard.type_text(name)
+    time.sleep(0.2)
+
+
 UNREAD_BUTTON = "marquer comme non lu"
 
 
@@ -853,6 +996,34 @@ async def keep_unread(gmail: Gmail, shown: Shown) -> bool:
         except ToolError:
             return False
         return True
+
+
+async def back_home(gmail: Gmail) -> None:
+    """Gmail's tab taken back to the inbox once the assistant is done with it: a scheduled
+    check, which never touches the screen, then reads its lines. Only while the browser is still
+    in front on that tab (the user may have gone elsewhere); never with an answer being written.
+    Never an error: what was asked is done already."""
+    try:
+        await _back_home(gmail)
+    except Exception:
+        log.debug("Gmail's tab not taken back to the inbox", exc_info=True)
+
+
+async def _back_home(gmail: Gmail) -> None:
+    async with Accessibility() as a11y:
+        place = next(iter(gmail.shown(await places(a11y))), None)
+        if place is None or place.title.startswith(INBOX.title):
+            return
+        window = await asyncio.to_thread(_compositor_window, place)
+        if window is None or not window.active or composes(await gmail.read(a11y, place)):
+            return
+        base = await gmail.base(a11y, place)
+        if not await asyncio.to_thread(_type_address, window, gmail.url(INBOX.fragment, base)):
+            return
+        with contextlib.suppress(ToolError):
+            await gmail.wait(
+                a11y, _accept_list(INBOX, None), among=gmail.shown, wait_s=10, what="la boîte de réception"
+            )
 
 
 async def reply(gmail: Gmail, shown: Shown, everyone: bool) -> str:

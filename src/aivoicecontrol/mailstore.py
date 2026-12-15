@@ -280,6 +280,23 @@ def parse_message(data: bytes) -> MessageText:
     )
 
 
+def attachment_files(data: bytes) -> list[tuple[str, bytes]]:
+    """A message's attachments: (file name, content), in order."""
+    msg = email.message_from_bytes(data, policy=email.policy.default)
+    if not msg.is_multipart():
+        return []
+    bodies = [msg.get_body(preferencelist=(kind,)) for kind in ("plain", "html")]
+    found = []
+    for part in msg.iter_attachments():
+        name = part.get_filename()
+        if not name or part in bodies:
+            continue
+        payload = part.get_payload(decode=True)
+        if isinstance(payload, bytes):
+            found.append((name, payload))
+    return found
+
+
 def _content(part: email.message.EmailMessage) -> str:
     try:
         content = part.get_content()
