@@ -10,7 +10,7 @@ request. A request naming the application, or said in front of its window, gets 
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.tools import Tool
 from aivoicecontrol.agent.trust import NOT_ADDED, WHERE
@@ -96,3 +96,53 @@ def activation_text(
             instructions = instructions[:MAX_INSTRUCTIONS] + " […]"
         text += f"\nMode d'emploi donné par l'application :\n{instructions}"
     return text
+
+
+# --- saving in an application's window ------------------------------------------------------
+
+SAVE_WORDS = re.compile(r"\b(enregistr|sauvegard|sauve)")
+
+
+def save_keys(keys: str) -> bool:
+    """« ctrl+s », « Ctrl + Maj + S »: saving (or saving under another name)."""
+    from aivoicecontrol.desktop.keys import KeyNameError, parse
+
+    try:
+        return any("ctrl" in mods and key.lower() == "s" for mods, key in parse(keys))
+    except KeyNameError:
+        return False
+
+
+def save_asked(*texts: str) -> bool:
+    """The request (or a step of the user's macro) says to save."""
+    return any(SAVE_WORDS.search(normalize(t)) for t in texts if t)
+
+
+def saving_app(window: str | None, windows: list[Any] | None) -> str | None:
+    """The application with tools of its own (WordCraft) whose window keys sent with
+    ``press_keys(window=…)`` reach: the window named, else the one in front. None when unknown."""
+    from aivoicecontrol.connectors import CONNECTORS
+
+    def owner(title: str, app_id: str = "") -> str | None:
+        for connector in CONNECTORS:
+            name = _compact(connector.name)
+            if name in _compact(app_id) or _compact(title).endswith(name):
+                return connector.name
+        return None
+
+    if window:
+        wanted = normalize(window)
+        aimed = [w for w in windows or [] if wanted and wanted in normalize(w.title)]
+        return next(filter(None, (owner(w.title, w.app_id) for w in aimed)), None) or (
+            next((c.name for c in CONNECTORS if _compact(c.name) in _compact(window)), None)
+        )
+    front = next((w for w in windows or [] if w.active), None)
+    return owner(front.title, front.app_id) if front is not None else None
+
+
+def unasked_save_text(app: str) -> str:
+    return (
+        f"Touches non envoyées : enregistrer un document de {app} revient à l'utilisateur, sauf "
+        "quand sa demande le dit (« enregistre… », « sauvegarde… »). Dis-lui que le document est "
+        "modifié à l'écran et qu'il peut l'enregistrer avec Ctrl+S."
+    )

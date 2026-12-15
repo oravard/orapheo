@@ -19,7 +19,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.agent.availability import system_name, unavailable_rule
-from aivoicecontrol.agent.connectors import USE_APP_TOOL, activation_text, awaiting_text, named, use_app_spec
+from aivoicecontrol.agent.connectors import (
+    USE_APP_TOOL,
+    activation_text,
+    awaiting_text,
+    named,
+    save_asked,
+    save_keys,
+    saving_app,
+    unasked_save_text,
+    use_app_spec,
+)
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
 from aivoicecontrol.agent.llm import LlmClient, LlmError, ToolCall
 from aivoicecontrol.agent.macros import (
@@ -428,6 +438,7 @@ class Agent:
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
         self.active_apps: set[str] = set()  # applications whose tools are offered (agent/connectors.py)
         self.tidy = tidy  # what a request opens as a means, closed at its end (agent/tidy.py)
+        self.list_windows: Callable[[], list[Any]] = _desktop_windows  # tests give theirs
         self._result: AgentResult | None = None  # of the request running
         self._images: list[tuple[str, str, str]] = []  # (tool, media type, data) of this turn's calls
 
@@ -754,6 +765,8 @@ class Agent:
             action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
         elif isinstance(target := self._target(tool, call.arguments), str):
             action.decision, action.result = INVALID, target  # refused before asking the user
+        elif refused := await self._unasked_save(tool, call.arguments):
+            action.decision, action.result = INVALID, refused
         else:
             action.decision = await self._decide(action, tool, target)
             if not commit():  # cancelled while the user was asked: not called
@@ -939,7 +952,10 @@ class Agent:
             approved = ", approuvé par l'utilisateur" if plan.approved else ""
             action.result = (
                 f"Macro « {macro.name} » : plan noté ({len(steps)} étapes{approved}) : {plan.listing()}. "
-                f"Commence l'étape 1 : {steps[0]}. Appelle step_done à la fin de chaque étape."
+                f"Commence l'étape 1 : {steps[0]}. Appelle step_done à la fin de chaque étape. Une "
+                "application, un fichier, un dossier ou un contact nommé dans une étape est celui à "
+                "utiliser, jamais un autre à sa place (une étape impossible ainsi : step_done ok=false, "
+                "et le dire)."
             )
 
     async def _save_macro(self, action: Action, args: dict[str, Any]) -> None:
@@ -1094,6 +1110,29 @@ class Agent:
             log.exception("Confirmation failed")
             return "no"
 
+    async def _unasked_save(self, tool: Tool, arguments: dict[str, Any]) -> str:
+        """Why keys saving a document of an application with tools of its own (WordCraft) are
+        not sent: the request did not say to save. Its own tools save only in its agent folder; in
+        its window, the user's document is saved by Ctrl+S when they ask it (15 December 2026).
+        A macro's steps count as the request."""
+        if (
+            tool.server != "desktop"
+            or tool.name != "press_keys"
+            or not save_keys(str(arguments.get("keys", "")))
+        ):
+            return ""
+        plan = self.plan
+        steps = plan.steps if plan is not None and plan.macro else []
+        if save_asked(self.request, *steps):
+            return ""
+        try:
+            windows = await asyncio.to_thread(self.list_windows)
+        except Exception as exc:  # unknown: the prompt's rule only
+            log.debug("Windows not listed for a save: %s", exc)
+            windows = None
+        app = saving_app(arguments.get("window"), windows)
+        return unasked_save_text(app) if app else ""
+
     def _target(self, tool: Tool, arguments: dict[str, Any]) -> Tool | str | None:
         """The tool a scheduling call will run later (its permission applies now), or why it
         cannot be scheduled; None for any other call."""
@@ -1150,3 +1189,9 @@ REFUSAL_MESSAGES = {
     DENIED: "Action refusée : cet outil n'est pas autorisé pour ce modèle. Ne pas réessayer.",
     REFUSED: "Action refusée par l'utilisateur. Ne pas réessayer ; le lui dire.",
 }
+
+
+def _desktop_windows() -> list[Any]:
+    from aivoicecontrol.desktop import wayland
+
+    return wayland.list_windows()

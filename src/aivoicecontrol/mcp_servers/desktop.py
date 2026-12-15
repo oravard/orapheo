@@ -989,6 +989,11 @@ async def press_keys(
     reading = last_read
     if reading is None or not desktop_settings().read_windows:
         return done
+    if active is not None and reading.window_id is not None and reading.window_id != active.id:
+        # keys sent to another window than the one read last (an unreadable editor after a
+        # page of another request): that page's fate is not this action's (« … s'est fermée »
+        # was repeated after each key, 15 December 2026)
+        return done
     try:
         async with Accessibility() as a11y:
             return f"{done}\n{await _observe(a11y, reading, before)}"

@@ -993,6 +993,20 @@ def test_press_keys_in_the_window_named(screen, monkeypatch):
     assert len(Board.pressed) == 1
 
 
+def test_keys_sent_elsewhere_say_nothing_of_the_window_read_last(screen, monkeypatch):
+    """The page read last (another request's, closed since) is not observed when the keys go to
+    another window: « … s'est fermée » was repeated after each key."""
+    from aivoicecontrol.desktop import keys
+
+    monkeypatch.setattr(keys, "_backend", type("Board", (), {"press": lambda self, combos: None}))
+    monkeypatch.setattr(screen.asyncio, "sleep", _no_sleep)
+    monkeypatch.setattr(
+        screen, "last_read", screen.Reading((":1.5", "/gone"), "Firefox", "Pronote", "", {}, window_id="w1")
+    )
+    out = asyncio.run(screen.press_keys("ctrl+End"))  # w2, Writer, is in front
+    assert out == "Touches « ctrl+End » envoyées à « guide.odt — LibreOffice Writer »."
+
+
 def test_wtype_fallback_arguments(monkeypatch):
     from aivoicecontrol.desktop import keys
 

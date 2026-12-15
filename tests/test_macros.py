@@ -166,6 +166,8 @@ def test_the_prompt_asks_a_short_answer_after_a_macro(tmp_path):
     book = MacroBook(tmp_path / "macros.toml")
     book.put(TP)
     assert "réponds brièvement" in macro_rule(book)
+    # « ouvrir LibreOffice Writer » done with WordCraft, « équivalent » (journal, 15 December 2026)
+    assert "jamais un autre à sa place" in macro_rule(book)
 
 
 def test_a_macro_needs_its_values_and_its_name(tmp_path):
