@@ -326,15 +326,32 @@ def test_read_email_gives_the_last_message_and_the_earlier_ones_shortly(with_gma
         assert (sender, rank) == ("Camille", 1)
         return row, g.Shown(place, thread, None)
 
+    kept = []
+
+    async def keep_unread(gmail, shown):
+        kept.append(shown.tree)
+        return True
+
     monkeypatch.setattr(g, "open_conversation", opened)
+    monkeypatch.setattr(g, "keep_unread", keep_unread)
     out = mail.read_email(sender="Camille")
     lines = out.splitlines()
-    assert lines[0] == "Message de l'utilisateur <votre adresse>, reçu 20:07 (non lu, maintenant marqué lu)"
+    assert kept == [thread]  # unread before: marked unread again (Gmail marks it read on opening)
+    assert lines[0] == "Message de l'utilisateur <votre adresse>, reçu 20:07 (non lu, laissé non lu)"
     assert lines[1] == "Objet : Sonde 3.19 envoi"
     assert lines[2] == "Conversation de 2 messages ; les précédents :"
     # the account's full name is hidden, not a first name alone (as with Thunderbird)
     assert lines[3] == "- l'utilisateur, 20:06 : Bonjour, ceci est un essai à 10 €. Camille"
     assert lines[-1] == "Réponse de sonde : ça marche, à bientôt."
+
+    async def not_kept(gmail, shown):
+        return False
+
+    monkeypatch.setattr(g, "keep_unread", not_kept)
+    assert mail.read_email(sender="Camille").splitlines()[0].endswith("(non lu, maintenant marqué lu)")
+    row.unread, kept[:] = False, []
+    monkeypatch.setattr(g, "keep_unread", keep_unread)
+    assert mail.read_email(sender="Camille").splitlines()[0].endswith("reçu 20:07") and kept == []
 
 
 def test_named_recipient_looked_up_in_google_contacts(with_gmail, monkeypatch):

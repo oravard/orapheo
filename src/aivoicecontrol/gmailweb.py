@@ -828,6 +828,33 @@ async def open_conversation(
         return row, Shown(place, tree, shown.window)
 
 
+UNREAD_BUTTON = "marquer comme non lu"
+
+
+async def keep_unread(gmail: Gmail, shown: Shown) -> bool:
+    """The conversation just read marked unread again (Gmail marks it read when it opens; the
+    mail on the computer is left as it was, as with Thunderbird): its « Marquer comme non lu »
+    button, after which Gmail goes back to the list."""
+    async with Accessibility() as a11y:
+        button = next(
+            (
+                n
+                for n in walk(shown.tree)
+                if n.role == "button" and normalize(_name(n)).startswith(UNREAD_BUTTON)
+            ),
+            None,
+        )
+        if button is None or not await click(a11y, button.ref):
+            return False
+        try:
+            await gmail.wait(
+                a11y, lambda p, t: not messages(t), among=gmail.shown, wait_s=10, what="la liste de Gmail"
+            )
+        except ToolError:
+            return False
+        return True
+
+
 async def reply(gmail: Gmail, shown: Shown, everyone: bool) -> str:
     """Click « Répondre » (or « Répondre à tous ») in the conversation shown: its field opens."""
     async with Accessibility() as a11y:

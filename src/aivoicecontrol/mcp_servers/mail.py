@@ -713,7 +713,7 @@ def read_email(
 la copie de Thunderbird sur cet ordinateur, sans rien ouvrir (ou Gmail dans le navigateur) : \
 « lis le dernier mail de Paul », « résume le mail sur la réunion ». Par défaut le plus récent \
 qui correspond. Y répondre : reply_email (mêmes critères). Avec Gmail : la conversation \
-s'affiche et est marquée lue."""
+s'affiche (non lue, elle le reste)."""
     if (gmail := _gmail()) is not None:
         return _run(_gmail_read(gmail, sender, subject, folder, unread_only, rank))
     found = find_message(sender, subject, folder, unread_only, rank)
@@ -768,6 +768,8 @@ async def _gmail_read(
         f"Message de {who}, reçu {last.when or '?'}"
         + (" (non lu, maintenant marqué lu)" if row.unread else "")
     ]
+    if row.unread and await gmailweb.keep_unread(gmail, shown):
+        lines[0] = lines[0].replace("maintenant marqué lu", "laissé non lu")
     lines.append(f"Objet : {title}")
     if len(found) > 1:
         lines.append(f"Conversation de {len(found)} messages ; les précédents :")
