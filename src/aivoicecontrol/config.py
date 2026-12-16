@@ -137,11 +137,11 @@ class LlmConfig:
     api_base_url: str = "https://openrouter.ai/api/v1"
     # Tried in order: the next one is used when a model is saturated or unavailable.
     models: list[str] = field(
-        # Bench 3.8 (39 tools, 9-10 December 2026): super-vl 97 %, 1.4 s; muse-ember 100 %, 1.7 s
-        # (one run); ultra 98 % but 3.0 s, kept for when both are saturated; lightning 92 % last.
+        # Bench 3.8 (39 tools, 9-10 December 2026): super-vl 97 %, 1.4 s; ultra 98 % but 3.0 s;
+        # lightning 92 % last. muse-ember (100 %, 1.7 s) removed: no longer free since 16 December
+        # 2026 (HTTP 404).
         default_factory=lambda: [
             "nvidia/nemotron-3.5-super-vl:free",
-            "meta/muse-ember-1.1:free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "nvidia/nemotron-3.5-lightning:free",
         ]
@@ -237,7 +237,6 @@ def _default_model_profiles() -> dict[str, dict[str, Any]]:
         "nvidia/nemotron-3.5-lightning:free": dict(trusted),
         "nvidia/nemotron-3.5-super-vl:free": dict(trusted),
         "nvidia/nemotron-3-ultra-550b-a55b:free": dict(trusted),
-        "meta/muse-ember-1.1:free": dict(trusted),
     }
 
 
