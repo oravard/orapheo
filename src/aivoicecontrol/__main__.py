@@ -474,10 +474,12 @@ def cmd_devices(args: argparse.Namespace) -> int:
 
     print("Micros :")
     default_in = sd.default.device[0]
+    apis = [a["name"] for a in sd.query_hostapis()]
     for i, d in enumerate(sd.query_devices()):
         if d["max_input_channels"] > 0:
             mark = "*" if i == default_in else " "
-            print(f" {mark} [{i}] {d['name']}")
+            api = f"  ({apis[d['hostapi']]})" if sys.platform == "win32" else ""
+            print(f" {mark} [{i}] {d['name']}{api}")
     if sys.platform.startswith("linux"):
         from aivoicecontrol.platform.linux.evdev_hotkey import list_keyboards
 

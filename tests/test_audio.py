@@ -314,3 +314,150 @@ def test_watchdog_thread_ends_when_the_microphone_closes(monkeypatch):
     rec.close()
     thread.join(1.0)
     assert not thread.is_alive() and rec._watchdog is None
+
+
+# --- devices: one entry per microphone, list read again ----------------------------------------
+
+
+def _windows_sd(entries, *, on_open=None):
+    """A sounddevice with Windows' interfaces; ``entries``: (interface, name) of input devices."""
+    import types
+
+    apis = ["MME", "Windows DirectSound", "Windows WASAPI", "Windows WDM-KS"]
+    state = types.SimpleNamespace(entries=list(entries), reads=0, opened=[])
+
+    def query_devices(device=None, kind=None):
+        rows = [{"name": n, "hostapi": apis.index(a), "max_input_channels": 1} for a, n in state.entries]
+        return rows if device is None else {"default_samplerate": 16000.0}
+
+    def stream(samplerate, callback, device=None, **kw):
+        if on_open:
+            on_open(state, device)
+        state.opened.append(device)
+        return OpenStream(samplerate, callback)
+
+    def reinit():
+        state.reads += 1
+
+    fake = types.SimpleNamespace(
+        query_hostapis=lambda: [{"name": a} for a in apis],
+        query_devices=query_devices,
+        InputStream=stream,
+        _terminate=lambda: None,
+        _initialize=reinit,
+    )
+    return fake, state
+
+
+RAZER = "Microphone (Razer Seiren V3 Mini)"
+CONSOLE = [
+    ("MME", "Mappeur de sons Microsoft - Input"),
+    ("MME", RAZER[:31]),
+    ("Windows DirectSound", "Pilote de capture audio principal"),
+    ("Windows DirectSound", RAZER),
+    ("Windows WASAPI", RAZER),
+    ("Windows WDM-KS", RAZER),
+]
+
+
+def test_windows_microphones_offered_once_and_opened_through_one_interface(monkeypatch):
+    """16 December 2026, Windows PC loulou: the Razer was offered three times, and none of them
+    opened (its name matched several devices: sounddevice gave « Invalid device »)."""
+    import sys
+
+    from aivoicecontrol.audio import devices
+
+    fake, _ = _windows_sd(CONSOLE)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert devices.microphone_names() == [RAZER]
+    assert devices.find_input(RAZER) == 1  # MME, its name cut at 31 characters
+    assert devices.find_input(RAZER[:31]) == 1  # a name saved from the old list
+    assert devices.find_input("Seiren") == 1  # part of a name
+    assert devices.find_input(None) is None and devices.find_input(3) == 3
+    remote = [(a, n) for a, n in CONSOLE if a == "Windows WDM-KS"] + [
+        ("MME", "Sortie audio de l'ordinateur di"),
+        ("Windows WASAPI", "Sortie audio de l'ordinateur distant"),
+    ]  # a remote desktop session: the microphone is only seen through WDM-KS
+    fake, _ = _windows_sd(remote)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    assert devices.find_input(RAZER) is None  # the default microphone: the remote computer's
+    assert devices.microphone_names() == ["Sortie audio de l'ordinateur distant"]
+
+
+def test_the_device_list_is_read_again_when_the_microphone_fails_to_open(monkeypatch):
+    """16 December 2026, after a suspend: every microphone gave « Invalid device » or « A device
+    ID has been used that is out of range » until the assistant was restarted (PortAudio's list
+    read at its start, the USB microphone back as a new device)."""
+    import sys
+
+    from aivoicecontrol.audio import devices
+    from aivoicecontrol.audio.capture import Recorder
+
+    def stale_until_read_again(state, device):
+        if state.reads == 0:
+            raise RuntimeError("Error opening InputStream: Invalid device [PaErrorCode -9996]")
+
+    fake, state = _windows_sd(CONSOLE, on_open=stale_until_read_again)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(devices, "_open", 0)
+    monkeypatch.setattr(devices, "_refreshed_at", -1e9)
+    rec = Recorder(RAZER, keep_open=True, watchdog=False)
+    rec.open()
+    assert state.reads == 1 and state.opened == [1] and devices._open == 1
+    rec.close()
+    assert devices._open == 0
+
+
+def test_the_device_list_is_not_read_again_while_a_stream_is_open(monkeypatch):
+    import sys
+
+    from aivoicecontrol.audio import devices
+
+    fake, state = _windows_sd(CONSOLE)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    monkeypatch.setattr(devices, "_open", 0)
+    monkeypatch.setattr(devices, "_refreshed_at", -1e9)
+    clock = Clock()
+    devices.opened()  # the voice speaking: reading the list again would close its stream
+    assert not devices.refresh(clock)
+    devices.closed()
+    assert devices.refresh(clock) and state.reads == 1
+    clock.t += 1.0
+    assert not devices.refresh(clock)  # not again at once
+    clock.t += devices.REFRESH_MIN_S
+    assert devices.refresh(clock) and state.reads == 2
+
+
+def test_a_click_as_the_stream_opens_does_not_bring_reopening_back_to_short_delays(open_mic):
+    """16 December 2026, remote desktop session: each new stream gave a click, then zeros; the
+    click counted as sound and the stream was reopened every 3 s, never less often."""
+    rec = open_mic
+    reopened = []
+    for _ in range(40):
+        stream = OpenStream.instances[-1]
+        if not getattr(stream, "clicked", False):
+            stream.clicked = True
+            rec.clock.t += 0.05
+            stream.feed(0.001, 16)  # the click as it opens
+        stream.feed(0.0)
+        rec.clock.t += 0.45
+        if rec.check():
+            reopened.append(round(rec.clock.t - 100.0, 2))
+    assert reopened == [2.3, 6.4, 14.55]  # after 2 s, then 4 s, 8 s… (checked every 0.5 s)
+
+
+def test_zeros_of_a_remote_desktop_microphone_leave_the_stream_open(open_mic, monkeypatch):
+    """Its microphone gives exact zeros until the remote computer sends its sound, which it
+    starts once the stream is open: reopening it would stop it again."""
+    from aivoicecontrol.audio import devices
+
+    monkeypatch.setattr(devices, "remote_session", lambda: True)
+    rec = open_mic
+    for _ in range(20):
+        OpenStream.instances[-1].feed(0.0)
+        rec.clock.t += 0.5
+        assert not rec.check()
+    rec.clock.t += 2.5  # no audio block at all: opened again
+    assert rec.check() and len(OpenStream.instances) == 2

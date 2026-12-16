@@ -24,6 +24,8 @@ from typing import Protocol
 
 import numpy as np
 
+from aivoicecontrol.audio import devices
+
 log = logging.getLogger(__name__)
 
 # The audio output sleeps when unused (PipeWire suspends it after 5 s, then the sound chip
@@ -290,7 +292,12 @@ class Speaker:
                     device=self.output_device,
                     callback=self._callback,
                 )
-                stream.start()
+                devices.opened()  # the list of devices is not read again while it is open
+                try:
+                    stream.start()
+                except Exception:
+                    self._close_stream(stream)
+                    raise
                 self._output, self._opened_at = stream, self._clock()
                 self._latency = float(getattr(stream, "latency", 0.0) or 0.0)
                 self._last_pull = self._opened_at  # (its first request comes a little later)
@@ -329,6 +336,8 @@ class Speaker:
             stream.close()
         except Exception:
             log.exception("Audio output not closed")
+        finally:
+            devices.closed()
         log.debug("Audio output closed")
 
     def _buffered(self) -> bool:

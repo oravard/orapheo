@@ -89,23 +89,11 @@ PERMISSION_LEVELS = [("allow", "autorisé"), ("confirm", "avec confirmation"), (
 BUILTIN_PROFILES = frozenset(PermissionsConfig().models)  # removing them would not last: defaults
 
 
-_GENERIC_DEVICES = {"default", "sysdefault", "pipewire", "pulse", "dmix", "dsnoop"}
-
-
 def list_microphones() -> list[str]:
-    """Names of the audio input devices worth offering.
+    """Names of the microphones worth offering, each once (:mod:`aivoicecontrol.audio.devices`)."""
+    from aivoicecontrol.audio.devices import microphone_names
 
-    With PipeWire/PulseAudio, the sound server's sources are listed and raw ALSA devices
-    ("… (hw:2,0)", which would lock the microphone for other applications) are hidden.
-    """
-    try:
-        import sounddevice as sd
-
-        names = [d["name"] for d in sd.query_devices() if d["max_input_channels"] > 0]
-    except Exception:
-        return []
-    names = [n for n in names if n not in _GENERIC_DEVICES]
-    return [n for n in names if "(hw:" not in n] or names
+    return microphone_names()
 
 
 def _html(text: str) -> str:

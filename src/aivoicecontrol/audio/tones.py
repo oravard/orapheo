@@ -11,6 +11,8 @@ import threading
 
 import numpy as np
 
+from aivoicecontrol.audio import devices
+
 log = logging.getLogger(__name__)
 
 RATE = 48_000
@@ -40,7 +42,11 @@ def _play(kind: str, device: str | int | None) -> None:
         import sounddevice as sd
 
         data = tone(kind)
-        with sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", device=device) as stream:
-            stream.write(np.concatenate([data, np.zeros(int(0.05 * RATE), dtype=np.float32)]))
+        devices.opened()  # the list of devices is not read again meanwhile
+        try:
+            with sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", device=device) as stream:
+                stream.write(np.concatenate([data, np.zeros(int(0.05 * RATE), dtype=np.float32)]))
+        finally:
+            devices.closed()
     except Exception as exc:
         log.debug("Sound %s not played: %s", kind, exc)

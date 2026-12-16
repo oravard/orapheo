@@ -19,6 +19,9 @@ JACK still says it is active but only receives zeros: its input is no longer con
 microphone, and only a new stream is. Right after the resume, PipeWire may not be ready yet and
 the new stream fail to open: the watchdog keeps trying (1 s, then 2 s, 4 s… later) as long as
 the microphone is meant to be open, instead of leaving standby listening deaf until a key press.
+Before opening a deaf stream again, and when an opening fails, the list of devices is read
+again (:func:`aivoicecontrol.audio.devices.refresh`): under Windows, a USB microphone comes back
+from a suspend as a new device, unknown to the list PortAudio read at its start.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from aivoicecontrol.audio import devices
 from aivoicecontrol.audio.wav import SAMPLE_RATE, resample
 
 log = logging.getLogger(__name__)
@@ -127,18 +131,11 @@ class Recorder:
             log.warning("Microphone stream stopped: opening it again")
             self._close_stream()
         try:
-            stream = self._open(sd, self._stream_rate)
-        except Exception as exc:  # PortAudioError, invalid device…
-            native = self._native_rate(sd)
-            if native is None or native == self._stream_rate:
-                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
-            # Some sources only run at their own rate (PipeWire through JACK: 48 kHz).
-            log.info("Microphone opened at %d Hz, resampled to %d Hz", native, self.sample_rate)
-            self._stream_rate = native
-            try:
-                stream = self._open(sd, native)
-            except Exception as exc2:
-                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc2}") from exc2
+            stream = self._open_device(sd)
+        except CaptureError:
+            if not devices.refresh():  # a list read before a suspend…
+                raise
+            stream = self._open_device(sd)
         self._stream = stream
         self._opened_at = self._clock()
         self._failed_at, self._open_retry_s = None, WATCH_INTERVAL_S
@@ -155,27 +152,61 @@ class Recorder:
             self._open_retry_s = min(self._open_retry_s * 2, MAX_RETRY_S)
         self._failed_at = now
 
-    def _open(self, sd, rate: int):
+    def _open_device(self, sd):
+        try:
+            device = devices.find_input(self.device)
+        except Exception as exc:
+            raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
+        try:
+            return self._open(sd, device, self._stream_rate)
+        except Exception as exc:  # PortAudioError, invalid device…
+            native = self._native_rate(sd, device)
+            if native is None or native == self._stream_rate:
+                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc}") from exc
+            # Some sources only run at their own rate (PipeWire through JACK: 48 kHz).
+            log.info("Microphone opened at %d Hz, resampled to %d Hz", native, self.sample_rate)
+            self._stream_rate = native
+            try:
+                return self._open(sd, device, native)
+            except Exception as exc2:
+                raise CaptureError(f"Cannot open microphone {self.device or '(default)'}: {exc2}") from exc2
+
+    def _open(self, sd, device, rate: int):
         self.max_samples = int(self.max_duration_s * rate)
         self._preroll_samples = int(self.preroll_s * rate)
         stream = sd.InputStream(
-            samplerate=rate, channels=1, dtype="float32", device=self.device, callback=self._callback
+            samplerate=rate, channels=1, dtype="float32", device=device, callback=self._callback
         )
-        stream.start()
+        devices.opened()
+        try:
+            stream.start()
+        except Exception:
+            self._end(stream)
+            raise
         return stream
+
+    @staticmethod
+    def _end(stream) -> None:
+        try:
+            stream.close()
+        except Exception as exc:
+            log.debug("Closing the microphone: %s", exc)
+        finally:
+            devices.closed()
 
     def _close_stream(self) -> None:
         stream, self._stream = self._stream, None
         if stream is not None:
             try:
                 stream.stop()
-                stream.close()
             except Exception as exc:  # the device may be gone
-                log.debug("Closing the microphone: %s", exc)
+                log.debug("Stopping the microphone: %s", exc)
+            self._end(stream)
 
-    def _native_rate(self, sd) -> int | None:
+    @staticmethod
+    def _native_rate(sd, device) -> int | None:
         try:
-            return int(sd.query_devices(self.device, "input")["default_samplerate"])
+            return int(sd.query_devices(device, "input")["default_samplerate"])
         except Exception:
             return None
 
@@ -200,7 +231,9 @@ class Recorder:
         now = self._clock()
         if self._stream is None:
             return self.keep_open and self._wanted and self._retry_opening(now)
-        if self._last_sound > self._opened_at:  # this stream has delivered sound
+        # This stream has delivered sound for a while, not only a click as it opened (each new
+        # stream of a remote desktop session did: reopened every 3 s, never tried less often).
+        if self._last_sound - self._opened_at >= DEAF_S:
             self._retry_s = DEAF_S
         silent_s = now - max(self._last_sound, self._opened_at)
         if silent_s < DEAF_S:
@@ -208,6 +241,11 @@ class Recorder:
         if now - self._opened_at < self._retry_s:  # just reopened, without effect yet
             return False
         stalled = now - max(self._last_block, self._opened_at) >= DEAF_S
+        if not stalled and devices.remote_session():
+            # The microphone of a remote desktop session gives exact zeros until the remote
+            # computer sends its sound, which it starts only once the stream is open (16
+            # December 2026): reopening it would stop it again.
+            return False
         log.warning(
             "Microphone stream delivers %s for %.0f s (after a suspend?): opening it again",
             "nothing" if stalled else "only silence",
@@ -215,6 +253,7 @@ class Recorder:
         )
         self._close_stream()
         self._retry_s = min(self._retry_s * 2, MAX_RETRY_S)
+        devices.refresh()  # after a suspend, the microphone may be a new device
         try:
             self._ensure_open()
         except CaptureError as exc:  # tried again by the watchdog (PipeWire not ready yet…)
