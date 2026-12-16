@@ -65,6 +65,9 @@ class LlmReply:
     usage: Usage | None = None  # None: the API did not say
 
 
+GONE_S = 3600.0  # a model answering 404 is set aside this long
+
+
 class LlmClient:
     def __init__(
         self,
@@ -83,6 +86,9 @@ class LlmClient:
             headers["Authorization"] = f"Bearer {api_key}"
         self._client = client or httpx.AsyncClient(base_url=base_url, headers=headers, timeout=timeout_s)
         self._vision: dict[str, bool] | None = None  # model id -> takes images (asked once)
+        # model id -> when it answered 404 (withdrawn, no longer free): not asked again for
+        # GONE_S, rather than at each turn of each request
+        self._gone: dict[str, float] = {}
 
     async def accepts_images(self, model: str) -> bool:
         """Whether ``model`` takes images, from the service's model list (OpenRouter's
@@ -113,7 +119,9 @@ class LlmClient:
         forbids calls. The reply's ``model`` is the configured id of the model that answered."""
         failures = []
         images = has_images(messages)
-        for model in self.models:
+        now = time.monotonic()
+        models = [m for m in self.models if now - self._gone.get(m, -GONE_S) >= GONE_S] or self.models
+        for model in models:
             sent = messages
             if images and not await self.accepts_images(model):
                 sent = without_images(messages)
@@ -137,10 +145,18 @@ class LlmClient:
             if resp.status_code != 200 or error or not data.get("choices"):
                 detail = (error or {}).get("message") if isinstance(error, dict) else error
                 failures.append(f"{model}: HTTP {resp.status_code} {detail or resp.text[:120]}")
+                gone = resp.status_code == 404
+                if gone:
+                    self._gone[model] = time.monotonic()
                 log.warning(
-                    "LLM %s failed (HTTP %s: %s), trying the next model", model, resp.status_code, detail
+                    "LLM %s failed (HTTP %s: %s), trying the next model%s",
+                    model,
+                    resp.status_code,
+                    detail,
+                    f" (not asked again for {GONE_S / 60:.0f} min)" if gone else "",
                 )
                 continue
+            self._gone.pop(model, None)
             reply = _parse_reply(data, model, latency)
             reply.failures = failures
             if reply.usage is not None:

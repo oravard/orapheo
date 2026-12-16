@@ -153,6 +153,9 @@ def fakes(monkeypatch):
     monkeypatch.setattr(platform, "create_text_injector", lambda config: made["injector"])
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
     monkeypatch.setattr(vad, "warm_up", lambda: None)
+    import aivoicecontrol.stt.local as local
+
+    monkeypatch.setattr(local, "computes_float16", lambda: True)  # the dictation's model reused
     # never the user's desktop
     monkeypatch.setattr(wayland, "WindowWatcher", FakeWatcher)
     monkeypatch.setattr(wayland, "front_window", lambda watcher=None: None)
@@ -1052,6 +1055,30 @@ def test_command_key_ends_a_keyboard_dictation_once_held(fakes, feeders, monkeyp
     feeder.join()
     command.on_finish()
     service.stop()
+
+
+def test_the_name_looked_for_by_a_small_model_unless_the_gpu_computes_float16(fakes, monkeypatch):
+    import aivoicecontrol.stt.local as local
+
+    service = DictationService(Config(), lambda status: None)
+    service.engine = fakes["engine"]
+    assert service._name_engine() is fakes["engine"]  # float16 GPU: the dictation's model
+    service = DictationService(Config(), lambda status: None)
+    service.engine = fakes["engine"]
+    monkeypatch.setattr(local, "computes_float16", lambda: False)  # GTX 10xx, or no GPU
+    engine = service._name_engine()
+    assert isinstance(engine, local.FasterWhisperEngine) and engine.model_name == "small"
+    assert engine._model is None and service._name_engine() is engine  # loaded once, later
+    config = Config()
+    config.wake.model = config.stt.model  # chosen: kept
+    service = DictationService(config, lambda status: None)
+    service.engine = fakes["engine"]
+    assert service._name_engine() is fakes["engine"]
+    config = Config()
+    config.stt.model = "small"  # the dictation's model is already a small one
+    service = DictationService(config, lambda status: None)
+    service.engine = fakes["engine"]
+    assert service._name_engine() is fakes["engine"]
 
 
 def test_keyboard_dictation_needs_a_local_whisper(fakes, monkeypatch):

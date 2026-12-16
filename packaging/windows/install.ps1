@@ -107,10 +107,17 @@ if ($running.Count -gt 0) {
 }
 # A NVIDIA card with its driver (nvidia-smi comes with it): transcription on the GPU, with the
 # cuBLAS libraries (option cuda, about 600 MB more).
+# Its whole output read before taking the first line: « | Select-Object -First 1 » stops
+# nvidia-smi as soon as a line comes, and its exit code is then -1 now and then (a card seen
+# as missing, installed without the cuda option: seen on a GTX 1050 Ti, 16 December 2026).
 $gpu = $null
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
-    $gpu = & nvidia-smi --query-gpu=name --format=csv,noheader 2>$null | Select-Object -First 1
-    if ($LASTEXITCODE -ne 0) { $gpu = $null }
+    $names = @(& nvidia-smi --query-gpu=name --format=csv,noheader 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $names.Count -gt 0 -and $names[0]) { $gpu = "$($names[0])".Trim() }
+}
+if (-not $gpu) {  # nvidia-smi missing or failing: the cards Windows knows, with their driver
+    $gpu = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match 'NVIDIA' } | Select-Object -ExpandProperty Name -First 1
 }
 if ($gpu) {
     $extras = 'cuda,tts'

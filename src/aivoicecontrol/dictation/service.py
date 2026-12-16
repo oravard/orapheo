@@ -72,6 +72,9 @@ RESTART_AFTER_STOP_S = 1.0
 AGENT_DICTATION_START_S = 30.0  # « que je vais te dicter », then nothing said: given up
 # A scheduled task speaks while the user dictates or a request is under way: tried again later.
 ANNOUNCE_RETRY_S = 2.0
+# Whisper models no bigger than « small », the one looking for the name otherwise: a local
+# dictation with one of them looks for the name itself
+SMALL_MODELS = ("tiny", "tiny.en", "base", "base.en", "small", "small.en")
 
 
 @dataclass
@@ -190,6 +193,7 @@ class DictationService:
         self._delayed_start: threading.Timer | None = None
         self._wake: WakeListener | None = None  # hands-free listening, while active
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
+        self._float16: bool | None = None  # a GPU computing float16 (the name's model)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
@@ -759,9 +763,12 @@ class DictationService:
 
     def _name_engine(self) -> SttEngine:
         """The model looking for the name, always on this computer: the dictation's own when it
-        is local, else (cloud dictation) a small local one."""
+        is local and on a GPU computing float16, else a small local one (cloud dictation, an
+        older GPU or the processor: the name's confirmation, the end of a request and a spoken
+        « oui » each wait for it; large-v3-turbo takes 1.3 s on a GTX 1050 Ti, small 0.4 s)."""
         stt, model = self.config.stt, self.config.wake.model
-        if stt.engine == "local" and model in ("", stt.model) and self.engine is not None:
+        local = stt.engine == "local" and self.engine is not None
+        if local and (model == stt.model or (model == "" and self._dictation_model_quick())):
             return self.engine
         if self._standby_engine is None:
             from aivoicecontrol.stt.local import FasterWhisperEngine
@@ -771,6 +778,17 @@ class DictationService:
                 model or "small", language=self.config.language, device=device
             )
         return self._standby_engine
+
+    def _dictation_model_quick(self) -> bool:
+        """The local dictation's model answers at once: on a GPU computing float16, or a
+        model no bigger than the one taken otherwise."""
+        if self.config.stt.model in SMALL_MODELS:
+            return True
+        if self._float16 is None:
+            from aivoicecontrol.stt.local import computes_float16
+
+            self._float16 = self.config.stt.device != "cpu" and computes_float16()
+        return self._float16
 
     def _on_wake_event(self, event: WakeEvent, audio) -> None:
         """Called on the listening thread."""

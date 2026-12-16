@@ -27,6 +27,23 @@ def _gpu_compute_type() -> str:
     return next((t for t in GPU_COMPUTE_TYPES if t in supported), "float32")
 
 
+def computes_float16() -> bool:
+    """A GPU computing float16 is usable here (from Volta on): large models answer at once.
+    On an older card (GTX 10xx) or the processor, large-v3-turbo takes over a second for a
+    few seconds of audio (1.3 s on a GTX 1050 Ti, small 0.4 s)."""
+    from aivoicecontrol.stt.cuda_libs import missing_cuda_libs, preload_nvidia_libs
+
+    try:
+        preload_nvidia_libs()
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() == 0 or missing_cuda_libs():
+            return False
+        return "float16" in ctranslate2.get_supported_compute_types("cuda")
+    except Exception:
+        return False
+
+
 class FasterWhisperEngine(SttEngine):
     name = "local"
 

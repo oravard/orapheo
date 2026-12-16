@@ -44,6 +44,50 @@ def test_llm_falls_back_to_the_next_model():
     assert reply.failures == ["a: HTTP 429 Provider returned error"]
 
 
+def test_a_model_answering_404_is_not_asked_again_at_each_turn(monkeypatch):
+    from aivoicecontrol.agent import llm as llm_module
+
+    seen = []
+
+    def handler(request):
+        model = json.loads(request.content)["model"]
+        seen.append(model)
+        if model == "a":
+            return httpx.Response(404, json={"error": {"message": "unavailable for free"}})
+        if model == "b":
+            return httpx.Response(429, json={"error": {"message": "busy"}})
+        return completion({"content": "OK"}, "c")
+
+    client = llm_with(handler, models=("a", "b", "c"))
+    message = [{"role": "user", "content": "x"}]
+
+    async def turns(n):
+        return [await client.chat(message, []) for _ in range(n)]
+
+    replies = asyncio.run(turns(2))
+    assert seen == ["a", "b", "c", "b", "c"]  # 429 is passing: asked again; 404 set aside
+    assert replies[1].failures == ["b: HTTP 429 busy"]
+    now = llm_module.time.monotonic()
+    monkeypatch.setattr(llm_module.time, "monotonic", lambda: now + llm_module.GONE_S)
+    seen.clear()
+    asyncio.run(turns(1))
+    assert seen == ["a", "b", "c"]  # an hour later: tried again
+
+
+def test_every_model_set_aside_they_are_all_tried_anyway():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content)["model"])
+        return httpx.Response(404, json={"error": {"message": "gone"}})
+
+    client = llm_with(handler)
+    for _ in range(2):
+        with pytest.raises(LlmError):
+            asyncio.run(client.chat([{"role": "user", "content": "x"}], []))
+    assert seen == ["a", "b", "a", "b"]
+
+
 def test_llm_reply_counts_its_tokens():
     usage = {
         "prompt_tokens": 9800, "completion_tokens": 192, "cost": 0, "is_byok": False,
