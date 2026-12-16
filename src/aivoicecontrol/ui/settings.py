@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from aivoicecontrol.agent.permissions import stricter_fallbacks
 from aivoicecontrol.agent.tools import ServerSpec, spec_from_entry
 from aivoicecontrol.agent.trust import (
     COMMAND_CHANGED,
@@ -545,8 +546,54 @@ class SettingsDialog(QDialog):
         )
         note.setWordWrap(True)
         layout.addWidget(note)
+        self.fallback_note = QLabel()
+        self.fallback_note.setWordWrap(True)
+        self.fallback_note.setVisible(False)
+        layout.addWidget(self.fallback_note)
+        self.llm_models.textChanged.connect(self._update_fallback_note)
+        self.perm_safe.currentIndexChanged.connect(self._update_fallback_note)
+        self.perm_risky.currentIndexChanged.connect(self._update_fallback_note)
+        self.profiles.itemChanged.connect(self._update_fallback_note)
+
+        always = QLabel(
+            "<b>Toujours demandé, pour tous les modèles</b> (même ceux dont les actions à risque "
+            "sont autorisées) :"
+        )
+        always.setWordWrap(True)
+        layout.addWidget(always)
+        self.confirm_power = QCheckBox("Demander avant d'éteindre, de redémarrer ou de fermer la session")
+        self.confirm_power.setToolTip(
+            "Les programmes ouverts sont fermés : du travail non enregistré peut être perdu. La mise "
+            "en veille, qui ne ferme rien, suit le réglage du modèle."
+        )
+        layout.addWidget(self.confirm_power)
+        self.confirm_stop = QCheckBox("Demander avant d'arrêter un programme")
+        self.confirm_stop.setToolTip("Du travail non enregistré peut être perdu.")
+        layout.addWidget(self.confirm_stop)
         self._update_profile_buttons()
         return page
+
+    def _update_fallback_note(self, *_args) -> None:
+        """C2 (16 December 2026): permissions stay per model; a fallback model more restricted
+        than the first is shown here, and named in the questions it asks."""
+        models = [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]
+        try:
+            config = PermissionsConfig(
+                safe=self.perm_safe.currentData(),
+                risky=self.perm_risky.currentData(),
+                models=self._profiles_result(),
+            )
+        except AttributeError:  # a row being added, its levels not there yet
+            return
+        stricter = stricter_fallbacks(config, models)
+        self.fallback_note.setVisible(bool(stricter))
+        if stricter:
+            listed = " ; ".join(f"{model} ({said})" for model, said in stricter)
+            self.fallback_note.setText(
+                f"Modèles de secours plus restreints que le modèle principal {models[0]} : {listed}. "
+                "Quand l'un d'eux répond à sa place, il demande plus souvent confirmation, et la "
+                "question le dit."
+            )
 
     def _desktop_tab(self) -> QWidget:
         page = QWidget()
@@ -1377,6 +1424,8 @@ class SettingsDialog(QDialog):
             combo = _combo(list(PERMISSION_LEVELS))
             _select(combo, profile.get(key, fallback.currentData()))
             self.profiles.setCellWidget(row, col, combo)
+            combo.currentIndexChanged.connect(self._update_fallback_note)
+        self._update_fallback_note()
         if edit:
             self.profiles.setCurrentCell(row, 0)
             self.profiles.editItem(name)
@@ -1386,6 +1435,7 @@ class SettingsDialog(QDialog):
         row = self.profiles.currentRow()
         if row >= 0 and self.profiles.item(row, 0).text() not in BUILTIN_PROFILES:
             self.profiles.removeRow(row)
+            self._update_fallback_note()
 
     def _update_profile_buttons(self) -> None:
         row = self.profiles.currentRow()
@@ -1460,6 +1510,9 @@ class SettingsDialog(QDialog):
         self.read_windows.setChecked(c.desktop.read_windows)
         self.confirm_reading.setChecked(c.permissions.tools.get("read_window", "allow") != "allow")
         self.confirm_clipboard.setChecked(c.permissions.tools.get("get_clipboard", "allow") != "allow")
+        self.confirm_power.setChecked(c.permissions.tools.get("power_action", "allow") != "allow")
+        self.confirm_stop.setChecked(c.permissions.tools.get("signal_process", "allow") != "allow")
+        self._update_fallback_note()
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
         self.tidy_up.setChecked(c.desktop.tidy_up)
@@ -1523,6 +1576,8 @@ class SettingsDialog(QDialog):
         c.permissions.tools = dict(c.permissions.tools)
         c.permissions.tools["read_window"] = "confirm" if self.confirm_reading.isChecked() else "allow"
         c.permissions.tools["get_clipboard"] = "confirm" if self.confirm_clipboard.isChecked() else "allow"
+        c.permissions.tools["power_action"] = "confirm" if self.confirm_power.isChecked() else "allow"
+        c.permissions.tools["signal_process"] = "confirm" if self.confirm_stop.isChecked() else "allow"
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
         c.desktop.tidy_up = self.tidy_up.isChecked()

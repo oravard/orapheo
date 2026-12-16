@@ -104,6 +104,10 @@ class LlmClient:
                 log.warning("Model list unavailable, images not sent: %s", exc)
         return self._vision.get(model, False)
 
+    def set_aside(self, model: str) -> bool:
+        """Whether ``model`` answered 404 within the hour: not asked at the moment."""
+        return time.monotonic() - self._gone.get(model, -GONE_S) < GONE_S
+
     async def aclose(self) -> None:
         await self._client.aclose()
 

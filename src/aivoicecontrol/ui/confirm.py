@@ -49,9 +49,14 @@ class ConfirmDialog(QDialog):
             args.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             args.setStyleSheet("font-family: monospace;")
             layout.addWidget(args)
+        if action.why:  # why it is asked: the setting deciding it, a fallback model
+            why = QLabel(action.why)
+            why.setWordWrap(True)
+            layout.addWidget(why)
+        kind = "Action à risque demandée" if tool.risky else "Demandé"
         note = QLabel(
-            f"Action à risque demandée par le modèle {action.model or '?'} (outil {tool.name}). "
-            f"Sans réponse dans {CONFIRM_TIMEOUT_S / 60:.0f} min, elle est refusée."
+            f"{kind} par le modèle {action.model or '?'} (outil {tool.name}). "
+            f"Sans réponse dans {CONFIRM_TIMEOUT_S / 60:.0f} min, c'est refusé."
         )
         note.setWordWrap(True)
         note.setEnabled(False)  # secondary text
@@ -60,6 +65,7 @@ class ConfirmDialog(QDialog):
         buttons = QDialogButtonBox()
         self.refuse_button = buttons.addButton("Refuser", QDialogButtonBox.ButtonRole.RejectRole)
         self.session_button = self._add(buttons, "Autoriser pour la session", SESSION)
+        self.session_button.setVisible(action.for_session)  # else it holds for this time only
         self.allow_button = self._add(buttons, "Autoriser", YES)
         self.refuse_button.setDefault(True)
         self.refuse_button.setFocus()

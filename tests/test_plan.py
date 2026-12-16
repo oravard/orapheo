@@ -253,3 +253,14 @@ def test_the_plan_question():
     assert confirm_sentence(rules, single, action_request(single)) == (
         "Mettre à la corbeille « a » demande une autorisation. Je peux continuer ?"
     )
+
+
+def test_question_asked_by_a_fallback_model_says_so():
+    from aivoicecontrol.agent.agent import Action
+
+    rules = get_rules("fr")
+    action = Action("wipe", {"target": "a"}, model="m", fallback="main")
+    assert confirm_sentence(rules, action, "effacer a") == (
+        "Le modèle principal ne répond pas, c'est le modèle de secours qui demande. "
+        "Effacer a demande une autorisation. Je peux continuer ?"
+    )

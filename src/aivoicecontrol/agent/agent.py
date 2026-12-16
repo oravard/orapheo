@@ -54,7 +54,7 @@ from aivoicecontrol.agent.macros import (
     name_key,
     with_params,
 )
-from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy
+from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM, Level, Policy, loses_nothing, rule_reason
 from aivoicecontrol.agent.plan import (
     PLAN_SPEC,
     PLAN_STILL_CONFIRMS,
@@ -81,7 +81,7 @@ from aivoicecontrol.agent.quick_book import (
     quick_rule,
 )
 from aivoicecontrol.agent.quick_book import listing as quick_listing
-from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_tool
+from aivoicecontrol.agent.tasks import SCHEDULE_TOOL, scheduled_arguments, scheduled_tool
 from aivoicecontrol.agent.ticket import RequestWithdrawn
 from aivoicecontrol.agent.tidy import (
     KEEP_ARG,
@@ -342,6 +342,30 @@ WHOLE_HOME_WORDS = (
     "tout le disque", "tout mon disque", "home",
 )  # fmt: skip
 
+# Why a confirmation is asked, besides the permission settings (agent/permissions.py rule_reason)
+WHOLE_HOME_WHY = (
+    "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même "
+    "pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
+)
+TRASH_WHY = (
+    "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
+)
+STILL_WHY = "Demandé même dans un plan approuvé."
+FAILED_WHY = "Une étape du plan a échoué : chaque modification est de nouveau demandée."
+SCHEDULED_WHY = "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
+PLAN_WHY = (
+    "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule "
+    "question pour tout le plan."
+)
+PLAN_NEED_WHY = (
+    "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour "
+    "toutes ses étapes."
+)
+OWN_WHY = "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
+QUICK_WHY = "Commande rapide, avec les autorisations du modèle principal. "
+# What a failure of a model (LlmReply.failures) says, for the user
+FAILURE_WORDS = {"404": "retiré ou plus gratuit", "429": "trop sollicité"}
+
 
 def whole_home_search(action: Action) -> bool:
     folder = (action.arguments or {}).get("folder")
@@ -370,6 +394,9 @@ class Action:
     model: str = ""
     decision: str = ""
     server: str = ""  # of the tool (an application's: agent/connectors.py)
+    why: str = ""  # why the user was asked, shown with the question
+    fallback: str = ""  # asked by a fallback model: the first model, which did not answer
+    for_session: bool = False  # the answer may hold for the session (« Autoriser pour la session »)
 
 
 @dataclass
@@ -442,6 +469,7 @@ class Agent:
         self.list_windows: Callable[[], list[Any]] = _desktop_windows  # tests give theirs
         self._result: AgentResult | None = None  # of the request running
         self._images: list[tuple[str, str, str]] = []  # (tool, media type, data) of this turn's calls
+        self._failures: list[str] = []  # of this turn: models tried before the one answering
 
     def offered_tools(self, model: str) -> list[dict[str, Any]]:
         """Tools proposed to ``model``: those its permissions do not deny; an application's only
@@ -489,10 +517,42 @@ class Agent:
         """The user's quick commands (agent/quick_book.py), with the quick paths."""
         return self.quick.book if self.quick is not None else None
 
-    def _level(self, model: str, tool: Tool) -> Level:
+    def _level(self, model: str, tool: Tool, arguments: dict[str, Any] | None = None) -> Level:
+        return self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
+
+    def _policy_model(self, model: str) -> str:
         if model == QUICK_MODEL:  # a quick path has the permissions of the first model
-            model = next(iter(getattr(self.llm, "models", None) or []), "")
-        return self.policy.level(model, tool.name, tool.server, tool.risky)
+            return self._first_model()
+        return model
+
+    def _first_model(self) -> str:
+        return next(iter(getattr(self.llm, "models", None) or []), "")
+
+    def _rule_why(self, model: str, calls: list[tuple[Tool, dict[str, Any] | None]]) -> str:
+        """The setting that makes the first call asked (agent/permissions.py rule_reason)."""
+        policy_model = self._policy_model(model)
+        for tool, arguments in calls:
+            level, source = self.policy.rule(policy_model, tool.name, tool.server, tool.risky, arguments)
+            if level == "confirm":
+                why = rule_reason(policy_model, tool.name, tool.server, tool.risky, source)
+                return (QUICK_WHY if model == QUICK_MODEL else "") + why
+        return ""
+
+    def _fallback(self, model: str) -> tuple[str, str]:
+        """``model`` answering in place of the first model: (the first model, why it did not)."""
+        main = self._first_model()
+        if not main or model in ("", main, QUICK_MODEL):
+            return "", ""
+        why = ""
+        for failure in self._failures:
+            if failure.startswith(main + ": "):
+                said = failure[len(main) + 2 :]
+                code = re.match(r"HTTP (\d+)", said)
+                why = FAILURE_WORDS.get(code[1], f"erreur HTTP {code[1]}") if code else "injoignable"
+        set_aside = getattr(self.llm, "set_aside", None)
+        if not why and callable(set_aside) and set_aside(main):
+            why = FAILURE_WORDS["404"] + ", mis de côté pour une heure"
+        return main, why
 
     async def run(
         self,
@@ -601,6 +661,7 @@ class Agent:
                 if reply.usage is not None:
                     result.usage.append({**reply.usage.as_record(), "model": reply.model})
                 result.fallbacks += [f for f in reply.failures if f not in result.fallbacks]
+                self._failures = list(reply.failures)
                 plan = self.plan
                 if (
                     not reply.tool_calls
@@ -867,7 +928,7 @@ class Agent:
         self.plan = plan
         action.decision = AUTO
         if plan.changes and not plan.approved and self._plan_needs_approval(model):
-            answer = await self._ask(asked, PLAN_SPEC)
+            answer = await self._ask(asked, PLAN_SPEC, PLAN_WHY.format(model=self._policy_model(model)))
             plan.approved = answer in ("yes", "session")
             plan.refused = not plan.approved
             action.decision = CONFIRMED if plan.approved else REFUSED
@@ -921,7 +982,7 @@ class Agent:
 
     async def _confirmed(self, action: Action, spec: Tool) -> None:
         """Asked every time, whatever the model's permissions: the user's own macros."""
-        answer = await self._ask(action, spec)
+        answer = await self._ask(action, spec, OWN_WHY)
         action.ok = answer in ("yes", "session")
         action.decision = CONFIRMED if action.ok else REFUSED
         if not action.ok:
@@ -1102,7 +1163,18 @@ class Agent:
             for t in self.hub.tools
         )
 
-    async def _ask(self, action: Action, tool: Tool) -> str:
+    async def _ask(self, action: Action, tool: Tool, why: str = "") -> str:
+        """The user's answer: "yes", "session" or "no". The question tells ``why``, and when a
+        fallback model asks, that it does."""
+        main, failed = self._fallback(action.model)
+        if main:
+            action.fallback = main
+            said = f"le modèle principal {main} n'a pas répondu" + (f" ({failed})" if failed else "")
+            allowed = tool.name not in ALWAYS_CONFIRM and self.hub.get(tool.name) is tool
+            if allowed and self._level(main, tool, action.arguments) == "allow":
+                said += " ; lui l'aurait fait sans demander"
+            why = f"Modèle de secours : {said}. {why}".strip()
+        action.why = why
         if self.confirm is None:
             return "no"
         try:
@@ -1148,42 +1220,52 @@ class Agent:
     async def _decide(self, action: Action, tool: Tool, target: Tool | None = None) -> str:
         """``target``: the tool a scheduled call will run, whose permission also applies; its
         confirmation counts for this call only."""
-        levels = [self._level(action.model, t) for t in (tool, target) if t is not None]
+        calls: list[tuple[Tool, dict[str, Any] | None]] = [(tool, action.arguments)]
+        if target is not None:
+            try:
+                later = scheduled_arguments((action.arguments or {}).get("arguments"))
+            except Exception:  # checked by scheduled_tool: not expected
+                later = None
+            calls.append((target, later))
+        levels = [self._level(action.model, t, a) for t, a in calls]
         if "deny" in levels:
             return DENIED
         if whole_home_search(action) and not asks_whole_home(self.request):
             # asked even for a model allowed everything, even in an approved plan
-            return CONFIRMED if await self._ask(action, tool) in ("yes", "session") else REFUSED
+            answer = await self._ask(action, tool, WHOLE_HOME_WHY)
+            return CONFIRMED if answer in ("yes", "session") else REFUSED
         if all(level == "allow" for level in levels):
             return AUTO
         always = tool.name in ALWAYS_CONFIRM or target is not None
         if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
         plan = self.plan
-        if plan is not None and not always and tool.name not in PLAN_STILL_CONFIRMS:
+        still = tool.name in PLAN_STILL_CONFIRMS and not loses_nothing(tool.name, action.arguments)
+        extra = ""
+        if plan is not None and not always and not still:
             if plan.refused:
                 return REFUSED
             if plan.failed:  # no longer the plan approved: each change is asked (below)
-                pass
+                extra = FAILED_WHY
             elif plan.approved and tool.name in TRASH_TOOLS and not self._made_here(action):
-                pass  # an existing file put in the trash: asked even in an approved plan
+                extra = TRASH_WHY  # an existing file put in the trash: asked even in an approved plan
             elif not plan.approved:  # not announced as changing anything: the plan is asked now
                 from aivoicecontrol.agent.journal import action_request  # the journal imports this module
 
                 need = action_request(action)
                 request = Action(PLAN_TOOL, {"steps": plan.steps, "need": need}, model=action.model)
-                plan.approved = await self._ask(request, PLAN_SPEC) in ("yes", "session")
+                plan.approved = await self._ask(request, PLAN_SPEC, PLAN_NEED_WHY) in ("yes", "session")
                 plan.refused = not plan.approved
                 return CONFIRMED if plan.approved else REFUSED
             else:
                 return PLANNED
-        if self.confirm is None:
-            return REFUSED
-        try:
-            answer = await self.confirm(action, tool)
-        except Exception:
-            log.exception("Confirmation failed")
-            return REFUSED
+        elif plan is not None and plan.approved and still:
+            extra = STILL_WHY
+        if target is not None:
+            extra = f"{extra} {SCHEDULED_WHY}".strip()
+        why = f"{self._rule_why(action.model, calls)} {extra}".strip()
+        action.for_session = not always
+        answer = await self._ask(action, tool, why)
         if answer == "session" and always:  # this one only
             return CONFIRMED
         if answer == "session":

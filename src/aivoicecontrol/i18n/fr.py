@@ -549,6 +549,7 @@ RULES = LanguageRules(
     no_answers=NO_ANSWERS,
     answer_prompt="Oui. Non. Vas-y. D'accord. Laisse tomber.",
     confirm_question="{action} demande une autorisation. Je peux continuer ?",
+    fallback_question="Le modèle principal ne répond pas, c'est le modèle de secours qui demande. {question}",
     plan_question="Je vais {plan}. Je peux y aller ?",
     plan_need_question="Pour continuer, je dois {need}, pour : {plan}. Je fais tout le plan ?",
     macro_question="Je lance la macro « {name} »{values} ?",

@@ -358,6 +358,38 @@ def test_settings_voice_commands_and_permissions(qapp):
     assert r.permissions.models["vendor/*"] == {"risky": "allow", "tools": {"trash_path": "deny"}}
 
 
+def test_settings_always_asked_and_stricter_fallbacks(qapp):
+    c = Config()
+    c.llm.models = ["a/main", "b/fallback"]
+    c.permissions.models["a/main"] = {"risky": "allow"}
+    c.permissions.models["b/fallback"] = {"risky": "confirm"}
+    dialog = SettingsDialog(c, microphones=[])
+    assert dialog.confirm_power.isChecked() and dialog.confirm_stop.isChecked()  # default: asked
+    assert "b/fallback (à risque : avec confirmation)" in dialog.fallback_note.text()
+    assert not dialog.fallback_note.isHidden()
+    dialog.llm_models.setPlainText("b/fallback\na/main")  # the restricted one first: nothing to say
+    assert dialog.fallback_note.isHidden()
+    dialog.confirm_power.setChecked(False)
+    r = dialog.result_config()
+    assert r.permissions.tools["power_action"] == "allow"
+    assert r.permissions.tools["signal_process"] == "confirm"
+
+
+def test_confirm_dialog_says_why_and_hides_the_session_button_when_it_holds_once(qapp):
+    from aivoicecontrol.agent.agent import Action
+    from aivoicecontrol.agent.tools import Tool
+    from aivoicecontrol.ui.confirm import ConfirmDialog
+
+    tool = Tool("power_action", "", {}, server="session")
+    action = Action("power_action", {"action": "poweroff"}, model="m", why="Éteindre… est demandé.")
+    dialog = ConfirmDialog("éteins", action, tool)
+    texts = [label.text() for label in dialog.findChildren(QtWidgets.QLabel)]
+    assert "Éteindre… est demandé." in texts
+    assert dialog.session_button.isHidden()
+    action.for_session = True
+    assert not ConfirmDialog("éteins", action, tool).session_button.isHidden()
+
+
 def test_builtin_profiles_cannot_be_removed(qapp):
     dialog = SettingsDialog(Config(), microphones=[])
     dialog.profiles.setCurrentCell(0, 0)

@@ -153,6 +153,7 @@ class LanguageRules:
     no_answers: tuple[str, ...] = ()
     answer_prompt: str = ""
     confirm_question: str = "{action} needs your permission. May I go on?"
+    fallback_question: str = "The main model is not answering; the fallback model is asking. {question}"
     plan_question: str = "I will {plan}. May I go ahead?"  # one confirmation for a planned request
     plan_need_question: str = "To go on, I must {need}, for: {plan}. May I do the whole plan?"
     macro_question: str = "Shall I run the macro “{name}”{values}?"  # the user knows its steps

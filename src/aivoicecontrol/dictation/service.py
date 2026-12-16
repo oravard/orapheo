@@ -111,8 +111,9 @@ def _steps_for_speech(steps) -> list[str]:
 
 def confirm_sentence(rules, action, label: str) -> str:
     """The question read aloud: a planned request is asked once, for its whole plan; a macro
-    by its name only (the user made it)."""
-    return for_speech(_confirm_sentence(rules, action, label))
+    by its name only (the user made it). Asked by a fallback model: said first."""
+    sentence = for_speech(_confirm_sentence(rules, action, label))
+    return rules.fallback_question.format(question=sentence) if action.fallback else sentence
 
 
 def _confirm_sentence(rules, action, label: str) -> str:

@@ -10,6 +10,10 @@ tool, the first setting found wins:
 5. the global ``safe`` / ``risky`` levels (default: safe allowed, risky denied).
 
 A model without a profile thus gets the most restrictive treatment of risky tools.
+
+A global « confirm » kept for losing unsaved work does not apply to the calls of the tool that
+lose nothing (``LOSES_NOTHING``: a suspend): the model's own level decides, as for any tool.
+``Policy.rule`` says which setting decided, for the confirmation to tell why it is asked.
 """
 
 from __future__ import annotations
@@ -31,6 +35,22 @@ Level = Literal["deny", "confirm", "allow"]
 LEVELS: tuple[Level, ...] = ("deny", "confirm", "allow")
 LABELS = {"deny": "interdit", "confirm": "avec confirmation", "allow": "autorisé"}
 
+# Where a level came from (Policy.rule): the profile's tool or category entry, the global tool
+# entry, the profile's safe/risky level, the global safe/risky level (a model without a profile).
+Source = Literal["tool", "category", "global", "risk", "default", "none"]
+
+# Calls of a tool confirmed for every model that lose no work: the global « confirm » of the tool
+# (stopping programs, shutting down) is not theirs. Tool -> (argument, values).
+LOSES_NOTHING: dict[str, tuple[str, frozenset[str]]] = {
+    "power_action": ("action", frozenset({"suspend", "hibernate"})),
+}
+
+
+def loses_nothing(tool: str, arguments: dict[str, Any] | None) -> bool:
+    """A suspend: nothing is closed, unlike a shutdown, a restart or a logout."""
+    entry = LOSES_NOTHING.get(tool)
+    return entry is not None and isinstance(arguments, dict) and arguments.get(entry[0]) in entry[1]
+
 
 class Policy:
     def __init__(self, config: PermissionsConfig) -> None:
@@ -46,20 +66,108 @@ class Policy:
                 return profile
         return {}
 
-    def level(self, model: str, tool: str, category: str, risky: bool) -> Level:
+    def level(
+        self, model: str, tool: str, category: str, risky: bool, arguments: dict[str, Any] | None = None
+    ) -> Level:
+        return self.rule(model, tool, category, risky, arguments)[0]
+
+    def rule(
+        self, model: str, tool: str, category: str, risky: bool, arguments: dict[str, Any] | None = None
+    ) -> tuple[Level, Source]:
+        """The level, and the setting it came from. ``arguments``: of the call, when known."""
         profile = self.profile(model)
         risk = "risky" if risky else "safe"
-        candidates = [
-            (profile.get("tools") or {}).get(tool),
-            (profile.get("categories") or {}).get(category),
-            (self.config.tools or {}).get(tool),
-            profile.get(risk),
-            getattr(self.config, risk),
+        shared = (self.config.tools or {}).get(tool)
+        if shared == "confirm" and loses_nothing(tool, arguments):
+            shared = None  # kept for unsaved work: a suspend loses none
+        candidates: list[tuple[Any, Source]] = [
+            ((profile.get("tools") or {}).get(tool), "tool"),
+            ((profile.get("categories") or {}).get(category), "category"),
+            (shared, "global"),
+            (profile.get(risk), "risk"),
+            (getattr(self.config, risk), "default"),
         ]
-        for value in candidates:
+        for value, source in candidates:
             if value is None:
                 continue
             if value in LEVELS:
-                return "confirm" if tool in ALWAYS_CONFIRM and value == "allow" else value
+                return ("confirm" if tool in ALWAYS_CONFIRM and value == "allow" else value), source
             log.warning("Invalid permission level %r for %s (expected deny, confirm or allow)", value, model)
-        return "deny"
+        return "deny", "none"
+
+
+# Why a confirmation is asked, told in the confirmation window: the settings deciding it.
+GLOBAL_REASONS = {
+    "read_window": "Lire une fenêtre est demandé pour tous les modèles (onglet Bureau, « Demander "
+    "avant de lire une fenêtre ») : son contenu est envoyé au fournisseur du modèle.",
+    "get_clipboard": "Lire le presse-papiers est demandé pour tous les modèles (onglet Bureau, "
+    "« Demander avant de lire le presse-papiers ») : il peut contenir un mot de passe.",
+    "signal_process": "Arrêter un programme est demandé pour tous les modèles, même ceux dont les "
+    "actions à risque sont autorisées : du travail non enregistré peut être perdu (onglet "
+    "Autorisations, « Demander avant d'arrêter un programme »).",
+    "power_action": "Éteindre, redémarrer ou fermer la session est demandé pour tous les modèles, "
+    "même ceux dont les actions à risque sont autorisées : du travail non enregistré peut être "
+    "perdu (onglet Autorisations, « Demander avant d'éteindre… »).",
+}
+ALWAYS_REASON = "Changer de modèle ou ses autorisations est toujours demandé, quels que soient les réglages."
+
+
+def rule_reason(model: str, tool: str, category: str, risky: bool, source: Source) -> str:
+    """« Le modèle X fait ses actions à risque avec confirmation (onglet Autorisations). »"""
+    if tool in ALWAYS_CONFIRM:
+        return ALWAYS_REASON
+    kind = "à risque" if risky else "sans risque"
+    if source == "global":
+        return GLOBAL_REASONS.get(
+            tool,
+            f"L'outil {tool} est réglé « avec confirmation » pour tous les modèles (section "
+            "[permissions.tools] du fichier de configuration).",
+        )
+    if source == "tool":
+        return (
+            f"Le modèle {model} est réglé « avec confirmation » pour l'outil {tool} "
+            "(fichier de configuration)."
+        )
+    if source == "category":
+        return (
+            f"Le modèle {model} est réglé « avec confirmation » pour les outils « {category} » "
+            "(fichier de configuration)."
+        )
+    if source == "risk":
+        return f"Le modèle {model} fait ses actions {kind} avec confirmation (onglet Autorisations)."
+    return (
+        f"Le modèle {model} n'a pas de réglage à lui : ses actions {kind} sont avec confirmation, "
+        "comme pour les modèles non listés (onglet Autorisations)."
+    )
+
+
+def stricter_fallbacks(config: PermissionsConfig, models: list[str]) -> list[tuple[str, str]]:
+    """The fallback models of ``models`` (all but the first) more restricted than the first one:
+    (model, « à risque : avec confirmation »), for the settings to say it."""
+    if len(models) < 2:
+        return []
+    policy = Policy(config)
+    rank = {level: i for i, level in enumerate(LEVELS)}
+
+    def levels(model: str) -> dict[str, Level]:
+        profile = policy.profile(model)
+        out: dict[str, Level] = {}
+        for risk in ("safe", "risky"):
+            value = profile.get(risk, getattr(config, risk))
+            out[risk] = value if value in LEVELS else "deny"
+        return out
+
+    main = levels(models[0])
+    stricter = []
+    for model in dict.fromkeys(models[1:]):
+        if model == models[0]:
+            continue
+        own = levels(model)
+        said = [
+            f"{'à risque' if risk == 'risky' else 'sans risque'} : {LABELS[own[risk]]}"
+            for risk in ("safe", "risky")
+            if rank[own[risk]] < rank[main[risk]]
+        ]
+        if said:
+            stricter.append((model, ", ".join(said)))
+    return stricter

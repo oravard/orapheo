@@ -573,6 +573,43 @@ def test_default_models_confirm_risky_tools():
     assert policy.level("nvidia/nemotron-3.5-lightning:free", "launch_app", "apps", False) == "allow"
 
 
+def test_suspend_follows_the_model_level_unlike_a_shutdown():
+    config = PermissionsConfig(models={"m": {"risky": "allow"}, "c": {"risky": "confirm"}})
+    policy = Policy(config)
+    suspend, poweroff = {"action": "suspend"}, {"action": "poweroff"}
+    assert policy.rule("m", "power_action", "session", True, suspend) == ("allow", "risk")
+    assert policy.rule("m", "power_action", "session", True, poweroff) == ("confirm", "global")
+    assert policy.rule("m", "power_action", "session", True) == ("confirm", "global")  # unknown: asked
+    assert policy.level("c", "power_action", "session", True, suspend) == "confirm"
+    assert policy.level("x", "power_action", "session", True, suspend) == "deny"  # no profile
+    config.tools["power_action"] = "deny"  # set by the user: kept for a suspend too
+    assert policy.level("m", "power_action", "session", True, suspend) == "deny"
+
+
+def test_rule_reason_names_the_setting():
+    from aivoicecontrol.agent.permissions import rule_reason
+
+    assert "Autorisations" in rule_reason("m", "wipe", "test", True, "risk")
+    assert "à risque avec confirmation" in rule_reason("m", "wipe", "test", True, "risk")
+    assert "non listés" in rule_reason("m", "wipe", "test", True, "default")
+    assert "Éteindre" in rule_reason("m", "power_action", "session", True, "global")
+    assert "toujours demandé" in rule_reason("m", "set_model", "settings", True, "global")
+
+
+def test_stricter_fallbacks_are_named():
+    from aivoicecontrol.agent.permissions import stricter_fallbacks
+
+    config = PermissionsConfig(
+        models={"a": {"risky": "allow"}, "b": {"risky": "confirm"}, "c": {"risky": "allow"}}
+    )
+    assert stricter_fallbacks(config, ["a", "b", "c", "d"]) == [
+        ("b", "à risque : avec confirmation"),
+        ("d", "à risque : interdit"),  # no profile
+    ]
+    assert stricter_fallbacks(config, ["b", "a"]) == []  # less restricted: nothing to say
+    assert stricter_fallbacks(config, ["a"]) == []
+
+
 def test_is_risky():
     from mcp.types import ToolAnnotations
 
@@ -630,6 +667,58 @@ def test_confirmation_needed_but_impossible_is_a_refusal():
     policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
     _, result, _ = run_agent(wipe_twice(), policy=policy)
     assert [a.decision for a in result.actions] == ["refused", "refused"]
+
+
+class FallbackLlm(ScriptedLlm):
+    """The first model ("main") failed: "m" answers."""
+
+    models = ["main", "m"]
+
+    def __init__(self, *replies, failures=("main: HTTP 404 unavailable for free",)):
+        super().__init__(*replies)
+        for r in self.replies:
+            r.failures = list(failures)
+
+
+def asking():
+    asked = []
+
+    async def confirm(action, tool):
+        asked.append(action)
+        return "yes"
+
+    return confirm, asked
+
+
+def test_confirmation_says_why_it_is_asked():
+    confirm, asked = asking()
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    run_agent(wipe_twice(), policy=policy, confirm=confirm)
+    assert asked[0].why == "Le modèle m fait ses actions à risque avec confirmation (onglet Autorisations)."
+    assert asked[0].for_session and not asked[0].fallback
+
+
+def test_confirmation_asked_by_a_fallback_model_says_so():
+    confirm, asked = asking()
+    policy = Policy(PermissionsConfig(models={"main": {"risky": "allow"}, "m": {"risky": "confirm"}}))
+    llm = FallbackLlm(*wipe_twice().replies)
+    _, result, _ = run_agent(llm, policy=policy, confirm=confirm)
+    assert asked[0].fallback == "main"
+    assert asked[0].why.startswith(
+        "Modèle de secours : le modèle principal main n'a pas répondu (retiré ou plus gratuit) ; lui "
+        "l'aurait fait sans demander. Le modèle m fait ses actions à risque"
+    )
+    assert result.actions[0].why == asked[0].why  # in the journal too
+
+
+def test_fallback_after_a_model_set_aside_says_why():
+    confirm, asked = asking()
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    llm = FallbackLlm(*wipe_twice().replies, failures=())
+    llm.set_aside = lambda model: model == "main"  # answered 404 at a previous request
+    run_agent(llm, policy=policy, confirm=confirm)
+    assert "n'a pas répondu (retiré ou plus gratuit, mis de côté pour une heure)." in asked[0].why
+    assert "lui l'aurait fait" not in asked[0].why  # main has no more rights
 
 
 def test_null_words_in_optional_arguments_are_dropped():

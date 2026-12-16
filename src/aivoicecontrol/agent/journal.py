@@ -134,6 +134,10 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         entry["duration_s"] = round(action.duration_s, 3)
         if not entry["server"]:
             del entry["server"]  # the agent's own tools: plan, macros
+        del entry["for_session"]  # the question's buttons
+        for key in ("why", "fallback"):  # only for a question
+            if not entry[key]:
+                del entry[key]
         if len(entry["result"]) > MAX_RESULT_CHARS:
             entry["result"] = entry["result"][:MAX_RESULT_CHARS] + " […]"
         actions.append(entry)
