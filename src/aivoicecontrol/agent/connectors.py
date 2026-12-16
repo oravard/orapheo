@@ -146,3 +146,11 @@ def unasked_save_text(app: str) -> str:
         "quand sa demande le dit (« enregistre… », « sauvegarde… »). Dis-lui que le document est "
         "modifié à l'écran et qu'il peut l'enregistrer avec Ctrl+S."
     )
+
+
+def unasked_save_tool_text(tool: str) -> str:
+    return (
+        f"{tool} non appelé : enregistrer le document de l'utilisateur à sa place revient à lui, "
+        "sauf quand sa demande le dit (« enregistre… », « sauvegarde… »). Dis-lui que le document "
+        "est modifié à l'écran, et qu'il peut l'enregistrer avec Ctrl+S ou te le demander."
+    )

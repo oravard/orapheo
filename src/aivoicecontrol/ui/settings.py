@@ -44,9 +44,10 @@ from aivoicecontrol.agent.trust import (
     TrustStore,
     changes_text,
     command_line,
+    server_line,
 )
 from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
-from aivoicecontrol.catalog import CatalogServer, gimp3_settings, install_plugin, plugin_state
+from aivoicecontrol.catalog import CatalogServer, can_install, install_plugin, plugin_state
 from aivoicecontrol.catalog import offered as catalog_offered
 from aivoicecontrol.catalog import spec_of as catalog_spec
 from aivoicecontrol.config import (
@@ -731,10 +732,11 @@ class SettingsDialog(QDialog):
         dialog.setMinimumWidth(640)
         layout = QVBoxLayout(dialog)
         intro = QLabel(
-            "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…). Seuls les "
-            "serveurs lancés par une commande sont pris en charge, pas ceux joints par une adresse "
-            "(HTTP). Ses variables (clés d'API) sont gardées dans votre fichier de configuration, "
-            "lisible par vous seul. Votre accord sera demandé avant tout lancement."
+            "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…) : un "
+            "serveur lancé par une commande, ou joint à une adresse (« url » : http:// sur cet "
+            "ordinateur seulement, sinon https://). Ses variables et en-têtes (clés d'API, jeton) "
+            "sont gardés dans votre fichier de configuration, lisible par vous seul. Votre accord "
+            "sera demandé avant tout lancement ou toute connexion."
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -867,9 +869,11 @@ class SettingsDialog(QDialog):
         lines = [f"<b>{_html(spec.name)}</b>" + (f" — {_html(spec.description)}" if spec.description else "")]
         if server is not None:
             lines.append(f"Du catalogue de l'assistant : {_html(server.origin)}")
-        lines.append(f"<code>{_html(command_line(spec.command, spec.args))}</code>")
+        lines.append(f"<code>{_html(server_line(spec))}</code>")
         if spec.env:
             lines.append("Variables : " + _html(", ".join(sorted(spec.env))))
+        if spec.headers:
+            lines.append("En-têtes : " + _html(", ".join(sorted(spec.headers))))
         lines.append(self._colored(state, approved))
         decision = self.trust_decisions.get(spec.name, ("", spec))[0]
         choosing = server is None and approved and decision not in ("delete", "forget")
@@ -905,8 +909,8 @@ class SettingsDialog(QDialog):
         elif server is not None:  # of the catalog: added or taken away
             if not approved:
                 self._button(buttons, "J'ai confiance…", lambda: self._confirm_trust(spec, server))
-            if not plugin_ready and gimp3_settings() is not None:
-                self._button(buttons, "Installer le greffon", lambda: self._install(server))
+            if not plugin_ready and can_install(server):
+                self._button(buttons, server.install_label, lambda: self._install(server))
             self._button(buttons, "Retirer", lambda: self._decide(spec.name, ("remove", spec)))
         elif approved:
             self._button(buttons, "Retirer mon accord", lambda: self._decide(spec.name, ("forget", spec)))
@@ -978,16 +982,28 @@ class SettingsDialog(QDialog):
     def trust_question(self, spec: ServerSpec, server: CatalogServer | None = None) -> tuple[str, str]:
         """The confirmation asked: (text, details: the tools changed and what they now say)."""
         why = self._trust.blocked(spec)
-        text = (
-            f"L'assistant lancera ce programme avec vos droits :\n\n"
-            f"    {command_line(spec.command, spec.args)}\n\n"
-            "Un programme lancé ainsi peut lire et modifier vos fichiers et utiliser le réseau, "
-            "avant même que l'assistant se serve de ses outils. N'acceptez que si vous savez d'où "
-            "il vient et que vous lui faites confiance.\n\n"
-            "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose restent "
-            "confirmés selon vos autorisations, et les fichiers qu'il remplace sont gardés. Si sa "
-            "commande ou ses outils changent, votre accord sera redemandé."
-        )
+        if spec.url:
+            text = (
+                f"L'assistant se connectera au serveur de cette adresse :\n\n    {spec.url}\n\n"
+                "C'est un programme déjà lancé (souvent par une application, comme une extension), "
+                "qui reçoit ce que l'assistant lui demande et peut agir avec les droits de celui qui "
+                "l'a lancé. N'acceptez que si vous savez d'où il vient et que vous lui faites "
+                "confiance.\n\n"
+                "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose "
+                "restent confirmés selon vos autorisations, et les fichiers qu'il remplace sont "
+                "gardés. Si son adresse ou ses outils changent, votre accord sera redemandé."
+            )
+        else:
+            text = (
+                f"L'assistant lancera ce programme avec vos droits :\n\n"
+                f"    {command_line(spec.command, spec.args)}\n\n"
+                "Un programme lancé ainsi peut lire et modifier vos fichiers et utiliser le réseau, "
+                "avant même que l'assistant se serve de ses outils. N'acceptez que si vous savez "
+                "d'où il vient et que vous lui faites confiance.\n\n"
+                "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose "
+                "restent confirmés selon vos autorisations, et les fichiers qu'il remplace sont "
+                "gardés. Si sa commande ou ses outils changent, votre accord sera redemandé."
+            )
         if server is not None:
             text = (
                 f"Ajouter les outils de {server.name}, du catalogue de l'assistant : {server.origin}. "
@@ -1001,7 +1017,8 @@ class SettingsDialog(QDialog):
         details = ""
         adding = server is not None and spec.name not in self._catalog  # not the same server
         if why == COMMAND_CHANGED and not adding:
-            text = "Sa commande a changé depuis votre accord.\n\n" + text
+            changed = "Son adresse a changé" if spec.url else "Sa commande a changé"
+            text = f"{changed} depuis votre accord.\n\n" + text
         changes, shown = self._trust.changes(spec.name)
         if changes and not adding:
             text = (
@@ -1018,7 +1035,7 @@ class SettingsDialog(QDialog):
         if server is None:
             self._decide(spec.name, ("approve", spec))
             return
-        if not plugin_state(server)[0] and gimp3_settings() is not None and not self._install(server):
+        if not plugin_state(server)[0] and can_install(server) and not self._install(server):
             return
         self._decide(spec.name, ("add" if spec.name not in self._catalog else "approve", spec))
 
@@ -1037,8 +1054,8 @@ class SettingsDialog(QDialog):
         return box.clickedButton() is yes
 
     def _install(self, server: CatalogServer) -> bool:
-        """The part running inside the application (GIMP's plugin), installed now: the user sees
-        at once whether it worked."""
+        """The part running inside the application (GIMP's plugin, LibreOffice's extension),
+        installed now: the user sees at once whether it worked."""
         from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QApplication
 
@@ -1048,7 +1065,7 @@ class SettingsDialog(QDialog):
         except RuntimeError as exc:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(
-                self, server.name, f"Le greffon de {server.name} n'a pas été installé : {exc}"
+                self, server.name, f"{server.install_failed.format(name=server.name)} : {exc}"
             )
             return False
         QApplication.restoreOverrideCursor()

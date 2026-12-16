@@ -1,7 +1,9 @@
 """Tool servers of other programs we tried, offered when their application is installed.
 
 Unlike WordCraft (connectors.py), whose server comes inside the application, these servers are
-programs of other authors, fetched apart (``uvx``, which our installer puts in place): the user
+programs of other authors, fetched apart (``uvx``, which our installer puts in place), or an
+extension installed in the application, serving its tools at an address while it runs
+(LibreOffice's Nelson, nelson.py): the user
 is told the application is installed and can add its server (settings window, « Outils
 ajoutés »); adding it is trusting it (agent/trust.py). Its settings come from here: the
 version we tried (a new one asks the user again: its command changes), the tools kept, those
@@ -20,10 +22,12 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from aivoicecontrol import nelson
 from aivoicecontrol.userdirs import normalize
 
 if TYPE_CHECKING:
@@ -48,6 +52,13 @@ class CatalogServer:
     install_note: str = ""  # shown before it is added, when its part in the application is missing
     warning: str = ""  # shown before it is added (what it opens, what to do in the application)
     ready: str = ""  # shown once added (what the user does in the application)
+    # what runs inside the application, installed from the settings: its button, its failure
+    install_label: str = "Installer le greffon"
+    install_failed: str = "Le greffon de {name} n'a pas été installé"
+    # served by the application itself, at an address (agent/remote.py), not run by uvx
+    url: Callable[[], tuple[str, str]] | None = None  # (address, token)
+    starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
+    known_tools: Path | None = None  # what its server lists, as tried: offered before ever joined
 
     @property
     def command(self) -> tuple[str, list[str]]:
@@ -111,11 +122,99 @@ GIMP = CatalogServer(
     ),
     ready=f"dans GIMP, {GIMP_START} avant de demander une retouche",
 )
-CATALOG = (GIMP,)
+
+LIBREOFFICE_TOOLS = (
+    "doc_list_open", "doc_open", "doc_info", "doc_stats", "doc_save", "doc_save_as",
+    "doc_export_pdf", "doc_undo", "doc_redo",
+    "text_get_range", "text_read", "text_find", "text_search", "text_apply_range", "text_replace",
+    "text_insert", "text_set", "text_delete", "text_set_style",
+    "nav_outline", "nav_heading_content",
+    "change_set", "change_list", "change_accept_all", "change_reject_all",
+    "comment_list", "comment_add", "table_list",
+)  # fmt: skip  # of its 101 for Writer (probed 15 Dec 2026); never doc_close (loses changes unasked)
+LIBREOFFICE_SAFE = (
+    "doc_list_open", "doc_open", "doc_info", "doc_stats", "text_get_range", "text_read", "text_find",
+    "text_search", "nav_outline", "nav_heading_content", "change_list", "comment_list", "table_list",
+)  # fmt: skip
+LIBREOFFICE_START = "launch_app « LibreOffice Writer »"
+
+LIBREOFFICE = CatalogServer(
+    "libreoffice",
+    "LibreOffice",
+    (
+        "libreoffice-writer.desktop",
+        "libreoffice-startcenter.desktop",
+        "org.libreoffice.LibreOffice.writer.desktop",
+        "org.libreoffice.LibreOffice.desktop",
+    ),
+    "libreoffice",
+    "",
+    f"extension Nelson MCP {nelson.VERSION}, de David Berlioz (licence MPL-2.0), "
+    "https://github.com/quazardous/nelson-mcp",
+    {
+        "description": "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un "
+        "document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des "
+        "modifications, l'enregistrer sur demande, en faire une copie ou un PDF",
+        "keywords": ["libreoffice"],
+        "tools": list(LIBREOFFICE_TOOLS),
+        "safe_tools": list(LIBREOFFICE_SAFE),
+        "save_tools": ["doc_save"],
+        "advice": (
+            "Ces outils agissent dans la fenêtre de LibreOffice, sur ses documents ouverts : les "
+            "préférer aux outils de fenêtre (lecture par l'accessibilité, touches, clics). Commencer "
+            "par doc_list_open ; un document pas encore ouvert : doc_open avec son chemin complet "
+            "(il s'ouvre à l'écran, devant). Plusieurs documents ouverts : viser le bon avec "
+            "_document (« path:/chemin/complet »). Lire avec text_get_range (scope full) ; un long "
+            "document : nav_outline d'abord. Pour corriger le document de l'utilisateur, activer "
+            "d'abord le suivi des modifications (change_set) pour qu'il voie chaque correction et "
+            "puisse l'accepter ou la refuser, puis une correction par faute (text_apply_range avec "
+            "target=search, ou text_replace), sans reformuler le reste. Ne pas enregistrer : le "
+            "document reste modifié à l'écran, dire à l'utilisateur qu'il peut l'enregistrer avec "
+            "Ctrl+S ; doc_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Une "
+            "copie : doc_save_as sous un autre nom, jamais celui de l'original (le document ouvert "
+            "devient la copie ; le dire). Avant doc_export_pdf d'un document aux modifications "
+            "suivies : change_accept_all, sinon le PDF montre l'ancien et le nouveau texte mêlés. "
+            "Tu ne fermes pas les documents : c'est à l'utilisateur. Si un outil répond que "
+            f"LibreOffice ne répond pas : le lancer ({LIBREOFFICE_START}), puis réessayer une "
+            "fois (ses outils attendent qu'il soit prêt) ; s'il ne répond toujours pas, dire à "
+            "l'utilisateur de vérifier l'extension Nelson (Outils › Gestionnaire des extensions). "
+            "Calc et Impress ne sont pas pilotés par ces outils : par leur fenêtre."
+        ),
+        "hands_free": (
+            "L'utilisateur n'est pas devant l'écran : dire ce qui a été corrigé, et qu'il peut "
+            "demander d'enregistrer."
+        ),
+    },
+    install_note=(
+        f"L'extension Nelson {nelson.VERSION} sera téléchargée depuis GitHub (fichier vérifié), puis "
+        "installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses "
+        "réglages, pour que seul l'assistant joigne son serveur."
+    ),
+    warning=(
+        "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement "
+        "(port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées "
+        f"« {nelson.AUTHOR} » dans le suivi des modifications."
+    ),
+    ready="ouvrez LibreOffice : son serveur d'outils démarre avec lui",
+    install_label="Installer l'extension",
+    install_failed="L'extension de {name} n'a pas été installée",
+    url=lambda: (lambda found: (found.url, found.token))(nelson.state()),
+    starting=nelson.running,
+    known_tools=Path(__file__).with_name("nelson_tools.json"),
+)
+CATALOG = (GIMP, LIBREOFFICE)
 BY_KEY = {s.key: s for s in CATALOG}
 
 
 def entry_of(server: CatalogServer) -> dict[str, Any]:
+    if server.url is not None:
+        url, token = server.url()
+        return {
+            "name": server.key,
+            "url": url,
+            "headers": {"Authorization": f"Bearer {token}"},
+            **server.entry,
+        }
     command, args = server.command
     return {"name": server.key, "command": command, "args": args, **server.entry}
 
@@ -125,6 +224,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
 
     spec = spec_from_entry(entry_of(server))
     spec.offer_only = offer_only
+    spec.starting, spec.known_tools = server.starting, server.known_tools
     return spec
 
 
@@ -199,6 +299,8 @@ def gimp_plugin(home: Path | None = None) -> Path | None:
 
 def plugin_state(server: CatalogServer, home: Path | None = None) -> tuple[bool, str]:
     """(ready, what is said of the part installed in the application)."""
+    if server is LIBREOFFICE:
+        return nelson.plugin_state(home)
     if server is not GIMP:
         return True, ""
     if gimp_plugin(home) is not None:
@@ -208,9 +310,19 @@ def plugin_state(server: CatalogServer, home: Path | None = None) -> tuple[bool,
     return False, "greffon pas encore installé dans GIMP"
 
 
+def can_install(server: CatalogServer) -> bool:
+    """Its part in the application can be installed now: the application was started once (its
+    settings folder made)."""
+    if server is LIBREOFFICE:
+        return nelson.profile() is not None
+    return server is GIMP and gimp3_settings() is not None
+
+
 def install_plugin(server: CatalogServer) -> str:
     """Install the part that runs inside the application (GIMP's plugin, by the server's own
-    ``install-plugin``): what it said. RuntimeError when it failed."""
+    ``install-plugin``; LibreOffice's extension): what it said. RuntimeError when it failed."""
+    if server is LIBREOFFICE:
+        return nelson.install()
     command, args = server.command
     program = shutil.which(command)
     if program is None:

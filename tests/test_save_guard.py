@@ -97,3 +97,37 @@ def test_a_macro_step_saying_to_save_counts(tmp_path):
         macros=book,
     )
     assert sent == ["ctrl+s"]
+
+
+office = MCPServer("libreoffice")
+saved: list[str] = []
+
+
+@office.tool()
+def doc_save() -> str:
+    """Enregistrer."""
+    saved.append("doc_save")
+    return "Enregistré."
+
+
+def test_an_application_tool_saving_in_place_only_when_asked():
+    """LibreOffice's doc_save (ServerSpec.save_tools): as Ctrl+S, the user's to decide."""
+
+    def save(request):
+        saved.clear()
+
+        async def main():
+            spec = ServerSpec("libreoffice", "", instance=office, save_tools=["doc_save"])
+            async with ToolHub([spec]) as hub:
+                agent = Agent(
+                    ScriptedLlm(reply("", ToolCall("s", "doc_save", {})), reply("Fait.")), hub, policy=FREE
+                )
+                return await agent.run(request, prompt="système")
+
+        return asyncio.run(main())
+
+    result = save("corrige les fautes de la lettre")
+    assert saved == [] and "doc_save non appelé" in result.actions[0].result
+    assert "Ctrl+S" in result.actions[0].result
+    save("corrige les fautes de la lettre et enregistre-la")
+    assert saved == ["doc_save"]

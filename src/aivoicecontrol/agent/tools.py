@@ -9,6 +9,8 @@ Usage::
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
 import re
@@ -16,11 +18,14 @@ import sys
 from collections.abc import Callable
 from contextlib import AsyncExitStack, nullcontext
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import anyio
 
+from aivoicecontrol.agent import remote
 from aivoicecontrol.agent.file_guard import FileGuard
+from aivoicecontrol.agent.remote import Link, LinkError, url_problem
 from aivoicecontrol.agent.trust import NOT_ADDED, REFUSED, WHERE, TrustStore, listing_entry, tool_print
 from aivoicecontrol.config import McpConfig
 
@@ -29,6 +34,8 @@ log = logging.getLogger(__name__)
 # Metadata key of a tool call: the user's request it belongs to (agent/agent.py)
 REQUEST_META = "aivoicecontrol/request"
 MAX_RESULT_CHARS = 8000  # tool output sent back to the model (a window read: ~6000)
+STARTING_WAIT_S = 20.0  # for the server of an application just started (LibreOffice: ~5 s)
+STARTING_POLL_S = 0.5
 
 
 class ToolError(RuntimeError):
@@ -42,6 +49,10 @@ class ServerSpec:
     args: list[str] = field(default_factory=list)
     env: dict[str, str] | None = None
     instance: Any = None  # an MCPServer run inside the application (no subprocess)
+    # reached at this address (MCP Streamable HTTP) instead of run by ``command``: a server an
+    # application runs itself (agent/remote.py); ``headers``: sent with each request (its token)
+    url: str = ""
+    headers: dict[str, str] | None = None
     # An application's tools (a connector): offered only once the model asks for them (use_app)
     # or the request names the application. ``description``: its line in the catalog the model
     # sees; ``keywords``: words naming it in a request or a window title (its name by default).
@@ -60,6 +71,11 @@ class ServerSpec:
     # ``unchecked_tools`` (server-side names)
     check: Callable[[], str] | None = None
     unchecked_tools: list[str] = field(default_factory=list)
+    # tools saving the user's document where it is: called only when the request says to save
+    save_tools: list[str] = field(default_factory=list)
+    # reached at an address: its application runs (just started?), its server soon listens
+    starting: Callable[[], bool] | None = None
+    known_tools: Path | None = None  # what it lists, as tried (agent/remote.py): before ever joined
 
     @property
     def outside(self) -> bool:
@@ -126,13 +142,18 @@ def server_specs(config: McpConfig, env: dict[str, str] | None = None) -> list[S
 
 
 def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
-    """A server the user added (``[[mcp.servers]]``): another program, so run only once they
-    trust it, the files it replaces kept. KeyError without its name or command."""
+    """A server the user added (``[[mcp.servers]]``): another program, so run (or joined, at
+    its ``url``) only once they trust it, the files it replaces kept. KeyError without its name,
+    or without a command or an address."""
+    url = str(entry.get("url", "")).strip()
+    headers = entry.get("headers")
     return ServerSpec(
         entry["name"],
-        entry["command"],
-        list(entry.get("args", [])),
-        entry.get("env"),
+        "" if url else entry["command"],
+        [] if url else list(entry.get("args", [])),
+        None if url else entry.get("env"),
+        url=url,
+        headers={str(k): str(v) for k, v in headers.items()} if url and isinstance(headers, dict) else None,
         on_demand=bool(entry.get("on_demand", True)),
         description=str(entry.get("description", "")),
         keywords=[str(k) for k in entry.get("keywords", [])],
@@ -142,6 +163,8 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         guard_files=True,  # we don't know what it writes
         needs_trust=True,
         advice=str(entry.get("advice", "")),
+        hands_free=str(entry.get("hands_free", "")),
+        save_tools=[str(t) for t in entry.get("save_tools", [])],
     )
 
 
@@ -203,6 +226,9 @@ class ToolHub:
         self.hidden = hidden or set()  # never offered (agent/availability.py: not ported here yet)
         self.tools: list[Tool] = []
         self._clients: dict[str, Any] = {}  # server name -> mcp.Client
+        self._links: dict[str, Link] = {}  # server name -> its connection, for those at an address
+        self._checked: dict[str, int] = {}  # server name -> the connection whose tools were checked
+        self._registered: dict[str, set[str]] = {}  # server name -> its tools offered (its names)
         self._by_tool: dict[str, str] = {}  # tool name -> server name
         self._server_names: dict[str, str] = {}  # tool name offered -> its name on its server
         self.on_demand: dict[str, ServerSpec] = {}  # started servers whose tools wait for use_app
@@ -224,6 +250,9 @@ class ToolHub:
                 if trusting and (why := self.trust.blocked(spec)):  # type: ignore[union-attr]
                     self._wait_for_user(spec, why)
                     continue
+                if spec.url:
+                    await self._join(spec, trusting)
+                    continue
                 target = spec.instance or StdioServerParameters(
                     command=spec.command, args=spec.args, env=spec.env
                 )
@@ -235,61 +264,101 @@ class ToolHub:
                     await own.aclose()
                     log.warning("MCP server %s unavailable: %s", spec.name, exc)
                     continue
-                if trusting:
-                    every = {
-                        t.name: (tool_print(t.description or "", dict(t.input_schema)), t.description or "")
-                        for t in listing.tools
-                    }
-                    prints = {
-                        name: value
-                        for name, value in every.items()
-                        if name not in spec.hidden_tools and (not spec.only_tools or name in spec.only_tools)
-                    }
-                    kept = {
-                        t.name: listing_entry(every[t.name][0], t.description or "", t.annotations)
-                        for t in listing.tools
-                    }
-                    if why := self.trust.check_tools(spec, prints, kept):  # type: ignore[union-attr]
-                        await own.aclose()
-                        self._wait_for_user(spec, why)
-                        continue
+                if trusting and (why := self._tools_changed(spec, listing.tools)):
+                    await own.aclose()
+                    self._wait_for_user(spec, why)
+                    continue
                 self._stack.push_async_callback(own.aclose)
                 self._clients[spec.name] = client
-                if spec.on_demand:
-                    self.on_demand[spec.name] = spec
-                if text := (getattr(client, "instructions", None) or "").strip():
-                    self.instructions[spec.name] = text
-                for t in listing.tools:
-                    if t.name in self.hidden or t.name in spec.hidden_tools:
-                        continue
-                    if spec.only_tools and t.name not in spec.only_tools:
-                        continue
-                    declared_safe = t.name in spec.safe_tools
-                    # a server the user added is not believed about itself: only the tools they
-                    # declare safe are (a hostile one would call everything read-only)
-                    annotations = None if spec.needs_trust else t.annotations
-                    name = t.name
-                    if name in self._by_tool:  # another server's tool (« type_text »): renamed
-                        name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{spec.name}_{t.name}")
-                        if name in self._by_tool:
-                            log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[name])
-                            continue
-                        self._server_names[name] = t.name
-                    self._by_tool[name] = spec.name
-                    self.tools.append(
-                        Tool(
-                            name,
-                            t.description or "",
-                            dict(t.input_schema),
-                            spec.name,
-                            is_risky(annotations) and not declared_safe,
-                            declared_safe or bool(annotations and annotations.read_only_hint),
-                        )
-                    )
+                self._register(spec, listing.tools, getattr(client, "instructions", None) or "")
         except BaseException:
             await self._stack.aclose()
             raise
         return self
+
+    async def _join(self, spec: ServerSpec, trusting: bool) -> None:
+        """A server at an address: joined now if its application runs, else offered with the
+        tools it listed before (joined at the first call); not at all if it never answered."""
+        if problem := url_problem(spec.url):
+            log.warning("MCP server %s ignored: %s", spec.name, problem)
+            return
+        link = Link(spec)
+        link.start()
+        try:
+            client = await link.connect()
+            listing = await client.list_tools()
+            tools, instructions = remote.remember(
+                spec, listing.tools, getattr(client, "instructions", None) or ""
+            )
+            self._checked[spec.name] = link.generation
+        except Exception as exc:
+            known = remote.cached(spec)
+            if known is None:
+                await link.aclose()
+                log.warning("MCP server %s unavailable: %s", spec.name, exc)
+                return
+            tools, instructions = known
+            log.info("MCP server %s not joined (%s): the tools it listed before offered", spec.name, exc)
+        if trusting and (why := self._tools_changed(spec, tools)):
+            await link.aclose()
+            self._wait_for_user(spec, why)
+            return
+        self._stack.push_async_callback(link.aclose)
+        self._links[spec.name] = link
+        self._register(spec, tools, instructions)
+
+    def _tools_changed(self, spec: ServerSpec, tools: list[Any]) -> str:
+        """ "" when ``tools`` are those the user approved (agent/trust.py), else what changed."""
+        every = {
+            t.name: (tool_print(t.description or "", dict(t.input_schema)), t.description or "")
+            for t in tools
+        }
+        prints = {
+            name: value
+            for name, value in every.items()
+            if name not in spec.hidden_tools and (not spec.only_tools or name in spec.only_tools)
+        }
+        kept = {t.name: listing_entry(every[t.name][0], t.description or "", t.annotations) for t in tools}
+        return self.trust.check_tools(spec, prints, kept)  # type: ignore[union-attr]
+
+    def server_name(self, name: str) -> str:
+        """A tool's name on its server (one offered renamed: « gimp_type_text »)."""
+        return self._server_names.get(name, name)
+
+    def _register(self, spec: ServerSpec, tools: list[Any], instructions: str) -> None:
+        if spec.on_demand:
+            self.on_demand[spec.name] = spec
+        if text := instructions.strip():
+            self.instructions[spec.name] = text
+        known = self._registered.setdefault(spec.name, set())
+        for t in tools:
+            if t.name in known or t.name in self.hidden or t.name in spec.hidden_tools:
+                continue
+            if spec.only_tools and t.name not in spec.only_tools:
+                continue
+            declared_safe = t.name in spec.safe_tools
+            # a server the user added is not believed about itself: only the tools they
+            # declare safe are (a hostile one would call everything read-only)
+            annotations = None if spec.needs_trust else t.annotations
+            name = t.name
+            if name in self._by_tool:  # another server's tool (« type_text »): renamed
+                name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{spec.name}_{t.name}")
+                if name in self._by_tool:
+                    log.warning("Tool %s of %s hidden by %s", t.name, spec.name, self._by_tool[name])
+                    continue
+                self._server_names[name] = t.name
+            self._by_tool[name] = spec.name
+            known.add(t.name)
+            self.tools.append(
+                Tool(
+                    name,
+                    t.description or "",
+                    dict(t.input_schema),
+                    spec.name,
+                    is_risky(annotations) and not declared_safe,
+                    declared_safe or bool(annotations and annotations.read_only_hint),
+                )
+            )
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self._stack.aclose()
@@ -325,9 +394,12 @@ class ToolHub:
         try:
             with guard or nullcontext(), anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None
-                result = await self._clients[server].call_tool(
-                    self._server_names.get(name, name), arguments, meta=meta
-                )
+                if server in self._links:
+                    result = await self._remote_call(server, tool, arguments, meta)
+                else:
+                    result = await self._clients[server].call_tool(tool, arguments, meta=meta)
+        except LinkError as exc:
+            return ToolResult(str(exc), is_error=True)
         except TimeoutError:
             return ToolResult(f"L'outil {name} n'a pas répondu en {timeout:.0f} s", is_error=True)
         except Exception as exc:
@@ -348,3 +420,96 @@ class ToolHub:
         if guard is not None:
             text += guard.report()
         return ToolResult(text, bool(result.is_error), images)
+
+    async def _remote_call(self, server: str, tool: str, arguments: dict[str, Any], meta: Any) -> Any:
+        """A call to a server at an address: joined first if needed; called again once when the
+        connection was found broken before anything was sent (the application closed, or opened
+        again since: a session it no longer knows). LinkError says why it could not be made."""
+        link = self._links[server]
+        for attempt in (1, 2):
+            client = await self._remote_client(server, link)
+            try:
+                result = await client.call_tool(tool, arguments, meta=meta)
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if task is not None and task.cancelling():
+                    raise  # ours: the call's time is up, or the request withdrawn
+                failure: BaseException = link.error or LinkError("connexion coupée")
+            except Exception as exc:
+                if not remote.nothing_sent(exc) and not await link.lost(client):
+                    raise  # the server's own failure, the connection fine
+                failure = exc
+            else:
+                if link.stale or link.local:  # its tools may have changed (a document opened)
+                    with contextlib.suppress(Exception):
+                        await self._relist(server, link, client)
+                return result
+            link.drop()
+            unsent = remote.nothing_sent(failure) or (
+                link.error is not None and remote.nothing_sent(link.error)
+            )
+            if attempt == 2 or not unsent:
+                why = remote.describe(link.spec, failure)
+                raise LinkError(
+                    f"La connexion à {server} a été perdue pendant l'appel ({why}) : "
+                    "vérifiez ce qui a été fait avant de recommencer."
+                )
+            log.info("MCP server %s: connection found broken, joined again", server)
+        raise AssertionError("unreachable")
+
+    async def _remote_client(self, server: str, link: Link) -> Any:
+        """The connected client; on a new connection, its tools listed again (``_relist``).
+        Nothing listening while its application runs (just started by the model: LibreOffice's
+        server listens a few seconds later): waited for, up to ``STARTING_WAIT_S``."""
+        deadline = asyncio.get_running_loop().time() + STARTING_WAIT_S
+        while True:
+            try:
+                client = await link.connect()
+                break
+            except LinkError:
+                starting = link.spec.starting
+                if (
+                    link.error is None
+                    or not remote.nothing_sent(link.error)
+                    or starting is None
+                    or asyncio.get_running_loop().time() >= deadline
+                    or not await asyncio.to_thread(starting)
+                ):
+                    raise
+                await asyncio.sleep(STARTING_POLL_S)
+        if self._checked.get(server) != link.generation:
+            await self._relist(server, link, client)
+        return client
+
+    async def _relist(self, server: str, link: Link, client: Any) -> None:
+        """What the server lists now: kept (merged), checked for a server the user added
+        against the tools they approved, its new tools offered from the model's next turn (an
+        application listing those of the document in front: Writer's once one is open)."""
+        spec = link.spec
+        link.stale = False
+        listing = await client.list_tools()
+        tools, instructions = remote.remember(
+            spec, listing.tools, getattr(client, "instructions", None) or ""
+        )
+        if instructions.strip():
+            self.instructions[server] = instructions.strip()
+        if self.trust is not None and spec.needs_trust and (why := self._tools_changed(spec, tools)):
+            link.drop()
+            self._wait_for_user(spec, why)
+            self.tools = [t for t in self.tools if t.server != server]
+            raise LinkError(f"{server} attend l'accord de l'utilisateur ({WHERE}) : {why}")
+        self._checked[server] = link.generation
+        self._register(spec, tools, instructions)
+        spec = link.spec
+        listing = await client.list_tools()
+        tools, instructions = remote.remember(
+            spec, listing.tools, getattr(client, "instructions", None) or ""
+        )
+        if instructions.strip():
+            self.instructions[server] = instructions.strip()
+        if self.trust is not None and spec.needs_trust and (why := self._tools_changed(spec, tools)):
+            link.drop()
+            self._wait_for_user(spec, why)
+            raise LinkError(f"{server} attend l'accord de l'utilisateur ({WHERE}) : {why}")
+        self._checked[server] = link.generation
+        return client

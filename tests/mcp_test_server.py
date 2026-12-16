@@ -62,5 +62,41 @@ def search_files(name: str, folder: str | None = None) -> str:
     return f"rien pour {name} dans {folder or 'les dossiers usuels'}"
 
 
+def serve_http(port: int, token: str) -> None:
+    """Reached at http://127.0.0.1:<port>/mcp, as a server an application runs (agent/remote.py),
+    refusing a request without ``Authorization: Bearer <token>``."""
+    import uvicorn
+
+    def read_text() -> str:
+        """Lire le document ouvert."""
+        return "Texte du document"
+
+    @server.tool()
+    def open_document(path: str) -> str:
+        """Ouvrir un document (ses outils n'existent qu'ensuite, comme ceux de Writer dans Nelson)."""
+        if "read_text" not in {t.name for t in server._tool_manager.list_tools()}:
+            server.add_tool(read_text)
+        return f"{path} ouvert"
+
+    app = server.streamable_http_app(host="127.0.0.1")
+
+    async def guarded(scope, receive, send):
+        if (
+            scope["type"] == "http"
+            and dict(scope["headers"]).get(b"authorization") != f"Bearer {token}".encode()
+        ):
+            await send({"type": "http.response.start", "status": 401, "headers": []})
+            await send({"type": "http.response.body", "body": b"unauthorized"})
+            return
+        await app(scope, receive, send)
+
+    uvicorn.run(guarded, host="127.0.0.1", port=port, log_level="warning")
+
+
 if __name__ == "__main__":
-    server.run()
+    import sys
+
+    if len(sys.argv) > 3 and sys.argv[1] == "--http":
+        serve_http(int(sys.argv[2]), sys.argv[3])
+    else:
+        server.run()

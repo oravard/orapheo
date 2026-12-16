@@ -54,12 +54,31 @@ def desktop_settings() -> DesktopConfig:
         return DesktopConfig()
 
 
+def without_own_python(env: dict[str, str]) -> dict[str, str]:
+    """``env`` without what points to the assistant's virtual environment, when it runs in one:
+    its scripts folder in PATH, VIRTUAL_ENV (and uv's markers of ``uv run``)."""
+    if sys.prefix == sys.base_prefix:
+        return env
+    scripts = os.path.normcase(os.path.dirname(sys.executable))
+    if "PATH" in env:
+        env["PATH"] = os.pathsep.join(
+            p for p in env["PATH"].split(os.pathsep) if os.path.normcase(p.rstrip("/\\")) != scripts
+        )
+    if os.path.normcase(env.get("VIRTUAL_ENV", "")) == os.path.normcase(sys.prefix):
+        env.pop("VIRTUAL_ENV")
+    for name in ("UV_RUN_RECURSION_DEPTH",):
+        env.pop(name, None)
+    return env
+
+
 def launch_env(app: App | None = None) -> dict[str, str]:
     """Environment of the programs the assistant starts: with window reading on, Chromium and
     Electron programs (Chrome, VS Code, Obsidian…) publish their content, which they otherwise
     only do with ``--force-renderer-accessibility``. ``app``: an application driven through its
-    own tools in its window gets what lets its agents in (connectors.py)."""
-    env = dict(os.environ)
+    own tools in its window gets what lets its agents in (connectors.py). Never the
+    assistant's own Python environment (``uv run``): LibreOffice's Nelson extension does not
+    start with its ``bin`` first in PATH (16 December 2026)."""
+    env = without_own_python(dict(os.environ))
     settings = desktop_settings()
     if settings.read_windows:
         env["ACCESSIBILITY_ENABLED"] = "1"

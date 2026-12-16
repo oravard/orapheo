@@ -652,7 +652,7 @@ def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypa
     from aivoicecontrol.desktop.applications import App
     from aivoicecontrol.ui import settings
 
-    monkeypatch.setattr(settings, "gimp3_settings", lambda: tmp_path)  # GIMP 3 started once
+    monkeypatch.setattr(settings, "can_install", lambda server: True)  # GIMP 3 started once
     monkeypatch.setattr(
         settings, "plugin_state", lambda server: (False, "greffon pas encore installé dans GIMP")
     )
@@ -688,7 +688,9 @@ def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_pat
     dialog = SettingsDialog(Config(), microphones=[])
     asked = []
     monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: asked.append(s.name) or True)
-    assert "adresse (HTTP)" in dialog.add_pasted('{"mcpServers": {"w": {"url": "https://x"}}}')
+    assert "transport (« sse »)" in dialog.add_pasted(
+        '{"mcpServers": {"w": {"type": "sse", "url": "https://x"}}}'
+    )
     assert dialog.add_pasted('{"mcpServers": {"files": {"command": "x"}}}').startswith("Le nom « files »")
     block = '{"mcpServers": {"calc": {"command": "uvx", "args": ["calc-mcp"], "env": {"KEY": "k1"}}}}'
     assert dialog.add_pasted(block, " tableur : feuilles de calcul ") == ""
@@ -711,3 +713,30 @@ def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_pat
     assert dialog.result_config().mcp.servers == []
     dialog.apply_trust()
     assert TrustStore().blocked(spec) == "jamais approuvé"
+
+
+def test_settings_libreoffice_offered_its_extension_installed(qapp, monkeypatch):
+    from pathlib import Path
+
+    from aivoicecontrol import catalog
+    from aivoicecontrol.desktop.applications import App
+    from aivoicecontrol.ui import settings
+
+    ready = []
+    monkeypatch.setattr(settings, "can_install", lambda server: True)
+    monkeypatch.setattr(
+        settings,
+        "plugin_state",
+        lambda server: (True, "extension installée") if ready else (False, "extension pas encore installée"),
+    )
+    monkeypatch.setattr(settings, "install_plugin", lambda server: ready.append(server.key) or "ok")
+    writer = App("libreoffice-writer.desktop", Path("/x/libreoffice-writer.desktop"), "LibreOffice Writer")
+    dialog = SettingsDialog(Config(), microphones=[], applications=[writer])
+    assert dialog.offered_servers() == [catalog.LIBREOFFICE]
+    spec = catalog.spec_of(catalog.LIBREOFFICE)
+    text, _ = dialog.trust_question(spec, catalog.LIBREOFFICE)
+    assert "se connectera au serveur de cette adresse" in text and spec.url in text
+    assert "téléchargée depuis GitHub" in text and "LibreOffice, qui doit être fermé" in text
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: True)
+    dialog._confirm_trust(spec, catalog.LIBREOFFICE)
+    assert ready == ["libreoffice"] and dialog.result_config().mcp.catalog == ["libreoffice"]

@@ -3,7 +3,8 @@
 Such a server is another program, run with the user's rights: a buggy or hostile one can do
 harm as soon as it starts, before any of its tools is called. So it is never started before
 the user said they trust it, in the settings window (never by voice, never by the model). The
-approval holds for the command it was given for (command, arguments, environment) and for the
+approval holds for the command it was given for (command, arguments, environment; for a server
+an application runs, reached at an address: that address) and for the
 tools the server showed at its first start after it (names, descriptions, parameters): when
 either changes (an update, a server changing what it tells the model), the server is kept
 stopped until the user approves again, shown what changed.
@@ -49,7 +50,11 @@ def _digest(value: Any) -> str:
 
 
 def launch_print(spec: ServerSpec) -> str:
-    """What is run: the command, its arguments and its environment."""
+    """What is run: the command, its arguments and its environment; for a server reached at an
+    address, the address and the names of what is sent with each request (not its token: a new
+    token is still the same server)."""
+    if spec.url:
+        return _digest({"url": spec.url, "headers": sorted(spec.headers or {})})
     return _digest({"command": spec.command, "args": list(spec.args), "env": dict(spec.env or {})})
 
 
@@ -61,6 +66,11 @@ def tool_print(description: str, input_schema: dict[str, Any]) -> str:
 def command_line(command: str, args: list[str]) -> str:
     """The command as the user would type it (shown in the settings window)."""
     return shlex.join([command, *args]) if os.name != "nt" else " ".join([command, *args])
+
+
+def server_line(spec: ServerSpec) -> str:
+    """How the server is reached: its command, or its address (shown in the settings window)."""
+    return spec.url or command_line(spec.command, spec.args)
 
 
 def listing_entry(fingerprint: str, description: str, annotations: Any) -> dict[str, str]:

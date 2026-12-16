@@ -1,0 +1,702 @@
+{
+ "version": "0.15.2",
+ "instructions": "Nelson edits documents that are open in LibreOffice right now. You are working on the user's live document, not a copy: edits appear on their screen immediately and there is no separate commit step.\n\nSTART HERE. Call doc_list_open first to see what is already open. If the user names a document, it is probably one of those, or in doc_recent — open it with doc_open. Only call doc_create when they explicitly want a NEW empty document; it does not open theirs.\n\nIN A WRITER DOCUMENT, call nav_outline before editing. It returns the heading tree with stable bookmarks, and 'bookmark:NAME' keeps pointing at the right place after edits shift paragraph numbers. Prefer it to counting paragraphs.\n\nTHE TOOL LIST DEPENDS on the type of the active document, so a tool you need may be absent simply because the wrong document is in front. Switching documents changes the list and you are notified when it does.\n\nBEFORE A LARGE OR DESTRUCTIVE EDIT, prefer doc_save_as to work on a copy. Undo exists (doc_undo) but does not survive closing the document.",
+ "tools": {
+  "doc_list_open": {
+   "description": "List the documents currently open in LibreOffice. Start here when the user refers to a document: it is usually already open, and this gives you the doc_id to address it with. Each document has a unique doc_id for identification. The active document (is_active=true) is the one MCP tools operate on.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  },
+  "doc_open": {
+   "description": "Open an existing document file in LibreOffice, by path. A document that is already open is not loaded again: it is made active and its doc_id returned, with already_open: true. A locked, password-protected or damaged file is not opened: the error says which (document_locked, password_required, document_damaged). Use doc_recent when the user names a document but not its path.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Absolute path to the document file."
+     },
+     "read_only": {
+      "type": "boolean",
+      "description": "Open read-only (default false). Opens a document that someone else has locked, without taking the lock."
+     }
+    },
+    "required": [
+     "file_path"
+    ]
+   }
+  },
+  "doc_info": {
+   "description": "Returns generic document metadata: title, file path, document type, modification status, and document properties (author, subject, etc.).",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "doc_stats": {
+   "description": "Returns document statistics: character count, word count, paragraph count, page count, and heading count.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "doc_save": {
+   "description": "Saves the current document. If the document has never been saved, provide a 'path' to save it for the first time (e.g. C:/Users/me/doc.odt). Supported extensions: .docx, .odp, .ods, .odt, .pptx, .xlsx.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "File path for first save of an unsaved document (absolute path, e.g. C:/Users/me/report.odt). Ignored if the document already has a file location."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "doc_save_as": {
+   "description": "Save the current document to a new path. The document adopts the new file as its location (like File > Save As, not an export).",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "target_path": {
+      "type": "string",
+      "description": "Absolute file path to save to."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "target_path"
+    ]
+   }
+  },
+  "doc_export_pdf": {
+   "description": "Exports the current document to a PDF file at the given path.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Output PDF file path (absolute)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  },
+  "doc_undo": {
+   "description": "Undo the last action in the document. Can doc_undo multiple steps. Works on all document types.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "steps": {
+      "type": "integer",
+      "description": "Number of steps to doc_undo (default: 1)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "doc_redo": {
+   "description": "Redo the last undone action in the document. Can doc_redo multiple steps. Works on all document types.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "steps": {
+      "type": "integer",
+      "description": "Number of steps to doc_redo (default: 1)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "text_get_range": {
+   "description": "Get document (or selection/range) content. Result includes document_length. scope: full, selection, or range (requires start, end). Content is Markdown by default (the Document format setting), or HTML with format='html'; the result says which. HTML is about a third larger, so a long document may not fit a single read. Content is capped (max_chars, default from Options, at most 500000); a capped result says truncated: true. For a long document read by section instead: nav_outline, then nav_heading_content.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "full",
+       "selection",
+       "range"
+      ],
+      "description": "Return full document (default), current selection/cursor region, or a character range (requires start and end)."
+     },
+     "max_chars": {
+      "type": "integer",
+      "description": "Maximum characters to return (default: the Max Content Size setting, 50000; at most 500000)."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ],
+      "description": "Format of the returned content (default: the Document format setting, markdown unless changed). Markdown is lighter; HTML keeps colours, underline, footnotes and merged cells."
+     },
+     "start": {
+      "type": "integer",
+      "description": "Start character offset (0-based). Required for scope 'range'."
+     },
+     "end": {
+      "type": "integer",
+      "description": "End character offset (exclusive). Required for scope 'range'."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "text_read": {
+   "description": "Read a range of paragraphs by index or locator. Useful for scanning text between headings. Each paragraph comes with its paragraph style. With tracked changes, text reads as if they were accepted, unless the user chose otherwise; such paragraphs carry tracked_changes: true. An equation reads as [equation: <StarMath source>] and is listed in the paragraph's equations, with its object name; the marker is read-only, change equations with equation_set.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "start_index": {
+      "type": "integer",
+      "description": "Starting paragraph index (0-based)."
+     },
+     "locator": {
+      "type": "string",
+      "description": "Locator for start position: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc. Overrides start_index."
+     },
+     "count": {
+      "type": "integer",
+      "description": "Number of paragraphs to read (default 10)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "text_find": {
+   "description": "Finds text in the document. Returns {start, end, text} per match. Use with text_apply_range (search= or target=range).",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "search": {
+      "type": "string",
+      "description": "Text to search for."
+     },
+     "start": {
+      "type": "integer",
+      "description": "Start offset to search from (default 0)."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Maximum matches to return."
+     },
+     "case_sensitive": {
+      "type": "boolean",
+      "description": "Case-sensitive search. Default true."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "search"
+    ]
+   }
+  },
+  "text_search": {
+   "description": "Search for text in the document. Searches the body AND text frames (captions, sidebars), so images/legends placed in frames are findable. Two body backends: 'direct' (exact literal/regex, always fresh) or 'index' (stemmed/fuzzy word matching with AND/OR/NOT/NEAR, faster on large docs, no regex). The default backend is configurable in Options and can be overridden per call. Text frames are always searched directly. Returns matches with surrounding context and each body match's paragraph style, so a heading can be told from a table-of-contents entry with the same text; filter with style / exclude_style.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "pattern": {
+      "type": "string",
+      "description": "Search string or regex pattern."
+     },
+     "regex": {
+      "type": "boolean",
+      "description": "Use regular expression (default: false). Forces the 'direct' backend (the index cannot do regex)."
+     },
+     "case_sensitive": {
+      "type": "boolean",
+      "description": "Case-sensitive search (default: false)."
+     },
+     "max_results": {
+      "type": "integer",
+      "description": "Maximum results to return per source (default: 20)."
+     },
+     "context_paragraphs": {
+      "type": "integer",
+      "description": "Number of paragraphs of context around each match (default: 1)."
+     },
+     "include_frames": {
+      "type": "boolean",
+      "description": "Also search inside text frames (default: true)."
+     },
+     "include_tables": {
+      "type": "boolean",
+      "description": "Also search inside table cells (default: true). Cell matches carry the table and cell names."
+     },
+     "style": {
+      "type": "string",
+      "description": "Only match paragraphs with this paragraph style, as reported in a match's 'style' (case-insensitive), e.g. 'Heading 1'. Searches the body only, with the direct backend."
+     },
+     "exclude_style": {
+      "type": "string",
+      "description": "Skip paragraphs with this paragraph style, e.g. a table-of-contents style. Same rules as style."
+     },
+     "backend": {
+      "type": "string",
+      "enum": [
+       "direct",
+       "index"
+      ],
+      "description": "Override the body-search backend for this call. Defaults to the configured Options value."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "pattern"
+    ]
+   }
+  },
+  "text_apply_range": {
+   "description": "Insert or replace content. Preferred for partial edits: target='search' with search= and content=. For whole doc: target='full'. Use target='range' with start/end. Rewriting from Markdown loses what Markdown cannot carry: text colours, underline, footnotes and merged table cells. On a formatted document, read and write with format='html', or rewrite only the range that changes. Comments are lost by a rewrite in either format.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "content": {
+      "type": "string",
+      "description": "The new content: Markdown or HTML, recognised automatically (set format to be explicit). Plain text replaces text and keeps its formatting."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ],
+      "description": "How to read content. Default: detected from the content itself."
+     },
+     "target": {
+      "type": "string",
+      "enum": [
+       "beginning",
+       "end",
+       "selection",
+       "search",
+       "full",
+       "range"
+      ],
+      "description": "Where to apply: full, range (start+end), search (needs search), beginning, end, selection."
+     },
+     "start": {
+      "type": "integer",
+      "description": "Start character offset. Required for target 'range'."
+     },
+     "end": {
+      "type": "integer",
+      "description": "End character offset. Required for target 'range'."
+     },
+     "search": {
+      "type": "string",
+      "description": "Text to find. Required for target 'search'."
+     },
+     "all_matches": {
+      "type": "boolean",
+      "description": "Replace all occurrences (true) or first only. Default false."
+     },
+     "case_sensitive": {
+      "type": "boolean",
+      "description": "Case-sensitive search. Default true."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "content",
+     "target"
+    ]
+   }
+  },
+  "text_replace": {
+   "description": "Find and replace text in the document with regex support. Preserves existing formatting. Returns count of replacements.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "search": {
+      "type": "string",
+      "description": "Text or regex pattern to find."
+     },
+     "replace": {
+      "type": "string",
+      "description": "Replacement text."
+     },
+     "regex": {
+      "type": "boolean",
+      "description": "Use regular expression (default: false)."
+     },
+     "case_sensitive": {
+      "type": "boolean",
+      "description": "Case-sensitive matching (default: false)."
+     },
+     "replace_all": {
+      "type": "boolean",
+      "description": "Replace all occurrences (default: true). Set to false to replace only the first match."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "search",
+     "replace"
+    ]
+   }
+  },
+  "text_insert": {
+   "description": "Insert a paragraph of text at a paragraph index or locator. This adds text, it does not replace any. To replace one paragraph use text_set; for a larger rewrite use text_apply_range.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "paragraph_index": {
+      "type": "integer",
+      "description": "0-based paragraph index."
+     },
+     "locator": {
+      "type": "string",
+      "description": "Locator: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc. Overrides paragraph_index."
+     },
+     "text": {
+      "type": "string",
+      "description": "Text to insert."
+     },
+     "style": {
+      "type": "string",
+      "description": "Paragraph style to apply to the inserted text (e.g. 'Heading 1', 'Text Body')."
+     },
+     "position": {
+      "type": "string",
+      "enum": [
+       "before",
+       "after",
+       "replace"
+      ],
+      "description": "Position relative to the target paragraph (default: 'before')."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  "text_set": {
+   "description": "Replace the entire text of a paragraph (preserves style). Returns paragraph_index and bookmark (if heading) for stable addressing.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "locator": {
+      "type": "string",
+      "description": "Locator: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc."
+     },
+     "paragraph_index": {
+      "type": "integer",
+      "description": "Target paragraph index (0-based)."
+     },
+     "text": {
+      "type": "string",
+      "description": "New text content for the paragraph."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  "text_delete": {
+   "description": "Delete a paragraph from the document.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "locator": {
+      "type": "string",
+      "description": "Locator: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc."
+     },
+     "paragraph_index": {
+      "type": "integer",
+      "description": "Target paragraph index (0-based)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    }
+   }
+  },
+  "text_set_style": {
+   "description": "Set the paragraph style (e.g. 'Heading 1', 'Text Body', 'List Bullet').",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "locator": {
+      "type": "string",
+      "description": "Locator: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc."
+     },
+     "paragraph_index": {
+      "type": "integer",
+      "description": "Target paragraph index (0-based)."
+     },
+     "style": {
+      "type": "string",
+      "description": "Name of the paragraph style to apply."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "style"
+    ]
+   }
+  },
+  "nav_outline": {
+   "description": "Returns the document outline (headings hierarchy). Each heading has a 'path' (e.g. '2.4') to pass to nav_heading_content, and a 'para_index' for the text_* tools.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "max_depth": {
+      "type": "integer",
+      "description": "Maximum heading depth to return (default: all)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "nav_heading_content": {
+   "description": "Returns content under a heading. Identify it by the 'path' nav_outline gives (e.g. '2.4' for the fourth child of the second heading) or by its exact title when that title is unique.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "heading_path": {
+      "type": "string",
+      "description": "The heading's 'path' from nav_outline (e.g. '1', '2.3'), or its exact title if unique."
+     },
+     "max_paragraphs": {
+      "type": "integer",
+      "description": "Maximum paragraphs to return (default: 50)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "heading_path"
+    ]
+   }
+  },
+  "change_set": {
+   "description": "Enable or disable change recording (track changes). Works on Writer and Calc. Disabling can be refused: when the option 'Prevent MCP from disabling change recording' is on, the recording is treated as an audit trail an agent may not switch off - turn it off in LibreOffice, or clear that option.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "description": "True to enable track changes, False to disable."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "enabled"
+    ]
+   }
+  },
+  "change_list": {
+   "description": "List tracked changes (redlines) so they can be reviewed: each with its type, author, date, comment, the text inserted or deleted (first 200 characters, plus its length) and the paragraph it is in. A summary by type and by author covers every change; the list is paged (offset, limit, default 100) and can be filtered by author or type. Writer only: the Calc change track has no UNO API, and the Calc accept/reject commands open a dialog instead of running headless, so spreadsheet revisions cannot be listed or cleared through MCP.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "author": {
+      "type": "string",
+      "description": "Only changes by this author."
+     },
+     "type": {
+      "type": "string",
+      "description": "Only this type, e.g. Insert, Delete, Format."
+     },
+     "offset": {
+      "type": "integer",
+      "description": "First change to return (default 0)."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Changes per page (default 100, at most 500)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "change_accept_all": {
+   "description": "Accept all tracked changes in the document. Writer only: the Calc change track has no UNO API, and the Calc accept/reject commands open a dialog instead of running headless, so spreadsheet revisions cannot be listed or cleared through MCP.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "change_reject_all": {
+   "description": "Reject all tracked changes in the document. Writer only: the Calc change track has no UNO API, and the Calc accept/reject commands open a dialog instead of running headless, so spreadsheet revisions cannot be listed or cleared through MCP.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "comment_list": {
+   "description": "List all comments/annotations in the document, including author, content, date, resolved status, and anchor preview. Use author_filter to see only a specific agent's comments.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "author_filter": {
+      "type": "string",
+      "description": "Filter by author name (e.g. 'Claude', 'AI'). Case-insensitive substring match. Omit for all."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "comment_add": {
+   "description": "Add a comment/annotation. Anchor via search_text, locator, or paragraph_index. Use your AI name as author for multi-agent collaboration.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "content": {
+      "type": "string",
+      "description": "The comment text."
+     },
+     "search_text": {
+      "type": "string",
+      "description": "Anchor the comment to this text, wherever it is: body, table cells, frames, notes, headers."
+     },
+     "occurrence": {
+      "type": "integer",
+      "description": "Which occurrence of search_text to comment (1-based, default 1) — the first may be a table of contents."
+     },
+     "locator": {
+      "type": "string",
+      "description": "Locator: 'paragraph:N', 'bookmark:_mcp_x', 'heading_text:Title', etc."
+     },
+     "paragraph_index": {
+      "type": "integer",
+      "description": "Paragraph index to anchor to (0-based)."
+     },
+     "author": {
+      "type": "string",
+      "description": "Author name shown on the comment. Default: AI."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "content"
+    ]
+   }
+  },
+  "table_list": {
+   "description": "List the text tables in the document with their names and dimensions (rows x cols). Give table_name to read that table's cell contents instead, as a 2D array.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "table_name": {
+      "type": "string",
+      "description": "Read this table's contents instead of listing."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  }
+ }
+}

@@ -39,13 +39,34 @@ def test_the_forms_readmes_give():
     assert [e["name"] for e in parse_servers(disabled)] == ["b"]
 
 
+def test_a_server_an_application_runs_reached_at_its_address():
+    """The form Nelson (LibreOffice) gives, and VS Code's « type »."""
+    block = (
+        '{"mcpServers": {"nelson": {"type": "http", "url": "http://localhost:8766/mcp", '
+        '"headers": {"Authorization": "Bearer abc"}}}}'
+    )
+    assert parse_servers(block) == [
+        {"name": "nelson", "url": "http://localhost:8766/mcp", "headers": {"Authorization": "Bearer abc"}}
+    ]
+    assert parse_servers('{"url": "http://127.0.0.1:8766/mcp"}')[0] == {
+        "name": "serveur-local",
+        "url": "http://127.0.0.1:8766/mcp",
+    }
+
+
 @pytest.mark.parametrize(
     ("text", "said"),
     [
         ("", "Collez d'abord"),
         ("pas du json", "pas un bloc JSON valide"),
-        ('{"mcpServers": {"w": {"url": "https://example.com/mcp"}}}', "adresse (HTTP)"),
-        ('{"servers": {"w": {"type": "http", "command": "x"}}}', "adresse (HTTP)"),
+        ('{"mcpServers": {"w": {"type": "sse", "url": "http://localhost:9/sse"}}}', "transport (« sse »)"),
+        ('{"servers": {"w": {"type": "http", "command": "x"}}}', "(« url ») manque"),
+        ('{"mcpServers": {"w": {"url": "http://192.168.1.10:8766/mcp"}}}', "sur cet ordinateur"),
+        (
+            '{"mcpServers": {"w": {"url": "http://localhost:8766/mcp", '
+            '"headers": {"Authorization": "Bearer <token>"}}}}',
+            "valeur à remplir",
+        ),
         ('{"mcpServers": {"w": {"args": ["x"]}}}', "« command »"),
         ('{"mcpServers": {"w": {"command": "x", "env": {"KEY": "${input:key}"}}}}', "valeur à remplir"),
         ('{"mcpServers": {"web": {"command": "x"}}}', "« web » est déjà pris"),

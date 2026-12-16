@@ -28,6 +28,7 @@ from aivoicecontrol.agent.connectors import (
     save_keys,
     saving_app,
     unasked_save_text,
+    unasked_save_tool_text,
     use_app_spec,
 )
 from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
@@ -1114,7 +1115,13 @@ class Agent:
         """Why keys saving a document of an application with tools of its own (WordCraft) are
         not sent: the request did not say to save. Its own tools save only in its agent folder; in
         its window, the user's document is saved by Ctrl+S when they ask it (15 December 2026).
-        A macro's steps count as the request."""
+        A macro's steps count as the request. Likewise a tool of an application's own server
+        saving its document where it is (LibreOffice's ``doc_save``: ``ServerSpec.save_tools``)."""
+        spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
+        if spec is not None and spec.save_tools and self.hub.server_name(tool.name) in spec.save_tools:
+            plan = self.plan
+            steps = plan.steps if plan is not None and plan.macro else []
+            return "" if save_asked(self.request, *steps) else unasked_save_tool_text(tool.name)
         if (
             tool.server != "desktop"
             or tool.name != "press_keys"

@@ -2,9 +2,10 @@
 
 The forms READMEs show: ``{"mcpServers": {"name": {"command": …, "args": […], "env": {…}}}}``
 (Claude Desktop, Cursor…), ``{"servers": {…}}`` (VS Code), the inner ``"name": {…}`` alone, or
-one server ``{"command": …}`` without a name. Only servers run by a command (stdio) are taken:
-those reached at an address (HTTP) are not supported yet. What comes out is a ``[[mcp.servers]]``
-entry, started only once the user trusts it (agent/trust.py).
+one server ``{"command": …}`` without a name. Servers run by a command (stdio), and those an
+application runs, reached at an address (``"url"``, Streamable HTTP: ``"type": "http"``, with
+``"headers"`` such as its token); not the older SSE transport nor WebSockets. What comes out is
+a ``[[mcp.servers]]`` entry, started (or joined) only once the user trusts it (agent/trust.py).
 """
 
 from __future__ import annotations
@@ -12,8 +13,12 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
-REMOTE_TYPES = {"http", "sse", "streamable-http", "streamableHttp", "ws", "websocket"}
+from aivoicecontrol.agent.remote import url_problem
+
+HTTP_TYPES = {"http", "streamable-http", "streamableHttp", "streamable_http"}
+OTHER_REMOTE_TYPES = {"sse", "ws", "websocket"}
 
 
 class PasteError(ValueError):
@@ -34,7 +39,11 @@ def _load(text: str) -> Any:
 
 
 def _name_from(entry: dict[str, Any]) -> str:
-    """A name for a server pasted without one: its package (« @scope/server-x@1.2 » → server-x)."""
+    """A name for a server pasted without one: its package (« @scope/server-x@1.2 » → server-x),
+    or the host of its address."""
+    if isinstance(entry.get("url"), str) and "command" not in entry:
+        host = urlsplit(entry["url"]).hostname or "serveur"
+        return "serveur-local" if host in ("localhost", "127.0.0.1", "::1") else host.split(".")[0]
     for arg in reversed([a for a in entry.get("args", []) if isinstance(a, str)]):
         if not arg.startswith("-") and re.search(r"[A-Za-z]", arg):
             arg = arg.rsplit("/", 1)[-1]
@@ -79,11 +88,20 @@ def parse_servers(text: str, taken: set[str] = frozenset()) -> list[dict[str, An
             raise PasteError(f"« {raw_name} » : un objet JSON est attendu.")
         if server.get("disabled") is True:
             continue
-        if "url" in server or str(server.get("type", "")) in REMOTE_TYPES:
+        if not name:
+            raise PasteError(f"« {raw_name} » : nom de serveur inutilisable, donnez-lui un nom en lettres.")
+        if name in names:
+            raise PasteError(f"Le nom « {name} » est déjà pris : changez-le dans le bloc collé.")
+        kind = str(server.get("type", server.get("transport", "")))
+        if kind in OTHER_REMOTE_TYPES:
             raise PasteError(
-                f"« {raw_name} » est un serveur joint par une adresse (HTTP) : pas encore pris en "
-                "charge, seuls les serveurs lancés par une commande le sont."
+                f"« {raw_name} » utilise un transport (« {kind} ») que l'assistant ne prend pas en "
+                "charge : seuls les serveurs lancés par une commande ou joints en HTTP le sont."
             )
+        if "url" in server or kind in HTTP_TYPES:
+            entries.append(_remote_entry(raw_name, name, server))
+            names.add(name)
+            continue
         command = server.get("command")
         if not isinstance(command, str) or not command.strip():
             raise PasteError(f"« {raw_name} » : la commande qui lance le serveur (« command ») manque.")
@@ -97,10 +115,6 @@ def parse_servers(text: str, taken: set[str] = frozenset()) -> list[dict[str, An
                 f"« {raw_name} » contient une valeur à remplir (${{…}}) : remplacez-la par la vraie "
                 "valeur (une clé, un chemin) avant de coller le bloc."
             )
-        if not name:
-            raise PasteError(f"« {raw_name} » : nom de serveur inutilisable, donnez-lui un nom en lettres.")
-        if name in names:
-            raise PasteError(f"Le nom « {name} » est déjà pris : changez-le dans le bloc collé.")
         names.add(name)
         entry: dict[str, Any] = {"name": name, "command": command.strip(), "args": args}
         if env:
@@ -109,3 +123,25 @@ def parse_servers(text: str, taken: set[str] = frozenset()) -> list[dict[str, An
     if not entries:
         raise PasteError("Aucun serveur à ajouter dans ce bloc.")
     return entries
+
+
+def _remote_entry(raw_name: str, name: str, server: dict[str, Any]) -> dict[str, Any]:
+    url = server.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise PasteError(f"« {raw_name} » : l'adresse du serveur (« url ») manque.")
+    url = url.strip()
+    headers = server.get("headers") or {}
+    if not isinstance(headers, dict):
+        raise PasteError(f"« {raw_name} » : « headers » doit être un objet (Nom : valeur).")
+    headers = {str(k): str(v) for k, v in headers.items()}
+    if any("${" in v or re.search(r"<[^>]+>", v) for v in [url, *headers.values()]):
+        raise PasteError(
+            f"« {raw_name} » contient une valeur à remplir (${{…}} ou <…>) : remplacez-la par la "
+            "vraie valeur (son jeton d'accès, par exemple) avant de coller le bloc."
+        )
+    if problem := url_problem(url):
+        raise PasteError(f"« {raw_name} » : {problem}")
+    entry: dict[str, Any] = {"name": name, "url": url}
+    if headers:
+        entry["headers"] = headers
+    return entry

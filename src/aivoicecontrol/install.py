@@ -261,7 +261,7 @@ def _catalog_checks(config: Config, apps: list) -> list[Check]:
         if why:
             checks.append(Check(name, False, f"en attente de votre accord : {why}", WHERE, required=False))
         elif not ready:
-            checks.append(Check(name, False, plugin, f"{WHERE} › Installer le greffon", required=False))
+            checks.append(Check(name, False, plugin, f"{WHERE} › {server.install_label}", required=False))
         else:
             text = f"{server.name} piloté par ses outils ({plugin}) ; {server.ready}"
             checks.append(Check(name, True, text, "", required=False))
