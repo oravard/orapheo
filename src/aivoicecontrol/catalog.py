@@ -3,9 +3,9 @@
 Unlike WordCraft (connectors.py), whose server comes inside the application, these servers are
 programs of other authors, fetched apart (``uvx``, which our installer puts in place), or an
 extension installed in the application, serving its tools at an address while it runs
-(LibreOffice's Nelson, nelson.py): the user
-is told the application is installed and can add its server (settings window, « Outils
-ajoutés »); adding it is trusting it (agent/trust.py). Its settings come from here: the
+(LibreOffice's Nelson, nelson.py): the user is told the application is installed and can add
+its server (settings window, « Applications pilotées », where the applications not installed
+are shown greyed); adding it is trusting it (agent/trust.py). Its settings come from here: the
 version we tried (a new one asks the user again: its command changes), the tools kept, those
 only reading, the advice to the model. A ``[[mcp.servers]]`` of the same name takes precedence
 (the user's own). Nothing of these servers is shipped with the assistant.
@@ -59,6 +59,9 @@ class CatalogServer:
     url: Callable[[], tuple[str, str]] | None = None  # (address, token)
     starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
     known_tools: Path | None = None  # what its server lists, as tried: offered before ever joined
+    # where to get the application itself, shown greyed when it is not installed (« Applications
+    # pilotées »: the whole catalog is shown, to suggest the free software it recommends)
+    get_it: str = ""
 
     @property
     def command(self) -> tuple[str, list[str]]:
@@ -121,6 +124,7 @@ GIMP = CatalogServer(
         "vous voulez que l'assistant s'en serve, et refermez GIMP ensuite."
     ),
     ready=f"dans GIMP, {GIMP_START} avant de demander une retouche",
+    get_it="la logithèque de votre système, ou https://www.gimp.org",
 )
 
 LIBREOFFICE_TOOLS = (
@@ -201,6 +205,7 @@ LIBREOFFICE = CatalogServer(
     url=lambda: (lambda found: (found.url, found.token))(nelson.state()),
     starting=nelson.running,
     known_tools=Path(__file__).with_name("nelson_tools.json"),
+    get_it="la logithèque de votre système, ou https://www.libreoffice.org",
 )
 CATALOG = (GIMP, LIBREOFFICE)
 BY_KEY = {s.key: s for s in CATALOG}
@@ -245,6 +250,14 @@ def offered(config: Config, apps: list[App]) -> list[CatalogServer]:
     """Servers whose application is installed, not added yet."""
     own = user_servers(config)
     return [s for s in CATALOG if s.key not in config.mcp.catalog and s.key not in own and installed(s, apps)]
+
+
+def missing(config: Config, apps: list[App]) -> list[CatalogServer]:
+    """Servers whose application is not installed (shown greyed, never told to the model)."""
+    own = user_servers(config)
+    return [
+        s for s in CATALOG if s.key not in config.mcp.catalog and s.key not in own and not installed(s, apps)
+    ]
 
 
 def catalog_specs(config: Config, apps: list[App] | None = None) -> list[ServerSpec]:

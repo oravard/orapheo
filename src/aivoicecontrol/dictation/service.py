@@ -974,7 +974,7 @@ class DictationService:
                     f"{'Ces serveurs d’outils attendent' if plural else 'Ce serveur d’outils attend'} "
                     f"votre accord avant d'être lancé{'s' if plural else ''} : {names}. {WHERE}."
                 ),
-                raw="Outils ajoutés en attente",
+                raw="Serveurs d'outils en attente",
                 command=True,
             )
         )

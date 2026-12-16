@@ -47,7 +47,8 @@ from aivoicecontrol.agent.trust import (
     server_line,
 )
 from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
-from aivoicecontrol.catalog import CatalogServer, can_install, install_plugin, plugin_state
+from aivoicecontrol.catalog import CATALOG, CatalogServer, can_install, install_plugin, plugin_state
+from aivoicecontrol.catalog import missing as catalog_missing
 from aivoicecontrol.catalog import offered as catalog_offered
 from aivoicecontrol.catalog import spec_of as catalog_spec
 from aivoicecontrol.config import (
@@ -64,7 +65,7 @@ from aivoicecontrol.config import (
 )
 from aivoicecontrol.connectors import CONNECTORS, agent_folder, is_connector_app, shown_path, status_for
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
-from aivoicecontrol.desktop.recommended import ROLES, SYSTEM, recommended_installed
+from aivoicecontrol.desktop.recommended import ROLES, ROLES_BY_KEY, SYSTEM, recommended_installed
 from aivoicecontrol.pasted_servers import PasteError, parse_servers
 from aivoicecontrol.tts import azure, pocket
 
@@ -159,7 +160,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._llm_tab(), "Commandes vocales")
         tabs.addTab(self._permissions_tab(), "Autorisations")
         tabs.addTab(self._desktop_tab(), "Bureau")
-        tabs.addTab(self._servers_tab(), "Outils ajoutés")
+        tabs.addTab(self._servers_tab(), "Applications pilotées")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -673,11 +674,10 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         intro = QLabel(
-            "Serveurs d'outils d'autres programmes : ceux du catalogue de l'assistant que vous ajoutez, "
-            "et ceux que vous écrivez vous-même (section [[mcp.servers]] du fichier de configuration). "
-            "Chacun est un programme d'un autre éditeur, lancé avec vos droits : il peut lire et "
-            "modifier vos fichiers dès son lancement. L'assistant ne le lance qu'avec votre accord, "
-            "redemandé si sa commande ou ses outils changent."
+            "Logiciels que l'assistant pilote par leurs propres outils (leur serveur d'outils, MCP), "
+            "plus sûrement que par leurs fenêtres. Chaque serveur est un programme d'un autre "
+            "éditeur, qui agit avec vos droits : l'assistant ne le lance ou ne s'y connecte qu'avec "
+            "votre accord, redemandé si sa commande ou ses outils changent."
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -800,22 +800,106 @@ class SettingsDialog(QDialog):
         config.mcp.catalog = list(self._catalog)
         return catalog_offered(config, self._applications)
 
+    def missing_servers(self) -> list[CatalogServer]:
+        """Applications of the catalog not installed here (shown greyed)."""
+        config = copy.copy(self._config)
+        config.mcp = copy.copy(config.mcp)
+        config.mcp.catalog = list(self._catalog)
+        return catalog_missing(config, self._applications)
+
     def _fill_servers(self) -> None:
+        """The whole catalog (added, installed, or greyed when not installed), then the
+        servers the user added."""
+        if not hasattr(self, "_servers_layout"):
+            return  # the role choices of « Bureau » change before this tab exists
         while self._servers_layout.count():
             item = self._servers_layout.takeAt(0)
             if (widget := item.widget()) is not None:
                 widget.hide()  # at once: deleted only once back in the event loop
                 widget.deleteLater()
         added = self._added_servers()
-        for spec, server in added:
-            self._servers_layout.addWidget(self._server_row(spec, server))
-        if offers := self.offered_servers():
-            title = QLabel("<b>Applications reconnues</b>")
-            self._servers_layout.addWidget(title)
-            for server in offers:
+        from_catalog = {server.key: (spec, server) for spec, server in added if server is not None}
+        offers = {server.key for server in self.offered_servers()}
+        missing = {server.key for server in self.missing_servers()}
+        self._servers_layout.addWidget(self._section(
+            "Catalogue de l'assistant",
+            "Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
+            "cet ordinateur sont grisés : installez-les pour qu'il s'en serve.",
+        ))  # fmt: skip
+        for server in CATALOG:
+            if server.key in from_catalog:
+                self._servers_layout.addWidget(self._server_row(*from_catalog[server.key]))
+            elif server.key in offers:
                 self._servers_layout.addWidget(self._offer_row(server))
-        if not added and not offers:
-            self._servers_layout.addWidget(QLabel("Aucun serveur ajouté."))
+            elif server.key in missing:
+                self._servers_layout.addWidget(
+                    self._missing_row(server.name, server.entry["description"], server.get_it)
+                )
+        for connector in CONNECTORS:
+            self._servers_layout.addWidget(self._connector_row(connector))
+        self._servers_layout.addWidget(self._section(
+            "Serveurs que vous avez ajoutés",
+            "Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la "
+            "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
+            "[[mcp.servers]] du fichier de configuration.",
+        ))  # fmt: skip
+        own = [(spec, server) for spec, server in added if server is None]
+        for spec, server in own:
+            self._servers_layout.addWidget(self._server_row(spec, server))
+        if not own:
+            self._servers_layout.addWidget(QLabel("Aucun pour l'instant."))
+
+    @staticmethod
+    def _section(title: str, text: str) -> QLabel:
+        label = QLabel(f"<br><b>{_html(title)}</b><br>{_html(text)}")
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setWordWrap(True)
+        return label
+
+    def _missing_row(self, name: str, description: str, get_it: str) -> QFrame:
+        """An application of the catalog not installed: greyed, with where to get it."""
+        what = description.split(" : ", 1)[-1]
+        lines = [f"<b>{_html(name)}</b> — {_html(what)}", _html("Pas installé sur cet ordinateur.")]
+        if get_it:
+            lines.append(_html(f"Logiciel libre, à installer depuis {get_it}."))
+        frame, buttons = self._frame(lines)
+        buttons.addStretch()
+        frame.setEnabled(False)  # greyed
+        return frame
+
+    def _connector_row(self, connector) -> QFrame:
+        """An application whose own tool server comes with it (WordCraft): chosen for its role
+        in « Bureau » rather than added here."""
+        app = next((a for a in self._applications if is_connector_app(connector, a)), None)
+        if app is None:
+            return self._missing_row(connector.name, connector.what, connector.get_it)
+        combo = self.app_choices.get(connector.role)
+        box = self.app_windows.get(connector.key)
+        found = status_for(
+            connector,
+            combo.currentData() if combo else "",
+            self._applications,
+            window=box is not None and box.isChecked(),
+        )
+        lines = [f"<b>{_html(connector.name)}</b> — {_html(connector.what)}"]
+        if connector.origin:
+            lines.append(_html(f"Serveur d'outils : {connector.origin}."))
+        chosen = found is not None and found[0]
+        if found is not None:
+            lines.append(self._colored(found[1], chosen))
+        role = ROLES_BY_KEY[connector.role].label.lower()
+        if combo is not None and combo.currentData() == app.id:
+            lines.append(_html(f"Pour en changer : onglet « Bureau », {role}."))
+        frame, buttons = self._frame(lines)
+        if combo is not None and combo.currentData() != app.id and combo.findData(app.id) >= 0:
+            self._button(
+                buttons,
+                f"Le choisir comme {role}",
+                lambda: combo.setCurrentIndex(combo.findData(app.id)),
+                f"Les demandes de {role} et ses documents iront à {connector.name}.",
+            )
+        buttons.addStretch()
+        return frame
 
     def server_state(self, spec: ServerSpec) -> tuple[str, bool]:
         """(what is shown of the user's approval, approved)."""
@@ -1279,6 +1363,7 @@ class SettingsDialog(QDialog):
                 lines.append(f"{mark} {text}")
         self.connectors_label.setText("<br>".join(lines))
         self.connectors_label.setVisible(bool(lines))
+        self._fill_servers()  # their lines in « Applications pilotées »
 
     def _system_default(self, mime: str) -> str | None:
         if self._system_defaults is not None:

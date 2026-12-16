@@ -106,7 +106,7 @@ def test_the_model_says_it_awaits_the_users_approval(tmp_path):
     assert (
         "calculette : calculs d'essai (indisponible : attend l'accord" in catalog["function"]["description"]
     )
-    assert "Réglages › Outils ajoutés" in result.actions[0].result
+    assert "Réglages › Applications pilotées" in result.actions[0].result
     llm = ScriptedLlm(reply("Approuvez-le."))
     run(llm, "avec la calculette, additionne 2 et 3")  # named: told in the request
     assert "Les outils de calculette ne sont pas disponibles" in llm.received[0][0][-1]["content"]

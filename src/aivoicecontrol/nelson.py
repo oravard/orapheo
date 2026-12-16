@@ -6,7 +6,7 @@ version 0.15.2). Without a token it accepts any program of the session: the assi
 one in LibreOffice's profile, and reads it from there (also when the user installed Nelson and
 set a token themselves).
 
-Installing (the user's go, « Outils ajoutés »): the version we tried is downloaded from its
+Installing (the user's go, « Applications pilotées »): the version we tried is downloaded from its
 releases on GitHub, checked against its SHA-256, added by LibreOffice's ``unopkg``, then its
 settings written in the profile's ``registrymodifications.xcu``: the token, and the name its
 tracked changes are signed with (« Assistant vocal », not the user's). Both need LibreOffice

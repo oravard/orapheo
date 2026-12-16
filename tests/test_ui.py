@@ -681,6 +681,49 @@ def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypa
     assert TrustStore().blocked(spec) == "jamais approuvé"
 
 
+def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
+    from pathlib import Path
+
+    from PySide6.QtWidgets import QFrame, QLabel, QPushButton
+
+    from aivoicecontrol import catalog
+    from aivoicecontrol.desktop.applications import App
+
+    def rows(dialog):
+        found = []
+        for i in range(dialog._servers_layout.count()):
+            widget = dialog._servers_layout.itemAt(i).widget()
+            if isinstance(widget, QFrame) and not isinstance(widget, QLabel):
+                text = " ".join(label.text() for label in widget.findChildren(QLabel))
+                buttons = [b.text() for b in widget.findChildren(QPushButton)]
+                found.append((text, widget.isEnabled(), buttons))
+        return found
+
+    dialog = SettingsDialog(Config(), microphones=[], applications=[])
+    assert dialog.offered_servers() == [] and dialog.missing_servers() == [catalog.GIMP, catalog.LIBREOFFICE]
+    shown = rows(dialog)
+    assert [enabled for _, enabled, _ in shown] == [False, False, False]  # GIMP, LibreOffice, WordCraft
+    assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
+    assert "Pas installé" in shown[1][0] and "WordCraft" in shown[2][0] and "ArtCraft Launcher" in shown[2][0]
+
+    wordcraft = App(
+        "ai.storyteller.wordcraft.desktop", Path("/x/w.desktop"), "WordCraft", categories=["WordProcessor"]
+    )
+    gimp = App("gimp.desktop", Path("/x/gimp.desktop"), "GIMP")
+    dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, wordcraft])
+    assert dialog.missing_servers() == [catalog.LIBREOFFICE]
+    shown = rows(dialog)
+    assert [enabled for _, enabled, _ in shown] == [True, False, True]
+    assert "Ajouter…" in shown[0][2]
+    assert shown[2][2] == ["Le choisir comme traitement de texte"]
+    button = next(
+        b for b in dialog.findChildren(QPushButton) if b.text() == "Le choisir comme traitement de texte"
+    )
+    button.click()
+    assert dialog.app_choices["word_processor"].currentData() == wordcraft.id
+    assert rows(dialog)[2][2] == []  # chosen: nothing more to do here
+
+
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):
     from aivoicecontrol.agent.trust import TrustStore
     from aivoicecontrol.config import save_config

@@ -76,6 +76,10 @@ class Connector:
     window_hidden_tools: tuple[str, ...] = ()
     # written by its window once agents can reach it, in the user's configuration folder
     connection: str = ""
+    # shown in « Applications pilotées »: what it does, its tool server, where to get it
+    what: str = ""
+    origin: str = ""
+    get_it: str = ""
 
 
 WORDCRAFT = Connector(
@@ -116,6 +120,10 @@ WORDCRAFT = Connector(
     "où elle est.",
     ("open_document",),  # only inside its agent folder: documents are opened by open_path
     "wordcraft/agent-connection.json",
+    "traitement de texte : ouvrir, corriger, mettre en forme et créer des documents (.docx, .odt, "
+    ".rtf, .md…)",
+    "serveur d'outils livré avec WordCraft (wordcraft-cli, licence Apache-2.0)",
+    "ArtCraft Launcher (AppImage)",
 )
 CONNECTORS = (WORDCRAFT,)
 

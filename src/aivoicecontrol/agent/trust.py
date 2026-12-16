@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 FILE_NAME = "trusted_servers.json"
 SHOWN_DESCRIPTION = 600  # characters of a new or changed tool's description shown to the user
-WHERE = "Réglages › Outils ajoutés"
+WHERE = "Réglages › Applications pilotées"
 
 # Why a server is not started (ServerSpec.needs_trust)
 NEW = "jamais approuvé"
