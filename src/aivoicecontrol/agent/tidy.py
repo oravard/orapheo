@@ -14,8 +14,9 @@ whether they are to be kept:
 
 In a macro, a fixed rule instead of the model's choice (the user's, 15 December 2026, after
 the model kept toutatice.fr and an editor in two macros): everything it opens is closed, except
-what its last step opens when that step is to open or show something (« ouvrir TP.odt »), and
-everything when a step says to leave it open (« laisser le document ouvert »).
+what its last steps open when they are all to open or show something (« ouvrir TP.odt »; « open
+the browser », « open the Documents folder »: both, 17 December 2026), and everything when a
+step says to leave it open (« laisser le document ouvert »). The words are French and English.
 
 At the end, the items to close are closed politely, tabs first (by their own « close » button),
 then windows (a close request, as their close button does). Never closed (the user's rules):
@@ -63,8 +64,8 @@ CLOSE_BUTTONS = ("fermer", "close")
 STAY_BUTTONS = ("rester sur la page", "stay on page")
 
 # A macro's step opening or showing something for the user, or saying to leave it open
-OPEN_WORDS = re.compile(r"\b(ouvr|affich|montr|lanc|demarr)")
-LEAVE_OPEN = re.compile(r"\blaiss\w*\b.*\bouvert")
+OPEN_WORDS = re.compile(r"\b(ouvr|affich|montr|lanc|demarr|open|show|display|launch|bring up)")
+LEAVE_OPEN = re.compile(r"\b(laiss|gard)\w*\b.*\bouvert|\b(leave|leaving|keep|keeping)\b.*\bopen\b")
 
 KEEP_SEARCH = (
     "true seulement si l'utilisateur veut voir les résultats à l'écran ; sinon (par défaut) l'onglet est "
@@ -82,13 +83,18 @@ TIDY_RULE = (
 
 
 def macro_keeps(steps: list[str], current: int) -> bool:
-    """Whether what a macro opens during its step ``current`` (from 1) is kept."""
+    """Whether what a macro opens during its step ``current`` (from 1) is kept: that step and
+    all the following ones open or show something (a model doing step 2 before marking step 1
+    done still keeps it), or a step says to leave it open."""
     from aivoicecontrol.userdirs import normalize
 
     texts = [normalize(s) for s in steps]
     if any(LEAVE_OPEN.search(t) for t in texts):
         return True
-    return bool(texts) and current >= len(texts) and bool(OPEN_WORDS.search(texts[-1]))
+    first = len(texts)  # the first of the last steps all opening something
+    while first > 0 and OPEN_WORDS.search(texts[first - 1]):
+        first -= 1
+    return first < len(texts) and current > first
 
 
 def opening_default(server: str, name: str) -> bool | None:

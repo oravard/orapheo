@@ -264,6 +264,15 @@ def test_the_macro_rule():
     assert not macro_keeps(["va sur la page toutatice", "tu me dis à quelle heure je commence"], 2)
     assert not macro_keeps(["ouvrir la page", "tu sauvegardes la liste"], 2)
     assert macro_keeps(["ouvrir Writer", "enregistrer et laisser le document ouvert"], 1)
+    # Only openings: all kept, also when the model does step 2 before step 1 is marked done
+    morning = ["open the browser", "open the folder ~/Documents"]
+    assert macro_keeps(morning, 1) and macro_keeps(morning, 2)
+    assert macro_keeps(["ouvrir le navigateur", "ouvrir le dossier ~/Documents"], 1)
+    assert not macro_keeps(["open the page", "read the list", "open the folder"], 1)
+    assert macro_keeps(["open the page", "read the list", "open the folder"], 3)
+    assert not macro_keeps(["go to the page", "tell me when I start tomorrow"], 2)
+    assert macro_keeps(["open Writer", "save and leave the document open"], 1)
+    assert macro_keeps(["open Writer", "type the date", "keep it open"], 1)
 
 
 def macro_book(tmp_path, *steps):

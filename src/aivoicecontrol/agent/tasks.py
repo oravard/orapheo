@@ -305,15 +305,15 @@ def scheduled_request(arguments: dict[str, Any]) -> str:
         inner = {"tool": str(arguments.get("tool")), "arguments": {}}
     when = ""
     if arguments.get("at"):
-        when = f"à {arguments['at']}"
+        when = tr("à {time}").format(time=arguments["at"])
     elif arguments.get("in_minutes"):
         with contextlib.suppress(TypeError, ValueError):
-            when = f"dans {minutes_text(float(arguments['in_minutes']) * 60)}"
+            when = tr("dans {duration}").format(duration=minutes_text(float(arguments["in_minutes"]) * 60))
     if arguments.get("every_minutes"):
         with contextlib.suppress(TypeError, ValueError):
             every = every_text(float(arguments["every_minutes"]) * 60)
-            when = f"{when}, puis {every}" if when else every
-    return f"{when or 'plus tard'} : {action_request(inner)}"
+            when = tr("{when}, puis {every}").format(when=when, every=every) if when else every
+    return f"{when or tr('plus tard')} : {action_request(inner)}"
 
 
 def listed(result: str, other: str = "") -> list[str]:

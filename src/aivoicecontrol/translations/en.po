@@ -60,101 +60,101 @@ msgstr "Warning: {exe} is a development environment (uv run)."
 msgid "Prêt : AIVoiceControl est dans {menu} (ou : aivc tray)."
 msgstr "Ready: AIVoiceControl is in {menu} (or: aivc tray)."
 
-#: aivoicecontrol/agent/agent.py:358
+#: aivoicecontrol/agent/agent.py:359
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 "Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model."
 
-#: aivoicecontrol/agent/agent.py:362
+#: aivoicecontrol/agent/agent.py:363
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 "Moving to the trash a file that existed before the request is asked even in an approved plan."
 
-#: aivoicecontrol/agent/agent.py:365
+#: aivoicecontrol/agent/agent.py:366
 msgid "Demandé même dans un plan approuvé."
 msgstr "Asked even in an approved plan."
 
-#: aivoicecontrol/agent/agent.py:366
+#: aivoicecontrol/agent/agent.py:367
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr "A step of the plan failed: each change is asked again."
 
-#: aivoicecontrol/agent/agent.py:367
+#: aivoicecontrol/agent/agent.py:368
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 "Scheduled action: asked every time (“for the session” holds for this time only)."
 
-#: aivoicecontrol/agent/agent.py:368
+#: aivoicecontrol/agent/agent.py:369
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 "This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan."
 
-#: aivoicecontrol/agent/agent.py:372
+#: aivoicecontrol/agent/agent.py:373
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 "The plan did not say it would change anything: a single question, now, for all its steps."
 
-#: aivoicecontrol/agent/agent.py:376
+#: aivoicecontrol/agent/agent.py:377
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 "Saving, replacing or deleting a macro or a quick command is always asked."
 
-#: aivoicecontrol/agent/agent.py:377
+#: aivoicecontrol/agent/agent.py:378
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr "Quick command, with the permissions of the main model."
 
-#: aivoicecontrol/agent/agent.py:379
+#: aivoicecontrol/agent/agent.py:380
 msgid "retiré ou plus gratuit"
 msgstr "withdrawn or no longer free"
 
-#: aivoicecontrol/agent/agent.py:379
+#: aivoicecontrol/agent/agent.py:380
 msgid "trop sollicité"
 msgstr "too busy"
 
-#: aivoicecontrol/agent/agent.py:790
+#: aivoicecontrol/agent/agent.py:791
 msgid "Demande annulée en cours de route."
 msgstr "Request cancelled on the way."
 
-#: aivoicecontrol/agent/agent.py:575
+#: aivoicecontrol/agent/agent.py:576
 msgid ", mis de côté pour une heure"
 msgstr ", set aside for an hour"
 
-#: aivoicecontrol/agent/agent.py:1199
+#: aivoicecontrol/agent/agent.py:1200
 msgid " ; lui l'aurait fait sans demander"
 msgstr "; it would have done it without asking"
 
-#: aivoicecontrol/agent/agent.py:572
+#: aivoicecontrol/agent/agent.py:573
 msgid "injoignable"
 msgstr "unreachable"
 
-#: aivoicecontrol/agent/agent.py:1194
+#: aivoicecontrol/agent/agent.py:1195
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr "the main model {model} did not answer"
 
-#: aivoicecontrol/agent/agent.py:761
+#: aivoicecontrol/agent/agent.py:762
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr "tool unavailable: {tools}."
 
-#: aivoicecontrol/agent/agent.py:569
+#: aivoicecontrol/agent/agent.py:570
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr "HTTP error {code}"
 
-#: aivoicecontrol/agent/agent.py:704
+#: aivoicecontrol/agent/agent.py:705
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr "No answer from the model after {count} exchange(s)."
 
-#: aivoicecontrol/agent/agent.py:1200
+#: aivoicecontrol/agent/agent.py:1201
 #, python-brace-format
 msgid "Modèle de secours : {said}."
 msgstr "Fallback model: {said}."
@@ -1144,6 +1144,15 @@ msgstr "Request"
 msgid "Action"
 msgstr "Action"
 
+#: aivoicecontrol/agent/tasks.py:308
+#, python-brace-format
+msgid "à {time}"
+msgstr "at {time}"
+
+#: aivoicecontrol/agent/tasks.py:316
+msgid "plus tard"
+msgstr "later"
+
 #: aivoicecontrol/agent/tasks.py:489
 msgid "Tâche terminée"
 msgstr "Task finished"
@@ -1198,6 +1207,16 @@ msgstr "{count} more times"
 #: aivoicecontrol/agent/tasks.py:545
 msgid "Tâche arrêtée."
 msgstr "Task stopped."
+
+#: aivoicecontrol/agent/tasks.py:311
+#, python-brace-format
+msgid "dans {duration}"
+msgstr "in {duration}"
+
+#: aivoicecontrol/agent/tasks.py:315
+#, python-brace-format
+msgid "{when}, puis {every}"
+msgstr "{when}, then {every}"
 
 #: aivoicecontrol/agent/tasks.py:490
 #, python-brace-format

@@ -107,7 +107,8 @@ log = logging.getLogger(__name__)
 LANGUAGE_NAMES = {"fr": "français", "en": "anglais", "de": "allemand", "es": "espagnol", "it": "italien"}
 OTHER_LANGUAGE_RULE = (
     "\nL'utilisateur parle {language} : réponds-lui toujours en {language}, même si ces consignes et "
-    "les résultats des outils sont en français ; écris aussi en {language} les étapes d'un plan, tes "
+    "les résultats des outils sont en français ; écris aussi en {language} les étapes d'un plan, "
+    "d'une macro ou d'une commande rapide (même si les exemples des outils sont en français), tes "
     "questions et tout texte que tu rédiges pour lui (mail, fichier, nom de macro), sauf s'il demande "
     "une autre langue."
 )
