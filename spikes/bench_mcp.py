@@ -16,6 +16,11 @@ right tool on the first call; right tool and arguments; no tool when none is nee
 not be drawn to; the commands having a ``window`` (group « fen ») are only run then. Results
 kept apart from those without it.
 
+``--reasoning off`` (17 December 2026): the models' hidden reasoning turned off (OpenRouter's
+``reasoning: {enabled: false}``), as translated dictation does: does the tool choice suffer?
+``--reasoning on``: the same request as without the option (the models' default: the Nemotron
+models reason), measured the same day; both kept apart from the older results.
+
 Results are appended to spikes/results/llm_mcp.jsonl and reused (an interrupted run resumes).
 Free models (":free") only, plus the paid models of REFERENCE (a few cents per run).
 
@@ -235,7 +240,9 @@ def kind(result: dict, command: dict) -> str:
 # --- requests -------------------------------------------------------------------------
 
 
-def ask(client: httpx.Client, model: str, messages: list[dict], tools: list[dict]) -> dict:
+def ask(
+    client: httpx.Client, model: str, messages: list[dict], tools: list[dict], reasoning: str = "default"
+) -> dict:
     """The agent's request (agent/llm.py): temperature 0, tools, tool_choice auto."""
     from aivoicecontrol.agent.agent import clean_arguments
 
@@ -247,6 +254,8 @@ def ask(client: httpx.Client, model: str, messages: list[dict], tools: list[dict
         "tools": [{"type": t["type"], "function": t["function"]} for t in tools],
         "tool_choice": "auto",
     }
+    if reasoning == "off":
+        body["reasoning"] = {"enabled": False}
     for attempt in range(4):
         t = time.perf_counter()
         try:
@@ -283,22 +292,40 @@ def ask(client: httpx.Client, model: str, messages: list[dict], tools: list[dict
             "content": (msg.get("content") or "")[:400],
             "provider": data.get("provider"),
             "tokens": usage.get("total_tokens"),
+            "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
             "cost": usage.get("cost"),
         }
     return {"error": "HTTP 429: rate limited"}
 
 
-def load_results(n_tools: int, desktop: bool = False) -> list[dict]:
+def load_results(n_tools: int, desktop: bool = False, reasoning: str = "default") -> list[dict]:
     """The results obtained with this many tools (before the tasks server: 33, unmarked), with
     the window in front or without it."""
     if not RESULTS.exists():
         return []
     rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line]
-    return [r for r in rows if r.get("tools", 33) == n_tools and r.get("desktop", False) == desktop]
+    return [
+        r
+        for r in rows
+        if r.get("tools", 33) == n_tools
+        and r.get("desktop", False) == desktop
+        and r.get("reasoning", "default") == reasoning
+    ]
 
 
-def run(models: list[str], commands: list[dict], tools: list[dict], runs: int, desktop: bool = False) -> None:
-    done = {(r["model"], r["id"], r["run"]) for r in load_results(len(tools), desktop) if not r.get("error")}
+def run(
+    models: list[str],
+    commands: list[dict],
+    tools: list[dict],
+    runs: int,
+    desktop: bool = False,
+    reasoning: str = "default",
+) -> None:
+    done = {
+        (r["model"], r["id"], r["run"])
+        for r in load_results(len(tools), desktop, reasoning)
+        if not r.get("error")
+    }
     prompt = system_prompt(tools)
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {api_key()}", "X-Title": "AIVoiceControl spike"}
@@ -319,10 +346,12 @@ def run(models: list[str], commands: list[dict], tools: list[dict], runs: int, d
                         {"role": "system", "content": prompt},
                         {"role": "user", "content": user_message(cmd, desktop)},
                     ]
-                    result = ask(client, model, messages, tools)
+                    result = ask(client, model, messages, tools, reasoning)
                     record = {"model": model, "id": cmd["id"], "run": run_no, "tools": len(tools), **result}
                     if desktop:
                         record["desktop"] = True
+                    if reasoning != "default":
+                        record["reasoning"] = reasoning
                     out.write(json.dumps(record, ensure_ascii=False) + "\n")
                     out.flush()
                     k = kind(result, cmd)
@@ -349,10 +378,18 @@ def group(command_id: str) -> str:
     return command_id.split("-")[0]
 
 
-def report(commands: list[dict], n_tools: int, details: bool, by_group: bool, desktop: bool = False) -> None:
+def report(
+    commands: list[dict],
+    n_tools: int,
+    details: bool,
+    by_group: bool,
+    desktop: bool = False,
+    reasoning: str = "default",
+) -> None:
     by_id = {c["id"]: c for c in commands}
     rows: dict[str, list[dict]] = {}
-    for r in load_results(n_tools, desktop):  # the latest result of each (model, command, run) wins
+    # the latest result of each (model, command, run) wins
+    for r in load_results(n_tools, desktop, reasoning):
         if r["id"] in by_id:
             rows.setdefault(r["model"], []).append(r)
     table = []
@@ -363,6 +400,7 @@ def report(commands: list[dict], n_tools: int, details: bool, by_group: bool, de
         n = len(latest)
         lat = [r["latency_s"] for r in latest if "latency_s" in r]
         cost = sum(r.get("cost") or 0 for r in latest)
+        thought = [r["reasoning_tokens"] for r in latest if r.get("reasoning_tokens") is not None]
         tool_ok = sum(k in ("ok", "args") for k in kinds)
         table.append({
             "model": model, "n": n, "errors": n - len(answered),
@@ -372,15 +410,17 @@ def report(commands: list[dict], n_tools: int, details: bool, by_group: bool, de
             "median": statistics.median(lat) if lat else float("nan"),
             "p90": statistics.quantiles(lat, n=10)[-1] if len(lat) > 1 else float("nan"),
             "cost": cost, "latest": latest, "kinds": kinds,
+            "thought": statistics.median(thought) if thought else float("nan"),
         })  # fmt: skip
     print(
         f"{'modèle':<48} {'n':>3} {'err':>4} {'outil':>6} {'+args':>6} {'muet':>5} {'trop':>5}"
-        f" {'médiane':>8} {'p90':>6} {'coût':>7}"
+        f" {'médiane':>8} {'p90':>6} {'réfl.':>6} {'coût':>7}"
     )
     for row in sorted(table, key=lambda r: (r["full"], r["tool"]), reverse=True):
         print(
             f"{row['model']:<48} {row['n']:>3} {row['errors']:>4} {row['tool']:>6.0%} {row['full']:>6.0%}"
             f" {row['silent']:>5} {row['extra']:>5} {row['median']:>7.1f}s {row['p90']:>5.1f}s"
+            f" {row['thought']:>6.0f}"
             f" {f'${row["cost"]:.3f}' if row['cost'] else '':>7}"
         )
         if by_group:
@@ -409,6 +449,9 @@ def main() -> None:
     parser.add_argument("--by-group", action="store_true", help="scores per group of commands")
     parser.add_argument("--show-prompt", action="store_true", help="print what is sent for --only")
     parser.add_argument("--desktop", action="store_true", help="each request with the window in front")
+    parser.add_argument(
+        "--reasoning", choices=["default", "on", "off"], default="default", help="hidden reasoning"
+    )
     args = parser.parse_args()
 
     if args.snapshot:
@@ -419,7 +462,7 @@ def main() -> None:
         commands = [c for c in commands if "window" not in c]
     tools = load_tools()
     if args.report and args.tools:
-        report(commands, args.tools, args.details, args.by_group, args.desktop)
+        report(commands, args.tools, args.details, args.by_group, args.desktop, args.reasoning)
         return
     if args.only:
         commands = [c for c in commands if c["id"] in args.only or group(c["id"]) in args.only]
@@ -432,9 +475,9 @@ def main() -> None:
         with httpx.Client(timeout=30) as client:
             models = args.models or free_tool_models(client)
         print(f"{len(models)} modèles × {len(commands)} commandes × {args.runs}, {len(tools)} outils\n")
-        run(models, commands, tools, args.runs, args.desktop)
+        run(models, commands, tools, args.runs, args.desktop, args.reasoning)
         print()
-    report(commands, len(tools), args.details, args.by_group, args.desktop)
+    report(commands, len(tools), args.details, args.by_group, args.desktop, args.reasoning)
 
 
 if __name__ == "__main__":
