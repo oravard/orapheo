@@ -94,6 +94,7 @@ from aivoicecontrol.agent.tidy import (
 from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub
 from aivoicecontrol.config import PermissionsConfig
 from aivoicecontrol.desktop.context import FRONT_RULE
+from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize, resolve_user_path, user_dirs
 
 if TYPE_CHECKING:
@@ -102,11 +103,14 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-MONTHS = [
-    "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-]  # fmt: skip
+# The user's language, as named in the (French) prompt
+LANGUAGE_NAMES = {"fr": "français", "en": "anglais", "de": "allemand", "es": "espagnol", "it": "italien"}
+OTHER_LANGUAGE_RULE = (
+    "\nL'utilisateur parle {language} : réponds-lui toujours en {language}, même si ces consignes et "
+    "les résultats des outils sont en français ; écris aussi en {language} les étapes d'un plan, tes "
+    "questions et tout texte que tu rédiges pour lui (mail, fichier, nom de macro), sauf s'il demande "
+    "une autre langue."
+)
 
 
 def standard_folders(home: Path | None = None) -> list[str]:
@@ -207,8 +211,10 @@ def system_prompt(
     unavailable: str = "",
     tidy: bool = False,
     text_files: bool = False,
+    language: str = "fr",
 ) -> str:
-    """French system prompt. The home folder is written ``~``: the user name is never sent.
+    """French system prompt (``language``: the user's, answered in). The home folder is written
+    ``~``: the user name is never sent.
     ``screen``: the model can read the windows; ``tasks``: it can schedule tasks; ``selection``:
     it can read the selected text and the clipboard; ``commands``: the assistant's own voice
     commands (help.commands_for_model), for questions about them; ``plan``: it can plan a request
@@ -217,9 +223,15 @@ def system_prompt(
     operating system; ``unavailable``: what cannot be done on it yet (availability.py);
     ``tidy``: what is opened as a means is closed at the end (agent/tidy.py); ``text_files``:
     it can write a text file (files server)."""
+    from aivoicecontrol.i18n import get_rules
+
     now = now or datetime.now()
     folders = standard_folders(home)
-    date = f"{WEEKDAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]} {now.year}"
+    if language not in LANGUAGE_NAMES:
+        language = "fr"
+    date = get_rules(language).spoken_date(now.weekday(), now.day, now.month, now.year)
+    spoken = LANGUAGE_NAMES[language]
+    other = OTHER_LANGUAGE_RULE.format(language=spoken) if language != "fr" else ""
     screen_rule = (
         (SCREEN_RULE if screen else "")
         + (SELECTION_RULE if selection else "")
@@ -234,8 +246,8 @@ def system_prompt(
         + unavailable
     )
     return f"""Tu es l'assistant vocal d'un ordinateur sous {system}.
-Les demandes de l'utilisateur sont dictées en français puis transcrites automatiquement : \
-elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).
+Les demandes de l'utilisateur sont dictées en {spoken} puis transcrites automatiquement : \
+elles peuvent contenir des erreurs de transcription (mots mal entendus, noms déformés).{other}
 Utilise les outils pour agir. Si la demande ne nécessite aucun outil, réponds sans outil.
 N'affirme jamais avoir fait une action sans avoir appelé l'outil correspondant et reçu son résultat.
 Certaines actions demandent la confirmation de l'utilisateur ou ne te sont pas permises : \
@@ -343,28 +355,28 @@ WHOLE_HOME_WORDS = (
 )  # fmt: skip
 
 # Why a confirmation is asked, besides the permission settings (agent/permissions.py rule_reason)
-WHOLE_HOME_WHY = (
+WHOLE_HOME_WHY = N_(  # translated where used
     "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même "
     "pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 )
-TRASH_WHY = (
+TRASH_WHY = N_(
     "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 )
-STILL_WHY = "Demandé même dans un plan approuvé."
-FAILED_WHY = "Une étape du plan a échoué : chaque modification est de nouveau demandée."
-SCHEDULED_WHY = "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
-PLAN_WHY = (
+STILL_WHY = N_("Demandé même dans un plan approuvé.")
+FAILED_WHY = N_("Une étape du plan a échoué : chaque modification est de nouveau demandée.")
+SCHEDULED_WHY = N_("Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois).")
+PLAN_WHY = N_(
     "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule "
     "question pour tout le plan."
 )
-PLAN_NEED_WHY = (
+PLAN_NEED_WHY = N_(
     "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour "
     "toutes ses étapes."
 )
-OWN_WHY = "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
-QUICK_WHY = "Commande rapide, avec les autorisations du modèle principal. "
+OWN_WHY = N_("Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé.")
+QUICK_WHY = N_("Commande rapide, avec les autorisations du modèle principal.")
 # What a failure of a model (LlmReply.failures) says, for the user
-FAILURE_WORDS = {"404": "retiré ou plus gratuit", "429": "trop sollicité"}
+FAILURE_WORDS = {"404": N_("retiré ou plus gratuit"), "429": N_("trop sollicité")}
 
 
 def whole_home_search(action: Action) -> bool:
@@ -442,6 +454,7 @@ class Agent:
         macros: MacroBook | None = None,
         quick: QuickPaths | None = None,
         tidy: Tidy | None = None,
+        language: str = "fr",
     ) -> None:
         """Without ``confirm``, calls needing a confirmation are refused. Every request is
         recorded in ``journal`` when given. Without ``conversation``, each request is
@@ -458,6 +471,7 @@ class Agent:
         self.request = ""  # being run
         self.conversation = conversation or Conversation(size=0)
         self.commands = commands  # the assistant's own voice commands, for the prompt
+        self.language = language  # the user's: the model answers in it
         self._serial = 0  # requests run, for their identifier
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
@@ -535,7 +549,7 @@ class Agent:
             level, source = self.policy.rule(policy_model, tool.name, tool.server, tool.risky, arguments)
             if level == "confirm":
                 why = rule_reason(policy_model, tool.name, tool.server, tool.risky, source)
-                return (QUICK_WHY if model == QUICK_MODEL else "") + why
+                return (tr(QUICK_WHY) + " " if model == QUICK_MODEL else "") + why
         return ""
 
     def _fallback(self, model: str) -> tuple[str, str]:
@@ -548,10 +562,17 @@ class Agent:
             if failure.startswith(main + ": "):
                 said = failure[len(main) + 2 :]
                 code = re.match(r"HTTP (\d+)", said)
-                why = FAILURE_WORDS.get(code[1], f"erreur HTTP {code[1]}") if code else "injoignable"
+                if code:
+                    why = (
+                        tr(FAILURE_WORDS[code[1]])
+                        if code[1] in FAILURE_WORDS
+                        else tr("erreur HTTP {code}").format(code=code[1])
+                    )
+                else:
+                    why = tr("injoignable")
         set_aside = getattr(self.llm, "set_aside", None)
         if not why and callable(set_aside) and set_aside(main):
-            why = FAILURE_WORDS["404"] + ", mis de côté pour une heure"
+            why = tr(FAILURE_WORDS["404"]) + tr(", mis de côté pour une heure")
         return main, why
 
     async def run(
@@ -585,7 +606,7 @@ class Agent:
                 raise RequestWithdrawn
             self.conversation.clear()
             self.last_actions = []
-            result.answer = FORGOTTEN
+            result.answer = tr(FORGOTTEN)
             return self._finish(result, start)
         try:
             quick = await self._quick_path(result, on_event, commit, request_id)
@@ -639,6 +660,7 @@ class Agent:
                     unavailable=unavailable_rule(),
                     tidy=self._tidying(),
                     text_files=self.hub.get("write_text_file") is not None,
+                    language=self.language,
                 ),
             },
             {"role": "user", "content": content},
@@ -679,7 +701,7 @@ class Agent:
                 if not reply.tool_calls or last:
                     result.answer = reply.content
                     if not result.answer:
-                        result.error = f"Pas de réponse du modèle après {result.turns} échange(s)."
+                        result.error = tr("Pas de réponse du modèle après {count} échange(s).").format(count=result.turns)
                     break
                 messages.append(reply.message)
                 for call in reply.tool_calls:
@@ -736,7 +758,7 @@ class Agent:
         log.info("Quick path for « %s »: %s", result.request, match.calls or match.answer)
         result.models.append(QUICK_MODEL)
         if missing:  # the user's own command: the model would not know what it means
-            result.answer = rules.quick_failed.format(error=f"outil indisponible : {', '.join(missing)}.")
+            result.answer = rules.quick_failed.format(error=tr("outil indisponible : {tools}.").format(tools=", ".join(missing)))
             return True
         answer = match.answer
         for i, (tool, arguments) in enumerate(match.calls):
@@ -765,7 +787,7 @@ class Agent:
     def _stopped(self, result: AgentResult, start: float) -> RequestWithdrawn:
         """Stopped by the user: what was already done is remembered."""
         if result.actions:
-            result.error = "Demande annulée en cours de route."
+            result.error = tr("Demande annulée en cours de route.")
             self.conversation.add(result)
             self.last_actions = result.actions
             self._finish(result, start)
@@ -928,7 +950,7 @@ class Agent:
         self.plan = plan
         action.decision = AUTO
         if plan.changes and not plan.approved and self._plan_needs_approval(model):
-            answer = await self._ask(asked, PLAN_SPEC, PLAN_WHY.format(model=self._policy_model(model)))
+            answer = await self._ask(asked, PLAN_SPEC, tr(PLAN_WHY).format(model=self._policy_model(model)))
             plan.approved = answer in ("yes", "session")
             plan.refused = not plan.approved
             action.decision = CONFIRMED if plan.approved else REFUSED
@@ -982,7 +1004,7 @@ class Agent:
 
     async def _confirmed(self, action: Action, spec: Tool) -> None:
         """Asked every time, whatever the model's permissions: the user's own macros."""
-        answer = await self._ask(action, spec, OWN_WHY)
+        answer = await self._ask(action, spec, tr(OWN_WHY))
         action.ok = answer in ("yes", "session")
         action.decision = CONFIRMED if action.ok else REFUSED
         if not action.ok:
@@ -1169,11 +1191,13 @@ class Agent:
         main, failed = self._fallback(action.model)
         if main:
             action.fallback = main
-            said = f"le modèle principal {main} n'a pas répondu" + (f" ({failed})" if failed else "")
+            said = tr("le modèle principal {model} n'a pas répondu").format(model=main) + (
+                f" ({failed})" if failed else ""
+            )
             allowed = tool.name not in ALWAYS_CONFIRM and self.hub.get(tool.name) is tool
             if allowed and self._level(main, tool, action.arguments) == "allow":
-                said += " ; lui l'aurait fait sans demander"
-            why = f"Modèle de secours : {said}. {why}".strip()
+                said += tr(" ; lui l'aurait fait sans demander")
+            why = f"{tr('Modèle de secours : {said}.').format(said=said)} {why}".strip()
         action.why = why
         if self.confirm is None:
             return "no"
@@ -1232,7 +1256,7 @@ class Agent:
             return DENIED
         if whole_home_search(action) and not asks_whole_home(self.request):
             # asked even for a model allowed everything, even in an approved plan
-            answer = await self._ask(action, tool, WHOLE_HOME_WHY)
+            answer = await self._ask(action, tool, tr(WHOLE_HOME_WHY))
             return CONFIRMED if answer in ("yes", "session") else REFUSED
         if all(level == "allow" for level in levels):
             return AUTO
@@ -1246,23 +1270,23 @@ class Agent:
             if plan.refused:
                 return REFUSED
             if plan.failed:  # no longer the plan approved: each change is asked (below)
-                extra = FAILED_WHY
+                extra = tr(FAILED_WHY)
             elif plan.approved and tool.name in TRASH_TOOLS and not self._made_here(action):
-                extra = TRASH_WHY  # an existing file put in the trash: asked even in an approved plan
+                extra = tr(TRASH_WHY)  # an existing file put in the trash: asked even in an approved plan
             elif not plan.approved:  # not announced as changing anything: the plan is asked now
                 from aivoicecontrol.agent.journal import action_request  # the journal imports this module
 
                 need = action_request(action)
                 request = Action(PLAN_TOOL, {"steps": plan.steps, "need": need}, model=action.model)
-                plan.approved = await self._ask(request, PLAN_SPEC, PLAN_NEED_WHY) in ("yes", "session")
+                plan.approved = await self._ask(request, PLAN_SPEC, tr(PLAN_NEED_WHY)) in ("yes", "session")
                 plan.refused = not plan.approved
                 return CONFIRMED if plan.approved else REFUSED
             else:
                 return PLANNED
         elif plan is not None and plan.approved and still:
-            extra = STILL_WHY
+            extra = tr(STILL_WHY)
         if target is not None:
-            extra = f"{extra} {SCHEDULED_WHY}".strip()
+            extra = f"{extra} {tr(SCHEDULED_WHY)}".strip()
         why = f"{self._rule_why(action.model, calls)} {extra}".strip()
         action.for_session = not always
         answer = await self._ask(action, tool, why)

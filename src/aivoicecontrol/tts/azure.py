@@ -22,6 +22,8 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
+from aivoicecontrol.translations import N_
+
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 24000
@@ -29,25 +31,30 @@ OUTPUT_FORMAT = "raw-24khz-16bit-mono-pcm"
 CONNECT_TIMEOUT_S = 3.0
 READ_TIMEOUT_S = 6.0  # no audio after this: the answer is read by the fallback voice
 
-# Native French voices of Azure (the « Dragon HD » ones are not in the free level).
+# Native French voices of Azure, then English ones (the « Dragon HD » ones are not in the free level).
 # Key: Azure's voice name, chosen as ``[tts] voice``.
 VOICES = {
-    "fr-FR-DeniseNeural": "Denise (Azure, en ligne)",
-    "fr-FR-HenriNeural": "Henri (Azure, en ligne)",
-    "fr-FR-VivienneMultilingualNeural": "Vivienne (Azure, en ligne)",
-    "fr-FR-RemyMultilingualNeural": "Rémy (Azure, en ligne)",
-    "fr-FR-LucienMultilingualNeural": "Lucien (Azure, en ligne)",
-    "fr-FR-BrigitteNeural": "Brigitte (Azure, en ligne)",
-    "fr-FR-AlainNeural": "Alain (Azure, en ligne)",
-    "fr-FR-CelesteNeural": "Céleste (Azure, en ligne)",
-    "fr-FR-ClaudeNeural": "Claude (Azure, en ligne)",
-    "fr-FR-CoralieNeural": "Coralie (Azure, en ligne)",
-    "fr-FR-JacquelineNeural": "Jacqueline (Azure, en ligne)",
-    "fr-FR-JeromeNeural": "Jérôme (Azure, en ligne)",
-    "fr-FR-JosephineNeural": "Joséphine (Azure, en ligne)",
-    "fr-FR-MauriceNeural": "Maurice (Azure, en ligne)",
-    "fr-FR-YvesNeural": "Yves (Azure, en ligne)",
-    "fr-FR-YvetteNeural": "Yvette (Azure, en ligne)",
+    "fr-FR-DeniseNeural": N_("Denise (Azure, en ligne)"),
+    "fr-FR-HenriNeural": N_("Henri (Azure, en ligne)"),
+    "fr-FR-VivienneMultilingualNeural": N_("Vivienne (Azure, en ligne)"),
+    "fr-FR-RemyMultilingualNeural": N_("Rémy (Azure, en ligne)"),
+    "fr-FR-LucienMultilingualNeural": N_("Lucien (Azure, en ligne)"),
+    "fr-FR-BrigitteNeural": N_("Brigitte (Azure, en ligne)"),
+    "fr-FR-AlainNeural": N_("Alain (Azure, en ligne)"),
+    "fr-FR-CelesteNeural": N_("Céleste (Azure, en ligne)"),
+    "fr-FR-ClaudeNeural": N_("Claude (Azure, en ligne)"),
+    "fr-FR-CoralieNeural": N_("Coralie (Azure, en ligne)"),
+    "fr-FR-JacquelineNeural": N_("Jacqueline (Azure, en ligne)"),
+    "fr-FR-JeromeNeural": N_("Jérôme (Azure, en ligne)"),
+    "fr-FR-JosephineNeural": N_("Joséphine (Azure, en ligne)"),
+    "fr-FR-MauriceNeural": N_("Maurice (Azure, en ligne)"),
+    "fr-FR-YvesNeural": N_("Yves (Azure, en ligne)"),
+    "fr-FR-YvetteNeural": N_("Yvette (Azure, en ligne)"),
+    # English ones, for an English-speaking user
+    "en-US-AvaMultilingualNeural": N_("Ava (Azure, en ligne, anglais)"),
+    "en-US-AndrewMultilingualNeural": N_("Andrew (Azure, en ligne, anglais)"),
+    "en-GB-SoniaNeural": N_("Sonia (Azure, en ligne, anglais)"),
+    "en-GB-RyanNeural": N_("Ryan (Azure, en ligne, anglais)"),
 }
 
 _VOICE_NAME = re.compile(r"^[a-z]{2,3}-[A-Z]{2}-\w+Neural$")

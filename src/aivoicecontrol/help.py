@@ -97,7 +97,7 @@ class HelpCatalog:
         }
         has = {"command_key": bool(command_key), "macros": macros, "quick": quick and macros}
         self.items = [
-            self._item(entry, keys)
+            self._item(entry, keys, rules.help_say)
             for entry in rules.help_entries
             if has.get(entry.needs, True)
             and not ("{dictation_key}" in entry.phrase and not dictation_key)
@@ -111,9 +111,9 @@ class HelpCatalog:
         self._lead_ins = sorted((tokens(p) for p in rules.help_lead_ins), key=len, reverse=True)
 
     @staticmethod
-    def _item(entry: HelpEntry, keys: dict[str, str]) -> HelpItem:
+    def _item(entry: HelpEntry, keys: dict[str, str], help_say: str) -> HelpItem:
         phrase = entry.phrase.format(**keys)
-        answer = entry.answer.format(**keys) if entry.answer else f"Dites : {phrase.rstrip('.…')}."
+        answer = entry.answer.format(**keys) if entry.answer else help_say.format(phrase=phrase.rstrip(".…"))
         return HelpItem(
             entry.section,
             phrase,

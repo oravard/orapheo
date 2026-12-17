@@ -36,6 +36,7 @@ import numpy as np
 
 from aivoicecontrol.appdirs import replace_file
 from aivoicecontrol.audio.wav import SAMPLE_RATE
+from aivoicecontrol.translations import N_, tr
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +49,9 @@ HOP_S = 0.02  # one representation every 20 ms
 STEP_S = 0.5  # computed every half second...
 CONTEXT_S = 2.0  # ... on that much audio before the new half second
 POSITIONS = ("near", "usual", "far")
-POSITION_LABELS = {"near": "près du micro", "usual": "à votre place habituelle", "far": "loin du micro"}
+POSITION_LABELS = {  # translated where shown
+    "near": N_("près du micro"), "usual": N_("à votre place habituelle"), "far": N_("loin du micro"),
+}  # fmt: skip
 THRESHOLD = 0.36  # alert under this mean distance (spike 4.4: 50/50 names with the confirmation)
 MAX_THRESHOLD = 0.40  # beyond, alerts on almost any word (Whisper confirms them all: costly)
 COOLDOWN_S = 1.0  # one alert per name: the next ones this close are the same name
@@ -614,25 +617,32 @@ def build_voice(
         found = (
             tuning.takes.get(position, 0) - tuning.outliers.get(position, 0) - tuning.noisy.get(position, 0)
         )
-        label = POSITION_LABELS[position]
+        label = tr(POSITION_LABELS[position]).capitalize()
         if found < 3:
             tuning.warnings.append(
-                f"{label.capitalize()} : {found} prénom(s) bien entendu(s) seulement, à recommencer."
+                tr("{where} : {count} prénom(s) bien entendu(s) seulement, à recommencer.").format(
+                    where=label, count=found
+                )
             )
         elif tuning.outliers.get(position):
             tuning.warnings.append(
-                f"{label.capitalize()} : {tuning.outliers[position]} prise(s) ne ressemble(nt) pas "
-                "aux autres, écartée(s)."
+                tr("{where} : {count} prise(s) ne ressemble(nt) pas aux autres, écartée(s).").format(
+                    where=label, count=tuning.outliers[position]
+                )
             )
         if tuning.noisy.get(position) and found >= 3:
             tuning.warnings.append(
-                f"{label.capitalize()} : {tuning.noisy[position]} prise(s) ressemble(nt) au bruit de la "
-                "pièce plus qu'au prénom, écartée(s)."
+                tr(
+                    "{where} : {count} prise(s) ressemble(nt) au bruit de la pièce plus qu'au prénom, "
+                    "écartée(s)."
+                ).format(where=label, count=tuning.noisy[position])
             )
     if tuning.closest_other is not None and tuning.closest_other < threshold - 0.06:
         tuning.warnings.append(
-            "Certains mots de la phrase ressemblent beaucoup au prénom : il sera vérifié plus souvent "
-            "(sans conséquence, sinon un peu de calcul)."
+            tr(
+                "Certains mots de la phrase ressemblent beaucoup au prénom : il sera vérifié plus souvent "
+                "(sans conséquence, sinon un peu de calcul)."
+            )
         )
     model = VoiceModel(name, good, threshold, time.strftime("%Y-%m-%d %H:%M"))
     return model, tuning

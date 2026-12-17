@@ -16,6 +16,8 @@ from collections.abc import Iterator
 
 import numpy as np
 
+from aivoicecontrol.translations import N_
+
 log = logging.getLogger(__name__)
 
 # Application language → Pocket TTS model
@@ -30,16 +32,16 @@ LANGUAGES = {
 
 # Voices of the catalogue: (label, note). Only « estelle » is a native French speaker.
 VOICES = {
-    "estelle": "Estelle (voix française)",
-    "javert": "Javert (accent anglais)",
-    "charles": "Charles (accent anglais)",
-    "cosette": "Cosette (accent anglais)",
-    "eponine": "Éponine (accent anglais)",
-    "fantine": "Fantine (accent anglais)",
-    "azelma": "Azelma (accent anglais)",
-    "jean": "Jean (accent anglais)",
-    "marius": "Marius (accent anglais)",
-    "paul": "Paul (accent anglais)",
+    "estelle": N_("Estelle (voix française)"),
+    "javert": N_("Javert (accent anglais)"),
+    "charles": N_("Charles (accent anglais)"),
+    "cosette": N_("Cosette (accent anglais)"),
+    "eponine": N_("Éponine (accent anglais)"),
+    "fantine": N_("Fantine (accent anglais)"),
+    "azelma": N_("Azelma (accent anglais)"),
+    "jean": N_("Jean (accent anglais)"),
+    "marius": N_("Marius (accent anglais)"),
+    "paul": N_("Paul (accent anglais)"),
 }
 
 

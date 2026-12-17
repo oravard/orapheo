@@ -26,6 +26,7 @@ from typing import Literal, Protocol
 
 from aivoicecontrol.dictation.prompt import build_prompt
 from aivoicecontrol.i18n import NBSP, NNBSP, LanguageRules, Spacing, SpokenSymbol, get_rules
+from aivoicecontrol.translations import tr
 
 CONTEXT_TIMEOUT_S = 300.0  # after this pause, the text before the cursor is considered unknown
 MAX_CONTEXT_CHARS = 5000
@@ -261,16 +262,16 @@ class DictationFormatter:
     def _voice_command(self, action: str) -> Edit:
         if action == "undo":
             if not self._history:
-                return Edit(message="rien à annuler")
+                return Edit(message=tr("rien à annuler"))
             deleted, typed = self._history.pop()
             self._context = self._context[: len(self._context) - len(typed)] + deleted
-            return Edit(len(typed), deleted, "dernière dictée annulée")
+            return Edit(len(typed), deleted, tr("dernière dictée annulée"))
         if action == "punctuation_auto":
             self.punctuation = "auto"
-            return Edit(message="ponctuation automatique")
+            return Edit(message=tr("ponctuation automatique"))
         if action == "punctuation_dictee":
             self.punctuation = "dictee"
-            return Edit(message="ponctuation dictée")
+            return Edit(message=tr("ponctuation dictée"))
         raise ValueError(f"unknown voice command: {action}")
 
     def _mode_command_at_start(self, tokens: list[_Item]) -> tuple[str, list[_Item]] | None:

@@ -29,6 +29,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape, unescape
 
 from aivoicecontrol import appdirs
+from aivoicecontrol.translations import tr
 
 log = logging.getLogger(__name__)
 
@@ -259,9 +260,9 @@ def plugin_state(home: Path | None = None) -> tuple[bool, str]:
     """(ready, what is said of the extension in the user's LibreOffice)."""
     found = state(home)
     if found.profile is None:
-        return False, "LibreOffice n'a encore jamais été lancé : lancez-le une fois, puis quittez-le"
+        return False, tr("LibreOffice n'a encore jamais été lancé : lancez-le une fois, puis quittez-le")
     if found.version is None:
-        return False, "extension Nelson pas encore installée dans LibreOffice"
+        return False, tr("extension Nelson pas encore installée dans LibreOffice")
     if not found.token:
-        return False, "extension Nelson installée, sans jeton d'accès : à régler, LibreOffice fermé"
-    return True, f"extension Nelson {found.version} installée dans LibreOffice"
+        return False, tr("extension Nelson installée, sans jeton d'accès : à régler, LibreOffice fermé")
+    return True, tr("extension Nelson {version} installée dans LibreOffice").format(version=found.version)

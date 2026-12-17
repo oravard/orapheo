@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol import nelson
+from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize
 
 if TYPE_CHECKING:
@@ -47,14 +48,15 @@ class CatalogServer:
     app_ids: tuple[str, ...]  # its launchers (Linux)
     app_word: str  # a word of its name recognising it elsewhere (Windows: « GIMP 3.0.4 »)
     package: str  # fetched by uvx, at the version we tried
-    origin: str  # shown to the user: who makes it, its licence, where it comes from
+    origin: str  # shown to the user (``shown``): who makes it, its licence, where it comes from
     entry: dict[str, Any] = field(default_factory=dict)  # its [[mcp.servers]] fields
+    # Texts for the user, translated and filled where shown (``shown``): {start}, {version}, {author}
     install_note: str = ""  # shown before it is added, when its part in the application is missing
     warning: str = ""  # shown before it is added (what it opens, what to do in the application)
     ready: str = ""  # shown once added (what the user does in the application)
     # what runs inside the application, installed from the settings: its button, its failure
-    install_label: str = "Installer le greffon"
-    install_failed: str = "Le greffon de {name} n'a pas été installé"
+    install_label: str = N_("Installer le greffon")
+    install_failed: str = N_("Le greffon de {name} n'a pas été installé")
     # served by the application itself, at an address (agent/remote.py), not run by uvx
     url: Callable[[], tuple[str, str]] | None = None  # (address, token)
     starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
@@ -75,7 +77,7 @@ GIMP_TOOLS = (
     "desaturate", "sharpen", "denoise", "apply_gaussian_blur", "apply_vignette", "add_text",
     "duplicate_layer", "export_image", "export_web_optimized", "get_state_snapshot",
 )  # fmt: skip  # tried by voice (14 Dec 2026); call_api (Python inside GIMP) never offered
-GIMP_START = "Outils › MCP › Start MCP Server"
+GIMP_START = N_("Outils › MCP › Start MCP Server")  # its menu, in GIMP's language
 
 GIMP = CatalogServer(
     "gimp",
@@ -83,10 +85,12 @@ GIMP = CatalogServer(
     ("gimp.desktop", "org.gimp.GIMP.desktop", "gimp_gimp.desktop"),
     "gimp",
     "gimp3-mcp==0.2.0",
-    "gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp",
+    N_("gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"),
     {
-        "description": "GIMP : retouche de l'image ouverte dans GIMP (taille, recadrage, rotation, "
-        "couleurs, netteté, texte, export)",
+        "description": N_(
+            "GIMP : retouche de l'image ouverte dans GIMP (taille, recadrage, rotation, "
+            "couleurs, netteté, texte, export)"
+        ),
         "keywords": ["gimp"],
         "tools": list(GIMP_TOOLS),
         "safe_tools": [
@@ -116,15 +120,15 @@ GIMP = CatalogServer(
             f"l'utilisateur d'ouvrir GIMP et de choisir {GIMP_START}, sans réessayer."
         ),
     },
-    install_note="Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3).",
-    warning=(
-        f"Dans GIMP, {GIMP_START} démarre son greffon ; tant qu'il tourne, tout programme de "
+    install_note=N_("Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."),
+    warning=N_(
+        "Dans GIMP, {start} démarre son greffon ; tant qu'il tourne, tout programme de "
         "votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : "
         "démarrez-le quand "
         "vous voulez que l'assistant s'en serve, et refermez GIMP ensuite."
     ),
-    ready=f"dans GIMP, {GIMP_START} avant de demander une retouche",
-    get_it="la logithèque de votre système, ou https://www.gimp.org",
+    ready=N_("dans GIMP, {start} avant de demander une retouche"),
+    get_it=N_("la logithèque de votre système, ou https://www.gimp.org"),
 )
 
 LIBREOFFICE_TOOLS = (
@@ -153,12 +157,15 @@ LIBREOFFICE = CatalogServer(
     ),
     "libreoffice",
     "",
-    f"extension Nelson MCP {nelson.VERSION}, de David Berlioz (licence MPL-2.0), "
-    "https://github.com/quazardous/nelson-mcp",
+    N_(
+        "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
+    ),
     {
-        "description": "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un "
-        "document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des "
-        "modifications, l'enregistrer sur demande, en faire une copie ou un PDF",
+        "description": N_(
+            "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un "
+            "document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des "
+            "modifications, l'enregistrer sur demande, en faire une copie ou un PDF"
+        ),
         "keywords": ["libreoffice"],
         "tools": list(LIBREOFFICE_TOOLS),
         "safe_tools": list(LIBREOFFICE_SAFE),
@@ -189,25 +196,35 @@ LIBREOFFICE = CatalogServer(
             "demander d'enregistrer."
         ),
     },
-    install_note=(
-        f"L'extension Nelson {nelson.VERSION} sera téléchargée depuis GitHub (fichier vérifié), puis "
+    install_note=N_(
+        "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis "
         "installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses "
         "réglages, pour que seul l'assistant joigne son serveur."
     ),
-    warning=(
+    warning=N_(
         "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement "
         "(port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées "
-        f"« {nelson.AUTHOR} » dans le suivi des modifications."
+        "« {author} » dans le suivi des modifications."
     ),
-    ready="ouvrez LibreOffice : son serveur d'outils démarre avec lui",
-    install_label="Installer l'extension",
-    install_failed="L'extension de {name} n'a pas été installée",
+    ready=N_("ouvrez LibreOffice : son serveur d'outils démarre avec lui"),
+    install_label=N_("Installer l'extension"),
+    install_failed=N_("L'extension de {name} n'a pas été installée"),
     url=lambda: (lambda found: (found.url, found.token))(nelson.state()),
     starting=nelson.running,
     known_tools=Path(__file__).with_name("nelson_tools.json"),
-    get_it="la logithèque de votre système, ou https://www.libreoffice.org",
+    get_it=N_("la logithèque de votre système, ou https://www.libreoffice.org"),
 )
 CATALOG = (GIMP, LIBREOFFICE)
+
+
+def shown(text: str, name: str = "") -> str:
+    """A text of a catalog server for the user (``CatalogServer.warning``…): translated, its
+    placeholders filled."""
+    if not text:
+        return ""
+    return tr(text).format(start=tr(GIMP_START), version=nelson.VERSION, author=nelson.AUTHOR, name=name)
+
+
 BY_KEY = {s.key: s for s in CATALOG}
 
 
@@ -317,10 +334,11 @@ def plugin_state(server: CatalogServer, home: Path | None = None) -> tuple[bool,
     if server is not GIMP:
         return True, ""
     if gimp_plugin(home) is not None:
-        return True, f"greffon installé dans GIMP {gimp3_settings(home).name}"  # type: ignore[union-attr]
+        version = gimp3_settings(home).name  # type: ignore[union-attr]
+        return True, tr("greffon installé dans GIMP {version}").format(version=version)
     if gimp3_settings(home) is None:
-        return False, "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
-    return False, "greffon pas encore installé dans GIMP"
+        return False, tr("GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois")
+    return False, tr("greffon pas encore installé dans GIMP")
 
 
 def can_install(server: CatalogServer) -> bool:
@@ -349,9 +367,9 @@ def install_plugin(server: CatalogServer) -> str:
             stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"installation du greffon impossible : {exc}") from exc
+        raise RuntimeError(tr("installation du greffon impossible : {error}").format(error=exc)) from exc
     said = (done.stdout or done.stderr).strip()
     if done.returncode != 0:
-        raise RuntimeError(f"installation du greffon refusée : {said[-400:]}")
+        raise RuntimeError(tr("installation du greffon refusée : {said}").format(said=said[-400:]))
     log.info("Plugin of %s installed: %s", server.key, said)
     return said

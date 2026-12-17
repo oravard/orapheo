@@ -51,6 +51,7 @@ from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
 from aivoicecontrol.catalog import CATALOG, CatalogServer, can_install, install_plugin, plugin_state
 from aivoicecontrol.catalog import missing as catalog_missing
 from aivoicecontrol.catalog import offered as catalog_offered
+from aivoicecontrol.catalog import shown as catalog_text
 from aivoicecontrol.catalog import spec_of as catalog_spec
 from aivoicecontrol.config import (
     API_KEY_ENV,
@@ -68,6 +69,7 @@ from aivoicecontrol.connectors import CONNECTORS, agent_folder, is_connector_app
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
 from aivoicecontrol.desktop.recommended import ROLES, ROLES_BY_KEY, SYSTEM, recommended_installed
 from aivoicecontrol.pasted_servers import PasteError, parse_servers
+from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.tts import azure, pocket
 
 LANGUAGES = [
@@ -78,15 +80,19 @@ LANGUAGES = [
     ("it", "Italiano"),
 ]
 LOCAL_MODELS = [
-    ("large-v3-turbo", "large-v3-turbo — très bon, rapide sur GPU (recommandé)"),
-    ("large-v3", "large-v3 — le plus précis, plus lent"),
-    ("medium", "medium — bon compromis"),
-    ("small", "small — correct, utilisable sans GPU"),
-    ("base", "base — rapide, moins précis"),
+    ("large-v3-turbo", N_("large-v3-turbo — très bon, rapide sur GPU (recommandé)")),
+    ("large-v3", N_("large-v3 — le plus précis, plus lent")),
+    ("medium", N_("medium — bon compromis")),
+    ("small", N_("small — correct, utilisable sans GPU")),
+    ("base", N_("base — rapide, moins précis")),
 ]
-DEVICES = [("auto", "Automatique"), ("cuda", "Carte graphique (CUDA)"), ("cpu", "Processeur")]
+DEVICES = [("auto", N_("Automatique")), ("cuda", N_("Carte graphique (CUDA)")), ("cpu", N_("Processeur"))]
 
-PERMISSION_LEVELS = [("allow", "autorisé"), ("confirm", "avec confirmation"), ("deny", "interdit")]
+PERMISSION_LEVELS = [
+    ("allow", N_("autorisé")),
+    ("confirm", N_("avec confirmation")),
+    ("deny", N_("interdit")),
+]
 BUILTIN_PROFILES = frozenset(PermissionsConfig().models)  # removing them would not last: defaults
 
 
@@ -111,9 +117,10 @@ def _select(combo: QComboBox, value: object, label: str | None = None) -> None:
 
 
 def _combo(items: list[tuple[object, str]]) -> QComboBox:
+    """Labels translated (marked with N_ where they are listed)."""
     combo = QComboBox()
     for value, label in items:
-        combo.addItem(label, value)
+        combo.addItem(tr(label), value)
     return combo
 
 
@@ -135,7 +142,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self._on_voice_recording = on_voice_recording
         self._transcribe = transcribe
-        self.setWindowTitle("AIVoiceControl — Configuration")
+        self.setWindowTitle(tr("AIVoiceControl — Configuration"))
         self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
         self._microphones = list_microphones() if microphones is None else microphones
@@ -143,19 +150,19 @@ class SettingsDialog(QDialog):
         self._system_defaults = system_defaults
 
         tabs = QTabWidget()
-        tabs.addTab(self._dictation_tab(), "Dictée")
-        tabs.addTab(self._engine_tab(), "Transcription")
-        tabs.addTab(self._input_tab(), "Écoute")
-        tabs.addTab(self._llm_tab(), "Commandes vocales")
-        tabs.addTab(self._permissions_tab(), "Autorisations")
-        tabs.addTab(self._desktop_tab(), "Bureau")
-        tabs.addTab(self._servers_tab(), "Applications pilotées")
+        tabs.addTab(self._dictation_tab(), tr("Dictée"))
+        tabs.addTab(self._engine_tab(), tr("Transcription"))
+        tabs.addTab(self._input_tab(), tr("Écoute"))
+        tabs.addTab(self._llm_tab(), tr("Commandes vocales"))
+        tabs.addTab(self._permissions_tab(), tr("Autorisations"))
+        tabs.addTab(self._desktop_tab(), tr("Bureau"))
+        tabs.addTab(self._servers_tab(), tr("Applications pilotées"))
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Enregistrer")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Enregistrer"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Annuler"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
@@ -178,38 +185,42 @@ class SettingsDialog(QDialog):
 
         self.language = _combo(list(LANGUAGES))
         self.language.currentIndexChanged.connect(self._update_language_note)
-        form.addRow("Langue :", self.language)
+        self.language.currentIndexChanged.connect(self._follow_language_voice)
+        form.addRow(tr("Langue :"), self.language)
         self.language_note = QLabel(
-            "La ponctuation dictée et les commandes vocales n'existent pour l'instant qu'en français."
+            tr(
+                "La ponctuation dictée et les commandes vocales n'existent pour l'instant qu'en français et "
+                "en anglais."
+            )
         )
         self.language_note.setWordWrap(True)
         form.addRow("", self.language_note)
 
-        self.punct_dictee = QRadioButton("Dictée : dire « virgule », « point », « à la ligne »…")
-        self.punct_auto = QRadioButton("Automatique : ponctuation déduite de l'intonation")
+        self.punct_dictee = QRadioButton(tr("Dictée : dire « virgule », « point », « à la ligne »…"))
+        self.punct_auto = QRadioButton(tr("Automatique : ponctuation déduite de l'intonation"))
         group = QButtonGroup(page)
         group.addButton(self.punct_dictee)
         group.addButton(self.punct_auto)
         box = QVBoxLayout()
         box.addWidget(self.punct_dictee)
         box.addWidget(self.punct_auto)
-        form.addRow("Ponctuation :", box)
+        form.addRow(tr("Ponctuation :"), box)
 
-        self.nonbreaking = QCheckBox("Espaces insécables avant ; : ! ? % et dans « »")
-        self.apostrophe = QCheckBox("Apostrophe typographique ( ’ au lieu de ' )")
+        self.nonbreaking = QCheckBox(tr("Espaces insécables avant ; : ! ? % et dans « »"))
+        self.apostrophe = QCheckBox(tr("Apostrophe typographique ( ’ au lieu de ' )"))
         typo = QVBoxLayout()
-        typo.addWidget(self.nonbreaking)
+        typo.addWidget(self.nonbreaking)  # French typography: hidden for another language
         typo.addWidget(self.apostrophe)
-        form.addRow("Typographie :", typo)
+        form.addRow(tr("Typographie :"), typo)
 
         self.vocabulary = QPlainTextEdit()
         self.vocabulary.setPlaceholderText(
-            "Un terme par ligne, avec sa casse : AIVoiceControl, pytest, Jean…"
+            tr("Un terme par ligne, avec sa casse : AIVoiceControl, pytest, Jean…")
         )
         self.vocabulary.setMinimumHeight(120)
-        form.addRow("Vocabulaire :", self.vocabulary)
+        form.addRow(tr("Vocabulaire :"), self.vocabulary)
         hint = QLabel(
-            "Noms propres et termes techniques : la transcription les reconnaît mieux et les écrit ainsi."
+            tr("Noms propres et termes techniques : la transcription les reconnaît mieux et les écrit ainsi.")
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
@@ -220,37 +231,39 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         self.engine = _combo(
-            [("local", "Local, sur cet ordinateur"), ("openai", "Cloud (API compatible OpenAI)")]
+            [("local", N_("Local, sur cet ordinateur")), ("openai", N_("Cloud (API compatible OpenAI)"))]
         )
         self.engine.currentIndexChanged.connect(self._update_engine_page)
-        form.addRow("Moteur :", self.engine)
+        form.addRow(tr("Moteur :"), self.engine)
         layout.addLayout(form)
 
         local = QWidget()
         local_form = QFormLayout(local)
         self.model = _combo(list(LOCAL_MODELS))
-        local_form.addRow("Modèle :", self.model)
+        local_form.addRow(tr("Modèle :"), self.model)
         self.device = _combo(list(DEVICES))
-        local_form.addRow("Calcul :", self.device)
-        note = QLabel("Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation.")
+        local_form.addRow(tr("Calcul :"), self.device)
+        note = QLabel(tr("Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation."))
         note.setWordWrap(True)
         local_form.addRow("", note)
 
         cloud = QWidget()
         cloud_form = QFormLayout(cloud)
         self.api_base_url = QLineEdit()
-        cloud_form.addRow("Adresse de l'API :", self.api_base_url)
+        cloud_form.addRow(tr("Adresse de l'API :"), self.api_base_url)
         self.api_model = QLineEdit()
-        cloud_form.addRow("Modèle :", self.api_model)
+        cloud_form.addRow(tr("Modèle :"), self.api_model)
         self.api_key = QLineEdit()
         self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        cloud_form.addRow("Clé API :", self.api_key)
+        cloud_form.addRow(tr("Clé API :"), self.api_key)
         self.api_key_note = QLabel()
         self.api_key_note.setWordWrap(True)
         cloud_form.addRow("", self.api_key_note)
         cloud_note = QLabel(
-            "Exemple : Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). "
-            "L'audio est envoyé au service ; les silences sont retirés avant l'envoi."
+            tr(
+                "Exemple : Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). "
+                "L'audio est envoyé au service ; les silences sont retirés avant l'envoi."
+            )
         )
         cloud_note.setWordWrap(True)
         cloud_form.addRow("", cloud_note)
@@ -266,10 +279,10 @@ class SettingsDialog(QDialog):
         page = QWidget()
         form = QFormLayout(page)
         self.microphone = QComboBox()
-        self.microphone.addItem("Micro par défaut du système", None)
+        self.microphone.addItem(tr("Micro par défaut du système"), None)
         for name in self._microphones:
             self.microphone.addItem(name, name)
-        form.addRow("Micro :", self.microphone)
+        form.addRow(tr("Micro :"), self.microphone)
         from aivoicecontrol.ui.audio_test import MicTester
 
         self.mic_test = MicTester(
@@ -279,37 +292,41 @@ class SettingsDialog(QDialog):
             output_device=self._config.tts.output_device,
         )
         form.addRow("", self.mic_test)
-        self.keep_mic_open = QCheckBox("Garder le micro ouvert tant que la dictée est active")
+        self.keep_mic_open = QCheckBox(tr("Garder le micro ouvert tant que la dictée est active"))
         self.keep_mic_open.setToolTip(
-            "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-"
-            "seconde précédant l'appui sur la touche. Ce son reste en mémoire, écrasé en continu ; "
-            "rien n'est enregistré hors dictée. En pause, le micro est fermé."
+            tr(
+                "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-"
+                "seconde précédant l'appui sur la touche. Ce son reste en mémoire, écrasé en continu ; "
+                "rien n'est enregistré hors dictée. En pause, le micro est fermé."
+            )
         )
         form.addRow("", self.keep_mic_open)
 
         self.hotkey = _combo(list(HOTKEYS))
-        detect = QPushButton("Détecter…")
+        detect = QPushButton(tr("Détecter…"))
         detect.setAutoDefault(False)
         detect.clicked.connect(lambda: self._capture_hotkey(self.hotkey))
         row = QHBoxLayout()
         row.addWidget(self.hotkey, 1)
         row.addWidget(detect)
-        form.addRow("Touche de dictée :", row)
-        hint = QLabel("Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte.")
+        form.addRow(tr("Touche de dictée :"), row)
+        hint = QLabel(tr("Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte."))
         hint.setWordWrap(True)
         form.addRow("", hint)
 
-        self.command_key = _combo([("", "Aucune (commandes désactivées)"), *HOTKEYS])
-        detect = QPushButton("Détecter…")
+        self.command_key = _combo([("", N_("Aucune (commandes désactivées)")), *HOTKEYS])
+        detect = QPushButton(tr("Détecter…"))
         detect.setAutoDefault(False)
         detect.clicked.connect(lambda: self._capture_hotkey(self.command_key))
         row = QHBoxLayout()
         row.addWidget(self.command_key, 1)
         row.addWidget(detect)
-        form.addRow("Touche des commandes :", row)
+        form.addRow(tr("Touche des commandes :"), row)
         hint = QLabel(
-            "Maintenir la touche et dire une commande (« ouvre le projet… », « cherche… ») : "
-            "elle est confiée au modèle de langage, la réponse s'affiche en notification."
+            tr(
+                "Maintenir la touche et dire une commande (« ouvre le projet… », « cherche… ») : "
+                "elle est confiée au modèle de langage, la réponse s'affiche en notification."
+            )
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
@@ -318,51 +335,61 @@ class SettingsDialog(QDialog):
         self.min_hold.setRange(0.1, 2.0)
         self.min_hold.setSingleStep(0.1)
         self.min_hold.setDecimals(1)
-        self.min_hold.setSuffix(" s")
-        form.addRow("Appui minimal :", self.min_hold)
+        self.min_hold.setSuffix(tr(" s"))
+        form.addRow(tr("Appui minimal :"), self.min_hold)
 
-        title = QLabel("<b>Mains libres</b>")
+        title = QLabel(tr("<b>Mains libres</b>"))
         form.addRow(title)
-        self.wake_enabled = QCheckBox("Réveiller l'assistant en disant son prénom")
+        self.wake_enabled = QCheckBox(tr("Réveiller l'assistant en disant son prénom"))
         self.wake_enabled.setToolTip(
-            "Le micro reste ouvert. En veille, le son est comparé à votre voix disant le prénom (une "
-            "fois enregistrée) ; sinon, le début de chaque phrase entendue est transcrit sur cet "
-            "ordinateur pour y chercher le prénom. Rien n'est conservé ni envoyé tant que le prénom "
-            "n'a pas été dit."
+            tr(
+                "Le micro reste ouvert. En veille, le son est comparé à votre voix disant le prénom (une "
+                "fois enregistrée) ; sinon, le début de chaque phrase entendue est transcrit sur cet "
+                "ordinateur pour y chercher le prénom. Rien n'est conservé ni envoyé tant que le prénom "
+                "n'a pas été dit."
+            )
         )
         form.addRow("", self.wake_enabled)
         self.wake_name = QLineEdit()
         self.wake_name.setPlaceholderText("Jason")
         self.wake_name.setToolTip(
-            "Deux ou trois syllabes bien marquées, qui ne soient pas un mot courant. Exemples : "
-            "Jason, Poséidon, Orphéus."
+            tr(
+                "Deux ou trois syllabes bien marquées, qui ne soient pas un mot courant. Exemples : "
+                "Jason, Poséidon, Orphéus."
+            )
         )
-        form.addRow("Prénom de l'assistant :", self.wake_name)
+        form.addRow(tr("Prénom de l'assistant :"), self.wake_name)
         self.voice_status = QLabel()
         self.voice_status.setWordWrap(True)
-        self.voice_record = QPushButton("Enregistrer ma voix…")
+        self.voice_record = QPushButton(tr("Enregistrer ma voix…"))
         self.voice_record.setToolTip(
-            "Dire le prénom cinq fois près du micro, à votre place habituelle et de loin, puis lire "
-            "une phrase : le prénom est ensuite reconnu à votre voix, même au milieu d'une phrase "
-            "ou de loin, sans transcrire les conversations."
+            tr(
+                "Dire le prénom cinq fois près du micro, à votre place habituelle et de loin, puis lire "
+                "une phrase : le prénom est ensuite reconnu à votre voix, même au milieu d'une phrase "
+                "ou de loin, sans transcrire les conversations."
+            )
         )
         self.voice_record.clicked.connect(self._record_voice)
         voice_row = QHBoxLayout()
         voice_row.addWidget(self.voice_status, 1)
         voice_row.addWidget(self.voice_record)
-        form.addRow("Ma voix :", voice_row)
+        form.addRow(tr("Ma voix :"), voice_row)
         self.wake_name.textChanged.connect(self._update_voice_status)
-        self.wake_tone = QCheckBox("Petit son quand le prénom est entendu")
-        self.wake_tone.setToolTip("Avec la reconnaissance à votre voix, environ une seconde après le prénom.")
+        self.wake_tone = QCheckBox(tr("Petit son quand le prénom est entendu"))
+        self.wake_tone.setToolTip(
+            tr("Avec la reconnaissance à votre voix, environ une seconde après le prénom.")
+        )
         form.addRow("", self.wake_tone)
         hint = QLabel(
-            "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix "
-            "qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») "
-            "laisse le temps de réfléchir, et reprendre la parole juste après l'envoi complète "
-            "la demande. "
-            "« Jason, arrête d'écouter » ferme le micro ; la touche des commandes et "
-            "« reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande "
-            "l'emporte toujours."
+            tr(
+                "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix "
+                "qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») "
+                "laisse le temps de réfléchir, et reprendre la parole juste après l'envoi complète "
+                "la demande. "
+                "« Jason, arrête d'écouter » ferme le micro ; la touche des commandes et "
+                "« reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande "
+                "l'emporte toujours."
+            )
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
@@ -370,26 +397,26 @@ class SettingsDialog(QDialog):
         self.wake_end_finished.setRange(0.5, 3.0)
         self.wake_end_finished.setSingleStep(0.1)
         self.wake_end_finished.setDecimals(1)
-        self.wake_end_finished.setSuffix(" s de silence")
-        self.wake_end_finished.setToolTip("Quand l'intonation et le dernier mot disent la phrase finie.")
-        form.addRow("Phrase finie, envoi après :", self.wake_end_finished)
+        self.wake_end_finished.setSuffix(tr(" s de silence"))
+        self.wake_end_finished.setToolTip(tr("Quand l'intonation et le dernier mot disent la phrase finie."))
+        form.addRow(tr("Phrase finie, envoi après :"), self.wake_end_finished)
         self.wake_end_unfinished = QDoubleSpinBox()
         self.wake_end_unfinished.setRange(2.0, 15.0)
         self.wake_end_unfinished.setSingleStep(0.5)
         self.wake_end_unfinished.setDecimals(1)
-        self.wake_end_unfinished.setSuffix(" s de silence")
+        self.wake_end_unfinished.setSuffix(tr(" s de silence"))
         self.wake_end_unfinished.setToolTip(
-            "Quand la voix reste suspendue et que la phrase s'arrête sur « euh », « de », « pour »…"
+            tr("Quand la voix reste suspendue et que la phrase s'arrête sur « euh », « de », « pour »…")
         )
-        form.addRow("Phrase en suspens, jusqu'à :", self.wake_end_unfinished)
+        form.addRow(tr("Phrase en suspens, jusqu'à :"), self.wake_end_unfinished)
         self.wake_follow_up = QSpinBox()
         self.wake_follow_up.setRange(0, 30)
-        self.wake_follow_up.setSuffix(" s après la réponse")
-        self.wake_follow_up.setSpecialValueText("jamais")
+        self.wake_follow_up.setSuffix(tr(" s après la réponse"))
+        self.wake_follow_up.setSpecialValueText(tr("jamais"))
         self.wake_follow_up.setToolTip(
-            "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
+            tr("Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom.")
         )
-        form.addRow("Suite sans le prénom :", self.wake_follow_up)
+        form.addRow(tr("Suite sans le prénom :"), self.wake_follow_up)
         for widget in (
             self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
             self.voice_record, self.wake_tone,
@@ -422,57 +449,65 @@ class SettingsDialog(QDialog):
         page = QWidget()
         form = QFormLayout(page)
         self.llm_api_base_url = QLineEdit()
-        form.addRow("Adresse de l'API :", self.llm_api_base_url)
+        form.addRow(tr("Adresse de l'API :"), self.llm_api_base_url)
         self.llm_models = QPlainTextEdit()
-        self.llm_models.setPlaceholderText("Un modèle par ligne : vendor/model")
+        self.llm_models.setPlaceholderText(tr("Un modèle par ligne : vendor/model"))
         self.llm_models.setMinimumHeight(80)
-        form.addRow("Modèles :", self.llm_models)
-        hint = QLabel("Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible.")
+        form.addRow(tr("Modèles :"), self.llm_models)
+        hint = QLabel(
+            tr("Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible.")
+        )
         hint.setWordWrap(True)
         form.addRow("", hint)
         self.llm_api_key = QLineEdit()
         self.llm_api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        form.addRow("Clé API :", self.llm_api_key)
+        form.addRow(tr("Clé API :"), self.llm_api_key)
         self.llm_api_key_note = QLabel()
         self.llm_api_key_note.setWordWrap(True)
         form.addRow("", self.llm_api_key_note)
         self.max_turns = QSpinBox()
         self.max_turns.setRange(2, 40)
-        form.addRow("Échanges au plus :", self.max_turns)
+        form.addRow(tr("Échanges au plus :"), self.max_turns)
         self.context_exchanges = QSpinBox()
         self.context_exchanges.setRange(0, 20)
-        self.context_exchanges.setSpecialValueText("aucune (chaque demande seule)")
+        self.context_exchanges.setSpecialValueText(tr("aucune (chaque demande seule)"))
         self.context_exchanges.setToolTip(
-            "Les dernières demandes, leurs réponses et un résumé des actions sont transmis au modèle "
-            "pour qu'il comprenne la suivante (« oui », « ouvre-le »…)."
+            tr(
+                "Les dernières demandes, leurs réponses et un résumé des actions sont transmis au modèle "
+                "pour qu'il comprenne la suivante (« oui », « ouvre-le »…)."
+            )
         )
-        form.addRow("Demandes précédentes transmises :", self.context_exchanges)
+        form.addRow(tr("Demandes précédentes transmises :"), self.context_exchanges)
         self.context_minutes = QSpinBox()
         self.context_minutes.setRange(1, 240)
-        self.context_minutes.setSuffix(" min sans demande")
-        form.addRow("Oublier la conversation après :", self.context_minutes)
-        self.speech = QCheckBox("Lire les réponses à voix haute")
+        self.context_minutes.setSuffix(tr(" min sans demande"))
+        form.addRow(tr("Oublier la conversation après :"), self.context_minutes)
+        self.speech = QCheckBox(tr("Lire les réponses à voix haute"))
         self.speech.setToolTip(
-            "Synthèse vocale Pocket TTS (Kyutai), sur le processeur de cet ordinateur. "
-            "La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
+            tr(
+                "Synthèse vocale Pocket TTS (Kyutai), sur le processeur de cet ordinateur. "
+                "La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
+            )
         )
         form.addRow("", self.speech)
         self.voice = _combo([*pocket.VOICES.items(), *azure.VOICES.items()])
         self.voice.setToolTip(
-            "Voix « en ligne » : synthèse par Azure Speech (Microsoft), plus naturelle ; le texte des "
-            "réponses est envoyé à Microsoft. Pocket TTS lit la réponse si Azure ne répond pas."
+            tr(
+                "Voix « en ligne » : synthèse par Azure Speech (Microsoft), plus naturelle ; le texte des "
+                "réponses est envoyé à Microsoft. Pocket TTS lit la réponse si Azure ne répond pas."
+            )
         )
-        form.addRow("Voix :", self.voice)
+        form.addRow(tr("Voix :"), self.voice)
         from aivoicecontrol.ui.audio_test import VoiceTester
 
         self.voice_test = VoiceTester(lambda: (self.result_config(), self.new_tts_api_key()))
         form.addRow("", self.voice_test)
         self.azure_region = QLineEdit()
-        self.azure_region.setPlaceholderText("ex. francecentral")
-        form.addRow("Région Azure Speech :", self.azure_region)
+        self.azure_region.setPlaceholderText(tr("ex. francecentral"))
+        form.addRow(tr("Région Azure Speech :"), self.azure_region)
         self.tts_api_key = QLineEdit()
         self.tts_api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        form.addRow("Clé Azure Speech :", self.tts_api_key)
+        form.addRow(tr("Clé Azure Speech :"), self.tts_api_key)
         self.tts_api_key_note = QLabel()
         self.tts_api_key_note.setWordWrap(True)
         form.addRow("", self.tts_api_key_note)
@@ -480,19 +515,23 @@ class SettingsDialog(QDialog):
         self.speech.toggled.connect(self._update_voice_widgets)
         self.filler_delay = QSpinBox()
         self.filler_delay.setRange(0, 30)
-        self.filler_delay.setSuffix(" s sans réponse")
-        self.filler_delay.setSpecialValueText("jamais")
+        self.filler_delay.setSuffix(tr(" s sans réponse"))
+        self.filler_delay.setSpecialValueText(tr("jamais"))
         self.filler_delay.setToolTip(
-            "Une courte phrase (« Voyons voir… », « Un instant… ») dite quand la réponse tarde, "
-            "pour savoir que la demande est en cours. Pendant ce temps, une notification "
-            "« Je réfléchis… » rappelle la demande comprise."
+            tr(
+                "Une courte phrase (« Voyons voir… », « Un instant… ») dite quand la réponse tarde, "
+                "pour savoir que la demande est en cours. Pendant ce temps, une notification "
+                "« Je réfléchis… » rappelle la demande comprise."
+            )
         )
-        form.addRow("Phrase d'attente après :", self.filler_delay)
+        form.addRow(tr("Phrase d'attente après :"), self.filler_delay)
         self.speech.toggled.connect(self.filler_delay.setEnabled)
         hint = QLabel(
-            "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
-            "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
-            "au fournisseur du modèle ; le journal des actions reste sur cet ordinateur."
+            tr(
+                "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). "
+                "La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés "
+                "au fournisseur du modèle ; le journal des actions reste sur cet ordinateur."
+            )
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
@@ -502,9 +541,11 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         intro = QLabel(
-            "Outils sans risque : recherche, ouverture, lancement d'applications. "
-            "Outils à risque : déplacement, mise à la corbeille… "
-            "Les autorisations sont vérifiées à chaque appel, pour le modèle qui le demande."
+            tr(
+                "Outils sans risque : recherche, ouverture, lancement d'applications. "
+                "Outils à risque : déplacement, mise à la corbeille… "
+                "Les autorisations sont vérifiées à chaque appel, pour le modèle qui le demande."
+            )
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -512,13 +553,13 @@ class SettingsDialog(QDialog):
         form = QFormLayout()
         self.perm_safe = _combo(list(PERMISSION_LEVELS))
         self.perm_risky = _combo(list(PERMISSION_LEVELS))
-        form.addRow("Modèles non listés, outils sans risque :", self.perm_safe)
-        form.addRow("Modèles non listés, outils à risque :", self.perm_risky)
+        form.addRow(tr("Modèles non listés, outils sans risque :"), self.perm_safe)
+        form.addRow(tr("Modèles non listés, outils à risque :"), self.perm_risky)
         layout.addLayout(form)
 
         self.profiles = QTableWidget(0, 3)
         self.profiles.setHorizontalHeaderLabels(
-            ["Modèle (motif possible : vendor/*)", "Sans risque", "À risque"]
+            [tr("Modèle (motif possible : vendor/*)"), tr("Sans risque"), tr("À risque")]
         )
         header = self.profiles.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -529,10 +570,10 @@ class SettingsDialog(QDialog):
         self.profiles.itemSelectionChanged.connect(self._update_profile_buttons)
         layout.addWidget(self.profiles)
 
-        add = QPushButton("Ajouter un modèle")
+        add = QPushButton(tr("Ajouter un modèle"))
         add.setAutoDefault(False)
         add.clicked.connect(lambda: self.add_profile("", {}, edit=True))
-        self.remove_profile_button = QPushButton("Supprimer")
+        self.remove_profile_button = QPushButton(tr("Supprimer"))
         self.remove_profile_button.setAutoDefault(False)
         self.remove_profile_button.clicked.connect(self._remove_profile)
         row = QHBoxLayout()
@@ -541,8 +582,10 @@ class SettingsDialog(QDialog):
         row.addStretch()
         layout.addLayout(row)
         note = QLabel(
-            "Les profils fournis ne se suppriment pas (choisir « interdit » à la place). "
-            "Réglages par catégorie ou par outil : section [permissions] du fichier de configuration."
+            tr(
+                "Les profils fournis ne se suppriment pas (choisir « interdit » à la place). "
+                "Réglages par catégorie ou par outil : section [permissions] du fichier de configuration."
+            )
         )
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -556,19 +599,23 @@ class SettingsDialog(QDialog):
         self.profiles.itemChanged.connect(self._update_fallback_note)
 
         always = QLabel(
-            "<b>Toujours demandé, pour tous les modèles</b> (même ceux dont les actions à risque "
-            "sont autorisées) :"
+            tr(
+                "<b>Toujours demandé, pour tous les modèles</b> (même ceux dont les actions à risque "
+                "sont autorisées) :"
+            )
         )
         always.setWordWrap(True)
         layout.addWidget(always)
-        self.confirm_power = QCheckBox("Demander avant d'éteindre, de redémarrer ou de fermer la session")
+        self.confirm_power = QCheckBox(tr("Demander avant d'éteindre, de redémarrer ou de fermer la session"))
         self.confirm_power.setToolTip(
-            "Les programmes ouverts sont fermés : du travail non enregistré peut être perdu. La mise "
-            "en veille, qui ne ferme rien, suit le réglage du modèle."
+            tr(
+                "Les programmes ouverts sont fermés : du travail non enregistré peut être perdu. La mise "
+                "en veille, qui ne ferme rien, suit le réglage du modèle."
+            )
         )
         layout.addWidget(self.confirm_power)
-        self.confirm_stop = QCheckBox("Demander avant d'arrêter un programme")
-        self.confirm_stop.setToolTip("Du travail non enregistré peut être perdu.")
+        self.confirm_stop = QCheckBox(tr("Demander avant d'arrêter un programme"))
+        self.confirm_stop.setToolTip(tr("Du travail non enregistré peut être perdu."))
         layout.addWidget(self.confirm_stop)
         self._update_profile_buttons()
         return page
@@ -590,9 +637,11 @@ class SettingsDialog(QDialog):
         if stricter:
             listed = " ; ".join(f"{model} ({said})" for model, said in stricter)
             self.fallback_note.setText(
-                f"Modèles de secours plus restreints que le modèle principal {models[0]} : {listed}. "
-                "Quand l'un d'eux répond à sa place, il demande plus souvent confirmation, et la "
-                "question le dit."
+                tr(
+                    "Modèles de secours plus restreints que le modèle principal {model} : {listed}. "
+                    "Quand l'un d'eux répond à sa place, il demande plus souvent confirmation, et la "
+                    "question le dit."
+                ).format(model=models[0], listed=listed)
             )
 
     def _desktop_tab(self) -> QWidget:
@@ -600,102 +649,123 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(page)
         if os.name != "nt":  # Windows: no recommendation until its window reading is ported
             layout.addWidget(self._recommended_box())
-        self.read_windows = QCheckBox("Permettre à l'assistant de lire le contenu des fenêtres")
+        self.read_windows = QCheckBox(tr("Permettre à l'assistant de lire le contenu des fenêtres"))
         self.read_windows.setToolTip(
-            "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes "
-            "démarrés ensuite décrivent leurs fenêtres (boutons, champs, textes). L'assistant "
-            "voit ainsi le résultat de ses actions."
+            tr(
+                "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes "
+                "démarrés ensuite décrivent leurs fenêtres (boutons, champs, textes). L'assistant "
+                "voit ainsi le résultat de ses actions."
+            )
         )
         layout.addWidget(self.read_windows)
         form = QFormLayout()
-        self.confirm_reading = QCheckBox("Demander avant de lire une fenêtre")
+        self.confirm_reading = QCheckBox(tr("Demander avant de lire une fenêtre"))
         self.confirm_reading.setToolTip(
-            "Le contenu lu est envoyé au fournisseur du modèle. « Autoriser pour la session » "
-            "évite de répondre à chaque lecture."
+            tr(
+                "Le contenu lu est envoyé au fournisseur du modèle. « Autoriser pour la session » "
+                "évite de répondre à chaque lecture."
+            )
         )
         form.addRow("", self.confirm_reading)
-        self.confirm_clipboard = QCheckBox("Demander avant de lire le presse-papiers")
+        self.confirm_clipboard = QCheckBox(tr("Demander avant de lire le presse-papiers"))
         self.confirm_clipboard.setToolTip(
-            "Il peut contenir un mot de passe copié : ceux que le gestionnaire de mots de passe "
-            "marque comme secrets (KeePassXC) ne sont jamais lus."
+            tr(
+                "Il peut contenir un mot de passe copié : ceux que le gestionnaire de mots de passe "
+                "marque comme secrets (KeePassXC) ne sont jamais lus."
+            )
         )
-        self.hide_tabs = QCheckBox("Ne pas transmettre les titres des onglets non affichés")
+        self.hide_tabs = QCheckBox(tr("Ne pas transmettre les titres des onglets non affichés"))
         form.addRow("", self.hide_tabs)
         self.never_read = QLineEdit()
         self.never_read.setToolTip(
-            "Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)"
+            tr("Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)")
         )
-        form.addRow("Programmes jamais lus :", self.never_read)
+        form.addRow(tr("Programmes jamais lus :"), self.never_read)
         self.buttons_only = QLineEdit()
         self.buttons_only.setToolTip(
-            "Mots du titre de la page ou de la fenêtre, séparés par des virgules (ex. : pronote). "
-            "L'assistant n'en lit que les boutons, liens et champs pour y cliquer : ni textes, ni "
-            "tableaux, ni valeurs (données d'élèves…). Le nom d'un lien reste lu."
+            tr(
+                "Mots du titre de la page ou de la fenêtre, séparés par des virgules (ex. : pronote). "
+                "L'assistant n'en lit que les boutons, liens et champs pour y cliquer : ni textes, ni "
+                "tableaux, ni valeurs (données d'élèves…). Le nom d'un lien reste lu."
+            )
         )
-        form.addRow("Pages lues sans leur texte :", self.buttons_only)
+        form.addRow(tr("Pages lues sans leur texte :"), self.buttons_only)
         layout.addLayout(form)
-        self.window_context = QCheckBox("Joindre à chaque demande la fenêtre au premier plan")
+        self.window_context = QCheckBox(tr("Joindre à chaque demande la fenêtre au premier plan"))
         self.window_context.setToolTip(
-            "Le programme et le titre de la fenêtre active accompagnent la demande : « ferme ça », "
-            "« enregistre » ou « résume cette page » sont compris sans chercher la fenêtre. Le titre "
-            "est envoyé au fournisseur du modèle (noms de l'utilisateur et de l'ordinateur masqués ; "
-            "seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
+            tr(
+                "Le programme et le titre de la fenêtre active accompagnent la demande : « ferme ça », "
+                "« enregistre » ou « résume cette page » sont compris sans chercher la fenêtre. Le titre "
+                "est envoyé au fournisseur du modèle (noms de l'utilisateur et de l'ordinateur masqués ; "
+                "seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
+            )
         )
         layout.addWidget(self.window_context)
-        self.tidy_up = QCheckBox("Refermer à la fin d'une demande ce qui n'a servi qu'à la faire")
+        self.tidy_up = QCheckBox(tr("Refermer à la fin d'une demande ce qui n'a servi qu'à la faire"))
         self.tidy_up.setToolTip(
-            "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : "
-            "refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, "
-            "comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et "
-            "ce qui demande d'enregistrer."
+            tr(
+                "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : "
+                "refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, "
+                "comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et "
+                "ce qui demande d'enregistrer."
+            )
         )
         layout.addWidget(self.tidy_up)
         layout.addWidget(self.confirm_clipboard)
         self.read_windows.toggled.connect(self._update_desktop_widgets)
         self.window_context.toggled.connect(self._update_desktop_widgets)
 
-        title = QLabel("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)")
+        title = QLabel(tr("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)"))
         layout.addWidget(title)
         apps_form = QFormLayout()
         self.app_choices: dict[str, QComboBox] = {}
         for role in ROLES:
             combo = self._role_combo(role)
             self.app_choices[role.key] = combo
-            apps_form.addRow(f"{role.label} :", combo)
+            apps_form.addRow(tr("{label} :").format(label=tr(role.label)), combo)
             combo.currentIndexChanged.connect(self._update_connectors)
         self.gmail = QLineEdit()
-        self.gmail.setPlaceholderText("adresse du compte ; vide : l'application de messagerie ci-dessus")
+        self.gmail.setPlaceholderText(tr("adresse du compte ; vide : l'application de messagerie ci-dessus"))
         self.gmail.setToolTip(
-            "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec "
-            "une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant "
-            "ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, "
-            "objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il "
-            "n'y en a pas."
+            tr(
+                "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec "
+                "une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant "
+                "ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, "
+                "objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il "
+                "n'y en a pas."
+            )
         )
-        apps_form.addRow("Mail avec Gmail (navigateur) :", self.gmail)
+        apps_form.addRow(tr("Mail avec Gmail (navigateur) :"), self.gmail)
         layout.addLayout(apps_form)
         self.connectors_label = QLabel()
         self.connectors_label.setWordWrap(True)
         self.connectors_label.setTextFormat(Qt.TextFormat.RichText)
         self.connectors_label.setToolTip(
-            "Certaines applications ont leurs propres outils pour l'assistant : il les pilote alors "
-            "directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs fenêtres."
+            tr(
+                "Certaines applications ont leurs propres outils pour l'assistant : il les pilote alors "
+                "directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs "
+                "fenêtres."
+            )
         )
         layout.addWidget(self.connectors_label)
         self.app_windows: dict[str, QCheckBox] = {}
         for connector in CONNECTORS:
             if not connector.window_advice:
                 continue
-            box = QCheckBox(f"Travailler dans la fenêtre de {connector.name} (expérimental)")
+            box = QCheckBox(
+                tr("Travailler dans la fenêtre de {name} (expérimental)").format(name=connector.name)
+            )
             box.setToolTip(
-                f"L'assistant ouvre le document dans une fenêtre de {connector.name} et le modifie sous "
-                "vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le "
-                f"demandez, il en enregistre une copie dans {shown_path(agent_folder(connector))}. "
-                f"Les fenêtres de {connector.name} que vous ouvrez vous-même deviennent pilotables "
-                "aussi : l'assistant ajoute deux variables à votre session (CRAFT_FLAGS, CRAFT_MCP_DIR ; "
-                "sous Linux, à partir de la prochaine session), retirées si vous décochez. "
-                "Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée "
-                "dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
+                tr(
+                    "L'assistant ouvre le document dans une fenêtre de {name} et le modifie sous "
+                    "vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le "
+                    "demandez, il en enregistre une copie dans {folder}. "
+                    "Les fenêtres de {name} que vous ouvrez vous-même deviennent pilotables "
+                    "aussi : l'assistant ajoute deux variables à votre session (CRAFT_FLAGS, CRAFT_MCP_DIR ; "
+                    "sous Linux, à partir de la prochaine session), retirées si vous décochez. "
+                    "Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée "
+                    "dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
+                ).format(name=connector.name, folder=shown_path(agent_folder(connector)))
             )
             box.toggled.connect(self._update_connectors)
             self.app_windows[connector.key] = box
@@ -709,10 +779,12 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         intro = QLabel(
-            "Logiciels que l'assistant pilote par leurs propres outils (leur serveur d'outils, MCP), "
-            "plus sûrement que par leurs fenêtres. Chaque serveur est un programme d'un autre "
-            "éditeur, qui agit avec vos droits : l'assistant ne le lance ou ne s'y connecte qu'avec "
-            "votre accord, redemandé si sa commande ou ses outils changent."
+            tr(
+                "Logiciels que l'assistant pilote par leurs propres outils (leur serveur d'outils, MCP), "
+                "plus sûrement que par leurs fenêtres. Chaque serveur est un programme d'un autre "
+                "éditeur, qui agit avec vos droits : l'assistant ne le lance ou ne s'y connecte qu'avec "
+                "votre accord, redemandé si sa commande ou ses outils changent."
+            )
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -723,11 +795,13 @@ class SettingsDialog(QDialog):
         self._catalog = [k for k in self._config.mcp.catalog if k in CATALOG_BY_KEY]
         self._servers_layout = QVBoxLayout()
         layout.addLayout(self._servers_layout)
-        paste = QPushButton("Ajouter un serveur (bloc JSON)…")
+        paste = QPushButton(tr("Ajouter un serveur (bloc JSON)…"))
         paste.setAutoDefault(False)
         paste.setToolTip(
-            "Pour un serveur que le catalogue ne connaît pas : collez le bloc JSON que donne sa "
-            "documentation (« mcpServers »…)."
+            tr(
+                "Pour un serveur que le catalogue ne connaît pas : collez le bloc JSON que donne sa "
+                "documentation (« mcpServers »…)."
+            )
         )
         paste.clicked.connect(self._paste_server)
         row = QHBoxLayout()
@@ -763,15 +837,17 @@ class SettingsDialog(QDialog):
 
     def _paste_server(self) -> None:
         dialog = QDialog(self)
-        dialog.setWindowTitle("Ajouter un serveur d'outils")
+        dialog.setWindowTitle(tr("Ajouter un serveur d'outils"))
         dialog.setMinimumWidth(640)
         layout = QVBoxLayout(dialog)
         intro = QLabel(
-            "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…) : un "
-            "serveur lancé par une commande, ou joint à une adresse (« url » : http:// sur cet "
-            "ordinateur seulement, sinon https://). Ses variables et en-têtes (clés d'API, jeton) "
-            "sont gardés dans votre fichier de configuration, lisible par vous seul. Votre accord "
-            "sera demandé avant tout lancement ou toute connexion."
+            tr(
+                "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…) : un "
+                "serveur lancé par une commande, ou joint à une adresse (« url » : http:// sur cet "
+                "ordinateur seulement, sinon https://). Ses variables et en-têtes (clés d'API, jeton) "
+                "sont gardés dans votre fichier de configuration, lisible par vous seul. Votre accord "
+                "sera demandé avant tout lancement ou toute connexion."
+            )
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
@@ -783,12 +859,14 @@ class SettingsDialog(QDialog):
         layout.addWidget(block)
         form = QFormLayout()
         what = QLineEdit()
-        what.setPlaceholderText("ex. : tableur Calc : lire et modifier les feuilles de calcul")
+        what.setPlaceholderText(tr("ex. : tableur Calc : lire et modifier les feuilles de calcul"))
         what.setToolTip(
-            "Une ligne dite à l'assistant pour qu'il sache quand s'en servir (sinon : « outils de "
-            "l'application <nom> »)."
+            tr(
+                "Une ligne dite à l'assistant pour qu'il sache quand s'en servir (sinon : « outils de "
+                "l'application <nom> »)."
+            )
         )
-        form.addRow("À quoi sert-il ?", what)
+        form.addRow(tr("À quoi sert-il ?"), what)
         layout.addLayout(form)
         problem = QLabel()
         problem.setWordWrap(True)
@@ -798,8 +876,8 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Ajouter")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Ajouter"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Annuler"))
         layout.addWidget(buttons)
 
         def add() -> None:
@@ -857,9 +935,9 @@ class SettingsDialog(QDialog):
         offers = {server.key for server in self.offered_servers()}
         missing = {server.key for server in self.missing_servers()}
         self._servers_layout.addWidget(self._section(
-            "Catalogue de l'assistant",
-            "Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
-            "cet ordinateur sont grisés : installez-les pour qu'il s'en serve.",
+            tr("Catalogue de l'assistant"),
+            tr("Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
+               "cet ordinateur sont grisés : installez-les pour qu'il s'en serve."),
         ))  # fmt: skip
         for server in CATALOG:
             if server.key in from_catalog:
@@ -868,21 +946,21 @@ class SettingsDialog(QDialog):
                 self._servers_layout.addWidget(self._offer_row(server))
             elif server.key in missing:
                 self._servers_layout.addWidget(
-                    self._missing_row(server.name, server.entry["description"], server.get_it)
+                    self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
                 )
         for connector in CONNECTORS:
             self._servers_layout.addWidget(self._connector_row(connector))
         self._servers_layout.addWidget(self._section(
-            "Serveurs que vous avez ajoutés",
-            "Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la "
-            "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
-            "[[mcp.servers]] du fichier de configuration.",
+            tr("Serveurs que vous avez ajoutés"),
+            tr("Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la "
+               "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
+               "[[mcp.servers]] du fichier de configuration."),
         ))  # fmt: skip
         own = [(spec, server) for spec, server in added if server is None]
         for spec, server in own:
             self._servers_layout.addWidget(self._server_row(spec, server))
         if not own:
-            self._servers_layout.addWidget(QLabel("Aucun pour l'instant."))
+            self._servers_layout.addWidget(QLabel(tr("Aucun pour l'instant.")))
 
     @staticmethod
     def _section(title: str, text: str) -> QLabel:
@@ -894,9 +972,9 @@ class SettingsDialog(QDialog):
     def _missing_row(self, name: str, description: str, get_it: str) -> QFrame:
         """An application of the catalog not installed: greyed, with where to get it."""
         what = description.split(" : ", 1)[-1]
-        lines = [f"<b>{_html(name)}</b> — {_html(what)}", _html("Pas installé sur cet ordinateur.")]
+        lines = [f"<b>{_html(name)}</b> — {_html(what)}", _html(tr("Pas installé sur cet ordinateur."))]
         if get_it:
-            lines.append(_html(f"Logiciel libre, à installer depuis {get_it}."))
+            lines.append(_html(tr("Logiciel libre, à installer depuis {where}.").format(where=get_it)))
         frame, buttons = self._frame(lines)
         buttons.addStretch()
         frame.setEnabled(False)  # greyed
@@ -907,7 +985,7 @@ class SettingsDialog(QDialog):
         in « Bureau » rather than added here."""
         app = next((a for a in self._applications if is_connector_app(connector, a)), None)
         if app is None:
-            return self._missing_row(connector.name, connector.what, connector.get_it)
+            return self._missing_row(connector.name, tr(connector.what), tr(connector.get_it))
         combo = self.app_choices.get(connector.role)
         box = self.app_windows.get(connector.key)
         found = status_for(
@@ -916,22 +994,24 @@ class SettingsDialog(QDialog):
             self._applications,
             window=box is not None and box.isChecked(),
         )
-        lines = [f"<b>{_html(connector.name)}</b> — {_html(connector.what)}"]
+        lines = [f"<b>{_html(connector.name)}</b> — {_html(tr(connector.what))}"]
         if connector.origin:
-            lines.append(_html(f"Serveur d'outils : {connector.origin}."))
+            lines.append(_html(tr("Serveur d'outils : {origin}.").format(origin=tr(connector.origin))))
         chosen = found is not None and found[0]
         if found is not None:
             lines.append(self._colored(found[1], chosen))
-        role = ROLES_BY_KEY[connector.role].label.lower()
+        role = tr(ROLES_BY_KEY[connector.role].label).lower()
         if combo is not None and combo.currentData() == app.id:
-            lines.append(_html(f"Pour en changer : onglet « Bureau », {role}."))
+            lines.append(_html(tr("Pour en changer : onglet « Bureau », {role}.").format(role=role)))
         frame, buttons = self._frame(lines)
         if combo is not None and combo.currentData() != app.id and combo.findData(app.id) >= 0:
             self._button(
                 buttons,
-                f"Le choisir comme {role}",
+                tr("Le choisir comme {role}").format(role=role),
                 lambda: combo.setCurrentIndex(combo.findData(app.id)),
-                f"Les demandes de {role} et ses documents iront à {connector.name}.",
+                tr("Les demandes de {role} et ses documents iront à {name}.").format(
+                    role=role, name=connector.name
+                ),
             )
         buttons.addStretch()
         return frame
@@ -940,22 +1020,22 @@ class SettingsDialog(QDialog):
         """(what is shown of the user's approval, approved)."""
         decision = self.trust_decisions.get(spec.name, ("", spec))[0]
         if decision in ("approve", "add"):
-            return "✔ approuvé (à l'enregistrement)", True
+            return tr("✔ approuvé (à l'enregistrement)"), True
         if decision == "refuse":
-            return "refusé (à l'enregistrement) : ni lancé, ni proposé", False
+            return tr("refusé (à l'enregistrement) : ni lancé, ni proposé"), False
         if decision == "forget":
-            return "accord retiré (à l'enregistrement)", False
+            return tr("accord retiré (à l'enregistrement)"), False
         if decision == "delete":
-            return "supprimé (à l'enregistrement)", False
+            return tr("supprimé (à l'enregistrement)"), False
         why = self._trust.blocked(spec)
         if not why:
             date = str(self._trust.record(spec.name).get("approved", ""))[:10]
-            return (f"✔ approuvé le {date}" if date else "✔ approuvé"), True
+            return (tr("✔ approuvé le {date}").format(date=date) if date else tr("✔ approuvé")), True
         if why == REFUSED:
-            return "refusé : ni lancé, ni proposé", False
+            return tr("refusé : ni lancé, ni proposé"), False
         if why == NEW:
-            return "en attente de votre accord : pas lancé", False
-        return f"en attente de votre accord : {why}", False
+            return tr("en attente de votre accord : pas lancé"), False
+        return tr("en attente de votre accord : {why}").format(why=tr(why)), False
 
     def _frame(self, lines: list[str]) -> tuple[QFrame, QHBoxLayout]:
         frame = QFrame()
@@ -987,12 +1067,14 @@ class SettingsDialog(QDialog):
         state, approved = self.server_state(spec)
         lines = [f"<b>{_html(spec.name)}</b>" + (f" — {_html(spec.description)}" if spec.description else "")]
         if server is not None:
-            lines.append(f"Du catalogue de l'assistant : {_html(server.origin)}")
+            lines.append(
+                tr("Du catalogue de l'assistant : {origin}").format(origin=_html(catalog_text(server.origin)))
+            )
         lines.append(f"<code>{_html(server_line(spec))}</code>")
         if spec.env:
-            lines.append("Variables : " + _html(", ".join(sorted(spec.env))))
+            lines.append(tr("Variables : ") + _html(", ".join(sorted(spec.env))))
         if spec.headers:
-            lines.append("En-têtes : " + _html(", ".join(sorted(spec.headers))))
+            lines.append(tr("En-têtes : ") + _html(", ".join(sorted(spec.headers))))
         lines.append(self._colored(state, approved))
         decision = self.trust_decisions.get(spec.name, ("", spec))[0]
         choosing = server is None and approved and decision not in ("delete", "forget")
@@ -1000,54 +1082,56 @@ class SettingsDialog(QDialog):
         if tools:
             offered = sum(1 for t in tools if t[3])
             safe = sum(1 for t in tools if t[3] and t[4])
-            text = f"Outils : {offered} proposés sur {len(tools)}"
+            text = tr("Outils : {offered} proposés sur {count}").format(offered=offered, count=len(tools))
             if safe:
-                text += f", dont {safe} en lecture seule (appelés sans confirmation)"
+                text += tr(", dont {safe} en lecture seule (appelés sans confirmation)").format(safe=safe)
             if spec.name in self.tool_choices:
-                text += " (à l'enregistrement)"
+                text += tr(" (à l'enregistrement)")
             lines.append(_html(text + "."))
         elif choosing:
-            lines.append(_html("Ses outils seront listés ici après son premier lancement, pour les choisir."))
+            lines.append(
+                _html(tr("Ses outils seront listés ici après son premier lancement, pour les choisir."))
+            )
         plugin_ready = True
         if server is not None:
             plugin_ready, plugin = plugin_state(server)
             if plugin:
                 lines.append(self._colored(plugin, plugin_ready))
             if approved and plugin_ready and server.ready:
-                lines.append(_html(f"À faire : {server.ready}."))
+                lines.append(_html(tr("À faire : {what}.").format(what=catalog_text(server.ready))))
         frame, buttons = self._frame(lines)
         if tools:
             self._button(
                 buttons,
-                "Choisir ses outils…",
+                tr("Choisir ses outils…"),
                 lambda: self._choose_tools(spec),
-                "Ceux que l'assistant peut utiliser, et ceux qui ne font que lire (sans confirmation).",
+                tr("Ceux que l'assistant peut utiliser, et ceux qui ne font que lire (sans confirmation)."),
             )
         if decision:
-            self._button(buttons, "Annuler ce choix", lambda: self._undo(spec.name))
+            self._button(buttons, tr("Annuler ce choix"), lambda: self._undo(spec.name))
         elif server is not None:  # of the catalog: added or taken away
             if not approved:
-                self._button(buttons, "J'ai confiance…", lambda: self._confirm_trust(spec, server))
+                self._button(buttons, tr("J'ai confiance…"), lambda: self._confirm_trust(spec, server))
             if not plugin_ready and can_install(server):
-                self._button(buttons, server.install_label, lambda: self._install(server))
-            self._button(buttons, "Retirer", lambda: self._decide(spec.name, ("remove", spec)))
+                self._button(buttons, catalog_text(server.install_label), lambda: self._install(server))
+            self._button(buttons, tr("Retirer"), lambda: self._decide(spec.name, ("remove", spec)))
         elif approved:
-            self._button(buttons, "Retirer mon accord", lambda: self._decide(spec.name, ("forget", spec)))
+            self._button(buttons, tr("Retirer mon accord"), lambda: self._decide(spec.name, ("forget", spec)))
         else:
-            self._button(buttons, "J'ai confiance…", lambda: self._confirm_trust(spec))
+            self._button(buttons, tr("J'ai confiance…"), lambda: self._confirm_trust(spec))
             if self._trust.blocked(spec) != REFUSED:
                 self._button(
                     buttons,
-                    "Refuser",
+                    tr("Refuser"),
                     lambda: self._decide(spec.name, ("refuse", spec)),
-                    "Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici.",
+                    tr("Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici."),
                 )
         if server is None and not decision:
             self._button(
                 buttons,
-                "Supprimer",
+                tr("Supprimer"),
                 lambda: self._decide(spec.name, ("delete", spec)),
-                "Retiré du fichier de configuration (à l'enregistrement), votre accord oublié.",
+                tr("Retiré du fichier de configuration (à l'enregistrement), votre accord oublié."),
             )
         buttons.addStretch()
         return frame
@@ -1058,26 +1142,29 @@ class SettingsDialog(QDialog):
             server.key not in self.trust_decisions and self._trust.blocked(spec) == REFUSED
         )
         lines = [
-            f"<b>{_html(server.name)}</b> est installé : l'assistant peut le piloter par ses propres "
-            f"outils ({_html(spec.description.split(' : ', 1)[-1])}).",
-            f"Serveur d'outils : {_html(server.origin)} ; un programme à part, pas fourni avec l'assistant.",
+            tr(
+                "<b>{name}</b> est installé : l'assistant peut le piloter par ses propres outils ({what})."
+            ).format(name=_html(server.name), what=_html(tr(spec.description).split(" : ", 1)[-1])),
+            tr("Serveur d'outils : {origin} ; un programme à part, pas fourni avec l'assistant.").format(
+                origin=_html(catalog_text(server.origin))
+            ),
         ]
         ready, plugin = plugin_state(server)
         if plugin:
             lines.append(self._colored(plugin, ready))
         if refused:
-            lines.append(_html("Pas proposé à l'assistant."))
+            lines.append(_html(tr("Pas proposé à l'assistant.")))
         frame, buttons = self._frame(lines)
         if server.key in self.trust_decisions:
-            self._button(buttons, "Annuler ce choix", lambda: self._undo(server.key))
+            self._button(buttons, tr("Annuler ce choix"), lambda: self._undo(server.key))
         else:
-            self._button(buttons, "Ajouter…", lambda: self._confirm_trust(spec, server))
+            self._button(buttons, tr("Ajouter…"), lambda: self._confirm_trust(spec, server))
             if not refused:
                 self._button(
                     buttons,
-                    "Ne pas proposer",
+                    tr("Ne pas proposer"),
                     lambda: self._decide(server.key, ("refuse", spec)),
-                    "L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici.",
+                    tr("L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici."),
                 )
         buttons.addStretch()
         return frame
@@ -1102,8 +1189,8 @@ class SettingsDialog(QDialog):
         """The confirmation asked: (text, details: the tools changed and what they now say)."""
         why = self._trust.blocked(spec)
         if spec.url:
-            text = (
-                f"L'assistant se connectera au serveur de cette adresse :\n\n    {spec.url}\n\n"
+            text = tr(
+                "L'assistant se connectera au serveur de cette adresse :\n\n    {url}\n\n"
                 "C'est un programme déjà lancé (souvent par une application, comme une extension), "
                 "qui reçoit ce que l'assistant lui demande et peut agir avec les droits de celui qui "
                 "l'a lancé. N'acceptez que si vous savez d'où il vient et que vous lui faites "
@@ -1111,39 +1198,44 @@ class SettingsDialog(QDialog):
                 "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose "
                 "restent confirmés selon vos autorisations, et les fichiers qu'il remplace sont "
                 "gardés. Si son adresse ou ses outils changent, votre accord sera redemandé."
-            )
+            ).format(url=spec.url)
         else:
-            text = (
-                f"L'assistant lancera ce programme avec vos droits :\n\n"
-                f"    {command_line(spec.command, spec.args)}\n\n"
+            text = tr(
+                "L'assistant lancera ce programme avec vos droits :\n\n"
+                "    {command}\n\n"
                 "Un programme lancé ainsi peut lire et modifier vos fichiers et utiliser le réseau, "
                 "avant même que l'assistant se serve de ses outils. N'acceptez que si vous savez "
                 "d'où il vient et que vous lui faites confiance.\n\n"
                 "Votre accord vaut pour tous ses outils. Ceux qui peuvent modifier quelque chose "
                 "restent confirmés selon vos autorisations, et les fichiers qu'il remplace sont "
                 "gardés. Si sa commande ou ses outils changent, votre accord sera redemandé."
-            )
+            ).format(command=command_line(spec.command, spec.args))
         if server is not None:
             text = (
-                f"Ajouter les outils de {server.name}, du catalogue de l'assistant : {server.origin}. "
-                "Essayé avec l'assistant dans cette version, ce programme n'est pas fourni avec lui.\n\n"
+                tr(
+                    "Ajouter les outils de {name}, du catalogue de l'assistant : {origin}. "
+                    "Essayé avec l'assistant dans cette version, ce programme n'est pas fourni avec lui.\n\n"
+                ).format(name=server.name, origin=catalog_text(server.origin))
                 + text
             )
             if not plugin_state(server)[0] and server.install_note:
-                text += f"\n\n{server.install_note}"
+                text += f"\n\n{catalog_text(server.install_note)}"
             if server.warning:
-                text += f"\n\n{server.warning}"
+                text += f"\n\n{catalog_text(server.warning)}"
         details = ""
         adding = server is not None and spec.name not in self._catalog  # not the same server
         if why == COMMAND_CHANGED and not adding:
-            changed = "Son adresse a changé" if spec.url else "Sa commande a changé"
-            text = f"{changed} depuis votre accord.\n\n" + text
+            changed = tr("Son adresse a changé") if spec.url else tr("Sa commande a changé")
+            text = changed + tr(" depuis votre accord.") + "\n\n" + text
         changes, shown = self._trust.changes(spec.name)
         if changes and not adding:
             text = (
-                f"Ses outils ont changé depuis votre accord ({changes_text(changes)}) : une mise à "
-                "jour, ou un programme qui change ce qu'il dit à l'assistant. Ce que disent ces "
-                "outils est dans les détails.\n\n" + text
+                tr(
+                    "Ses outils ont changé depuis votre accord ({changes}) : une mise à "
+                    "jour, ou un programme qui change ce qu'il dit à l'assistant. Ce que disent ces "
+                    "outils est dans les détails.\n\n"
+                ).format(changes=changes_text(changes))
+                + text
             )
             details = "\n\n".join(f"{name} :\n{desc}" for name, desc in shown.items())
         return text, details
@@ -1162,12 +1254,12 @@ class SettingsDialog(QDialog):
         text, details = self.trust_question(spec, server)
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(f"Faire confiance à « {spec.name} » ?")
+        box.setWindowTitle(tr("Faire confiance à « {name} » ?").format(name=spec.name))
         box.setText(text)
         if details:
             box.setDetailedText(details)
-        yes = box.addButton("J'ai confiance", QMessageBox.ButtonRole.AcceptRole)
-        cancel = box.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
+        yes = box.addButton(tr("J'ai confiance"), QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(tr("Annuler"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)
         box.exec()
         return box.clickedButton() is yes
@@ -1184,7 +1276,7 @@ class SettingsDialog(QDialog):
         except RuntimeError as exc:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(
-                self, server.name, f"{server.install_failed.format(name=server.name)} : {exc}"
+                self, server.name, f"{catalog_text(server.install_failed, server.name)} : {exc}"
             )
             return False
         QApplication.restoreOverrideCursor()
@@ -1256,20 +1348,24 @@ class SettingsDialog(QDialog):
     def _choose_tools(self, spec: ServerSpec) -> None:
         rows = self.tool_table(spec)
         dialog = QDialog(self)
-        dialog.setWindowTitle(f"Outils de « {spec.name} »")
+        dialog.setWindowTitle(tr("Outils de « {name} »").format(name=spec.name))
         dialog.setMinimumSize(760, 520)
         layout = QVBoxLayout(dialog)
         intro = QLabel(
-            "« Proposé » : l'assistant peut s'en servir. « Lecture seule » : appelé sans vous demander "
-            "confirmation ; ne le cochez que pour un outil qui ne modifie rien (lire, lister, "
-            "regarder). Ce que le serveur dit de ses outils est indiqué, mais l'assistant ne le croit "
-            "pas sur parole : un outil non coché « lecture seule » reste confirmé selon vos "
-            "autorisations, et les fichiers qu'il remplace sont gardés."
+            tr(
+                "« Proposé » : l'assistant peut s'en servir. « Lecture seule » : appelé sans vous demander "
+                "confirmation ; ne le cochez que pour un outil qui ne modifie rien (lire, lister, "
+                "regarder). Ce que le serveur dit de ses outils est indiqué, mais l'assistant ne le croit "
+                "pas sur parole : un outil non coché « lecture seule » reste confirmé selon vos "
+                "autorisations, et les fichiers qu'il remplace sont gardés."
+            )
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
         table = QTableWidget(len(rows), 5)
-        table.setHorizontalHeaderLabels(["Proposé", "Lecture seule", "Outil", "Selon lui", "Ce qu'il fait"])
+        table.setHorizontalHeaderLabels(
+            [tr("Proposé"), tr("Lecture seule"), tr("Outil"), tr("Selon lui"), tr("Ce qu'il fait")]
+        )
         table.verticalHeader().hide()
         checkable = Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
         for i, (name, description, says, offered, safe) in enumerate(rows):
@@ -1290,7 +1386,10 @@ class SettingsDialog(QDialog):
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         layout.addWidget(table)
         row = QHBoxLayout()
-        everything = (("Tout proposer", Qt.CheckState.Checked), ("Ne rien proposer", Qt.CheckState.Unchecked))
+        everything = (
+            (tr("Tout proposer"), Qt.CheckState.Checked),
+            (tr("Ne rien proposer"), Qt.CheckState.Unchecked),
+        )
         for text, state in everything:
             button = QPushButton(text)
             button.setAutoDefault(False)
@@ -1303,7 +1402,7 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Annuler"))
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
@@ -1323,24 +1422,29 @@ class SettingsDialog(QDialog):
         missing = 0
         for role in ROLES:
             if app_id := recommended_installed(role, set(installed)):
-                lines.append(f"<span style='color:#2f9e44'>✔</span> {role.label} : {installed[app_id]}")
+                lines.append(f"<span style='color:#2f9e44'>✔</span> {tr(role.label)} : {installed[app_id]}")
             else:
                 missing += 1
                 lines.append(
-                    f"<span style='color:#e8590c'>✘</span> {role.label} : <b>{role.install}</b>, à installer"
+                    f"<span style='color:#e8590c'>✘</span> {tr(role.label)} : "
+                    + tr("<b>{name}</b>, à installer").format(name=tr(role.install))
                 )
         advice = (
-            "Installez celles qui manquent depuis la logithèque ou le gestionnaire de paquets, "
-            "puis choisissez-les ci-dessous si une autre application est sélectionnée."
+            tr(
+                "Installez celles qui manquent depuis la logithèque ou le gestionnaire de paquets, "
+                "puis choisissez-les ci-dessous si une autre application est sélectionnée."
+            )
             if missing
-            else "Toutes sont installées."
+            else tr("Toutes sont installées.")
         )
         label = QLabel(
-            "<b>La vision du bureau fonctionne avec les applications recommandées.</b><br>"
-            "Ces logiciels libres décrivent leurs fenêtres (boutons, champs, textes) : l'assistant "
-            "les lit et agit dedans à votre demande. Avec les autres, il peut seulement les lancer "
-            "(applications de COSMIC, et souvent celles basées sur Chromium ou Electron)."
-            f"<p style='margin-top:6px'>{'<br>'.join(lines)}</p>{advice}"
+            tr(
+                "<b>La vision du bureau fonctionne avec les applications recommandées.</b><br>"
+                "Ces logiciels libres décrivent leurs fenêtres (boutons, champs, textes) : l'assistant "
+                "les lit et agit dedans à votre demande. Avec les autres, il peut seulement les lancer "
+                "(applications de COSMIC, et souvent celles basées sur Chromium ou Electron)."
+            )
+            + f"<p style='margin-top:6px'>{'<br>'.join(lines)}</p>{advice}"
         )
         label.setWordWrap(True)
         label.setTextFormat(Qt.TextFormat.RichText)
@@ -1355,15 +1459,20 @@ class SettingsDialog(QDialog):
         installed = {a.id: a.name for a in self._applications}
         recommended = recommended_installed(role, set(installed))
         system_id = self._system_default(role.mime)
-        system_name = installed.get(system_id or "", "aucune")
+        system_name = installed.get(system_id or "", tr("aucune"))
         combo = QComboBox()
         if recommended:
-            combo.addItem(f"{installed[recommended]} (recommandée)", "")
+            combo.addItem(tr("{name} (recommandée)").format(name=installed[recommended]), "")
         elif os.name == "nt":
-            combo.addItem(f"{system_name}, par défaut", "")
+            combo.addItem(tr("{name}, par défaut").format(name=system_name), "")
         else:
-            combo.addItem(f"{system_name}, par défaut — recommandée : {role.install}, non installée", "")
-        combo.addItem(f"Application par défaut du système ({system_name})", SYSTEM)
+            combo.addItem(
+                tr("{name}, par défaut — recommandée : {other}, non installée").format(
+                    name=system_name, other=tr(role.install)
+                ),
+                "",
+            )
+        combo.addItem(tr("Application par défaut du système ({name})").format(name=system_name), SYSTEM)
         others = sorted(
             (
                 a
@@ -1375,7 +1484,10 @@ class SettingsDialog(QDialog):
         )
         for app in others:
             driven = any(c.role == role.key and is_connector_app(c, app) for c in CONNECTORS)
-            combo.addItem(f"{app.name} — piloté par ses propres outils" if driven else app.name, app.id)
+            combo.addItem(
+                tr("{name} — piloté par ses propres outils").format(name=app.name) if driven else app.name,
+                app.id,
+            )
         return combo
 
     def _update_connectors(self) -> None:
@@ -1615,19 +1727,21 @@ class SettingsDialog(QDialog):
 
     def _update_engine_page(self) -> None:
         self.engine_pages.setCurrentIndex(0 if self.engine.currentData() == "local" else 1)
+        env_set = tr("La variable d'environnement {name} est définie : elle est prioritaire.")
+        stored = tr("Une clé est déjà enregistrée ; laisser vide pour la conserver.")
         if os.environ.get(API_KEY_ENV):
-            text = f"La variable d'environnement {API_KEY_ENV} est définie : elle est prioritaire."
+            text = env_set.format(name=API_KEY_ENV)
         elif self._has_stored_key():
-            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+            text = stored
         else:
-            text = "Aucune clé enregistrée."
+            text = tr("Aucune clé enregistrée.")
         self.api_key_note.setText(text)
         if os.environ.get(LLM_API_KEY_ENV):
-            text = f"La variable d'environnement {LLM_API_KEY_ENV} est définie : elle est prioritaire."
+            text = env_set.format(name=LLM_API_KEY_ENV)
         elif self._has_stored_llm_key():
-            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+            text = stored
         else:
-            text = "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
+            text = tr("Aucune clé enregistrée : les commandes vocales ne fonctionneront pas.")
         self.llm_api_key_note.setText(text)
 
     def _update_voice_widgets(self) -> None:
@@ -1635,14 +1749,19 @@ class SettingsDialog(QDialog):
         for widget in (self.azure_region, self.tts_api_key, self.tts_api_key_note):
             widget.setEnabled(online and self.speech.isChecked())
         if os.environ.get(TTS_API_KEY_ENV):
-            text = f"La variable d'environnement {TTS_API_KEY_ENV} est définie : elle est prioritaire."
+            text = tr("La variable d'environnement {name} est définie : elle est prioritaire.").format(
+                name=TTS_API_KEY_ENV
+            )
         elif self._has_stored_tts_key():
-            text = "Une clé est déjà enregistrée ; laisser vide pour la conserver."
+            text = tr("Une clé est déjà enregistrée ; laisser vide pour la conserver.")
         else:
-            text = "Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure)."
+            text = tr("Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure).")
         self.tts_api_key_note.setText(
-            text + " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; "
-            "le texte des réponses est envoyé à Microsoft."
+            text
+            + tr(
+                " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; "
+                "le texte des réponses est envoyé à Microsoft."
+            )
         )
 
     def _has_stored_tts_key(self) -> bool:
@@ -1664,7 +1783,21 @@ class SettingsDialog(QDialog):
             return False
 
     def _update_language_note(self) -> None:
-        self.language_note.setVisible(self.language.currentData() != "fr")
+        from aivoicecontrol.config import SUPPORTED_LANGUAGES
+
+        language = self.language.currentData()
+        self.language_note.setVisible(language not in SUPPORTED_LANGUAGES)
+        self.nonbreaking.setVisible(language == "fr")  # French typography
+        self.gmail.setEnabled(language == "fr")  # Gmail's page is read by its French labels
+
+    def _follow_language_voice(self) -> None:
+        """The voice of the language chosen, when the voice is another language's own
+        (« estelle » for French, an English voice for English)."""
+        from aivoicecontrol.config import LANGUAGE_VOICES
+
+        voice = LANGUAGE_VOICES.get(self.language.currentData() or "", LANGUAGE_VOICES["en"])
+        if self.voice.currentData() in LANGUAGE_VOICES.values() and self.voice.currentData() != voice:
+            _select(self.voice, voice)
 
     def _capture_hotkey(self, combo: QComboBox | None = None) -> None:
         dialog = KeyCaptureDialog(self)
@@ -1683,15 +1816,17 @@ class KeyCaptureDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Choix de la touche")
+        self.setWindowTitle(tr("Choix de la touche"))
         self.key_name: str | None = None
         self._cancel = threading.Event()
         self._signals = _CaptureSignals()
         self._signals.done.connect(self._finished)
 
-        self.label = QLabel(f"Appuyez sur la touche à utiliser…\n({int(self.TIMEOUT_S)} s)")
+        self.label = QLabel(
+            tr("Appuyez sur la touche à utiliser…\n({seconds} s)").format(seconds=int(self.TIMEOUT_S))
+        )
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cancel = QPushButton("Annuler")
+        cancel = QPushButton(tr("Annuler"))
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -1713,9 +1848,9 @@ class KeyCaptureDialog(QDialog):
         if self._cancel.is_set():
             return
         if isinstance(result, Exception):
-            self.label.setText(f"Impossible de lire le clavier :\n{result}")
+            self.label.setText(tr("Impossible de lire le clavier :\n{error}").format(error=result))
         elif result is None:
-            self.label.setText("Aucune touche détectée.")
+            self.label.setText(tr("Aucune touche détectée."))
         else:
             self.key_name = str(result)
             self.accept()

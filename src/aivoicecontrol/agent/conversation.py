@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from aivoicecontrol.translations import N_
 from aivoicecontrol.userdirs import PLAIN_CHARS
 
 if TYPE_CHECKING:
@@ -37,8 +38,12 @@ FORGET_REQUESTS = {
     "oublie cela",
     "oublie la conversation",
     "nouvelle conversation",
+    "new conversation",
+    "start a new conversation",
+    "forget everything",
+    "forget the conversation",
 }
-FORGOTTEN = "C'est oublié : nouvelle conversation."
+FORGOTTEN = N_("C'est oublié : nouvelle conversation.")  # said: translated where used
 
 
 def is_forget_request(request: str) -> bool:

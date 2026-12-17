@@ -489,6 +489,20 @@ QUICK_STOPS = _words(
     jusqu ce cet cette ces ca cela celui celle tout tous toutes son sa ses leur"""
 )
 
+
+def _time(hour: int, minute: int) -> str:
+    return f"{hour} h {minute:02d}" if minute else f"{hour} h"
+
+
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+          "octobre", "novembre", "décembre")  # fmt: skip
+
+
+def _date(weekday: int, day: int, month: int, year: int) -> str:
+    return f"{WEEKDAYS[weekday]} {'1er' if day == 1 else day} {MONTHS[month - 1]} {year}"
+
+
 RULES = LanguageRules(
     code="fr",
     dictee_style=DICTEE_STYLE,
@@ -607,6 +621,7 @@ RULES = LanguageRules(
         "la phrase. Pour tout abandonner : {name}, laisse tomber."
     ),
     help_capabilities_title="Ce que je sais faire",
+    help_say="Dites : {phrase}.",
     quick_phrases=QUICK_PHRASES,
     quick_lead_ins=QUICK_LEAD_INS,
     quick_courtesy=("s'il te plait", "s'il vous plait", "stp", "svp", "merci", "maintenant", "vite"),
@@ -618,6 +633,8 @@ RULES = LanguageRules(
     quick_home_name="le dossier personnel",
     quick_time="Il est {time}.",
     quick_date="Nous sommes le {date}.",
+    spoken_time=_time,
+    spoken_date=_date,
     quick_refused="D'accord, je ne le fais pas.",
     quick_denied="Je n'ai pas le droit de {action} : c'est interdit dans les autorisations.",
     quick_failed="Ça n'a pas marché : {error}",

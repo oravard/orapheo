@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from aivoicecontrol.appdirs import config_dir, replace_file
+from aivoicecontrol.translations import N_, tr
 
 log = logging.getLogger(__name__)
 
@@ -48,21 +49,22 @@ class AudioConfig:
 
 
 HOTKEYS = [
-    ("KEY_RIGHTCTRL", "Ctrl droite"),
-    ("KEY_RIGHTSHIFT", "Maj droite"),
-    ("KEY_RIGHTALT", "AltGr"),
-    ("KEY_RIGHTMETA", "Super droite"),
-    ("KEY_COMPOSE", "Menu"),
-    ("KEY_CAPSLOCK", "Verr. Maj"),
-    ("KEY_SCROLLLOCK", "Arrêt défil."),
-    ("KEY_PAUSE", "Pause"),
-    ("KEY_INSERT", "Inser"),
+    ("KEY_RIGHTCTRL", N_("Ctrl droite")),
+    ("KEY_RIGHTSHIFT", N_("Maj droite")),
+    ("KEY_RIGHTALT", N_("AltGr")),
+    ("KEY_RIGHTMETA", N_("Super droite")),
+    ("KEY_COMPOSE", N_("Menu")),
+    ("KEY_CAPSLOCK", N_("Verr. Maj")),
+    ("KEY_SCROLLLOCK", N_("Arrêt défil.")),
+    ("KEY_PAUSE", N_("Pause")),
+    ("KEY_INSERT", N_("Inser")),
 ]
 
 
 def key_label(name: str) -> str:
     """« Ctrl droite » for KEY_RIGHTCTRL; the evdev name for other keys."""
-    return dict(HOTKEYS).get(name, name)
+    label = dict(HOTKEYS).get(name)
+    return tr(label) if label else name
 
 
 @dataclass
@@ -265,9 +267,37 @@ class PermissionsConfig:
     )
 
 
+# Languages the assistant is made for: voice commands, prompts and interface (i18n/, locale/)
+SUPPORTED_LANGUAGES = ("fr", "en")
+# Pocket TTS voice for a language: « estelle » is the only native French one
+LANGUAGE_VOICES = {"fr": "estelle", "en": "cosette"}
+
+
+def system_language() -> str:
+    """The language of the system, when the assistant is made for it, else English: the
+    first launch speaks the user's language (a Dutch system gets English)."""
+    code = ""
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            buffer = ctypes.create_unicode_buffer(85)
+            if ctypes.windll.kernel32.GetUserDefaultLocaleName(buffer, len(buffer)):
+                code = buffer.value  # « fr-FR »
+        except (AttributeError, OSError):
+            code = ""
+    else:
+        for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+            if value := os.environ.get(name, "").strip():
+                code = value.split(":")[0]  # LANGUAGE: « nl:en »
+                break
+    language = code.replace("-", "_").split("_")[0].split(".")[0].lower()
+    return language if language in SUPPORTED_LANGUAGES else "en"
+
+
 @dataclass
 class Config:
-    language: str = "fr"
+    language: str = field(default_factory=system_language)
     stt: SttConfig = field(default_factory=SttConfig)
     audio: AudioConfig = field(default_factory=AudioConfig)
     hotkey: HotkeyConfig = field(default_factory=HotkeyConfig)
@@ -313,12 +343,32 @@ def _merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_config(path: Path | None = None) -> Config:
-    """Load the configuration; a missing file yields the defaults."""
+    """Load the configuration; a missing file yields the defaults. What the application shows
+    and says is translated into its language from now on (translations/)."""
+    from aivoicecontrol.translations import set_language
+
     path = path or default_config_path()
     if not path.exists():
-        return Config()
-    with path.open("rb") as fh:
-        return _build(Config, tomllib.load(fh), "")
+        config = _with_language_voice(Config())
+    else:
+        with path.open("rb") as fh:
+            data = tomllib.load(fh)
+        config = _with_language_voice(_build(Config, data, ""), data.get("tts", {}))
+    set_language(config.language)
+    return config
+
+
+def _with_language_voice(config: Config, tts: dict[str, Any] | None = None) -> Config:
+    """The default voice is French: another language gets one of its own, unless the file
+    (``tts``, its [tts] table) chose one."""
+    tts = tts or {}
+    voice = LANGUAGE_VOICES.get(config.language)
+    if voice:
+        if "voice" not in tts:
+            config.tts.voice = voice
+        if "fallback_voice" not in tts:
+            config.tts.fallback_voice = voice
+    return config
 
 
 def save_config(config: Config, path: Path | None = None) -> Path:
@@ -331,7 +381,10 @@ def save_config(config: Config, path: Path | None = None) -> Path:
 
     path = path or default_config_path()
     doc = tomlkit.parse(path.read_text(encoding="utf-8")) if path.exists() else tomlkit.document()
-    _update_table(doc, dataclasses.asdict(config), dataclasses.asdict(Config()))
+    defaults = Config()
+    own = _with_language_voice(Config(language=config.language)).tts  # the language's own voice
+    defaults.tts.voice, defaults.tts.fallback_voice = own.voice, own.fallback_voice
+    _update_table(doc, dataclasses.asdict(config), dataclasses.asdict(defaults))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     # readable by the user only: a tool server's variables may hold keys ([[mcp.servers]] env)

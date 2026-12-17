@@ -197,14 +197,11 @@ class QuickPaths:
         action = phrase.action
         if action == "time":
             now = self.now()
-            time = f"{now.hour} h {now.minute:02d}" if now.minute else f"{now.hour} h"
+            time = self.rules.spoken_time(now.hour, now.minute)
             return QuickMatch(phrase, answer=self.rules.quick_time.format(time=time))
         if action == "date":
-            from aivoicecontrol.agent.agent import MONTHS, WEEKDAYS
-
             now = self.now()
-            day = "1er" if now.day == 1 else str(now.day)
-            date = f"{WEEKDAYS[now.weekday()]} {day} {MONTHS[now.month - 1]} {now.year}"
+            date = self.rules.spoken_date(now.weekday(), now.day, now.month, now.year)
             return QuickMatch(phrase, answer=self.rules.quick_date.format(date=date))
         if action == "tool":
             return QuickMatch(phrase, [(phrase.tool, dict(phrase.arguments))], phrase.answer)

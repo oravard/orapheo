@@ -35,91 +35,93 @@ from aivoicecontrol.agent.agent import (
 )
 from aivoicecontrol.agent.plan import PLAN_TOOL, Plan
 from aivoicecontrol.appdirs import state_dir
+from aivoicecontrol.translations import N_, tr
 
 log = logging.getLogger(__name__)
 
 MAX_RESULT_CHARS = 2000  # tool results kept in the journal
 
 DECISION_LABELS = {
-    AUTO: "autorisé",
-    CONFIRMED: "confirmé",
-    SESSION: "confirmé pour la session",
-    REFUSED: "refusé par l'utilisateur",
-    DENIED: "interdit à ce modèle",
-    INVALID: "appel invalide",
-    SCHEDULED: "tâche programmée",
-    PLANNED: "approuvé avec le plan",
+    AUTO: N_("autorisé"),
+    CONFIRMED: N_("confirmé"),
+    SESSION: N_("confirmé pour la session"),
+    REFUSED: N_("refusé par l'utilisateur"),
+    DENIED: N_("interdit à ce modèle"),
+    INVALID: N_("appel invalide"),
+    SCHEDULED: N_("tâche programmée"),
+    PLANNED: N_("approuvé avec le plan"),
 }
 
 # Short French descriptions of the built-in tools, for accounts and the journal window
 TOOL_LABELS = {
-    "web_search": "recherche web",
-    "search_files": "recherche de fichiers",
-    "save_quick_command": "commande rapide",
-    "open_path": "ouverture",
-    "create_folder": "création de dossier",
-    "write_text_file": "écriture de fichier texte",
-    "copy_path": "copie",
-    "move_path": "déplacement",
-    "trash_path": "mise à la corbeille",
-    "launch_app": "lancement d'application",
-    "open_project": "ouverture de projet",
-    "system_status": "état de l'ordinateur",
-    "disk_usage": "espace disque",
-    "service_status": "état des services",
-    "network_status": "état du réseau",
-    "list_processes": "liste des programmes",
-    "signal_process": "signal à un programme",
-    "session_info": "état de la session",
-    "lock_screen": "verrouillage de l'écran",
-    "power_action": "veille ou extinction",
-    "cancel_power_action": "annulation de la veille ou de l'extinction",
-    "keep_awake": "maintien éveillé",
-    "volume": "volume",
-    "assistant_settings": "réglages de l'assistant",
-    "set_punctuation": "ponctuation de la dictée",
-    "set_speech": "réponses à voix haute",
-    "set_voice": "voix de l'assistant",
-    "set_model": "changement de modèle",
-    "set_model_permission": "autorisations du modèle",
-    "set_default_app": "application par défaut",
-    "list_windows": "liste des fenêtres",
-    "read_window": "lecture de fenêtre",
-    "focus_window": "passage à la fenêtre",
-    "act": "action dans une fenêtre",
-    "press_keys": "touches",
-    "type_text": "texte tapé",
-    "dictate": "dictée",
-    "get_selection": "lecture de la sélection",
-    "replace_selection": "remplacement de la sélection",
-    "get_clipboard": "lecture du presse-papiers",
-    "copy_to_clipboard": "copie dans le presse-papiers",
-    "find_contact": "recherche de contact",
-    "compose_email": "rédaction de message",
-    "send_email": "envoi de message",
-    "send_open_email": "envoi du message en cours de rédaction",
-    "read_document": "lecture de document",
-    "save_corrected_copy": "copie corrigée",
-    "export_pdf": "création de PDF",
-    "plan_steps": "plan",
-    "step_done": "étape du plan",
-    "run_macro": "macro",
-    "save_macro": "enregistrement de macro",
-    "list_macros": "liste des macros",
-    "delete_macro": "suppression de macro",
-    "list_emails": "liste des messages reçus",
-    "read_email": "lecture de message",
-    "reply_email": "réponse à un message",
-    "save_attachment": "enregistrement de pièce jointe",
-    "schedule_reminder": "rappel programmé",
-    "schedule_tool": "tâche programmée",
-    "schedule_request": "demande programmée",
-    "list_tasks": "liste des tâches programmées",
-    "cancel_task": "annulation de tâche programmée",
+    "web_search": N_("recherche web"),
+    "search_files": N_("recherche de fichiers"),
+    "save_quick_command": N_("commande rapide"),
+    "open_path": N_("ouverture"),
+    "create_folder": N_("création de dossier"),
+    "write_text_file": N_("écriture de fichier texte"),
+    "copy_path": N_("copie"),
+    "move_path": N_("déplacement"),
+    "trash_path": N_("mise à la corbeille"),
+    "launch_app": N_("lancement d'application"),
+    "open_project": N_("ouverture de projet"),
+    "system_status": N_("état de l'ordinateur"),
+    "disk_usage": N_("espace disque"),
+    "service_status": N_("état des services"),
+    "network_status": N_("état du réseau"),
+    "list_processes": N_("liste des programmes"),
+    "signal_process": N_("signal à un programme"),
+    "session_info": N_("état de la session"),
+    "lock_screen": N_("verrouillage de l'écran"),
+    "power_action": N_("veille ou extinction"),
+    "cancel_power_action": N_("annulation de la veille ou de l'extinction"),
+    "keep_awake": N_("maintien éveillé"),
+    "volume": N_("volume"),
+    "assistant_settings": N_("réglages de l'assistant"),
+    "set_punctuation": N_("ponctuation de la dictée"),
+    "set_speech": N_("réponses à voix haute"),
+    "set_voice": N_("voix de l'assistant"),
+    "set_model": N_("changement de modèle"),
+    "set_model_permission": N_("autorisations du modèle"),
+    "set_default_app": N_("application par défaut"),
+    "list_windows": N_("liste des fenêtres"),
+    "read_window": N_("lecture de fenêtre"),
+    "focus_window": N_("passage à la fenêtre"),
+    "act": N_("action dans une fenêtre"),
+    "press_keys": N_("touches"),
+    "type_text": N_("texte tapé"),
+    "dictate": N_("dictée"),
+    "get_selection": N_("lecture de la sélection"),
+    "replace_selection": N_("remplacement de la sélection"),
+    "get_clipboard": N_("lecture du presse-papiers"),
+    "copy_to_clipboard": N_("copie dans le presse-papiers"),
+    "find_contact": N_("recherche de contact"),
+    "compose_email": N_("rédaction de message"),
+    "send_email": N_("envoi de message"),
+    "send_open_email": N_("envoi du message en cours de rédaction"),
+    "read_document": N_("lecture de document"),
+    "save_corrected_copy": N_("copie corrigée"),
+    "export_pdf": N_("création de PDF"),
+    "plan_steps": N_("plan"),
+    "step_done": N_("étape du plan"),
+    "run_macro": N_("macro"),
+    "save_macro": N_("enregistrement de macro"),
+    "list_macros": N_("liste des macros"),
+    "delete_macro": N_("suppression de macro"),
+    "list_emails": N_("liste des messages reçus"),
+    "read_email": N_("lecture de message"),
+    "reply_email": N_("réponse à un message"),
+    "save_attachment": N_("enregistrement de pièce jointe"),
+    "schedule_reminder": N_("rappel programmé"),
+    "schedule_tool": N_("tâche programmée"),
+    "schedule_request": N_("demande programmée"),
+    "list_tasks": N_("liste des tâches programmées"),
+    "cancel_task": N_("annulation de tâche programmée"),
 }
 ACT_VERBS = {
-    "cliquer": "cliquer sur", "saisir": "saisir", "remplacer": "remplacer", "inserer": "insérer",
-    "cocher": "cocher", "decocher": "décocher",
+    "cliquer": N_("cliquer sur"), "saisir": N_("saisir"), "remplacer": N_("remplacer"),
+    "inserer": N_("insérer"),
+    "cocher": N_("cocher"), "decocher": N_("décocher"),
 }  # fmt: skip
 
 
@@ -236,17 +238,17 @@ def describe_tokens(record: dict[str, Any]) -> str:
     tokens = record.get("tokens")
     if not tokens:
         return ""
-    text = f"{thousands(tokens.get('in', 0))} jetons envoyés"
+    text = tr("{count} jetons envoyés").format(count=thousands(tokens.get("in", 0)))
     if cached := tokens.get("cached"):
-        text += f" (dont {thousands(cached)} en cache)"
-    text += f", {thousands(tokens.get('out', 0))} reçus"
+        text += tr(" (dont {count} en cache)").format(count=thousands(cached))
+    text += tr(", {count} reçus").format(count=thousands(tokens.get("out", 0)))
     if reasoning := tokens.get("reasoning"):
-        text += f" (dont {thousands(reasoning)} de réflexion)"
+        text += tr(" (dont {count} de réflexion)").format(count=thousands(reasoning))
     tools = [t.get("tools", 0) for t in tokens.get("turns") or []]
     if tools and max(tools):
-        text += f", {max(tools)} outils offerts"
+        text += tr(", {count} outils offerts").format(count=max(tools))
     if (cost := tokens.get("cost")) is not None:
-        text += f", coût {cost:.4f} $" if cost else ", gratuit"
+        text += tr(", coût {cost} $").format(cost=f"{cost:.4f}") if cost else tr(", gratuit")
     return text
 
 
@@ -303,88 +305,102 @@ def short_model(model: str) -> str:
 def action_label(action: Action | dict[str, Any]) -> str:
     """« mise à la corbeille « ~/Documents/a.txt » »: the tool and its main argument."""
     a = action if isinstance(action, dict) else asdict(action)
-    label = TOOL_LABELS.get(a["tool"], a["tool"])
+    label = tr(TOOL_LABELS.get(a["tool"], a["tool"]))
     args = a.get("arguments") or {}
     if a["tool"] == "act" and args.get("label"):  # « saisir « Jean » dans « Nom » »
         verb = ACT_VERBS.get(str(args.get("action") or "cliquer"), str(args.get("action")))
         text, field = args.get("text") or "", args["label"]
         if verb == "saisir":
-            done = " et valider" if args.get("submit") else ""
-            return f"saisir « {text} » dans « {field} »{done}"
+            done = tr(" et valider") if args.get("submit") else ""
+            return tr("saisir « {text} » dans « {field} »").format(text=text, field=field) + done
         if verb == "remplacer" and not text:
-            return f"supprimer « {(args.get('find') or '').strip()} » dans « {field} »"
+            return tr("supprimer « {find} » dans « {field} »").format(
+                find=(args.get("find") or "").strip(), field=field
+            )
         if verb == "remplacer":
-            return f"remplacer « {args.get('find') or ''} » par « {text} » dans « {field} »"
+            return tr("remplacer « {find} » par « {text} » dans « {field} »").format(
+                find=args.get("find") or "", text=text, field=field
+            )
         if verb == "insérer":
             if not args.get("find"):
-                return f"insérer « {text} » à la fin de « {field} »"
-            where = "avant" if args.get("position") == "avant" else "après"
-            return f"insérer « {text} » {where} « {args['find']} » dans « {field} »"
-        return f"{verb} « {args['label']} »"
+                return tr("insérer « {text} » à la fin de « {field} »").format(text=text, field=field)
+            if args.get("position") == "avant":
+                return tr("insérer « {text} » avant « {find} » dans « {field} »").format(
+                    text=text, find=args["find"], field=field
+                )
+            return tr("insérer « {text} » après « {find} » dans « {field} »").format(
+                text=text, find=args["find"], field=field
+            )
+        return tr("{verb} « {label} »").format(verb=tr(verb), label=args["label"])
     if a["tool"] == "press_keys" and args.get("keys"):
-        where = f" dans « {args['window']} »" if args.get("window") else ""
-        return f"appuyer sur « {args['keys']} »{where}"
+        where = tr(" dans « {window} »").format(window=args["window"]) if args.get("window") else ""
+        return tr("appuyer sur « {keys} »").format(keys=args["keys"]) + where
     if a["tool"] == "type_text" and args.get("text"):
         text = str(args["text"])
         shown = text if len(text) <= 80 else text[:80] + "…"
-        where = f" dans « {args['window']} »" if args.get("window") else ""
-        return f"taper « {shown} »{where}"
+        where = tr(" dans « {window} »").format(window=args["window"]) if args.get("window") else ""
+        return tr("taper « {text} »").format(text=shown) + where
     if a["tool"] == "schedule_tool" and args.get("tool"):
         from aivoicecontrol.agent.tasks import scheduled_request
 
         return f"{label} : {scheduled_request(args)}"
     if a["tool"] == "cancel_task" and args.get("number") is not None:
-        return f"{label} n° {args['number']}" if args["number"] else f"{label} : toutes"
+        if args["number"]:
+            return tr("{label} n° {number}").format(label=label, number=args["number"])
+        return tr("{label} : toutes").format(label=label)
     keys = ("message", "request", "path", "source", "project", "name", "window", "query", "folder", "to")
     value = next((args[k] for k in keys if args.get(k)), "")
     target = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
-    return f"{label} « {target} »" if target else label
+    return tr("{label} « {target} »").format(label=label, target=target) if target else label
 
 
 # What well-known shortcuts do, for the confirmation (« fermer « COSMIC Files » » rather than
 # « appuyer sur « alt+F4 » »): only shortcuts meaning the same in every application. Key:
 # (modifiers, key) as keys.parse gives them; value: (with the window, without it).
 KEY_MEANINGS = {
-    (("alt",), "F4"): ("fermer « {window} »", "fermer la fenêtre au premier plan"),
-    (("ctrl",), "q"): ("quitter « {window} »", "quitter l'application au premier plan"),
-    (("ctrl",), "w"): ("fermer l'onglet ou le document en cours dans « {window} »",
-                       "fermer l'onglet ou le document en cours"),
-    (("ctrl",), "s"): ("enregistrer dans « {window} »", "enregistrer"),
-    (("ctrl", "shift"), "s"): ("enregistrer sous un autre nom dans « {window} »",
-                               "enregistrer sous un autre nom"),
-    (("ctrl",), "p"): ("imprimer depuis « {window} »", "imprimer"),
-    (("ctrl",), "z"): ("annuler la dernière modification dans « {window} »",
-                       "annuler la dernière modification"),
-    (("ctrl",), "a"): ("tout sélectionner dans « {window} »", "tout sélectionner"),
-    (("ctrl",), "x"): ("couper la sélection dans « {window} »", "couper la sélection"),
-    (("ctrl",), "v"): ("coller dans « {window} »", "coller"),
-    ((), "Return"): ("valider dans « {window} »", "valider"),
-    ((), "Delete"): ("supprimer la sélection dans « {window} »", "supprimer la sélection"),
-    (("shift",), "Delete"): ("supprimer définitivement la sélection dans « {window} »",
-                             "supprimer définitivement la sélection"),
+    (("alt",), "F4"): (N_("fermer « {window} »"), N_("fermer la fenêtre au premier plan")),
+    (("ctrl",), "q"): (N_("quitter « {window} »"), N_("quitter l'application au premier plan")),
+    (("ctrl",), "w"): (N_("fermer l'onglet ou le document en cours dans « {window} »"),
+                       N_("fermer l'onglet ou le document en cours")),
+    (("ctrl",), "s"): (N_("enregistrer dans « {window} »"), N_("enregistrer")),
+    (("ctrl", "shift"), "s"): (N_("enregistrer sous un autre nom dans « {window} »"),
+                               N_("enregistrer sous un autre nom")),
+    (("ctrl",), "p"): (N_("imprimer depuis « {window} »"), N_("imprimer")),
+    (("ctrl",), "z"): (N_("annuler la dernière modification dans « {window} »"),
+                       N_("annuler la dernière modification")),
+    (("ctrl",), "a"): (N_("tout sélectionner dans « {window} »"), N_("tout sélectionner")),
+    (("ctrl",), "x"): (N_("couper la sélection dans « {window} »"), N_("couper la sélection")),
+    (("ctrl",), "v"): (N_("coller dans « {window} »"), N_("coller")),
+    ((), "Return"): (N_("valider dans « {window} »"), N_("valider")),
+    ((), "Delete"): (N_("supprimer la sélection dans « {window} »"), N_("supprimer la sélection")),
+    (("shift",), "Delete"): (N_("supprimer définitivement la sélection dans « {window} »"),
+                             N_("supprimer définitivement la sélection")),
 }  # fmt: skip
 TOOL_VERBS = {
-    "open_path": "ouvrir", "launch_app": "lancer", "open_project": "ouvrir le projet",
-    "focus_window": "passer à la fenêtre", "read_window": "lire la fenêtre",
-    "compose_email": "écrire un message à", "web_search": "chercher sur le web",
-    "send_email": "envoyer un message à", "export_pdf": "créer le PDF de",
-    "save_corrected_copy": "enregistrer une copie corrigée de", "read_document": "lire le document",
-    "search_files": "chercher les fichiers",
+    "open_path": N_("ouvrir"), "launch_app": N_("lancer"), "open_project": N_("ouvrir le projet"),
+    "focus_window": N_("passer à la fenêtre"), "read_window": N_("lire la fenêtre"),
+    "compose_email": N_("écrire un message à"), "web_search": N_("chercher sur le web"),
+    "send_email": N_("envoyer un message à"), "export_pdf": N_("créer le PDF de"),
+    "save_corrected_copy": N_("enregistrer une copie corrigée de"), "read_document": N_("lire le document"),
+    "search_files": N_("chercher les fichiers"),
 }  # fmt: skip
 
 PROCESS_VERBS = {
-    "terminate": "arrêter",
-    "kill": "forcer l'arrêt de",
-    "suspend": "suspendre",
-    "resume": "reprendre",
+    "terminate": N_("arrêter"),
+    "kill": N_("forcer l'arrêt de"),
+    "suspend": N_("suspendre"),
+    "resume": N_("reprendre"),
 }
 POWER_VERBS = {
-    "suspend": "mettre l'ordinateur en veille", "hibernate": "mettre l'ordinateur en veille prolongée",
-    "poweroff": "éteindre l'ordinateur", "reboot": "redémarrer l'ordinateur", "logout": "fermer la session",
+    "suspend": N_("mettre l'ordinateur en veille"),
+    "hibernate": N_("mettre l'ordinateur en veille prolongée"),
+    "poweroff": N_("éteindre l'ordinateur"), "reboot": N_("redémarrer l'ordinateur"),
+    "logout": N_("fermer la session"),
 }  # fmt: skip
 
 PERMISSION_VERBS = {
-    "allow": "autoriser sans confirmation", "confirm": "demander confirmation pour", "deny": "interdire",
+    "allow": N_("autoriser sans confirmation"), "confirm": N_("demander confirmation pour"),
+    "deny": N_("interdire"),
 }  # fmt: skip
 
 
@@ -398,28 +414,32 @@ def action_request(action: Action | dict[str, Any]) -> str:
     if tool == PLAN_TOOL and args.get("steps"):
         plan = Plan([str(step) for step in args["steps"]]).spoken()
         if args.get("need"):  # a step needs it: the whole plan is asked
-            return f"{args['need']} (pour : {plan})"
+            return tr("{need} (pour : {plan})").format(need=args["need"], plan=plan)
         if args.get("macro"):
-            return f"lancer la macro « {args['macro']} » : {plan}"
-        return f"suivre ce plan : {plan}"
+            return tr("lancer la macro « {name} » : {plan}").format(name=args["macro"], plan=plan)
+        return tr("suivre ce plan : {plan}").format(plan=plan)
     if tool == "save_macro" and args.get("name") and args.get("steps"):
         plan = Plan([str(step) for step in args["steps"]]).spoken()
-        verb = "remplacer la macro « {} » par" if args.get("replaces") else "enregistrer la macro « {} » :"
-        return f"{verb.format(args['name'])} {plan}"
+        verb = (
+            tr("remplacer la macro « {name} » par")
+            if args.get("replaces")
+            else tr("enregistrer la macro « {name} » :")
+        )
+        return f"{verb.format(name=args['name'])} {plan}"
     if tool == "save_quick_command" and args.get("name") and args.get("steps"):
         plan = Plan([str(step) for step in args["steps"]]).spoken()
         verb = (
-            "remplacer la commande rapide « {} » par"
+            tr("remplacer la commande rapide « {name} » par")
             if args.get("replaces")
-            else "enregistrer la commande rapide « {} » :"
+            else tr("enregistrer la commande rapide « {name} » :")
         )
-        return f"{verb.format(args['name'])} {plan}"
+        return f"{verb.format(name=args['name'])} {plan}"
     if tool == "delete_macro" and args.get("name") and args.get("quick"):
-        return f"supprimer la commande rapide « {args['name']} »"
+        return tr("supprimer la commande rapide « {name} »").format(name=args["name"])
     if tool == "delete_macro" and args.get("name"):
-        return f"supprimer la macro « {args['name']} »"
+        return tr("supprimer la macro « {name} »").format(name=args["name"])
     if tool == "run_macro" and args.get("name"):
-        return f"lancer la macro « {args['name']} »"
+        return tr("lancer la macro « {name} »").format(name=args["name"])
     if tool == "press_keys" and args.get("keys"):
         return _keys_meaning(str(args["keys"]), args.get("window")) or action_label(a)
     if tool == "schedule_tool" and args.get("tool"):
@@ -427,44 +447,51 @@ def action_request(action: Action | dict[str, Any]) -> str:
 
         return scheduled_request(args)
     if tool == "search_files" and whole_home_search(Action(tool, args)):
-        what = args.get("name") or args.get("contains_text") or args.get("kind") or "des fichiers"
-        return f"chercher « {what} » dans tout le dossier personnel"
+        what = args.get("name") or args.get("contains_text") or args.get("kind") or tr("des fichiers")
+        return tr("chercher « {what} » dans tout le dossier personnel").format(what=what)
     if tool == "trash_path" and args.get("path"):
-        return f"mettre à la corbeille « {args['path']} »"
+        return tr("mettre à la corbeille « {path} »").format(path=args["path"])
     if tool == "signal_process" and args.get("target"):
-        verb = PROCESS_VERBS.get(str(args.get("action")), "envoyer un signal à")
+        verb = tr(PROCESS_VERBS.get(str(args.get("action")), N_("envoyer un signal à")))
         target = str(args["target"]).strip()
-        return f"{verb} le processus {target}" if target.isdigit() else f"{verb} « {target} »"
+        if target.isdigit():
+            return tr("{verb} le processus {target}").format(verb=verb, target=target)
+        return tr("{verb} « {target} »").format(verb=verb, target=target)
     if tool == "power_action" and args.get("action") in POWER_VERBS:
         try:
             minutes = float(args.get("delay_minutes") or 0)
         except (TypeError, ValueError):
             minutes = 0
-        return POWER_VERBS[args["action"]] + (f" dans {minutes:g} min" if minutes > 0 else "")
+        delay = tr(" dans {minutes} min").format(minutes=f"{minutes:g}") if minutes > 0 else ""
+        return tr(POWER_VERBS[args["action"]]) + delay
     if tool == "set_model" and args.get("number"):
-        return f"utiliser le modèle de langage n° {args['number']}"
+        return tr("utiliser le modèle de langage n° {number}").format(number=args["number"])
     if tool == "set_model_permission" and args.get("level") in PERMISSION_VERBS:
-        return PERMISSION_VERBS[args["level"]] + " les actions à risque du modèle en cours"
+        return tr(PERMISSION_VERBS[args["level"]]) + tr(" les actions à risque du modèle en cours")
     if tool == "send_open_email":
-        return "envoyer le message en cours de rédaction" + (
-            f" « {args['window']} »" if args.get("window") else ""
+        return tr("envoyer le message en cours de rédaction") + (
+            tr(" « {window} »").format(window=args["window"]) if args.get("window") else ""
         )
     if tool == "copy_path" and args.get("source") and args.get("destination"):
-        return f"copier « {args['source']} » vers « {args['destination']} »"
+        return tr("copier « {source} » vers « {destination} »").format(
+            source=args["source"], destination=args["destination"]
+        )
     if tool == "create_folder" and args.get("path"):
-        return f"créer le dossier « {args['path']} »"
+        return tr("créer le dossier « {path} »").format(path=args["path"])
     if tool == "write_text_file" and args.get("path"):
-        verb = {"replace": "remplacer le texte de", "append": "ajouter du texte à la fin de"}
-        return f"{verb.get(str(args.get('mode')), 'créer le fichier')} « {args['path']} »"
+        verb = {"replace": N_("remplacer le texte de"), "append": N_("ajouter du texte à la fin de")}
+        return tr("{verb} « {path} »").format(
+            verb=tr(verb.get(str(args.get("mode")), N_("créer le fichier"))), path=args["path"]
+        )
     if tool == "move_path" and args.get("source") and args.get("destination"):
         source, dest = args["source"], str(args["destination"])
         if "/" not in dest and not dest.startswith("~"):
-            return f"renommer « {source} » en « {dest.strip()} »"
-        return f"déplacer « {source} » vers « {dest} »"
+            return tr("renommer « {source} » en « {name} »").format(source=source, name=dest.strip())
+        return tr("déplacer « {source} » vers « {destination} »").format(source=source, destination=dest)
     if tool in TOOL_VERBS:
         label = action_label(a)
-        target = label[len(TOOL_LABELS[tool]) :]
-        return TOOL_VERBS[tool] + target if target else action_label(a)
+        target = label[len(tr(TOOL_LABELS[tool])) :]
+        return tr(TOOL_VERBS[tool]) + target if target else action_label(a)
     return action_label(a)  # « act »: already « saisir « Jean » dans « Nom » »
 
 
@@ -481,7 +508,7 @@ def _keys_meaning(keys: str, window: str | None) -> str | None:
     meaning = KEY_MEANINGS.get((tuple(sorted(set(modifiers))), key if len(key) > 1 else key.lower()))
     if meaning is None:
         return None
-    return meaning[0].format(window=window) if window else meaning[1]
+    return tr(meaning[0]).format(window=window) if window else tr(meaning[1])
 
 
 def describe_action(action: Action | dict[str, Any]) -> str:
@@ -489,16 +516,20 @@ def describe_action(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     text = action_label(a)
     if a.get("decision") in (REFUSED, DENIED, INVALID):
-        return f"{text} : {DECISION_LABELS[a['decision']]}"
-    return f"{text} : {'fait' if a.get('ok') else 'échec'}"
+        return f"{text} : {tr(DECISION_LABELS[a['decision']])}"
+    return f"{text} : {tr('fait') if a.get('ok') else tr('échec')}"
 
 
 def account(result: AgentResult) -> str:
     """What was really done, from the recorded actions (not from the model's answer)."""
     if not result.actions:
-        return "Aucune action effectuée."
+        return tr("Aucune action effectuée.")
     done = [a for a in result.actions if a.ok]
-    lines = [f"{len(done)} action(s) effectuée(s) sur {len(result.actions)} demandée(s)."]
+    lines = [
+        tr("{done} action(s) effectuée(s) sur {count} demandée(s).").format(
+            done=len(done), count=len(result.actions)
+        )
+    ]
     lines += [f"- {describe_action(a)}" for a in result.actions]
     return "\n".join(lines)
 
@@ -518,15 +549,21 @@ def plain_text(text: str) -> str:
 def notification(result: AgentResult) -> str:
     """Notification text: the model's answer (or the error), then what was really done."""
     if result.cancelled:
-        lines = ["Demande annulée."]
+        lines = [tr("Demande annulée.")]
     else:
-        lines = [plain_text(result.answer) or (f"⚠ {result.error}" if result.error else "(pas de réponse)")]
+        lines = [
+            plain_text(result.answer) or (f"⚠ {result.error}" if result.error else tr("(pas de réponse)"))
+        ]
     if result.error and result.answer and not result.cancelled:
         lines.append(f"⚠ {result.error}")
     if not result.actions:
-        lines.append("Aucune action effectuée.")
+        lines.append(tr("Aucune action effectuée."))
     for a in result.actions[:MAX_NOTIFIED_ACTIONS]:
         lines.append(("✓ " if a.ok else "✗ ") + describe_action(a))
     if len(result.actions) > MAX_NOTIFIED_ACTIONS:
-        lines.append(f"… et {len(result.actions) - MAX_NOTIFIED_ACTIONS} autre(s) (voir le journal)")
+        lines.append(
+            tr("… et {count} autre(s) (voir le journal)").format(
+                count=len(result.actions) - MAX_NOTIFIED_ACTIONS
+            )
+        )
     return "\n".join(lines)

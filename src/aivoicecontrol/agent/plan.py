@@ -23,6 +23,7 @@ from typing import Any
 
 from aivoicecontrol.agent.permissions import ALWAYS_CONFIRM
 from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.translations import tr
 
 PLAN_TOOL = "plan_steps"
 STEP_TOOL = "step_done"
@@ -177,8 +178,8 @@ class Plan:
         ``most``: no more steps said than this, the others counted (« et 3 autres étapes »)."""
         steps = [s.rstrip(" .") for s in self.steps]
         if most and len(steps) > most + 1:
-            return ", ".join(steps[:most]) + f", et {len(steps) - most} autres étapes"
-        return steps[0] if len(steps) == 1 else ", ".join(steps[:-1]) + ", puis " + steps[-1]
+            return ", ".join(steps[:most]) + tr(", et {count} autres étapes").format(count=len(steps) - most)
+        return steps[0] if len(steps) == 1 else ", ".join(steps[:-1]) + tr(", puis ") + steps[-1]
 
     def reminder(self) -> str:
         """Joined to each tool result while steps are left."""

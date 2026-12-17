@@ -100,6 +100,9 @@ def test_settings_changes_are_returned(qapp):
     assert c.stt.engine == "openai" and dialog.engine_pages.currentIndex() == 1
     assert c.audio.input_device == "USB mic" and c.hotkey.dictation_key == "KEY_PAUSE"
     assert dialog.new_api_key() == "sk-123"
+    assert dialog.language_note.isHidden()  # English is supported
+    assert c.tts.voice == "cosette"  # the voice of the language chosen
+    dialog.language.setCurrentIndex(dialog.language.findData("de"))
     assert not dialog.language_note.isHidden()
 
 

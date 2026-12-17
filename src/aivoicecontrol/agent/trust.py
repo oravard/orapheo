@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.appdirs import replace_file, state_dir
+from aivoicecontrol.translations import N_, tr
 
 if TYPE_CHECKING:
     from aivoicecontrol.agent.tools import ServerSpec
@@ -35,14 +36,14 @@ log = logging.getLogger(__name__)
 
 FILE_NAME = "trusted_servers.json"
 SHOWN_DESCRIPTION = 600  # characters of a new or changed tool's description shown to the user
-WHERE = "Réglages › Applications pilotées"
+WHERE = N_("Réglages › Applications pilotées")
 
 # Why a server is not started (ServerSpec.needs_trust)
-NEW = "jamais approuvé"
-REFUSED = "refusé"
-COMMAND_CHANGED = "sa commande a changé depuis votre accord"
-TOOLS_CHANGED = "ses outils ont changé depuis votre accord"
-NOT_ADDED = "pas encore ajouté"  # an application of the catalog installed (catalog.py)
+NEW = N_("jamais approuvé")
+REFUSED = N_("refusé")
+COMMAND_CHANGED = N_("sa commande a changé depuis votre accord")
+TOOLS_CHANGED = N_("ses outils ont changé depuis votre accord")
+NOT_ADDED = N_("pas encore ajouté")  # an application of the catalog installed (catalog.py)
 
 
 def _digest(value: Any) -> str:
@@ -89,9 +90,9 @@ def changes_text(changes: dict[str, list[str]]) -> str:
     """« nouveaux outils : a, b ; descriptions changées : c »."""
     parts = []
     if changes.get("new"):
-        parts.append("nouveaux outils : " + ", ".join(changes["new"]))
+        parts.append(tr("nouveaux outils : ") + ", ".join(changes["new"]))
     if changes.get("changed"):
-        parts.append("descriptions changées : " + ", ".join(changes["changed"]))
+        parts.append(tr("descriptions changées : ") + ", ".join(changes["changed"]))
     return " ; ".join(parts)
 
 

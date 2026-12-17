@@ -11,18 +11,20 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from aivoicecontrol.translations import N_
+
 SYSTEM = "system"  # choice: the system's default application for this kind of content
 
 
 @dataclass(frozen=True)
 class Role:
     key: str
-    label: str  # shown in the settings
+    label: str  # shown in the settings (translated there)
     words: frozenset[str]  # generic requests (folded: lower case, no accents)
     mime: str  # the system default is looked up for this type
     category: str  # freedesktop category of the alternatives
     recommended: tuple[str, ...]  # launcher ids, in order of preference (package, then Flatpak)
-    install: str  # what to install
+    install: str  # what to install (translated where shown)
     # documents it opens, besides those of ``mime`` (« .docx » for the word processor: the
     # application chosen for the role opens them, not the system default)
     extensions: tuple[str, ...] = ()
@@ -30,52 +32,54 @@ class Role:
 
 ROLES = (
     Role(
-        "browser", "Navigateur web",
+        "browser", N_("Navigateur web"),
         frozenset({"navigateur", "navigateur web", "navigateur internet", "internet", "browser",
-                   "web browser", "le web"}),
+                   "web browser", "le web", "the browser", "the web"}),
         "x-scheme-handler/https", "WebBrowser",
         ("org.mozilla.firefox.desktop", "firefox.desktop"), "Firefox",
     ),
     Role(
-        "word_processor", "Traitement de texte",
-        frozenset({"traitement de texte", "texteur", "word", "microsoft word"}),
+        "word_processor", N_("Traitement de texte"),
+        frozenset({"traitement de texte", "texteur", "word", "microsoft word", "word processor"}),
         "application/vnd.oasis.opendocument.text", "WordProcessor",
         ("libreoffice-writer.desktop", "org.libreoffice.LibreOffice.writer.desktop"), "LibreOffice Writer",
         (".odt", ".docx", ".doc", ".rtf", ".docm", ".dotx", ".ott"),
     ),
     Role(
-        "spreadsheet", "Tableur",
-        frozenset({"tableur", "feuille de calcul", "excel", "microsoft excel"}),
+        "spreadsheet", N_("Tableur"),
+        frozenset({"tableur", "feuille de calcul", "excel", "microsoft excel", "spreadsheet"}),
         "application/vnd.oasis.opendocument.spreadsheet", "Spreadsheet",
         ("libreoffice-calc.desktop", "org.libreoffice.LibreOffice.calc.desktop"), "LibreOffice Calc",
         (".ods", ".xlsx", ".xls", ".xlsm", ".ots"),
     ),
     Role(
-        "presentation", "Présentations",
-        frozenset({"presentation", "diaporama", "powerpoint", "microsoft powerpoint"}),
+        "presentation", N_("Présentations"),
+        frozenset({"presentation", "diaporama", "powerpoint", "microsoft powerpoint", "slideshow", "slides"}),
         "application/vnd.oasis.opendocument.presentation", "Presentation",
         ("libreoffice-impress.desktop", "org.libreoffice.LibreOffice.impress.desktop"), "LibreOffice Impress",
         (".odp", ".pptx", ".ppt", ".ppsx", ".otp"),
     ),
     Role(
-        "mail", "Messagerie",
-        frozenset({"messagerie", "mail", "mails", "courriel", "courriels", "email", "e-mail", "client mail"}),
+        "mail", N_("Messagerie"),
+        frozenset({"messagerie", "mail", "mails", "courriel", "courriels", "email", "e-mail", "client mail",
+                   "mail client", "email client"}),
         "x-scheme-handler/mailto", "Email",
         ("net.thunderbird.Thunderbird.desktop", "org.mozilla.Thunderbird.desktop", "thunderbird.desktop"),
         "Thunderbird",
     ),
     Role(
-        "text_editor", "Éditeur de texte",
-        frozenset({"editeur de texte", "editeur de textes", "text editor", "bloc-notes", "bloc notes"}),
+        "text_editor", N_("Éditeur de texte"),
+        frozenset({"editeur de texte", "editeur de textes", "text editor", "bloc-notes", "bloc notes",
+                   "notepad"}),
         "text/plain", "TextEditor",
-        ("org.gnome.TextEditor.desktop", "org.kde.kwrite.desktop"), "Éditeur de texte de GNOME",
+        ("org.gnome.TextEditor.desktop", "org.kde.kwrite.desktop"), N_("Éditeur de texte de GNOME"),
     ),
     Role(
-        "file_manager", "Gestionnaire de fichiers",
+        "file_manager", N_("Gestionnaire de fichiers"),
         frozenset({"gestionnaire de fichiers", "explorateur de fichiers", "explorateur", "fichiers",
-                   "file manager", "files"}),
+                   "file manager", "files", "file explorer"}),
         "inode/directory", "FileManager",
-        ("org.gnome.Nautilus.desktop",), "Fichiers de GNOME (Nautilus)",
+        ("org.gnome.Nautilus.desktop",), N_("Fichiers de GNOME (Nautilus)"),
     ),
 )  # fmt: skip
 ROLES_BY_KEY = {role.key: role for role in ROLES}

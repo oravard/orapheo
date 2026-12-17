@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from aivoicecontrol.help import HelpCatalog
+from aivoicecontrol.translations import tr
 
 STEMS = Qt.ItemDataRole.UserRole
 
@@ -29,11 +30,11 @@ STEMS = Qt.ItemDataRole.UserRole
 class HelpWindow(QDialog):
     def __init__(self, catalog: HelpCatalog, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("AIVoiceControl — Aide-mémoire")
+        self.setWindowTitle(tr("AIVoiceControl — Aide-mémoire"))
         self.resize(620, 680)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Chercher : effacer, finir, mail…")
+        self.search.setPlaceholderText(tr("Chercher : effacer, finir, mail…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
 
@@ -49,7 +50,7 @@ class HelpWindow(QDialog):
 
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        close_button = QPushButton("Fermer")
+        close_button = QPushButton(tr("Fermer"))
         close_button.clicked.connect(self.close)
         bottom = QHBoxLayout()
         bottom.addWidget(self.hint, 1)
@@ -82,8 +83,9 @@ class HelpWindow(QDialog):
                 section.addChild(item)
             section.setExpanded(True)
         self.hint.setText(
-            f"Vous pouvez aussi demander : « {catalog.name}, comment faire pour… ? », "
-            "même pendant une dictée."
+            tr(
+                "Vous pouvez aussi demander : « {name}, comment faire pour… ? », même pendant une dictée."
+            ).format(name=catalog.name)
         )
         self._filter(self.search.text())
 

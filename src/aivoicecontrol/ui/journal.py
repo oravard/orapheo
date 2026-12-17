@@ -33,6 +33,7 @@ from aivoicecontrol.agent.journal import (
     read_journal,
     short_model,
 )
+from aivoicecontrol.translations import tr
 
 MAX_REQUESTS = 200
 REFUSED_COLOR = QColor("#c92a2a")
@@ -50,19 +51,21 @@ class JournalWindow(QDialog):
     def __init__(self, path: Path | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.path = path or default_journal_path()
-        self.setWindowTitle("AIVoiceControl — Journal des actions")
+        self.setWindowTitle(tr("AIVoiceControl — Journal des actions"))
         self.resize(1080, 520)
 
         self.tree = QTreeWidget()
         self.tree.setColumnCount(5)
-        self.tree.setHeaderLabels(["Date", "Demande / action", "Modèle", "Décision", "Résultat"])
+        self.tree.setHeaderLabels(
+            [tr("Date"), tr("Demande / action"), tr("Modèle"), tr("Décision"), tr("Résultat")]
+        )
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
 
         self.summary = QLabel()
-        reload_button = QPushButton("Actualiser")
+        reload_button = QPushButton(tr("Actualiser"))
         reload_button.clicked.connect(self.reload)
-        close_button = QPushButton("Fermer")
+        close_button = QPushButton(tr("Fermer"))
         close_button.clicked.connect(self.close)
         bottom = QHBoxLayout()
         bottom.addWidget(self.summary, 1)
@@ -99,7 +102,11 @@ class JournalWindow(QDialog):
         for column, width in enumerate((140, 360, 250, 160)):
             self.tree.setColumnWidth(column, width)
         actions = sum(len(r.get("actions") or []) for r in records)
-        self.summary.setText(f"{len(records)} demande(s), {actions} action(s) — {self.path}")
+        self.summary.setText(
+            tr("{requests} demande(s), {actions} action(s) — {path}").format(
+                requests=len(records), actions=actions, path=self.path
+            )
+        )
 
     def _request_item(self, record: dict[str, Any]) -> QTreeWidgetItem:
         actions = record.get("actions") or []
@@ -108,36 +115,37 @@ class JournalWindow(QDialog):
         fallbacks = record.get("fallbacks") or []
         model_text = ", ".join(short_model(m) for m in models) or "-"
         if fallbacks:
-            model_text += " (repli)"
+            model_text += tr(" (repli)")
         item = QTreeWidgetItem(
             [
                 record.get("time", "").replace("T", " "),
                 f"« {_one_line(record.get('request', ''), 120)} »",
                 model_text,
-                f"{len(actions)} action(s)" if actions else "aucune action",
+                tr("{count} action(s)").format(count=len(actions)) if actions else tr("aucune action"),
                 _one_line(outcome),
             ]
         )
         tip = record.get("request", "")
         if voice := record.get("voice"):
             if heard := heard_differently(record):
-                tip += f"\n\nEntendu : {heard}"
-            tip += (
-                f"\n\nDictée de {voice.get('audio_s', 0):.1f} s (parole {voice.get('speech_s', 0):.1f} s),"
-                f" transcrite en {voice.get('stt_s', 0):.2f} s"
+                tip += "\n\n" + tr("Entendu : {heard}").format(heard=heard)
+            tip += "\n\n" + tr("Dictée de {audio} s (parole {speech} s), transcrite en {stt} s").format(
+                audio=f"{voice.get('audio_s', 0):.1f}",
+                speech=f"{voice.get('speech_s', 0):.1f}",
+                stt=f"{voice.get('stt_s', 0):.2f}",
             )
         if context := record.get("context"):
-            tip += f"\n\nComprise avec les {context} demande(s) précédente(s)"
+            tip += "\n\n" + tr("Comprise avec les {count} demande(s) précédente(s)").format(count=context)
         item.setToolTip(REQUEST, tip)
-        tip = "Modèle(s) : " + (", ".join(models) or "-")
+        tip = tr("Modèle(s) : ") + (", ".join(models) or "-")
         if turns := record.get("llm_s"):
-            tip += "\nTemps de réponse du modèle : " + ", ".join(f"{t:.1f} s" for t in turns)
+            tip += "\n" + tr("Temps de réponse du modèle : ") + ", ".join(f"{t:.1f} s" for t in turns)
         if apps := record.get("apps"):
-            tip += "\nOutils d'application offerts : " + ", ".join(apps)
+            tip += "\n" + tr("Outils d'application offerts : ") + ", ".join(apps)
         if tokens := describe_tokens(record):
-            tip += "\nJetons : " + tokens
+            tip += "\n" + tr("Jetons : ") + tokens
         if fallbacks:
-            tip += "\n\nModèles en échec avant la réponse :\n" + "\n".join(fallbacks)
+            tip += "\n\n" + tr("Modèles en échec avant la réponse :") + "\n" + "\n".join(fallbacks)
             item.setForeground(MODEL, QBrush(FALLBACK_COLOR))
         item.setToolTip(MODEL, tip)
         item.setToolTip(RESULT, outcome)
@@ -157,10 +165,11 @@ class JournalWindow(QDialog):
         item = QTreeWidgetItem(
             [
                 "",
-                f"{mark} {'🧩 ' + application + ' › ' if application else ''}{TOOL_LABELS.get(tool, tool)}  "
+                f"{mark} {'🧩 ' + application + ' › ' if application else ''}"
+                f"{tr(TOOL_LABELS.get(tool, tool))}  "
                 f"{_one_line(args, 100)}",
                 short_model(model),
-                DECISION_LABELS.get(decision, decision),
+                tr(DECISION_LABELS.get(decision, decision)),
                 _one_line(action.get("result", "")),
             ]
         )

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from aivoicecontrol.config import Config
+from aivoicecontrol.translations import tr
 
 log = logging.getLogger(__name__)
 
@@ -199,7 +200,7 @@ def udev_rules_granting_uinput(dirs: tuple[Path, ...] = UDEV_DIRS) -> list[Path]
 
 def udev_fix() -> str:
     return (
-        "Installer la règle udev d'AIVoiceControl :\n"
+        tr("Installer la règle udev d'AIVoiceControl :") + "\n"
         f"  echo '{UDEV_RULE.strip()}' | sudo tee /etc/udev/rules.d/{UDEV_RULE_NAME}\n"
         "  sudo udevadm control --reload && sudo udevadm trigger --name-match=uinput"
     )
@@ -234,15 +235,17 @@ def _connector_checks(config: Config) -> list[Check]:
         if (found := status(connector, config, apps)) is None:
             continue
         ok, text = found
-        fix = "" if ok else "Réglages › Bureau › Applications pour les demandes génériques"
-        checks.append(Check(f"Outils de {connector.name}", ok, text, fix, required=False))
+        fix = "" if ok else tr("Réglages › Bureau › Applications pour les demandes génériques")
+        checks.append(
+            Check(tr("Outils de {name}").format(name=connector.name), ok, text, fix, required=False)
+        )
     return checks + _catalog_checks(config, apps)
 
 
 def _catalog_checks(config: Config, apps: list) -> list[Check]:
     """Servers of other programs we tried (catalog.py), when their application is installed."""
     from aivoicecontrol.agent.trust import REFUSED, WHERE, TrustStore
-    from aivoicecontrol.catalog import CATALOG, installed, plugin_state, spec_of, user_servers
+    from aivoicecontrol.catalog import CATALOG, installed, plugin_state, shown, spec_of, user_servers
 
     trust = TrustStore()
     checks = []
@@ -251,19 +254,27 @@ def _catalog_checks(config: Config, apps: list) -> list[Check]:
             continue
         spec = spec_of(server)
         why = trust.blocked(spec)
-        name = f"Outils de {server.name}"
+        name = tr("Outils de {name}").format(name=server.name)
+        where = tr(WHERE)
         if server.key not in config.mcp.catalog:
             if why != REFUSED:
-                text = f"{server.name} est installé : son serveur d'outils peut être ajouté ({server.origin})"
-                checks.append(Check(name, False, text, f"{WHERE} › Ajouter…", required=False))
+                text = tr("{name} est installé : son serveur d'outils peut être ajouté ({origin})").format(
+                    name=server.name, origin=shown(server.origin)
+                )
+                checks.append(Check(name, False, text, f"{where} › {tr('Ajouter…')}", required=False))
             continue
         ready, plugin = plugin_state(server)
         if why:
-            checks.append(Check(name, False, f"en attente de votre accord : {why}", WHERE, required=False))
+            text = tr("en attente de votre accord : {why}").format(why=tr(why))
+            checks.append(Check(name, False, text, where, required=False))
         elif not ready:
-            checks.append(Check(name, False, plugin, f"{WHERE} › {server.install_label}", required=False))
+            checks.append(
+                Check(name, False, plugin, f"{where} › {shown(server.install_label)}", required=False)
+            )
         else:
-            text = f"{server.name} piloté par ses outils ({plugin}) ; {server.ready}"
+            text = tr("{name} piloté par ses outils ({plugin}) ; {ready}").format(
+                name=server.name, plugin=plugin, ready=shown(server.ready)
+            )
             checks.append(Check(name, True, text, "", required=False))
     return checks
 
@@ -275,7 +286,7 @@ def _vc_runtime_check() -> Check:
         vc_runtime_version,
     )
 
-    name = "Runtime Visual C++ (détection de la voix)"
+    name = tr("Runtime Visual C++ (détection de la voix)")
     if problem := vc_runtime_problem():
         return Check(name, False, problem, VC_RUNTIME_FIX)
     return Check(name, True, ".".join(str(n) for n in vc_runtime_version() or ()))
@@ -289,24 +300,28 @@ def startup_problem() -> str | None:
     from aivoicecontrol.platform.windows.integration import VC_RUNTIME_FIX, vc_runtime_problem
 
     problem = vc_runtime_problem()
-    return f"AIVoiceControl ne peut pas démarrer : {problem}.\n{VC_RUNTIME_FIX}" if problem else None
+    return (
+        tr("AIVoiceControl ne peut pas démarrer : {problem}.").format(problem=problem) + f"\n{VC_RUNTIME_FIX}"
+        if problem
+        else None
+    )
 
 
 def _llm_key_check(config: Config) -> Check:
     from aivoicecontrol.config import LLM_API_KEY_ENV, resolve_llm_api_key
 
-    name = "Clé API du LLM (commandes vocales)"
-    fix = (
+    name = tr("Clé API du LLM (commandes vocales)")
+    fix = tr(
         "Saisir la clé dans la fenêtre de configuration (onglet « Commandes vocales »), ou indiquer son"
-        f" fichier dans [llm] api_key_file, ou la variable {LLM_API_KEY_ENV}"
-    )
+        " fichier dans [llm] api_key_file, ou la variable {name}"
+    ).format(name=LLM_API_KEY_ENV)
     try:
         key = resolve_llm_api_key(config.llm)
     except OSError as exc:
         return Check(name, False, str(exc), fix, required=False)
     if not key:
         return Check(
-            name, False, "aucune clé : les commandes vocales ne fonctionneront pas", fix, required=False
+            name, False, tr("aucune clé : les commandes vocales ne fonctionneront pas"), fix, required=False
         )
     return Check(name, True, config.llm.api_base_url)
 
@@ -316,16 +331,16 @@ def _linux_checks(config: Config) -> list[Check]:
     from aivoicecontrol.platform.linux.xkb import LayoutName, detect_layout
 
     group_fix = (
-        "Ajouter l'utilisateur au groupe input, puis fermer et rouvrir la session :\n"
+        tr("Ajouter l'utilisateur au groupe input, puis fermer et rouvrir la session :") + "\n"
         "  sudo usermod -aG input $USER"
     )
     checks = []
     keyboards = list_keyboards()
     checks.append(
         Check(
-            "Lecture du clavier (raccourci)",
+            tr("Lecture du clavier (raccourci)"),
             bool(keyboards),
-            ", ".join(name for _, name in keyboards) or "aucun clavier lisible dans /dev/input",
+            ", ".join(name for _, name in keyboards) or tr("aucun clavier lisible dans /dev/input"),
             group_fix,
         )
     )
@@ -335,33 +350,35 @@ def _linux_checks(config: Config) -> list[Check]:
     ours = [r for r in rules if r.name == UDEV_RULE_NAME]
     if not writable:
         fix = (group_fix + "\n" if "input" not in _groups() else "") + udev_fix()
-        checks.append(Check("Clavier virtuel /dev/uinput (saisie)", False, "pas d'accès en écriture", fix))
+        checks.append(
+            Check(tr("Clavier virtuel /dev/uinput (saisie)"), False, tr("pas d'accès en écriture"), fix)
+        )
     elif rules and not ours:
         others = ", ".join(str(r) for r in rules)
         checks.append(
             Check(
-                "Clavier virtuel /dev/uinput (saisie)",
+                tr("Clavier virtuel /dev/uinput (saisie)"),
                 True,
-                f"accès accordé par une règle d'un autre logiciel ({others})",
-                "Pour ne plus en dépendre si ce logiciel est désinstallé.\n" + udev_fix(),
+                tr("accès accordé par une règle d'un autre logiciel ({rules})").format(rules=others),
+                tr("Pour ne plus en dépendre si ce logiciel est désinstallé.") + "\n" + udev_fix(),
             )
         )
     else:
-        checks.append(Check("Clavier virtuel /dev/uinput (saisie)", True))
+        checks.append(Check(tr("Clavier virtuel /dev/uinput (saisie)"), True))
 
     if config.injection.xkb_layout:
         name = LayoutName(config.injection.xkb_layout, config.injection.xkb_variant or "")
-        layout = f"{name} (configurée)"
+        layout = tr("{layout} (configurée)").format(layout=name)
     else:
-        layout = f"{detect_layout()} (détectée)"
-    checks.append(Check("Disposition du clavier", True, layout))
+        layout = tr("{layout} (détectée)").format(layout=detect_layout())
+    checks.append(Check(tr("Disposition du clavier"), True, layout))
     wtype = shutil.which("wtype")
     checks.append(
         Check(
-            "wtype (saisie de secours)",
+            tr("wtype (saisie de secours)"),
             wtype is not None,
-            wtype or "absent",
-            "" if wtype else "Facultatif : sudo dnf install wtype (caractères absents de la disposition)",
+            wtype or tr("absent"),
+            "" if wtype else tr("Facultatif : sudo dnf install wtype (caractères absents de la disposition)"),
             required=False,
         )
     )
@@ -386,20 +403,25 @@ def _microphone_check(config: Config) -> Check:
             ]
             if not matches:
                 return Check(
-                    "Micro", False, f"aucun micro ne correspond à {config.audio.input_device!r}",
-                    "Choisir un micro dans la fenêtre de configuration (aivc devices pour la liste)",
+                    tr("Micro"),
+                    False,
+                    tr("aucun micro ne correspond à {name}").format(name=repr(config.audio.input_device)),
+                    tr("Choisir un micro dans la fenêtre de configuration (aivc devices pour la liste)"),
                 )  # fmt: skip
-            return Check("Micro", True, matches[0])
+            return Check(tr("Micro"), True, matches[0])
         default = sd.query_devices(kind="input")
-        return Check("Micro", True, f"{default['name']} (par défaut)")
+        return Check(tr("Micro"), True, tr("{name} (par défaut)").format(name=default["name"]))
     except Exception as exc:
         fix = (
-            "Vérifier le branchement du micro, et dans Paramètres > Confidentialité et sécurité > Microphone,"
-            " l'accès au micro des applications de bureau (par SSH, aucun micro n'est visible)"
+            tr(
+                "Vérifier le branchement du micro, et dans Paramètres > Confidentialité et sécurité > "
+                "Microphone,"
+                " l'accès au micro des applications de bureau (par SSH, aucun micro n'est visible)"
+            )
             if WINDOWS
-            else "Vérifier PipeWire / PulseAudio et le branchement du micro"
+            else tr("Vérifier PipeWire / PulseAudio et le branchement du micro")
         )
-        return Check("Micro", False, str(exc), fix)
+        return Check(tr("Micro"), False, str(exc), fix)
 
 
 def _gpu_check(config: Config) -> Check:
@@ -417,19 +439,20 @@ def _gpu_check(config: Config) -> Check:
         error = ""
     if missing:
         return Check(
-            "GPU (transcription locale)",
+            tr("GPU (transcription locale)"),
             False,
-            f"{count} GPU CUDA, mais {', '.join(missing)} introuvable{'s' if len(missing) > 1 else ''} :"
-            " transcription sur le processeur",
-            "Réinstaller avec l'option cuda : uv tool install --reinstall '.[cuda,tts]'",
+            tr("{count} GPU CUDA, mais introuvable(s) : {missing} : transcription sur le processeur").format(
+                count=count, missing=", ".join(missing)
+            ),
+            tr("Réinstaller avec l'option cuda : uv tool install --reinstall '.[cuda,tts]'"),
             required=False,
         )
     if count:
-        return Check("GPU (transcription locale)", True, f"{count} GPU CUDA", required=False)
+        return Check(tr("GPU (transcription locale)"), True, f"{count} GPU CUDA", required=False)
     return Check(
-        "GPU (transcription locale)",
+        tr("GPU (transcription locale)"),
         False,
-        error or "aucun GPU CUDA : transcription sur le processeur, nettement plus lente",
-        "Installer avec l'option cuda (uv tool install '.[cuda]'), ou choisir le moteur cloud",
+        error or tr("aucun GPU CUDA : transcription sur le processeur, nettement plus lente"),
+        tr("Installer avec l'option cuda (uv tool install '.[cuda]'), ou choisir le moteur cloud"),
         required=False,
     )

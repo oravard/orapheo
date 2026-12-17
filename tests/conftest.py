@@ -23,6 +23,20 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
     # Nor their configuration: keys, macros, quick commands (default paths beside config.toml).
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    # The default language follows the system's (config.system_language): French in tests.
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "fr_FR.UTF-8")
+
+
+@pytest.fixture(autouse=True)
+def french_texts():
+    """Texts shown and said in French (the code's own), whatever a test loaded."""
+    from aivoicecontrol.translations import set_language
+
+    set_language("fr")
+    yield
+    set_language("fr")
 
 
 @pytest.fixture(autouse=True)

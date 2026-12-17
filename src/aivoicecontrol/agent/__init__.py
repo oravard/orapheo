@@ -99,6 +99,7 @@ async def open_agent(
         env = {
             "AIVC_DESKTOP": json.dumps(dataclasses.asdict(config.desktop)),
             "AIVC_DESKTOP_FILE": str(desktop_file),
+            "AIVC_LANGUAGE": config.language,  # the user's (Gmail in the browser: French only)
         }
         specs = server_specs(config.mcp, env)
         try:  # applications driven through their own tools, chosen in the settings
@@ -136,6 +137,7 @@ async def open_agent(
                 plan_max_turns=config.llm.plan_max_turns,
                 conversation=Conversation(config.llm.context_exchanges, config.llm.context_minutes * 60),
                 commands=commands_for_model(get_rules(config.language)),
+                language=config.language,
                 macros=MacroBook(),
                 quick=quick_paths(config, desktop_file),
                 tidy=Tidy(

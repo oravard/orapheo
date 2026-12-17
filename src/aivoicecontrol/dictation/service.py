@@ -54,6 +54,8 @@ if TYPE_CHECKING:
     from aivoicecontrol.tts import Speaker
     from aivoicecontrol.wake.listener import WakeEvent, WakeListener
 
+from aivoicecontrol.translations import tr
+
 log = logging.getLogger(__name__)
 
 # The command key (Right Shift) is also pressed to type capitals: the microphone only opens
@@ -89,8 +91,8 @@ class Question:
 
 SPOKEN_STEPS = 4  # a longer plan is said in part (the window shows it all)
 # The folders before a name: only the name is said (« ~/Documents/Essais assistant/TP 4 »: « TP 4 »)
-FOLDERS = re.compile(r"(?:(?<=[\s«\"'(])|^)(?:~/(?:[^/«»,;\n]+/)*|/(?:[^/«»,;\n]+/)+)")
-EXTENSION = re.compile(r"\.(?!pdf\b)[a-z0-9]{2,4}\b(?=\s*(?:»|,|;|$|\s))", re.IGNORECASE)
+FOLDERS = re.compile(r"(?:(?<=[\s«“\"'(])|^)(?:~/(?:[^/«»“”,;\n]+/)*|/(?:[^/«»“”,;\n]+/)+)")
+EXTENSION = re.compile(r"\.(?!pdf\b)[a-z0-9]{2,4}\b(?=\s*(?:»|”|,|;|$|\s))", re.IGNORECASE)
 # What is deleted is said in full (« rapport.odt », not « rapport »): the user must know which
 DELETING = re.compile(r"\b(?:supprim|effac|corbeille|détrui|delet|trash|remov)", re.IGNORECASE)
 
@@ -359,7 +361,7 @@ class DictationService:
         without typing anything nor touching the dictation's state: the microphone test of the
         settings window. "" when there is no speech. Raises when the engine is not ready."""
         if self.pipeline is None or self.engine is None:
-            raise RuntimeError("transcription pas encore prête")
+            raise RuntimeError(tr("transcription pas encore prête"))
         speech = self.pipeline.vad(audio)
         if speech.size / SAMPLE_RATE < 0.2:
             return ""
@@ -379,7 +381,7 @@ class DictationService:
                     recorder.close()
             return ""
         if self.agent is None:
-            return "Les commandes vocales ne sont pas disponibles."
+            return tr("Les commandes vocales ne sont pas disponibles.")
         if self._wake is None:
             self._wake = self._make_listener()
             self._wake.start()
@@ -477,7 +479,7 @@ class DictationService:
         if stream is None:
             return None
         self._cancel_fillers()
-        message = f"Dictée en cours. Pour finir : « {w.name}, c'est fini »."
+        message = tr("Dictée en cours. Pour finir : « {name}, c'est fini ».").format(name=w.name)
         self._on_status(Status(Stage.DICTATING, message=message, raw=heard, wake=True))
         return stream
 
@@ -534,11 +536,11 @@ class DictationService:
 
         rules = get_rules(self.config.language)
         messages = {
-            DictationEnd.FINISHED: "Dictée terminée.",
-            DictationEnd.CANCELLED: "Dictée abandonnée : la phrase en cours n'a pas été tapée.",
-            DictationEnd.IDLE: "Dictée terminée : plus personne ne parlait.",
-            DictationEnd.KEY: "Dictée terminée (touche).",
-            DictationEnd.STOPPED: "Dictée terminée.",
+            DictationEnd.FINISHED: tr("Dictée terminée."),
+            DictationEnd.CANCELLED: tr("Dictée abandonnée : la phrase en cours n'a pas été tapée."),
+            DictationEnd.IDLE: tr("Dictée terminée : plus personne ne parlait."),
+            DictationEnd.KEY: tr("Dictée terminée (touche)."),
+            DictationEnd.STOPPED: tr("Dictée terminée."),
         }
         self._on_status(Status(Stage.STANDBY, message=messages[reason], wake=wake))
         spoken = {DictationEnd.FINISHED: rules.dictation_finished, DictationEnd.CANCELLED: rules.cancelled}
@@ -571,7 +573,7 @@ class DictationService:
             stream = self._make_stream(self._on_feeder_end, wake=False)
             if stream is None:
                 self._on_status(
-                    Status(Stage.ERROR, error="La dictée en continu demande Whisper sur cet ordinateur.")
+                    Status(Stage.ERROR, error=tr("La dictée en continu demande Whisper sur cet ordinateur."))
                 )
                 return
             busy = lambda: self.speaker is not None and self.speaker.busy  # noqa: E731
@@ -586,12 +588,14 @@ class DictationService:
         except Exception as exc:
             log.warning("Microphone not opened: %s", exc)
             feeder.stop()
-            self._on_status(Status(Stage.ERROR, error=f"Micro indisponible : {exc}"))
+            self._on_status(Status(Stage.ERROR, error=tr("Micro indisponible : {error}").format(error=exc)))
             return
         if self.config.wake.wake_tone:
             tones.play("wake", self.config.tts.output_device)
         log.info("Streaming dictation from the keyboard")
-        message = f"Dictée en cours. Pour finir : un appui sur {key_label(self.config.hotkey.dictation_key)}."
+        message = tr("Dictée en cours. Pour finir : un appui sur {key}.").format(
+            key=key_label(self.config.hotkey.dictation_key)
+        )
         self._on_status(Status(Stage.DICTATING, message=message))
 
     def _on_feeder_end(self, reason: DictationEnd) -> None:
@@ -676,7 +680,9 @@ class DictationService:
             feeder.stop()
             return "", "unavailable"
         log.info("Streaming dictation asked by the agent")
-        message = f"Dictée pour la commande en cours. Pour finir : « {name}, c'est fini »."
+        message = tr("Dictée pour la commande en cours. Pour finir : « {name}, c'est fini ».").format(
+            name=name
+        )
         self._on_status(Status(Stage.DICTATING, message=message))
         if not ended.wait(start_timeout_s) and not typed[0].strip():
             outcome["reason"] = "silent"  # nothing said: the request goes on without it
@@ -684,7 +690,7 @@ class DictationService:
             feeder.join(timeout=5)
         ended.wait()
         feeder.join(timeout=5)
-        self._on_status(Status(Stage.PROCESSING, message="Dictée terminée : la commande continue."))
+        self._on_status(Status(Stage.PROCESSING, message=tr("Dictée terminée : la commande continue.")))
         return typed[0].strip(), outcome.get("reason", "stopped")
 
     def _stop_feeder(self) -> None:
@@ -852,11 +858,11 @@ class DictationService:
             "« %s »: %d request(s) cancelled%s", request, cancelled, ", reading stopped" if reading else ""
         )
         if cancelled > 1:
-            message = f"{cancelled} demandes annulées."
+            message = tr("{count} demandes annulées.").format(count=cancelled)
         elif cancelled or not is_phrase(request, rules.cancel_phrases, rules.politeness):
-            message = "Demande annulée."  # one under way, or this one (« ouvre…, non, laisse tomber »)
+            message = tr("Demande annulée.")  # one under way, or this one (« ouvre…, non, laisse tomber »)
         else:
-            message = "Lecture interrompue." if reading else "Rien n'était en cours."
+            message = tr("Lecture interrompue.") if reading else tr("Rien n'était en cours.")
         self._answer_here(request, rules.cancelled, message)
         return True
 
@@ -873,7 +879,7 @@ class DictationService:
             return True
         if stop:
             self.set_wake(False, close_mic=True)
-            message = (
+            message = tr(
                 "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, "
                 "ou la touche des commandes et « reprends l'écoute »."
             )
@@ -885,9 +891,11 @@ class DictationService:
         if problem:
             self._answer_here(request, "", problem, error=problem)
         else:
-            message = f"J'écoute de nouveau : dites « {name} » suivi de votre demande."
+            message = tr("J'écoute de nouveau : dites « {name} » suivi de votre demande.").format(name=name)
             self._answer_here(
-                request, f"Je vous écoute. Dites {name} quand vous avez besoin de moi.", message
+                request,
+                tr("Je vous écoute. Dites {name} quand vous avez besoin de moi.").format(name=name),
+                message,
             )
         self._on_status(Status(Stage.STANDBY, command=True, wake=True))
         return True
@@ -925,7 +933,9 @@ class DictationService:
             log.info("« %s »: cheat sheet", request)
             if self.on_open_help is not None:
                 self.on_open_help()
-            self._answer_here(request, get_rules(self.config.language).help_opened, "Aide-mémoire ouvert.")
+            self._answer_here(
+                request, get_rules(self.config.language).help_opened, tr("Aide-mémoire ouvert.")
+            )
         else:
             item = asked.item
             log.info("« %s »: help, « %s »", request, item.phrase)
@@ -940,7 +950,9 @@ class DictationService:
             spoken = message = catalog.dictation_summary()
         else:
             spoken, message = asked.item.answer, f"{asked.item.phrase} : {asked.item.explain}"
-        self._on_status(Status(Stage.NOTICE, text=spoken, message=message, raw="Aide-mémoire", command=True))
+        self._on_status(
+            Status(Stage.NOTICE, text=spoken, message=message, raw=tr("Aide-mémoire"), command=True)
+        )
         if self.speaker is not None:
             self.speaker.say(spoken)
 
@@ -984,16 +996,17 @@ class DictationService:
         agent's thread, at its start): notified, not spoken."""
         from aivoicecontrol.agent.trust import WHERE
 
-        names = ", ".join(f"« {name} » ({why})" for name, why in awaiting.items())
+        names = ", ".join(f"« {name} » ({tr(why)})" for name, why in awaiting.items())
         plural = len(awaiting) > 1
         self._on_status(
             Status(
                 Stage.NOTICE,
                 message=(
-                    f"{'Ces serveurs d’outils attendent' if plural else 'Ce serveur d’outils attend'} "
-                    f"votre accord avant d'être lancé{'s' if plural else ''} : {names}. {WHERE}."
-                ),
-                raw="Serveurs d'outils en attente",
+                    tr("Ces serveurs d’outils attendent votre accord avant d'être lancés : {names}. {where}.")
+                    if plural
+                    else tr("Ce serveur d’outils attend votre accord avant d'être lancé : {names}. {where}.")
+                ).format(names=names, where=tr(WHERE)),
+                raw=tr("Serveurs d'outils en attente"),
                 command=True,
             )
         )
@@ -1042,7 +1055,7 @@ class DictationService:
         if said with the command key — confirmation, answer read aloud, journal —, its progress
         and its answer sent to ``emit``. Returns once it is over."""
         if self.agent is None:
-            emit({"event": "answer", "error": "les commandes vocales ne sont pas actives"})
+            emit({"event": "answer", "error": tr("les commandes vocales ne sont pas actives")})
             return
         done = threading.Event()
         request_id = next(self._request_ids)
@@ -1238,7 +1251,12 @@ class DictationService:
             self._hand_over(status)
         except Exception as exc:  # never leave the interface waiting for an answer
             log.exception("Voice command not handed over")
-            self._answer_here(status.text, "", f"La commande n'a pas pu être traitée : {exc}", error=str(exc))
+            self._answer_here(
+                status.text,
+                "",
+                tr("La commande n'a pas pu être traitée : {error}").format(error=exc),
+                error=str(exc),
+            )
 
     def _hand_over(self, status: Status) -> None:
         ticket = status.ticket
@@ -1248,7 +1266,7 @@ class DictationService:
         if question is not None and not question.future.done():  # the command key: an answer
             if ticket is not None:
                 ticket.commit()
-            message = "réponse à la question"
+            message = tr("réponse à la question")
             self._on_status(
                 Status(Stage.RETRACTED, text=status.text, raw=status.text, message=message, command=True)
             )
@@ -1421,7 +1439,7 @@ class DictationService:
                     Stage.RETRACTED,
                     text=result.request,
                     raw=result.request,
-                    message="abandonnée",
+                    message=tr("abandonnée"),
                     command=True,
                 )
             )

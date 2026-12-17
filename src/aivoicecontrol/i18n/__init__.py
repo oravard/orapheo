@@ -6,6 +6,7 @@ Each language is a module exposing ``RULES``; the post-processing code itself is
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 NBSP = "\u00a0"  # no-break space
@@ -182,6 +183,7 @@ class LanguageRules:
     help_opened: str = ""
     help_in_dictation: str = ""  # the cheat sheet asked during a dictation: no window, said
     help_capabilities_title: str = ""
+    help_say: str = "Say: {phrase}."  # answer of a cheat sheet line without its own
     # Quick paths (agent/quick.py): requests done without the model. Lead-ins taken off the
     # start (« est-ce que tu peux »), courtesy words off both ends, the pronoun glued to the verb
     # (« m'ouvrir », « ouvre-moi »); a hole holding one of ``quick_stops`` (« ferme Firefox dans
@@ -198,6 +200,11 @@ class LanguageRules:
     quick_home_name: str = "home"  # said for it
     quick_time: str = "It is {time}."
     quick_date: str = "Today is {date}."
+    # The time and the date as said: (hour, minute) and (weekday 0-6, day, month 1-12, year)
+    spoken_time: Callable[[int, int], str] = lambda hour, minute: f"{hour}:{minute:02d}"
+    spoken_date: Callable[[int, int, int, int], str] = lambda weekday, day, month, year: (
+        f"{year}-{month:02d}-{day:02d}"
+    )
     quick_refused: str = "All right, I won't."
     quick_denied: str = "I am not allowed to: {action}."
     quick_failed: str = "That did not work: {error}"
@@ -234,4 +241,8 @@ def get_rules(language: str) -> LanguageRules:
         from aivoicecontrol.i18n.fr import RULES
 
         return RULES
+    if language == "en":
+        from aivoicecontrol.i18n.en import RULES as EN
+
+        return EN
     return GENERIC

@@ -188,42 +188,44 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
 
 def cmd_setup(args: argparse.Namespace) -> int:
     from aivoicecontrol import install
+    from aivoicecontrol.translations import tr
 
+    config = _load(args)  # its language: the messages below
     if args.remove:
         removed = install.uninstall()
         for path in removed:
-            print(f"supprimé : {path}")
+            print(tr("supprimé : {path}").format(path=path))
         if not removed:
-            print("Rien à supprimer.")
-        print("Pour retirer le programme lui-même : uv tool uninstall aivoicecontrol")
+            print(tr("Rien à supprimer."))
+        print(tr("Pour retirer le programme lui-même : uv tool uninstall aivoicecontrol"))
         return 0
 
     if not args.check_only:
         exe = install.aivc_executable()
         if ".venv" in exe.parts:
-            print(f"Attention : {exe} est un environnement de développement (uv run).")
-            print("Pour une installation durable : uv tool install '.[cuda]' puis aivc setup.\n")
-        print("Intégration au bureau :")
+            print(tr("Attention : {exe} est un environnement de développement (uv run).").format(exe=exe))
+            print(tr("Pour une installation durable : uv tool install '.[cuda]' puis aivc setup.") + "\n")
+        print(tr("Intégration au bureau :"))
         for path in install.install(exe, autostart=not args.no_autostart):
             print(f"  ✓ {path}")
         if args.no_autostart:
-            print("  (pas de démarrage automatique avec la session)")
+            print("  " + tr("(pas de démarrage automatique avec la session)"))
         print()
 
-    print("Vérification du système :")
+    print(tr("Vérification du système :"))
     blocking = False
-    for check in install.check_system(_load(args)):
+    for check in install.check_system(config):
         mark = "✓" if check.ok else ("✗" if check.required else "!")
         print(f"  {mark} {check.name}" + (f" : {check.detail}" if check.detail else ""))
         if check.fix:  # how to fix, or a recommendation when ok
             print("    " + check.fix.replace("\n", "\n    "))
         blocking |= check.required and not check.ok
     if blocking:
-        print("\nÀ corriger avant de lancer AIVoiceControl (✗ ci-dessus).")
+        print("\n" + tr("À corriger avant de lancer AIVoiceControl (✗ ci-dessus)."))
         return 1
     if not args.check_only:
-        menu = "le menu Démarrer" if install.WINDOWS else "le menu des applications"
-        print(f"\nPrêt : AIVoiceControl est dans {menu} (ou : aivc tray).")
+        menu = tr("le menu Démarrer") if install.WINDOWS else tr("le menu des applications")
+        print("\n" + tr("Prêt : AIVoiceControl est dans {menu} (ou : aivc tray).").format(menu=menu))
     return 0
 
 

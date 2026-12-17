@@ -60,7 +60,7 @@ Seules les valeurs différentes des valeurs par défaut sont enregistrées : les
 Tous les réglages courants se font dans la fenêtre de configuration (`aivc tray`, menu « Configuration… »). Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` en conservant ses commentaires ; on peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
 ```toml
-language = "fr"
+language = "fr"                  # fr | en (sinon : dictée simple) ; par défaut, la langue du système
 
 [stt]
 engine = "local"                 # local | openai
@@ -173,6 +173,14 @@ Chaque commande est enregistrée dans `~/.local/state/aivoicecontrol/actions.jso
 ### Confidentialité
 
 Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés, une lecture de fenêtre son contenu visible.
+
+## Anglais et traductions
+
+Avec `language = "en"` (choisi d'office sur un système qui n'est ni en français ni en anglais), tout passe en anglais : ponctuation dictée (« comma », « period », « new line », « question mark », « open quotes »…), commandes mains libres (« never mind », « stop listening », « dictation », « I'm done », « yes » / « no »), aide-mémoire, commandes rapides, phrases dites et fenêtres. Le modèle de langage reçoit toujours ses consignes en français, avec celle de répondre en anglais. Pas encore en anglais : Gmail dans le navigateur (lu par ses libellés français), les messages de `aivc run` et l'installateur Windows.
+
+Les textes des fenêtres, notifications et phrases dites sont traduits par des catalogues gettext (`src/aivoicecontrol/translations/`, lus tels quels, sans compilation) : `en.po` pour l'anglais, `messages.pot` pour une nouvelle langue (chaque texte y porte sa traduction anglaise en note, pour un traducteur qui ne lit pas le français ; copier en `nl.po`, traduire avec Poedit, relancer l'assistant). Dans le code : `tr("…")` là où le texte est montré ou dit, `N_("…")` dans les tables faites à l'import. `uv run python scripts/i18n.py` met les catalogues à jour, `--missing` liste ce qui reste à traduire. Les règles propres à une langue (ce qui est reconnu à la voix) sont dans `src/aivoicecontrol/i18n/<langue>.py`.
+
+Pour essayer en anglais sans le parler : `uv run python scripts/corpus_en.py make` fait dire les phrases de `tests/corpus/en/commands.json` par des voix anglaises (Pocket TTS), `check` les fait transcrire par Whisper, `play` les joue une à une en disant comment (touche tenue, mains libres…) et ce qui doit se passer.
 
 ## Dictée en français
 

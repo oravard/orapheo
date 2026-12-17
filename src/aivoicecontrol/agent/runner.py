@@ -25,6 +25,8 @@ from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
 from aivoicecontrol.agent.tools import Tool
 from aivoicecontrol.config import Config
 
+from aivoicecontrol.translations import tr
+
 log = logging.getLogger(__name__)
 
 # (request, action, tool) -> future answer: "yes", "session" or "no"
@@ -111,7 +113,7 @@ class AgentRunner:
         may be taken back before it has any effect; ``done`` is then never called. A cancelled
         request (cancel()) is answered with ``cancelled`` set."""
         if self._thread is None or not self._ready.wait(STOP_TIMEOUT_S) or self._loop.is_closed():
-            done(AgentResult(request, error="Commandes vocales arrêtées.", voice=voice))
+            done(AgentResult(request, error=tr("Commandes vocales arrêtées."), voice=voice))
             return
         ticket = ticket or Ticket()
         with self._tickets_lock:

@@ -46,6 +46,8 @@ if TYPE_CHECKING:
     from aivoicecontrol.agent.journal import ActionJournal
     from aivoicecontrol.agent.tools import Tool, ToolHub
 
+from aivoicecontrol.translations import N_, tr
+
 log = logging.getLogger(__name__)
 
 SERVER = "tasks"
@@ -63,14 +65,16 @@ NOTIFIED_CHARS = 600
 Kind = Literal["reminder", "tool", "request"]
 Report = Literal["always", "change", "new", "contains", "absent"]
 REPORTS = ("always", "change", "new", "contains", "absent")
-REPORT_LABELS = {
-    "always": "annonce le résultat",
-    "change": "prévient au premier changement du résultat",
-    "new": "prévient à la première nouveauté",
-    "contains": "prévient quand le résultat contient « {text} »",
-    "absent": "prévient quand le résultat ne contient plus « {text} »",
+REPORT_LABELS = {  # translated where used
+    "always": N_("annonce le résultat"),
+    "change": N_("prévient au premier changement du résultat"),
+    "new": N_("prévient à la première nouveauté"),
+    "contains": N_("prévient quand le résultat contient « {text} »"),
+    "absent": N_("prévient quand le résultat ne contient plus « {text} »"),
 }
-KEPT_LABELS = {"change": "prévient à chaque changement du résultat", "new": "prévient à chaque nouveauté"}
+KEPT_LABELS = {
+    "change": N_("prévient à chaque changement du résultat"), "new": N_("prévient à chaque nouveauté"),
+}  # fmt: skip
 
 # announce(title, message, spoken): a notification, and ``spoken`` read aloud ("" : not read)
 Announce = Callable[[str, str, str], None]
@@ -106,7 +110,7 @@ class Task:
 # --- times -----------------------------------------------------------------------------------
 
 _AT = re.compile(
-    r"^(?:(?P<date>\d{4}-\d{2}-\d{2})(?:[ t]+|$)|(?P<tomorrow>demain)\s*(?:à\s*)?)?"
+    r"^(?:(?P<date>\d{4}-\d{2}-\d{2})(?:[ t]+|$)|(?P<tomorrow>demain|tomorrow)\s*(?:(?:à|at)\s*)?)?"
     r"(?:(?P<h>\d{1,2})\s*(?:[:h]\s*(?P<m>\d{1,2})?)?(?::\d{2})?)?$"
 )
 
@@ -139,8 +143,8 @@ def clock_text(epoch: float, now: float) -> str:
     if when.date() == today:
         return hour
     if when.date() == today + timedelta(days=1):
-        return f"demain à {hour}"
-    return f"le {when.day}/{when.month} à {hour}"
+        return tr("demain à {hour}").format(hour=hour)
+    return tr("le {day}/{month} à {hour}").format(day=when.day, month=when.month, hour=hour)
 
 
 def minutes_text(seconds: float) -> str:
@@ -148,25 +152,28 @@ def minutes_text(seconds: float) -> str:
     minutes = seconds / 60
     if minutes >= 60 and minutes % 60 == 0:
         hours = int(minutes // 60)
-        return f"{hours} heure" + ("s" if hours > 1 else "")
-    return f"{minutes:g} minute" + ("s" if minutes > 1 else "")
+        return (tr("{count} heures") if hours > 1 else tr("{count} heure")).format(count=hours)
+    return (tr("{count} minutes") if minutes > 1 else tr("{count} minute")).format(count=f"{minutes:g}")
 
 
 def every_text(seconds: float) -> str:
     """« chaque minute », « chaque heure », « toutes les 5 minutes »."""
-    text = minutes_text(seconds)
-    return f"chaque {text[2:]}" if text.startswith("1 ") else f"toutes les {text}"
+    if seconds == 60:
+        return tr("chaque minute")
+    if seconds == 3600:
+        return tr("chaque heure")
+    return tr("toutes les {duration}").format(duration=minutes_text(seconds))
 
 
 def when_text(task: Task, now: float) -> str:
     """When the task runs, in French: « à 17:30 », « toutes les 5 minutes jusqu'à 18:00 »."""
     if not task.every_s:
-        return f"à {clock_text(task.next_run, now)}"
+        return at_text(task.next_run, now)
     text = every_text(task.every_s)
     if task.until:
-        text += f" jusqu'à {clock_text(task.until, now)}"
+        text += " " + tr("jusqu'à {time}").format(time=clock_text(task.until, now))
     if task.times:
-        text += f" (encore {task.times} fois)"
+        text += " " + tr("(encore {count} fois)").format(count=task.times)
     return text
 
 
@@ -174,14 +181,14 @@ def describe(task: Task, now: float | None = None) -> str:
     """« rappel « Sortir le linge. » à 17:30 »."""
     now = time.time() if now is None else now
     if task.kind == "reminder":
-        what = f"rappel « {task.message} »"
+        what = tr("rappel « {text} »").format(text=task.message)
     elif task.kind == "request":
-        what = f"demande « {task.request} »"
+        what = tr("demande « {text} »").format(text=task.request)
     else:
         from aivoicecontrol.agent.journal import action_label
 
         labels = KEPT_LABELS if task.keep else REPORT_LABELS
-        report = labels.get(task.report, REPORT_LABELS[task.report]).format(text=task.text)
+        report = tr(labels.get(task.report, REPORT_LABELS[task.report])).format(text=task.text)
         what = f"{action_label({'tool': task.tool, 'arguments': task.arguments})}, {report}"
     return f"{what} {when_text(task, now)}"
 
@@ -198,8 +205,10 @@ def shortened(text: str, limit: int) -> str:
 
 def at_text(epoch: float, now: float) -> str:
     """« à 17:30 », « demain à 9:00 », « le 24/12 à 18:00 »."""
-    text = clock_text(epoch, now)
-    return text if text.startswith(("demain", "le ")) else f"à {text}"
+    when = datetime.fromtimestamp(epoch)
+    if when.date() == datetime.fromtimestamp(now).date():
+        return tr("à {hour}").format(hour=f"{when.hour}:{when.minute:02d}")
+    return clock_text(epoch, now)
 
 
 def headline(task: Task, now: float | None = None) -> str:
@@ -210,11 +219,17 @@ def headline(task: Task, now: float | None = None) -> str:
     now = time.time() if now is None else now
     when = every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
     if task.kind == "reminder":
-        kind, what = "Rappel", task.message
+        kind, what = tr("Rappel"), task.message
     elif task.kind == "request":
-        kind, what = "Demande", task.request
+        kind, what = tr("Demande"), task.request
     else:
-        kind = "Action" if not task.every_s else "Vérification" if task.report == "always" else "Surveillance"
+        kind = (
+            tr("Action")
+            if not task.every_s
+            else tr("Vérification")
+            if task.report == "always"
+            else tr("Surveillance")
+        )
         what = action_label({"tool": task.tool, "arguments": task.arguments})
     return shortened(f"{task.id}. {kind} {when} : {what}", HEADLINE_CHARS)
 
@@ -226,11 +241,11 @@ def doing(task: Task, now: float | None = None) -> str:
     parts = []
     if task.kind == "tool":
         labels = KEPT_LABELS if task.keep else REPORT_LABELS
-        parts.append(labels.get(task.report, REPORT_LABELS[task.report]).format(text=task.text))
+        parts.append(tr(labels.get(task.report, REPORT_LABELS[task.report])).format(text=task.text))
     if task.every_s and task.until:
-        parts.append(f"jusqu'à {clock_text(task.until, now)}")
+        parts.append(tr("jusqu'à {time}").format(time=clock_text(task.until, now)))
     if task.every_s and task.times:
-        parts.append(f"encore {task.times} fois")
+        parts.append(tr("encore {count} fois").format(count=task.times))
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
 
@@ -469,15 +484,22 @@ class Scheduler:
         now = self.clock()
         if task.until and now > task.until + LATE_S:  # the application was stopped meanwhile
             self._end(task)
-            self._tell(task, "Tâche terminée", f"Fin de la tâche : {describe(task, now)}.", "")
+            self._tell(
+                task,
+                tr("Tâche terminée"),
+                tr("Fin de la tâche : {task}.").format(task=describe(task, now)),
+                "",
+            )
             return
         late = now - task.next_run > LATE_S
         finished = False
         if task.kind == "reminder":
             spoken = task.message
             if late:
-                spoken = f"Rappel prévu à {clock_text(task.next_run, now)} : {task.message}"
-            self._tell(task, "Rappel", spoken, spoken)
+                spoken = tr("Rappel prévu à {time} : {text}").format(
+                    time=clock_text(task.next_run, now), text=task.message
+                )
+            self._tell(task, tr("Rappel"), spoken, spoken)
         elif task.kind == "request":
             if self.submit is not None:
                 self.submit(task.request)
@@ -493,7 +515,12 @@ class Scheduler:
         hub = self.hub
         tool = hub.get(task.tool) if hub is not None else None
         if tool is None:
-            self._tell(task, "Tâche arrêtée", f"Outil {task.tool} indisponible : {describe(task)}.", "")
+            self._tell(
+                task,
+                tr("Tâche arrêtée"),
+                tr("Outil {tool} indisponible : {task}.").format(tool=task.tool, task=describe(task)),
+                "",
+            )
             return True
         action = Action(task.tool, task.arguments, decision=SCHEDULED)
         level = self.level(tool)
@@ -508,15 +535,17 @@ class Scheduler:
         if self.journal is not None:
             label = f"Tâche programmée n° {task.id} : {describe(task)}"
             self.journal.record(AgentResult(label, actions=[action], duration_s=action.duration_s))
-        title = f"Tâche n° {task.id}"
+        title = tr("Tâche n° {id}").format(id=task.id)
         if level == "deny":
             self._tell(task, title, f"{action.result}\n{describe(task)}", "")
             return True
         if not action.ok:
             task.errors += 1
             over = task.errors >= MAX_ERRORS or not task.every_s
-            end = " Tâche arrêtée." if over and task.every_s else ""
-            self._tell(task, title, f"Échec : {action.result[:NOTIFIED_CHARS]}{end}", "")
+            end = " " + tr("Tâche arrêtée.") if over and task.every_s else ""
+            self._tell(
+                task, title, tr("Échec : {error}").format(error=action.result[:NOTIFIED_CHARS]) + end, ""
+            )
             return over
         task.errors = 0
         result, previous = without_remarks(action.result), task.last_result

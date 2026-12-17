@@ -31,6 +31,7 @@ from aivoicecontrol.config import (
 )
 from aivoicecontrol.dictation.pipeline import Stage, Status
 from aivoicecontrol.dictation.service import DictationService, engine_reusable
+from aivoicecontrol.translations import N_, set_language, tr
 from aivoicecontrol.ui.icons import LABELS, TrayState, make_icon
 from aivoicecontrol.ui.notify import Notifier
 
@@ -46,7 +47,7 @@ STAGE_STATES = {
     Stage.FOLLOW_UP: TrayState.FOLLOW_UP,
     Stage.DICTATING: TrayState.DICTATING,
 }
-PUNCTUATION_LABELS = {"dictee": "ponctuation dictée", "auto": "ponctuation automatique"}
+PUNCTUATION_LABELS = {"dictee": N_("ponctuation dictée"), "auto": N_("ponctuation automatique")}
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
 TASKS_REFRESH_MS = 60000
@@ -129,49 +130,50 @@ class TrayApp(QObject):
         self.state_action.setEnabled(False)
         menu.addSeparator()
 
-        self.active_action = menu.addAction("Dictée et commandes actives")
+        self.active_action = menu.addAction(tr("Dictée et commandes actives"))
         self.active_action.setCheckable(True)
         self.active_action.setChecked(True)
         self.active_action.toggled.connect(self.set_active)
 
-        punct = menu.addMenu("Ponctuation")
+        punct = menu.addMenu(tr("Ponctuation"))
         group = QActionGroup(punct)
         self.punct_actions: dict[str, QAction] = {}
-        for mode, label in (("dictee", "Dictée (« virgule », « point »…)"), ("auto", "Automatique")):
+        for mode, label in (("dictee", tr("Dictée (« virgule », « point »…)")), ("auto", tr("Automatique"))):
             action = punct.addAction(label)
             action.setCheckable(True)
             action.triggered.connect(lambda _=False, m=mode: self.set_punctuation(m))
             group.addAction(action)
             self.punct_actions[mode] = action
 
-        menu.addAction("Configuration…").triggered.connect(self.open_settings)
-        menu.addAction("Journal des actions…").triggered.connect(self.open_journal)
-        menu.addAction("Aide-mémoire…").triggered.connect(self.open_help)
-        menu.addAction("Nouvelle conversation").triggered.connect(self.new_conversation)
-        self.tasks_menu = menu.addMenu("Tâches programmées")
+        menu.addAction(tr("Configuration…")).triggered.connect(self.open_settings)
+        menu.addAction(tr("Journal des actions…")).triggered.connect(self.open_journal)
+        menu.addAction(tr("Aide-mémoire…")).triggered.connect(self.open_help)
+        menu.addAction(tr("Nouvelle conversation")).triggered.connect(self.new_conversation)
+        self.tasks_menu = menu.addMenu(tr("Tâches programmées"))
         self.tasks_menu.aboutToShow.connect(self._fill_tasks_menu)
         menu.aboutToShow.connect(self._fill_tasks_menu)
-        self._tasks_timer = QTimer(self)  # their times move on: refreshed now and then
-        self._tasks_timer.timeout.connect(self._fill_tasks_menu)
-        self._tasks_timer.start(TASKS_REFRESH_MS)
+        if not hasattr(self, "_tasks_timer"):  # the menu is made again when the language changes
+            self._tasks_timer = QTimer(self)  # their times move on: refreshed now and then
+            self._tasks_timer.timeout.connect(self._fill_tasks_menu)
+            self._tasks_timer.start(TASKS_REFRESH_MS)
         self._fill_tasks_menu()
         # the macros listed in their window, not here: the menu stays short however many there are
-        self.macros_action = menu.addAction("Macros…")
+        self.macros_action = menu.addAction(tr("Macros…"))
         self.macros_action.triggered.connect(self.open_macros)
         self.wake_action = menu.addAction("")
         self.wake_action.setCheckable(True)
         self.wake_action.setChecked(self.config.wake.enabled)
         self.wake_action.toggled.connect(self.set_wake)
-        self.speech_action = menu.addAction("Réponses à voix haute")
+        self.speech_action = menu.addAction(tr("Réponses à voix haute"))
         self.speech_action.setCheckable(True)
         self.speech_action.setChecked(self.config.tts.enabled)
         self.speech_action.toggled.connect(self.set_speech)
-        self.restart_action = menu.addAction("Relancer")
+        self.restart_action = menu.addAction(tr("Relancer"))
         self.restart_action.triggered.connect(
             lambda: self.apply_config(self.config, save=False, reuse_engine=False)
         )
         menu.addSeparator()
-        menu.addAction("Quitter").triggered.connect(self.quit)
+        menu.addAction(tr("Quitter")).triggered.connect(self.quit)
         self._menu = menu
         return menu
 
@@ -234,7 +236,7 @@ class TrayApp(QObject):
         if error is not None:
             service.stop()
             self.service = None
-            self._fail(f"Démarrage impossible : {error}")
+            self._fail(tr("Démarrage impossible : {error}").format(error=error))
             return
         self.service = service
         service.set_paused(self._paused)
@@ -245,6 +247,9 @@ class TrayApp(QObject):
         """Save the configuration and restart the service (keeping the loaded model if possible)."""
         if save:
             save_config(config, self.config_path)
+        if config.language != self.config.language:  # the menu in the new language
+            set_language(config.language)
+            self.tray.setContextMenu(self._build_menu())
         engine = None
         old = self.service
         if old is not None:
@@ -320,7 +325,7 @@ class TrayApp(QObject):
             agent.forget()
         self.tray.showMessage(
             "AIVoiceControl",
-            "Nouvelle conversation : les commandes précédentes sont oubliées.",
+            tr("Nouvelle conversation : les commandes précédentes sont oubliées."),
             make_icon(TrayState.READY),
             NOTIFY_MS,
         )
@@ -335,9 +340,13 @@ class TrayApp(QObject):
         menu.clear()
         scheduler = getattr(self.service, "scheduler", None)
         tasks = scheduler.tasks() if scheduler is not None else []
-        menu.setTitle(f"Tâches programmées ({len(tasks)})" if tasks else "Tâches programmées")
+        menu.setTitle(
+            tr("Tâches programmées ({count})").format(count=len(tasks)) if tasks else tr("Tâches programmées")
+        )
         if not tasks:
-            menu.addAction("Aucune tâche" if scheduler is not None else "Commandes vocales non démarrées")
+            menu.addAction(
+                tr("Aucune tâche") if scheduler is not None else tr("Commandes vocales non démarrées")
+            )
             menu.actions()[0].setEnabled(False)
             return
         for n, task in enumerate(tasks):
@@ -346,12 +355,12 @@ class TrayApp(QObject):
             menu.addAction(_menu_text(headline(task))).setEnabled(False)
             if what := doing(task):
                 menu.addAction(_menu_text(TASK_INDENT + what)).setEnabled(False)
-            menu.addAction(f"{TASK_INDENT}Annuler la tâche {task.id}").triggered.connect(
+            menu.addAction(TASK_INDENT + tr("Annuler la tâche {id}").format(id=task.id)).triggered.connect(
                 lambda _=False, i=task.id: self._cancel_task(i)
             )
         if len(tasks) > 1:
             menu.addSeparator()
-            menu.addAction("Tout annuler").triggered.connect(lambda: self._cancel_task(0))
+            menu.addAction(tr("Tout annuler")).triggered.connect(lambda: self._cancel_task(0))
 
     def _cancel_task(self, task_id: int) -> None:
         scheduler = getattr(self.service, "scheduler", None)
@@ -410,7 +419,7 @@ class TrayApp(QObject):
         if warning := name_not_recorded(name):
             self.tray.showMessage(
                 "AIVoiceControl",
-                f"{warning} Réglages › Écoute › « Enregistrer ma voix… ».",
+                warning + " " + tr("Réglages › Écoute › « Enregistrer ma voix… »."),
                 QSystemTrayIcon.MessageIcon.Warning,
                 NOTIFY_MS * 2,
             )
@@ -419,7 +428,7 @@ class TrayApp(QObject):
         """The microphone test of the settings: what the running dictation hears (any thread)."""
         service = self.service
         if service is None:
-            raise RuntimeError("l'assistant n'est pas lancé")
+            raise RuntimeError(tr("l'assistant n'est pas lancé"))
         return service.transcribe_sample(audio)
 
     def _voice_recording(self, active: bool) -> None:
@@ -557,10 +566,10 @@ class TrayApp(QObject):
         """Tell the user the request was heard and is being worked on."""
         body = f"« {request[:120]}{'…' if len(request) > 120 else ''} »"
         if self._notifier.failed:  # no notification daemon reachable over D-Bus: a tray message
-            self.tray.showMessage("Je réfléchis…", body, make_icon(TrayState.THINKING), NOTIFY_MS)
+            self.tray.showMessage(tr("Je réfléchis…"), body, make_icon(TrayState.THINKING), NOTIFY_MS)
             return
         self._notices.setdefault(request, []).append(
-            self._notifier.show("Je réfléchis…", body, timeout_ms=THINKING_MS)
+            self._notifier.show(tr("Je réfléchis…"), body, timeout_ms=THINKING_MS)
         )
 
     def _close_notice(self, request: str) -> None:
@@ -598,9 +607,9 @@ class TrayApp(QObject):
         punctuation = self.service.punctuation if self.service else self.config.dictation.punctuation
         for mode, action in self.punct_actions.items():
             action.setChecked(mode == punctuation)
-        self.state_action.setText(f"{self._label()} — {PUNCTUATION_LABELS[punctuation]}")
+        self.state_action.setText(f"{self._label()} — {tr(PUNCTUATION_LABELS[punctuation])}")
         name = self.config.wake.name
-        self.wake_action.setText(f"Mains libres (dire « {name} »)")
+        self.wake_action.setText(tr("Mains libres (dire « {name} »)").format(name=name))
         self.restart_action.setVisible(self.state is TrayState.ERROR)
         if self.state in ANIMATED:
             if not self._animation.isActive():
@@ -615,15 +624,23 @@ class TrayApp(QObject):
             lines.append(self.last_error)
         else:
             keys = self.config.hotkey
-            command = key_label(keys.command_key) if keys.command_key else "désactivées"
-            lines.append(f"Dictée : {key_label(keys.dictation_key)} · {PUNCTUATION_LABELS[punctuation]}")
-            lines.append(f"Commandes : {command}")
+            command = key_label(keys.command_key) if keys.command_key else tr("désactivées")
+            lines.append(
+                tr("Dictée : {key} · {punctuation}").format(
+                    key=key_label(keys.dictation_key), punctuation=tr(PUNCTUATION_LABELS[punctuation])
+                )
+            )
+            lines.append(tr("Commandes : {key}").format(key=command))
             if self._wake_active():
-                lines.append(f"Mains libres : dites « {self.config.wake.name} » suivi de la demande")
+                lines.append(
+                    tr("Mains libres : dites « {name} » suivi de la demande").format(
+                        name=self.config.wake.name
+                    )
+                )
         if self.last_text:
-            lines.append(f"Dernière dictée : {self.last_text[:80]}")
+            lines.append(tr("Dernière dictée : {text}").format(text=self.last_text[:80]))
         if self.last_command:
-            lines.append(f"Dernière commande : {self.last_command[:100]}")
+            lines.append(tr("Dernière commande : {text}").format(text=self.last_command[:100]))
         self.tray.setToolTip("\n".join(lines))
 
     def _wake_active(self) -> bool:
@@ -631,8 +648,8 @@ class TrayApp(QObject):
 
     def _label(self) -> str:
         if self.state is TrayState.READY and self._wake_active():
-            return f"Veille (« {self.config.wake.name} »)"
-        return LABELS[self.state]
+            return tr("Veille (« {name} »)").format(name=self.config.wake.name)
+        return tr(LABELS[self.state])
 
 
 def run(config_path: Path | None = None) -> int:
@@ -650,7 +667,7 @@ def run(config_path: Path | None = None) -> int:
     if not acquire_instance_lock():
         from PySide6.QtWidgets import QMessageBox
 
-        message = f"AIVoiceControl est déjà lancé (processus {running_pid() or '?'})."
+        message = tr("AIVoiceControl est déjà lancé (processus {pid}).").format(pid=running_pid() or "?")
         print(message, file=sys.stderr)
         QMessageBox.information(None, "AIVoiceControl", message)
         return 1

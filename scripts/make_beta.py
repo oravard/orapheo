@@ -88,7 +88,7 @@ def prepare_packaging(folder: Path, platform: str, version_line: str) -> None:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
-        if path.name.startswith("LISEZMOI"):
+        if path.name.startswith(("LISEZMOI", "README")):
             text = text.replace("{version}", version_line)
         if platform == "windows":
             if path.suffix == ".cmd" and not text.isascii():

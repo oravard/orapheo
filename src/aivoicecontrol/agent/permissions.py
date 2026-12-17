@@ -23,6 +23,7 @@ import logging
 from typing import Any, Literal
 
 from aivoicecontrol.config import PermissionsConfig
+from aivoicecontrol.translations import N_, tr
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ ALWAYS_CONFIRM = frozenset({"set_model", "set_model_permission"})
 
 Level = Literal["deny", "confirm", "allow"]
 LEVELS: tuple[Level, ...] = ("deny", "confirm", "allow")
-LABELS = {"deny": "interdit", "confirm": "avec confirmation", "allow": "autorisé"}
+LABELS = {"deny": N_("interdit"), "confirm": N_("avec confirmation"), "allow": N_("autorisé")}
 
 # Where a level came from (Policy.rule): the profile's tool or category entry, the global tool
 # entry, the profile's safe/risky level, the global safe/risky level (a model without a profile).
@@ -98,47 +99,68 @@ class Policy:
 
 # Why a confirmation is asked, told in the confirmation window: the settings deciding it.
 GLOBAL_REASONS = {
-    "read_window": "Lire une fenêtre est demandé pour tous les modèles (onglet Bureau, « Demander "
-    "avant de lire une fenêtre ») : son contenu est envoyé au fournisseur du modèle.",
-    "get_clipboard": "Lire le presse-papiers est demandé pour tous les modèles (onglet Bureau, "
-    "« Demander avant de lire le presse-papiers ») : il peut contenir un mot de passe.",
-    "signal_process": "Arrêter un programme est demandé pour tous les modèles, même ceux dont les "
-    "actions à risque sont autorisées : du travail non enregistré peut être perdu (onglet "
-    "Autorisations, « Demander avant d'arrêter un programme »).",
-    "power_action": "Éteindre, redémarrer ou fermer la session est demandé pour tous les modèles, "
-    "même ceux dont les actions à risque sont autorisées : du travail non enregistré peut être "
-    "perdu (onglet Autorisations, « Demander avant d'éteindre… »).",
+    "read_window": N_(
+        "Lire une fenêtre est demandé pour tous les modèles (onglet Bureau, « Demander "
+        "avant de lire une fenêtre ») : son contenu est envoyé au fournisseur du modèle."
+    ),
+    "get_clipboard": N_(
+        "Lire le presse-papiers est demandé pour tous les modèles (onglet Bureau, "
+        "« Demander avant de lire le presse-papiers ») : il peut contenir un mot de passe."
+    ),
+    "signal_process": N_(
+        "Arrêter un programme est demandé pour tous les modèles, même ceux dont les "
+        "actions à risque sont autorisées : du travail non enregistré peut être perdu (onglet "
+        "Autorisations, « Demander avant d'arrêter un programme »)."
+    ),
+    "power_action": N_(
+        "Éteindre, redémarrer ou fermer la session est demandé pour tous les modèles, "
+        "même ceux dont les actions à risque sont autorisées : du travail non enregistré peut être "
+        "perdu (onglet Autorisations, « Demander avant d'éteindre… »)."
+    ),
 }
-ALWAYS_REASON = "Changer de modèle ou ses autorisations est toujours demandé, quels que soient les réglages."
+ALWAYS_REASON = N_(
+    "Changer de modèle ou ses autorisations est toujours demandé, quels que soient les réglages."
+)
 
 
 def rule_reason(model: str, tool: str, category: str, risky: bool, source: Source) -> str:
     """« Le modèle X fait ses actions à risque avec confirmation (onglet Autorisations). »"""
     if tool in ALWAYS_CONFIRM:
-        return ALWAYS_REASON
-    kind = "à risque" if risky else "sans risque"
+        return tr(ALWAYS_REASON)
     if source == "global":
-        return GLOBAL_REASONS.get(
-            tool,
-            f"L'outil {tool} est réglé « avec confirmation » pour tous les modèles (section "
-            "[permissions.tools] du fichier de configuration).",
-        )
+        if tool in GLOBAL_REASONS:
+            return tr(GLOBAL_REASONS[tool])
+        return tr(
+            "L'outil {tool} est réglé « avec confirmation » pour tous les modèles (section "
+            "[permissions.tools] du fichier de configuration)."
+        ).format(tool=tool)
     if source == "tool":
-        return (
-            f"Le modèle {model} est réglé « avec confirmation » pour l'outil {tool} "
-            "(fichier de configuration)."
-        )
+        return tr(
+            "Le modèle {model} est réglé « avec confirmation » pour l'outil {tool} (fichier de "
+            "configuration)."
+        ).format(model=model, tool=tool)
     if source == "category":
-        return (
-            f"Le modèle {model} est réglé « avec confirmation » pour les outils « {category} » "
+        return tr(
+            "Le modèle {model} est réglé « avec confirmation » pour les outils « {category} » "
             "(fichier de configuration)."
-        )
+        ).format(model=model, category=category)
     if source == "risk":
-        return f"Le modèle {model} fait ses actions {kind} avec confirmation (onglet Autorisations)."
-    return (
-        f"Le modèle {model} n'a pas de réglage à lui : ses actions {kind} sont avec confirmation, "
+        if risky:
+            return tr(
+                "Le modèle {model} fait ses actions à risque avec confirmation (onglet Autorisations)."
+            ).format(model=model)
+        return tr(
+            "Le modèle {model} fait ses actions sans risque avec confirmation (onglet Autorisations)."
+        ).format(model=model)
+    if risky:
+        return tr(
+            "Le modèle {model} n'a pas de réglage à lui : ses actions à risque sont avec confirmation, "
+            "comme pour les modèles non listés (onglet Autorisations)."
+        ).format(model=model)
+    return tr(
+        "Le modèle {model} n'a pas de réglage à lui : ses actions sans risque sont avec confirmation, "
         "comme pour les modèles non listés (onglet Autorisations)."
-    )
+    ).format(model=model)
 
 
 def stricter_fallbacks(config: PermissionsConfig, models: list[str]) -> list[tuple[str, str]]:
@@ -164,7 +186,7 @@ def stricter_fallbacks(config: PermissionsConfig, models: list[str]) -> list[tup
             continue
         own = levels(model)
         said = [
-            f"{'à risque' if risk == 'risky' else 'sans risque'} : {LABELS[own[risk]]}"
+            f"{tr('à risque') if risk == 'risky' else tr('sans risque')} : {tr(LABELS[own[risk]])}"
             for risk in ("safe", "risky")
             if rank[own[risk]] < rank[main[risk]]
         ]

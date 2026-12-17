@@ -10,6 +10,8 @@ from enum import Enum
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 
+from aivoicecontrol.translations import N_
+
 
 class TrayState(Enum):
     LOADING = "loading"
@@ -24,17 +26,17 @@ class TrayState(Enum):
     ERROR = "error"
 
 
-LABELS = {
-    TrayState.LOADING: "Chargement…",
-    TrayState.READY: "Prêt",
-    TrayState.LISTENING: "Écoute",
-    TrayState.COMMAND: "Écoute (commande)",
-    TrayState.PROCESSING: "Transcription…",
-    TrayState.THINKING: "Réflexion…",
-    TrayState.FOLLOW_UP: "À l'écoute de la suite",
-    TrayState.DICTATING: "Dictée en cours",
-    TrayState.PAUSED: "En pause",
-    TrayState.ERROR: "Erreur",
+LABELS = {  # translated where shown (translations.tr)
+    TrayState.LOADING: N_("Chargement…"),
+    TrayState.READY: N_("Prêt"),
+    TrayState.LISTENING: N_("Écoute"),
+    TrayState.COMMAND: N_("Écoute (commande)"),
+    TrayState.PROCESSING: N_("Transcription…"),
+    TrayState.THINKING: N_("Réflexion…"),
+    TrayState.FOLLOW_UP: N_("À l'écoute de la suite"),
+    TrayState.DICTATING: N_("Dictée en cours"),
+    TrayState.PAUSED: N_("En pause"),
+    TrayState.ERROR: N_("Erreur"),
 }
 
 _COLORS = {

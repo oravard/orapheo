@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from aivoicecontrol.appdirs import cache_dir
+from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize, user_dirs
 
 if TYPE_CHECKING:
@@ -120,9 +121,11 @@ WORDCRAFT = Connector(
     "où elle est.",
     ("open_document",),  # only inside its agent folder: documents are opened by open_path
     "wordcraft/agent-connection.json",
-    "traitement de texte : ouvrir, corriger, mettre en forme et créer des documents (.docx, .odt, "
-    ".rtf, .md…)",
-    "serveur d'outils livré avec WordCraft (wordcraft-cli, licence Apache-2.0)",
+    N_(
+        "traitement de texte : ouvrir, corriger, mettre en forme et créer des documents (.docx, .odt, "
+        ".rtf, .md…)"
+    ),
+    N_("serveur d'outils livré avec WordCraft (wordcraft-cli, licence Apache-2.0)"),
     "ArtCraft Launcher (AppImage)",
 )
 CONNECTORS = (WORDCRAFT,)
@@ -445,21 +448,25 @@ def status_for(
         return None
     chosen = next((a for a in apps if a.id == chosen_id), None)
     if chosen is None or not is_connector_app(connector, chosen):
-        role = ROLES_BY_KEY[connector.role].label.lower()
-        return False, (
-            f"{connector.name} est installé : choisissez-le comme {role} pour que l'assistant "
+        role = tr(ROLES_BY_KEY[connector.role].label).lower()
+        return False, tr(
+            "{name} est installé : choisissez-le comme {role} pour que l'assistant "
             "utilise ses propres outils (plus sûrs que ses fenêtres)"
-        )
+        ).format(name=connector.name, role=role)
     if server_command(connector, chosen) is None:
         return (
             False,
-            f"{connector.name} choisi, mais son serveur d'outils ({connector.program}) est introuvable",
+            tr("{name} choisi, mais son serveur d'outils ({program}) est introuvable").format(
+                name=connector.name, program=connector.program
+            ),
         )
     if window:
-        return True, (
-            f"{connector.name} piloté par ses outils dans sa fenêtre, aussi celles que vous ouvrez "
-            f"(sous Linux, après une nouvelle session) ; vous enregistrez vous-même, ses copies vont "
-            f"dans {shown_path(agent_folder(connector))}"
-        )
+        return True, tr(
+            "{name} piloté par ses outils dans sa fenêtre, aussi celles que vous ouvrez "
+            "(sous Linux, après une nouvelle session) ; vous enregistrez vous-même, ses copies vont "
+            "dans {folder}"
+        ).format(name=connector.name, folder=shown_path(agent_folder(connector)))
     _, write = folders(connector)
-    return True, f"{connector.name} piloté par ses outils ; il enregistre dans {shown_path(write)}"
+    return True, tr("{name} piloté par ses outils ; il enregistre dans {folder}").format(
+        name=connector.name, folder=shown_path(write)
+    )

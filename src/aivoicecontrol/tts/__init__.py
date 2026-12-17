@@ -6,6 +6,7 @@ import random
 from datetime import datetime
 
 from aivoicecontrol.config import Config
+from aivoicecontrol.translations import tr
 from aivoicecontrol.tts.speaker import Speaker
 
 __all__ = [
@@ -156,7 +157,7 @@ def spoken_answer(answer: str, error: str = "") -> str:
 
     if answer.strip():
         return plain_text(answer)
-    return "Désolé, la commande n'a pas abouti." if error else ""
+    return tr("Désolé, la commande n'a pas abouti.") if error else ""
 
 
 def filler(language: str, previous: str = "", rng: random.Random | None = None) -> str:

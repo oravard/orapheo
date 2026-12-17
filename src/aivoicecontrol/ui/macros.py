@@ -47,9 +47,10 @@ from aivoicecontrol.agent.macros import (
 )
 from aivoicecontrol.agent.plan import MAX_STEPS
 from aivoicecontrol.agent.quick_book import QuickBook, QuickCommand, quick_key
+from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import display_path
 
-NEW_LABEL = "(nouvelle macro)"
+NEW_LABEL = N_("(nouvelle macro)")
 ERROR_STYLE = "color: #c92a2a;"
 HINT_STYLE = "color: palette(mid);"
 
@@ -91,7 +92,7 @@ class StepRows(QWidget):
         label.setMinimumWidth(24)
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         edit = QLineEdit(text, row)
-        edit.setPlaceholderText("ex. créer le dossier « ~/Documents/TP {numéro} »")
+        edit.setPlaceholderText(tr("ex. créer le dossier « ~/Documents/TP {numéro} »"))
         edit.textChanged.connect(lambda _: self._on_change())
         edit.returnPressed.connect(lambda e=edit: self.add_after(self.edits.index(e)))
         edit.installEventFilter(self)
@@ -168,7 +169,7 @@ class MacrosWindow(QDialog):
         self.book = MacroBook(path)
         if quick_path is None and path is not None:
             quick_path = path.with_name("quick.toml")
-        self.setWindowTitle("AIVoiceControl — Macros et commandes rapides")
+        self.setWindowTitle(tr("AIVoiceControl — Macros et commandes rapides"))
         self.resize(980, 560)
         self._macros: list[Macro] = []  # as in the file
         self._new: Macro | None = None  # a new macro not saved yet, listed last
@@ -179,9 +180,9 @@ class MacrosWindow(QDialog):
         # --- left: the macros ---
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._row_changed)
-        new_button = self._button("Nouvelle", self.new_macro)
-        self.copy_button = self._button("Dupliquer", self.duplicate)
-        self.delete_button = self._button("Supprimer", self.delete_current)
+        new_button = self._button(tr("Nouvelle"), self.new_macro)
+        self.copy_button = self._button(tr("Dupliquer"), self.duplicate)
+        self.delete_button = self._button(tr("Supprimer"), self.delete_current)
         left_buttons = QHBoxLayout()
         for b in (new_button, self.copy_button, self.delete_button):
             left_buttons.addWidget(b)
@@ -193,12 +194,14 @@ class MacrosWindow(QDialog):
 
         # --- right: the form ---
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("ex. prépare le TP")
+        self.name_edit.setPlaceholderText(tr("ex. prépare le TP"))
         self.name_edit.textChanged.connect(lambda _: self._changed())
         self.name_edit.installEventFilter(self)
         name_hint = QLabel(
-            "Ce qui change d'une fois à l'autre s'écrit entre accolades : {numéro}. Une phrase entière "
-            "dite à la suite se met à la fin du nom : « demande à Paul {question} »."
+            tr(
+                "Ce qui change d'une fois à l'autre s'écrit entre accolades : {numéro}. Une phrase entière "
+                "dite à la suite se met à la fin du nom : « demande à Paul {question} »."
+            )
         )
         name_hint.setWordWrap(True)
         name_hint.setStyleSheet(HINT_STYLE)
@@ -208,23 +211,23 @@ class MacrosWindow(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.steps)
-        self.add_button = self._button("+ Ajouter", lambda: self.steps.add_after())
+        self.add_button = self._button(tr("+ Ajouter"), lambda: self.steps.add_after())
         step_buttons = QHBoxLayout()
         step_buttons.addWidget(self.add_button)
-        step_buttons.addWidget(self._button("Monter", lambda: self.steps.move_current(-1)))
-        step_buttons.addWidget(self._button("Descendre", lambda: self.steps.move_current(1)))
-        step_buttons.addWidget(self._button("Retirer", self.steps.remove_current))
+        step_buttons.addWidget(self._button(tr("Monter"), lambda: self.steps.move_current(-1)))
+        step_buttons.addWidget(self._button(tr("Descendre"), lambda: self.steps.move_current(1)))
+        step_buttons.addWidget(self._button(tr("Retirer"), self.steps.remove_current))
         step_buttons.addStretch(1)
         insert_buttons = QHBoxLayout()
         self.path_button = QToolButton()
-        self.path_button.setText("Insérer un chemin…")
+        self.path_button.setText(tr("Insérer un chemin…"))
         self.path_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         path_menu = QMenu(self.path_button)
-        path_menu.addAction("Un fichier…").triggered.connect(lambda: self.insert_path(folder=False))
-        path_menu.addAction("Un dossier…").triggered.connect(lambda: self.insert_path(folder=True))
+        path_menu.addAction(tr("Un fichier…")).triggered.connect(lambda: self.insert_path(folder=False))
+        path_menu.addAction(tr("Un dossier…")).triggered.connect(lambda: self.insert_path(folder=True))
         self.path_button.setMenu(path_menu)
         self.param_button = QToolButton()
-        self.param_button.setText("Insérer {paramètre}")
+        self.param_button.setText(tr("Insérer {paramètre}"))
         self.param_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.param_menu = QMenu(self.param_button)
         self.param_menu.aboutToShow.connect(self._fill_param_menu)
@@ -232,23 +235,23 @@ class MacrosWindow(QDialog):
         insert_buttons.addWidget(self.path_button)
         insert_buttons.addWidget(self.param_button)
         insert_buttons.addStretch(1)
-        steps_hint = QLabel("À l'infinitif et précises : dossiers, fichiers, destinataires.")
+        steps_hint = QLabel(tr("À l'infinitif et précises : dossiers, fichiers, destinataires."))
         steps_hint.setStyleSheet(HINT_STYLE)
 
-        self.changes_box = QCheckBox("Elle crée, modifie, envoie ou supprime quelque chose")
+        self.changes_box = QCheckBox(tr("Elle crée, modifie, envoie ou supprime quelque chose"))
         self.changes_box.toggled.connect(lambda _: self._changed())
-        changes_hint = QLabel("Une confirmation est alors demandée au lancement.")
+        changes_hint = QLabel(tr("Une confirmation est alors demandée au lancement."))
         changes_hint.setStyleSheet(HINT_STYLE)
 
         self.form = QWidget()
         form = QVBoxLayout(self.form)
         form.setContentsMargins(0, 0, 0, 0)
-        form.addWidget(QLabel("<b>Phrase qui la lance</b>"))
+        form.addWidget(QLabel(tr("<b>Phrase qui la lance</b>")))
         form.addWidget(self.name_edit)
         form.addWidget(name_hint)
         form.addWidget(self.params_label)
         form.addSpacing(8)
-        form.addWidget(QLabel("<b>Étapes</b>"))
+        form.addWidget(QLabel(tr("<b>Étapes</b>")))
         form.addWidget(steps_hint)
         form.addWidget(scroll, 1)
         form.addLayout(step_buttons)
@@ -265,16 +268,18 @@ class MacrosWindow(QDialog):
         # --- bottom ---
         self.message = QLabel()
         self.message.setWordWrap(True)
-        self.revert_button = self._button("Annuler les modifications", self.revert)
-        self.save_button = self._button("Enregistrer", self.save)
-        file_button = self._button("Ouvrir le fichier…", self.open_file)
-        file_button.setToolTip(f"Le fichier des macros dans l'éditeur de texte : {self.book.path}")
+        self.revert_button = self._button(tr("Annuler les modifications"), self.revert)
+        self.save_button = self._button(tr("Enregistrer"), self.save)
+        file_button = self._button(tr("Ouvrir le fichier…"), self.open_file)
+        file_button.setToolTip(
+            tr("Le fichier des macros dans l'éditeur de texte : {path}").format(path=self.book.path)
+        )
         bottom = QHBoxLayout()
         bottom.addWidget(file_button)
         bottom.addWidget(self.message, 1)
         bottom.addWidget(self.revert_button)
         bottom.addWidget(self.save_button)
-        bottom.addWidget(self._button("Fermer", self.close))
+        bottom.addWidget(self._button(tr("Fermer"), self.close))
 
         macros_page = QWidget()
         page = QVBoxLayout(macros_page)
@@ -282,8 +287,8 @@ class MacrosWindow(QDialog):
         page.addLayout(bottom)
         self.quick = QuickPanel(QuickBook(quick_path), self)
         self.tabs = QTabWidget()
-        self.tabs.addTab(macros_page, "Macros")
-        self.tabs.addTab(self.quick, "Commandes rapides")
+        self.tabs.addTab(macros_page, tr("Macros"))
+        self.tabs.addTab(self.quick, tr("Commandes rapides"))
         layout = QVBoxLayout(self)
         layout.addWidget(self.tabs, 1)
 
@@ -309,8 +314,8 @@ class MacrosWindow(QDialog):
         buttons = QMessageBox.StandardButton
         answer = QMessageBox.question(
             self,
-            "Macro modifiée",
-            f"Enregistrer les modifications de « {name or NEW_LABEL} » ?",
+            tr("Macro modifiée"),
+            tr("Enregistrer les modifications de « {name} » ?").format(name=name or tr(NEW_LABEL)),
             buttons.Save | buttons.Discard | buttons.Cancel,
             buttons.Save,
         )
@@ -318,11 +323,14 @@ class MacrosWindow(QDialog):
 
     def ask_delete(self, name: str, quick: bool = False) -> bool:
         buttons = QMessageBox.StandardButton
-        what = "la commande rapide" if quick else "la macro"
         answer = QMessageBox.question(
             self,
-            f"Supprimer {what}",
-            f"Supprimer {what} « {name} » ?",
+            tr("Supprimer la commande rapide") if quick else tr("Supprimer la macro"),
+            (
+                tr("Supprimer la commande rapide « {name} » ?")
+                if quick
+                else tr("Supprimer la macro « {name} » ?")
+            ).format(name=name),
             buttons.Yes | buttons.No,
             buttons.No,
         )
@@ -330,14 +338,14 @@ class MacrosWindow(QDialog):
 
     def ask_param(self) -> str:
         name, ok = QInputDialog.getText(
-            self, "Nouveau paramètre", "Nom du paramètre (ex. numéro, question) :"
+            self, tr("Nouveau paramètre"), tr("Nom du paramètre (ex. numéro, question) :")
         )
         return name if ok else ""
 
     def ask_path(self, folder: bool) -> str:
         if folder:
-            return QFileDialog.getExistingDirectory(self, "Choisir un dossier", str(Path.home()))
-        return QFileDialog.getOpenFileName(self, "Choisir un fichier", str(Path.home()))[0]
+            return QFileDialog.getExistingDirectory(self, tr("Choisir un dossier"), str(Path.home()))
+        return QFileDialog.getOpenFileName(self, tr("Choisir un fichier"), str(Path.home()))[0]
 
     # --- the list ---
 
@@ -367,7 +375,7 @@ class MacrosWindow(QDialog):
         for macro in self._macros:
             self.list.addItem(QListWidgetItem(macro.name))
         if self._new is not None:
-            self.list.addItem(QListWidgetItem(NEW_LABEL))
+            self.list.addItem(QListWidgetItem(tr(NEW_LABEL)))
         if row < 0 and self.list.count():
             row = 0
         self.list.setCurrentRow(row)
@@ -456,7 +464,9 @@ class MacrosWindow(QDialog):
     def problem(self) -> str:
         """Why the form cannot be saved ("" when it can)."""
         if self.book.problem:
-            return f"Fichier des macros illisible, à corriger à la main : {self.book.problem}"
+            return tr("Fichier des macros illisible, à corriger à la main : {problem}").format(
+                problem=self.book.problem
+            )
         macro = self.edited()
         if why := check(macro.name, macro.steps, macro.params):
             return why
@@ -465,14 +475,14 @@ class MacrosWindow(QDialog):
             if macro_key(other.name) == macro_key(macro.name) and macro_key(other.name) != macro_key(
                 original
             ):
-                return f"Une autre macro s'appelle déjà « {other.name} »."
+                return tr("Une autre macro s'appelle déjà « {name} ».").format(name=other.name)
         return ""
 
     def _changed(self) -> None:
         loaded = self._loaded is not None
         macro = self.edited()
         self.params_label.setText(
-            "Paramètres : " + ", ".join(macro.params) if macro.params else "Paramètres : aucun"
+            tr("Paramètres : ") + ", ".join(macro.params) if macro.params else tr("Paramètres : aucun")
         )
         self.add_button.setEnabled(loaded and len(self.steps.edits) < MAX_STEPS)
         dirty = self.dirty()
@@ -482,10 +492,10 @@ class MacrosWindow(QDialog):
             self.message.setText("⚠ " + why)
         elif not loaded:
             self.message.setStyleSheet(HINT_STYLE)
-            self.message.setText("Aucune macro : « Nouvelle » pour en créer une.")
+            self.message.setText(tr("Aucune macro : « Nouvelle » pour en créer une."))
         else:
             self.message.setStyleSheet(HINT_STYLE)
-            self.message.setText("Modifications non enregistrées." if dirty else "")
+            self.message.setText(tr("Modifications non enregistrées.") if dirty else "")
         self.save_button.setEnabled(loaded and dirty and not why)
         self.revert_button.setEnabled(loaded and dirty and not self._is_new())
         self.copy_button.setEnabled(loaded and not self._is_new())
@@ -531,7 +541,7 @@ class MacrosWindow(QDialog):
             )
         if self.edited().params:
             self.param_menu.addSeparator()
-        self.param_menu.addAction("Nouveau paramètre…").triggered.connect(lambda: self.insert_param(""))
+        self.param_menu.addAction(tr("Nouveau paramètre…")).triggered.connect(lambda: self.insert_param(""))
 
     def insert_param(self, name: str) -> None:
         name = (name or self.ask_param()).strip().strip("{}").strip()
@@ -559,7 +569,8 @@ class MacrosWindow(QDialog):
 
     def duplicate(self) -> None:
         macro = self.edited()
-        self.new_macro(Macro(f"{macro.name} (copie)", list(macro.steps), list(macro.params), macro.changes))
+        copy_name = tr("{name} (copie)").format(name=macro.name)
+        self.new_macro(Macro(copy_name, list(macro.steps), list(macro.params), macro.changes))
 
     def delete_current(self) -> None:
         if self._is_new():
@@ -572,7 +583,7 @@ class MacrosWindow(QDialog):
         try:
             self.book.delete(self._loaded.name)
         except OSError as exc:
-            self._error(f"Macro non supprimée : {exc}")
+            self._error(tr("Macro non supprimée : {error}").format(error=exc))
             return
         self._loaded = None
         self.refresh_keep_row(min(row, len(self.book.macros()) - 1))
@@ -595,7 +606,7 @@ class MacrosWindow(QDialog):
         try:
             self.book.put(macro, replacing=replacing)
         except OSError as exc:
-            self._error(f"Macro non enregistrée : {exc}")
+            self._error(tr("Macro non enregistrée : {error}").format(error=exc))
             return False
         self._new = None
         self._macros = self.book.macros()
@@ -604,7 +615,7 @@ class MacrosWindow(QDialog):
         if reload:
             self.refresh()
             self.message.setStyleSheet(HINT_STYLE)
-            self.message.setText(f"Macro « {macro.name} » enregistrée.")
+            self.message.setText(tr("Macro « {name} » enregistrée.").format(name=macro.name))
         return True
 
     def _error(self, text: str) -> None:
@@ -642,7 +653,7 @@ class QuickPanel(QWidget):
 
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._row_changed)
-        self.delete_button = self._button("Supprimer", self.delete_current)
+        self.delete_button = self._button(tr("Supprimer"), self.delete_current)
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
@@ -659,18 +670,21 @@ class QuickPanel(QWidget):
         steps_scroll.setWidgetResizable(True)
         steps_scroll.setWidget(self.steps)
         explain = QLabel(
-            "Une commande rapide refait ces appels tels quels, tout de suite et sans le modèle. Pour les "
-            "changer, refaites la demande puis dites « retiens ça comme commande rapide » sous le même nom."
+            tr(
+                "Une commande rapide refait ces appels tels quels, tout de suite et sans le modèle. Pour les "
+                "changer, refaites la demande puis dites « retiens ça comme commande rapide » sous le même "
+                "nom."
+            )
         )
         explain.setWordWrap(True)
         explain.setStyleSheet(HINT_STYLE)
         self.form = QWidget()
         form = QVBoxLayout(self.form)
         form.setContentsMargins(0, 0, 0, 0)
-        form.addWidget(QLabel("<b>Phrase qui la lance</b>"))
+        form.addWidget(QLabel(tr("<b>Phrase qui la lance</b>")))
         form.addWidget(self.name_edit)
         form.addSpacing(8)
-        form.addWidget(QLabel("<b>Ce qu'elle fait</b>"))
+        form.addWidget(QLabel(tr("<b>Ce qu'elle fait</b>")))
         form.addWidget(steps_scroll, 1)
         form.addWidget(explain)
 
@@ -681,16 +695,20 @@ class QuickPanel(QWidget):
 
         self.message = QLabel()
         self.message.setWordWrap(True)
-        self.revert_button = self._button("Annuler les modifications", self.revert)
-        self.save_button = self._button("Enregistrer", self.save)
-        file_button = self._button("Ouvrir le fichier…", self.open_file)
-        file_button.setToolTip(f"Le fichier des commandes rapides dans l'éditeur de texte : {self.book.path}")
+        self.revert_button = self._button(tr("Annuler les modifications"), self.revert)
+        self.save_button = self._button(tr("Enregistrer"), self.save)
+        file_button = self._button(tr("Ouvrir le fichier…"), self.open_file)
+        file_button.setToolTip(
+            tr("Le fichier des commandes rapides dans l'éditeur de texte : {path}").format(
+                path=self.book.path
+            )
+        )
         bottom = QHBoxLayout()
         bottom.addWidget(file_button)
         bottom.addWidget(self.message, 1)
         bottom.addWidget(self.revert_button)
         bottom.addWidget(self.save_button)
-        bottom.addWidget(self._button("Fermer", window.close))
+        bottom.addWidget(self._button(tr("Fermer"), window.close))
         layout = QVBoxLayout(self)
         layout.addWidget(splitter, 1)
         layout.addLayout(bottom)
@@ -785,15 +803,17 @@ class QuickPanel(QWidget):
 
     def problem(self) -> str:
         if self.book.problem:
-            return f"Fichier des commandes rapides illisible, à corriger à la main : {self.book.problem}"
+            return tr("Fichier des commandes rapides illisible, à corriger à la main : {problem}").format(
+                problem=self.book.problem
+            )
         name = self.edited()
         if not quick_key(name):
             return "Phrase manquante."
         original = quick_key(self._loaded.name) if self._loaded else ""
         if any(quick_key(c.name) == quick_key(name) != original for c in self._commands):
-            return f"Une autre commande rapide s'appelle déjà « {name} »."
+            return tr("Une autre commande rapide s'appelle déjà « {name} ».").format(name=name)
         if self.window_.book.get(name) is not None:
-            return f"Une macro s'appelle déjà « {name} »."
+            return tr("Une macro s'appelle déjà « {name} ».").format(name=name)
         return ""
 
     def _changed(self) -> None:
@@ -806,11 +826,11 @@ class QuickPanel(QWidget):
         elif not loaded:
             self.message.setStyleSheet(HINT_STYLE)
             self.message.setText(
-                "Aucune commande rapide. Après une demande, dites « retiens ça comme commande rapide »."
+                tr("Aucune commande rapide. Après une demande, dites « retiens ça comme commande rapide ».")
             )
         else:
             self.message.setStyleSheet(HINT_STYLE)
-            self.message.setText("Modifications non enregistrées." if dirty else "")
+            self.message.setText(tr("Modifications non enregistrées.") if dirty else "")
         self.save_button.setEnabled(dirty and not why)
         self.revert_button.setEnabled(dirty)
         self.delete_button.setEnabled(loaded)
@@ -825,14 +845,14 @@ class QuickPanel(QWidget):
         try:
             self.book.put(renamed, replacing=self._loaded.name)
         except OSError as exc:
-            self._error(f"Commande rapide non enregistrée : {exc}")
+            self._error(tr("Commande rapide non enregistrée : {error}").format(error=exc))
             return False
         self._loaded = renamed
         self._commands = self.book.commands()
         if reload:
             self.refresh()
             self.message.setStyleSheet(HINT_STYLE)
-            self.message.setText(f"Commande rapide « {renamed.name} » enregistrée.")
+            self.message.setText(tr("Commande rapide « {name} » enregistrée.").format(name=renamed.name))
         return True
 
     def delete_current(self) -> None:
@@ -842,7 +862,7 @@ class QuickPanel(QWidget):
         try:
             self.book.delete(self._loaded.name)
         except OSError as exc:
-            self._error(f"Commande rapide non supprimée : {exc}")
+            self._error(tr("Commande rapide non supprimée : {error}").format(error=exc))
             return
         self._loaded = None
         self._commands = self.book.commands()
@@ -852,7 +872,7 @@ class QuickPanel(QWidget):
 
     def open_file(self) -> None:
         if not self.book.path.exists():
-            self._error("Aucune commande rapide enregistrée pour l'instant.")
+            self._error(tr("Aucune commande rapide enregistrée pour l'instant."))
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.book.path)))
 

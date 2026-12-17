@@ -313,7 +313,7 @@ def test_command_prompt_and_request_cleaning():
     assert (
         DictationFormatter("fr").command_prompt == "Ouvre le dossier workspace slash projets slash factures."
     )
-    assert DictationFormatter("en").command_prompt is None
+    assert DictationFormatter("de").command_prompt is None
     assert f.clean_request("Ouvre workspace slash Surveo Slash target.") == "Ouvre workspace/Surveo/target."
     assert f.clean_request("ouvre documents barre oblique factures") == "ouvre documents/factures"
     assert f.clean_request("Ouvre le dossier slashdot") == "Ouvre le dossier slashdot"

@@ -19,13 +19,14 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVB
 
 from aivoicecontrol.audio import level
 from aivoicecontrol.audio.level import FLOOR_DB, GOOD_ZONE, LevelMeter, Reading
+from aivoicecontrol.translations import N_, tr
 
 log = logging.getLogger(__name__)
 
 METER_MIN_DB = -70.0  # left end of the meter
 REFRESH_MS = 50
 SENTENCE_MAX_S = 8.0
-SENTENCE_HINT = "« Jason, ouvre le dossier Documents et cherche le rapport de mars. »"
+SENTENCE_HINT = N_("« Jason, ouvre le dossier Documents et cherche le rapport de mars. »")
 VOICE_LOAD_S = 90.0  # the local voice is downloaded the first time
 
 
@@ -43,8 +44,10 @@ class LevelBar(QWidget):
         self.setMinimumHeight(22)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setToolTip(
-            f"De {METER_MIN_DB:.0f} dB (silence) à 0 dB (le plus fort possible). Zone verte : niveau "
-            "conseillé quand vous parlez. Trait gris : bruit de la pièce. Bout rouge : saturation."
+            tr(
+                "De {floor} dB (silence) à 0 dB (le plus fort possible). Zone verte : niveau "
+                "conseillé quand vous parlez. Trait gris : bruit de la pièce. Bout rouge : saturation."
+            ).format(floor=f"{METER_MIN_DB:.0f}")
         )
 
     def set_reading(self, reading: Reading | None) -> None:
@@ -132,17 +135,21 @@ class MicTester(QWidget):
         self._timer.setInterval(REFRESH_MS)
         self._timer.timeout.connect(self._refresh)
 
-        self.toggle = QPushButton("Tester le micro")
+        self.toggle = QPushButton(tr("Tester le micro"))
         self.toggle.setAutoDefault(False)
         self.toggle.clicked.connect(self._toggle)
         self.bar = LevelBar()
-        self.status = QLabel("Montre le niveau du micro choisi, et ce que la transcription en comprend.")
+        self.status = QLabel(tr("Montre le niveau du micro choisi, et ce que la transcription en comprend."))
         self.status.setWordWrap(True)
-        self.record = QPushButton("Enregistrer une phrase")
+        self.record = QPushButton(tr("Enregistrer une phrase"))
         self.record.setAutoDefault(False)
-        self.record.setToolTip(f"Jusqu'à {SENTENCE_MAX_S:.0f} s ; dites par exemple {SENTENCE_HINT}")
+        self.record.setToolTip(
+            tr("Jusqu'à {seconds} s ; dites par exemple {sentence}").format(
+                seconds=f"{SENTENCE_MAX_S:.0f}", sentence=tr(SENTENCE_HINT)
+            )
+        )
         self.record.clicked.connect(self._toggle_sentence)
-        self.play = QPushButton("Réécouter")
+        self.play = QPushButton(tr("Réécouter"))
         self.play.setAutoDefault(False)
         self.play.clicked.connect(self._play)
         self.heard = QLabel()
@@ -191,10 +198,10 @@ class MicTester(QWidget):
         except CaptureError as exc:
             if self._on_listening is not None:
                 self._on_listening(False)
-            self.status.setText(f"Micro impossible à ouvrir : {exc}")
+            self.status.setText(tr("Micro impossible à ouvrir : {error}").format(error=exc))
             return
         self._recorder = recorder
-        self.toggle.setText("Arrêter le test")
+        self.toggle.setText(tr("Arrêter le test"))
         self.record.setEnabled(True)
         self.bar.setEnabled(True)
         self._timer.start()
@@ -220,10 +227,10 @@ class MicTester(QWidget):
             self.start()
 
     def _show_idle(self) -> None:
-        self.toggle.setText("Tester le micro")
+        self.toggle.setText(tr("Tester le micro"))
         self.bar.set_reading(None)
         self.bar.setEnabled(False)
-        self.record.setText("Enregistrer une phrase")
+        self.record.setText(tr("Enregistrer une phrase"))
         self.record.setEnabled(False)
         self.play.setEnabled(self.sentence is not None)
 
@@ -240,7 +247,7 @@ class MicTester(QWidget):
         self.status.setText(reading.message)
         if self._sentence is not None:
             left = SENTENCE_MAX_S - (time.monotonic() - self._sentence_started)
-            self.record.setText(f"Arrêter ({max(0, int(left + 0.99))} s)")
+            self.record.setText(tr("Arrêter ({seconds} s)").format(seconds=max(0, int(left + 0.99))))
             if left <= 0:
                 self._end_sentence()
 
@@ -252,7 +259,7 @@ class MicTester(QWidget):
                 self._sentence = []
             self._sentence_started = time.monotonic()
             self.play.setEnabled(False)
-            self.heard.setText(f"Parlez, par exemple : {SENTENCE_HINT}")
+            self.heard.setText(tr("Parlez, par exemple : {sentence}").format(sentence=tr(SENTENCE_HINT)))
         else:
             self._end_sentence()
 
@@ -260,16 +267,18 @@ class MicTester(QWidget):
         with self._lock:
             chunks, self._sentence = self._sentence, None
             rate = self._rate
-        self.record.setText("Enregistrer une phrase")
+        self.record.setText(tr("Enregistrer une phrase"))
         if not chunks:
-            self.heard.setText("Rien n'a été reçu du micro.")
+            self.heard.setText(tr("Rien n'a été reçu du micro."))
             return
         self.sentence, self.sentence_rate = np.concatenate(chunks), rate
         self.play.setEnabled(True)
         if self._transcribe is None:
-            self.heard.setText("Phrase enregistrée. (La transcription demande que l'assistant soit lancé.)")
+            self.heard.setText(
+                tr("Phrase enregistrée. (La transcription demande que l'assistant soit lancé.)")
+            )
             return
-        self.heard.setText("Transcription…")
+        self.heard.setText(tr("Transcription…"))
         threading.Thread(
             target=self._run_transcription, args=(self.sentence, rate), name="mic-test-stt", daemon=True
         ).start()
@@ -287,11 +296,13 @@ class MicTester(QWidget):
 
     def _transcribed(self, result: object) -> None:
         if isinstance(result, Exception):
-            self.heard.setText(f"Transcription impossible : {result}")
+            self.heard.setText(tr("Transcription impossible : {error}").format(error=result))
         elif not result:
-            self.heard.setText("La transcription n'a entendu aucune parole : parlez plus fort ou plus près.")
+            self.heard.setText(
+                tr("La transcription n'a entendu aucune parole : parlez plus fort ou plus près.")
+            )
         else:
-            self.heard.setText(f"La transcription a compris : « {result} »")
+            self.heard.setText(tr("La transcription a compris : « {text} »").format(text=result))
 
     def _play(self) -> None:
         if self.sentence is None:
@@ -306,7 +317,7 @@ class MicTester(QWidget):
             try:
                 sd.play(resample(self.sentence, self.sentence_rate, 48000), 48000, device=self._output_device)
             except Exception:
-                self.heard.setText(f"Lecture impossible : {exc}")
+                self.heard.setText(tr("Lecture impossible : {error}").format(error=exc))
 
 
 class _Reporting:
@@ -352,7 +363,7 @@ class VoiceTester(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(100)
         self._timer.timeout.connect(self._follow)
-        self.button = QPushButton("Tester la voix")
+        self.button = QPushButton(tr("Tester la voix"))
         self.button.setAutoDefault(False)
         self.button.clicked.connect(self.test)
         self.status = QLabel()
@@ -380,7 +391,7 @@ class VoiceTester(QWidget):
         self._said = False
         self._asked_at = time.monotonic()
         self.button.setEnabled(False)
-        self.status.setText("Chargement de la voix…" if not speaker.ready.is_set() else "Lecture…")
+        self.status.setText(tr("Chargement de la voix…") if not speaker.ready.is_set() else tr("Lecture…"))
         self._timer.start()
 
     def _follow(self) -> None:
@@ -391,24 +402,24 @@ class VoiceTester(QWidget):
         speaker, engine = self._current
         if not speaker.ready.is_set():
             if time.monotonic() - self._asked_at > VOICE_LOAD_S:
-                self._done("La voix ne s'est pas chargée à temps.")
+                self._done(tr("La voix ne s'est pas chargée à temps."))
             return
         if speaker.error:
             self._speakers = {k: v for k, v in self._speakers.items() if v is not self._current}
-            self._done(f"Voix indisponible : {speaker.error}")
+            self._done(tr("Voix indisponible : {error}").format(error=speaker.error))
             return
         if not self._said:
             config, _ = self._settings()
             speaker.say(sample_sentence(config.language))
             self._said = True
-            self.status.setText("Lecture…")
+            self.status.setText(tr("Lecture…"))
             return
         if speaker.busy:
             return
         if engine.error:
-            self._done(f"Échec de la lecture : {engine.error}")
+            self._done(tr("Échec de la lecture : {error}").format(error=engine.error))
         else:
-            self._done("✓ Phrase lue. Elle ne vous plaît pas ? Choisissez une autre voix et réessayez.")
+            self._done(tr("✓ Phrase lue. Elle ne vous plaît pas ? Choisissez une autre voix et réessayez."))
 
     def _done(self, message: str) -> None:
         self._timer.stop()

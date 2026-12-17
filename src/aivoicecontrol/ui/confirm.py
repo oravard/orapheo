@@ -14,6 +14,7 @@ from aivoicecontrol.agent.agent import Action
 from aivoicecontrol.agent.journal import action_request
 from aivoicecontrol.agent.runner import CONFIRM_TIMEOUT_S
 from aivoicecontrol.agent.tools import Tool
+from aivoicecontrol.translations import tr
 
 YES, SESSION, NO = "yes", "session", "no"
 
@@ -29,14 +30,14 @@ def _format_arguments(arguments: dict | None) -> str:
 class ConfirmDialog(QDialog):
     def __init__(self, request: str, action: Action, tool: Tool, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("AIVoiceControl — Confirmation")
+        self.setWindowTitle(tr("AIVoiceControl — Confirmation"))
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
         self.setMinimumWidth(460)
         self.answer = NO
 
         layout = QVBoxLayout(self)
         if request:
-            heard = QLabel(f"Commande : « {request} »")
+            heard = QLabel(tr("Commande : « {request} »").format(request=request))
             heard.setWordWrap(True)
             layout.addWidget(heard)
         label = action_request(action)
@@ -53,20 +54,27 @@ class ConfirmDialog(QDialog):
             why = QLabel(action.why)
             why.setWordWrap(True)
             layout.addWidget(why)
-        kind = "Action à risque demandée" if tool.risky else "Demandé"
+        kind = (
+            tr("Action à risque demandée par le modèle {model} (outil {tool}).")
+            if tool.risky
+            else tr("Demandé par le modèle {model} (outil {tool}).")
+        )
         note = QLabel(
-            f"{kind} par le modèle {action.model or '?'} (outil {tool.name}). "
-            f"Sans réponse dans {CONFIRM_TIMEOUT_S / 60:.0f} min, c'est refusé."
+            kind.format(model=action.model or "?", tool=tool.name)
+            + " "
+            + tr("Sans réponse dans {minutes} min, c'est refusé.").format(
+                minutes=f"{CONFIRM_TIMEOUT_S / 60:.0f}"
+            )
         )
         note.setWordWrap(True)
         note.setEnabled(False)  # secondary text
         layout.addWidget(note)
 
         buttons = QDialogButtonBox()
-        self.refuse_button = buttons.addButton("Refuser", QDialogButtonBox.ButtonRole.RejectRole)
-        self.session_button = self._add(buttons, "Autoriser pour la session", SESSION)
+        self.refuse_button = buttons.addButton(tr("Refuser"), QDialogButtonBox.ButtonRole.RejectRole)
+        self.session_button = self._add(buttons, tr("Autoriser pour la session"), SESSION)
         self.session_button.setVisible(action.for_session)  # else it holds for this time only
-        self.allow_button = self._add(buttons, "Autoriser", YES)
+        self.allow_button = self._add(buttons, tr("Autoriser"), YES)
         self.refuse_button.setDefault(True)
         self.refuse_button.setFocus()
         buttons.rejected.connect(self.reject)

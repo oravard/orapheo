@@ -18,6 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from aivoicecontrol.translations import tr
+
 FLOOR_DB = -90.0  # level of exact silence, kept finite
 WINDOW_S = 5.0  # recent seconds the noise and the voice are measured on
 PEAK_HOLD_S = 1.5
@@ -132,34 +134,38 @@ def _verdict(
 ) -> tuple[str, str]:
     since_start = now - started
     if now - max(last_block, started) >= NO_BLOCK_S:
-        return NO_SIGNAL, (
+        return NO_SIGNAL, tr(
             "Aucun son reçu : le micro ne répond pas (débranché, ou retenu par un autre programme ?)."
         )
     if last_block < started:
-        return OPENING, "Ouverture du micro…"
+        return OPENING, tr("Ouverture du micro…")
     if now - max(last_sound, started) >= ZEROS_S:
-        return MUTED, (
+        return MUTED, tr(
             "Silence absolu : le micro est coupé (sourdine) ou ce n'est pas la bonne entrée. "
             "Vérifiez-le dans les réglages du son du système."
         )
     if now - last_clip < CLIP_SHOWN_S:
-        return CLIPPING, (
+        return CLIPPING, tr(
             "Saturation : le son est trop fort. Baissez le volume du micro dans les réglages du son "
             "du système, ou éloignez-vous un peu."
         )
     if noise is None:
-        return OPENING, "Mesure du bruit de la pièce…" if since_start < NO_BLOCK_S else "Mesure…"
+        return OPENING, tr("Mesure du bruit de la pièce…") if since_start < NO_BLOCK_S else tr("Mesure…")
     if voice is None:
-        return WAITING, (f"Parlez normalement, à votre place habituelle. Bruit de la pièce : {noise:.0f} dB.")
+        return WAITING, tr(
+            "Parlez normalement, à votre place habituelle. Bruit de la pièce : {noise} dB."
+        ).format(noise=f"{noise:.0f}")
     snr = voice - noise
     if voice < LOW_VOICE_DB:
-        return LOW, (
-            f"Voix faible ({voice:.0f} dB) : montez le volume du micro dans les réglages du son du "
+        return LOW, tr(
+            "Voix faible ({voice} dB) : montez le volume du micro dans les réglages du son du "
             "système, ou rapprochez-vous."
-        )
+        ).format(voice=f"{voice:.0f}")
     if snr < MIN_SNR_DB:
-        return NOISY, (
-            f"Voix seulement {snr:.0f} dB au-dessus du bruit de la pièce : rapprochez-vous du micro, "
+        return NOISY, tr(
+            "Voix seulement {snr} dB au-dessus du bruit de la pièce : rapprochez-vous du micro, "
             "ou réduisez le bruit (ventilateur, fenêtre…)."
-        )
-    return GOOD, f"✓ Bon niveau : voix à {voice:.0f} dB, {snr:.0f} dB au-dessus du bruit de la pièce."
+        ).format(snr=f"{snr:.0f}")
+    return GOOD, tr("✓ Bon niveau : voix à {voice} dB, {snr} dB au-dessus du bruit de la pièce.").format(
+        voice=f"{voice:.0f}", snr=f"{snr:.0f}"
+    )
