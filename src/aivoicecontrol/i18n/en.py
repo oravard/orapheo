@@ -280,8 +280,9 @@ HELP_CAPABILITIES = (
                                  "Tell me about every new mail", "Which tasks are planned?",
                                  "Cancel task 2"),
                    ("schedule_reminder", "schedule_tool", "list_tasks", "cancel_task")),
-    HelpCapability("settings", ("Answer me in writing", "Change your voice", "What are your settings?"),
-                   ("set_speech", "set_voice", "assistant_settings")),
+    HelpCapability("settings", ("Answer me in writing", "Change your voice",
+                                "Translate my dictation into Spanish", "What are your settings?"),
+                   ("set_speech", "set_voice", "set_dictation_translation", "assistant_settings")),
 )  # fmt: skip
 
 HELP_REQUESTS = (

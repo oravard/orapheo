@@ -117,10 +117,12 @@ class LlmClient:
         tools: list[dict[str, Any]] | Callable[[str], list[dict[str, Any]]],
         *,
         tool_choice: str = "auto",
+        extra: dict[str, Any] | None = None,
     ) -> LlmReply:
         """One completion. ``tools`` are in OpenAI function format, or a function giving the tools
         offered to a given model (permissions differ between models). ``tool_choice="none"``
-        forbids calls. The reply's ``model`` is the configured id of the model that answered."""
+        forbids calls. ``extra``: more fields for the request's body (OpenRouter's
+        ``reasoning``). The reply's ``model`` is the configured id of the model that answered."""
         failures = []
         images = has_images(messages)
         now = time.monotonic()
@@ -129,7 +131,7 @@ class LlmClient:
             sent = messages
             if images and not await self.accepts_images(model):
                 sent = without_images(messages)
-            body: dict[str, Any] = {"model": model, "messages": sent, "temperature": 0}
+            body: dict[str, Any] = {"model": model, "messages": sent, "temperature": 0, **(extra or {})}
             offered = tools(model) if callable(tools) else tools
             if offered:
                 body["tools"] = offered

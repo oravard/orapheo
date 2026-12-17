@@ -213,6 +213,20 @@ class SettingsDialog(QDialog):
         typo.addWidget(self.apostrophe)
         form.addRow(tr("Typographie :"), typo)
 
+        from aivoicecontrol.dictation.translate import TARGETS
+
+        self.translate_to = _combo(TARGETS)
+        form.addRow(tr("Traduction :"), self.translate_to)
+        note = QLabel(
+            tr(
+                "La dictée traduite est tapée dans la langue choisie : le texte dicté part alors chez le "
+                "fournisseur du modèle de langage (onglet Commandes vocales), qui le traduit. Sinon, la "
+                "dictée reste sur cet ordinateur."
+            )
+        )
+        note.setWordWrap(True)
+        form.addRow("", note)
+
         self.vocabulary = QPlainTextEdit()
         self.vocabulary.setPlaceholderText(
             tr("Un terme par ligne, avec sa casse : AIVoiceControl, pytest, Jean…")
@@ -1578,6 +1592,7 @@ class SettingsDialog(QDialog):
         (self.punct_dictee if c.dictation.punctuation == "dictee" else self.punct_auto).setChecked(True)
         self.nonbreaking.setChecked(c.dictation.nonbreaking_spaces)
         self.apostrophe.setChecked(c.dictation.typographic_apostrophe)
+        _select(self.translate_to, c.dictation.translate_to)
         self.vocabulary.setPlainText("\n".join(c.dictation.vocabulary))
 
         _select(self.engine, c.stt.engine)
@@ -1647,6 +1662,7 @@ class SettingsDialog(QDialog):
         d.punctuation = "dictee" if self.punct_dictee.isChecked() else "auto"
         d.nonbreaking_spaces = self.nonbreaking.isChecked()
         d.typographic_apostrophe = self.apostrophe.isChecked()
+        d.translate_to = self.translate_to.currentData() or ""
         d.vocabulary = [t.strip() for t in self.vocabulary.toPlainText().splitlines() if t.strip()]
 
         c.stt.engine = self.engine.currentData()

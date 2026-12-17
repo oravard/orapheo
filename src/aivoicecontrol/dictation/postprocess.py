@@ -7,7 +7,9 @@
 - typography of the language (French no-break spaces, « », apostrophe), elisions, vocabulary
   casing, sentence capitalization ("dictee" mode);
 - editing commands ("efface le dernier mot") and whole-dictation voice commands ("annule",
-  "ponctuation automatique").
+  "ponctuation automatique");
+- translated dictation (dictation/translate.py): the formatted text translated before it is
+  typed; what is remembered is what was typed, so editing commands act on the translation.
 
 :class:`DictationFormatter` remembers what it typed during the session, so a dictation continues
 the previous one (spacing, capitalization) and commands can act on it. That memory assumes the
@@ -17,6 +19,7 @@ cursor has not moved; it is dropped after a pause (:data:`CONTEXT_TIMEOUT_S`).
 from __future__ import annotations
 
 import copy
+import logging
 import re
 import time
 import unicodedata
@@ -27,6 +30,8 @@ from typing import Literal, Protocol
 from aivoicecontrol.dictation.prompt import build_prompt
 from aivoicecontrol.i18n import NBSP, NNBSP, LanguageRules, Spacing, SpokenSymbol, get_rules
 from aivoicecontrol.translations import tr
+
+log = logging.getLogger(__name__)
 
 CONTEXT_TIMEOUT_S = 300.0  # after this pause, the text before the cursor is considered unknown
 MAX_CONTEXT_CHARS = 5000
@@ -153,6 +158,9 @@ class DictationFormatter:
         self._history: list[tuple[str, str]] = []  # (deleted, typed) for each edit, for "annule"
         self._last_use = float("-inf")
         self._moved = False  # set from another thread: applied at the next dictation
+        # Translated dictation: (text, text typed before) -> translation; None: typed as said
+        self.translate: Callable[[str, str], str] | None = None
+        self.translate_to = ""  # its target language (its typography)
 
     @property
     def prompt(self) -> str | None:
@@ -168,6 +176,7 @@ class DictationFormatter:
         dictation: where would a sentence end?)."""
         probe = copy.copy(self)
         probe._history = list(self._history)
+        probe.translate = None  # a try: nothing sent to the model
         return probe
 
     def moved(self) -> None:
@@ -236,12 +245,37 @@ class DictationFormatter:
         items = self._convert(tokens, view)
         items = self._apply_vocabulary(self._apply_elisions(_dedupe(items)))
         typed = self._render(items, view)
+        if typed and self.translate is not None:
+            typed, problem = self._translated(typed, view.text)
+            message = ", ".join(m for m in (message, problem) if m)
         if pending:
             message = self._voice_command(pending).message
         if not typed and not view.backspaces:
             return Edit(message=message)
         self._commit(view, typed)
         return Edit(view.backspaces, typed, message)
+
+    def _translated(self, typed: str, before: str) -> tuple[str, str]:
+        """``typed`` translated, its spacing with the text before kept; on failure, as said and
+        a message saying it."""
+        from aivoicecontrol.dictation.translate import TranslationError
+
+        match = re.fullmatch(r"([\s\u00a0\u202f]*)(.*?)([\s\u00a0\u202f]*)", typed, re.DOTALL)
+        lead, core, trail = match.groups() if match else ("", typed, "")
+        if not any(c.isalpha() for c in core):  # punctuation, numbers: nothing to translate
+            translated = core
+        else:
+            try:
+                translated = self.translate(core, before)
+            except TranslationError as exc:
+                log.warning("Dictation not translated: %s", exc)
+                return typed, tr("non traduit : le modèle n'a pas répondu")
+        if self.translate_to != "fr":  # French spacing (no-break space before « ? »…) left out
+            if lead and translated[:1] in ";:!?»":
+                lead = ""
+            lead = lead.replace(NBSP, " ").replace(NNBSP, " ")
+            trail = trail.replace(NBSP, " ").replace(NNBSP, " ")
+        return lead + translated + trail, ""
 
     def leading_mode_switch(self, raw: str) -> bool:
         """Switch mode if the dictation starts with a mode command.

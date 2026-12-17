@@ -24,11 +24,15 @@ class FakeControls:
         self.config = Config()
         self.config.llm.models = ["a/premier", "b/second"]
         self.punctuation = "dictee"
+        self.translation = ""
         self.voice = ""
         self.saved = 0
 
     def set_punctuation(self, mode):
         self.punctuation = mode
+
+    def set_translation(self, target):
+        self.translation = target
 
     def set_speech(self, enabled):
         return ""
@@ -148,3 +152,18 @@ def test_volume(mixer):
     assert session.volume("mute").startswith("Son coupé (Haut-parleurs), volume 100 % ; la voix")
     assert session.volume("down", 30).startswith("Son coupé")  # lowering keeps the sound off
     assert session.volume("up") == "Volume : 80 % (Haut-parleurs)."  # raising turns it back on
+
+
+def test_translated_dictation_set_by_voice(tmp_path):
+    controls = FakeControls()
+    controls.config.language = "fr"
+    _, (on, settings, same, off) = call_tools(controls, FakeLlm(), tmp_path / "desktop.json", [
+        ("set_dictation_translation", {"language": "anglais"}),
+        ("assistant_settings", {}),
+        ("set_dictation_translation", {"language": "français"}),
+        ("set_dictation_translation", {"language": "aucune"}),
+    ])  # fmt: skip
+    assert "traduite en anglais" in on.text and "Dictée traduite : oui, en anglais." in settings.text
+    assert "sans traduction" in same.text and "sans traduction" in off.text
+    assert controls.translation == "" and controls.config.dictation.translate_to == ""
+    assert controls.saved == 3

@@ -166,12 +166,19 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
     config = _load(args)
     if args.punctuation:
         config.dictation.punctuation = args.punctuation
+    translator = None
+    if args.translate and args.translate != config.language:
+        from aivoicecontrol.dictation.translate import Translator
+
+        translator = Translator(config, args.translate)
     engine = create_engine(config)
     t = time.perf_counter()
     engine.load()
     print(f"[{engine.name}] prêt en {time.perf_counter() - t:.1f}s", file=sys.stderr)
     for path in args.files:
         formatter = make_formatter(config)  # each file is a separate dictation context
+        if translator is not None:
+            formatter.translate, formatter.translate_to = translator, translator.target
         prompt = args.prompt if args.prompt is not None else formatter.prompt
         audio = read_wav(path)
         t = time.perf_counter()
@@ -183,6 +190,8 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
         if not args.raw:
             text = formatter.format(text).text.rstrip(" ")
         print(f"{path.name}\t{time.perf_counter() - t:.2f}s\t{text!r}")
+    if translator is not None:
+        translator.close()
     return 0
 
 
@@ -509,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("files", nargs="+", type=Path)
     p.add_argument("--engine", choices=["local", "openai"], help="override the configured engine")
     p.add_argument("--prompt", help="style/vocabulary prompt (default: from the configuration)")
+    p.add_argument(
+        "--translate", metavar="LANG", help="translate the text into this language (« en »…) by the model"
+    )
     p.add_argument("--punctuation", choices=["dictee", "auto"], help="override the punctuation mode")
     p.add_argument("--raw", action="store_true", help="print the transcription without post-processing")
     p.add_argument("--no-vad", action="store_true", help="do not trim silences")

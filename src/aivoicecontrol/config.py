@@ -127,6 +127,9 @@ class DictationConfig:
     vocabulary: list[str] = field(default_factory=list)  # names/terms to bias the transcription
     nonbreaking_spaces: bool = True  # French typography: no-break spaces before ; : ! ? and inside « »
     typographic_apostrophe: bool = True  # ’ instead of '
+    # Translated dictation: the dictated text translated into this language (« en », « de »…) by
+    # the language model before it is typed (dictation/translate.py); empty: typed as said.
+    translate_to: str = ""
     # Diagnostic: each streaming dictation's audio and transcription passes kept on this computer
     # (dictation/trace.py, ~/.local/state/aivoicecontrol/streams/, deleted after 14 days)
     record_streams: bool = False

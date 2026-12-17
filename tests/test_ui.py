@@ -118,6 +118,7 @@ class FakeService:
         self.fail = None
         self.paused = False
         self.punctuation = config.dictation.punctuation
+        self.translation = config.dictation.translate_to
         self.started = self.stopped = False
         FakeService.instances.append(self)
 
@@ -138,6 +139,9 @@ class FakeService:
 
     def set_punctuation(self, mode):
         self.punctuation = mode
+
+    def set_translation(self, target):
+        self.translation = target
 
     @property
     def wake_active(self):
@@ -184,6 +188,18 @@ def test_pause_and_punctuation_menu(tray):
     assert not tray.service.paused and tray.state is TrayState.READY
     tray.punct_actions["auto"].trigger()
     assert tray.service.punctuation == "auto"
+
+
+def test_translation_menu_kept_in_the_configuration(tray):
+    from aivoicecontrol.config import load_config
+
+    tray.config.language = "fr"
+    tray.translate_actions["en"].trigger()
+    assert tray.service.translation == "en" and tray.translate_actions["en"].isChecked()
+    assert load_config(tray.config_path).dictation.translate_to == "en"
+    assert "traduite en anglais" in tray.state_action.text()
+    tray.translate_actions[""].trigger()
+    assert tray.service.translation == "" and "traduite" not in tray.state_action.text()
 
 
 def test_apply_config_saves_and_keeps_the_engine(qapp, tray):

@@ -1,5 +1,5 @@
-"""The assistant's own settings, changed by voice: punctuation, answers read aloud, voice,
-language model, what the current model may do, applications answering generic requests.
+"""The assistant's own settings, changed by voice: punctuation, translated dictation, answers
+read aloud, voice, language model, what the current model may do, applications answering generic requests.
 
 An MCP server run inside the application (not a subprocess): its tools act on the running
 service and the configuration in memory, applied at once and saved. Changing the model or
@@ -28,6 +28,17 @@ if TYPE_CHECKING:
     from aivoicecontrol.config import Config
 
 PUNCTUATION = {"dictee": "dictée (« virgule », « point »…)", "auto": "automatique"}
+# Translated dictation's targets, as the model names them (dictation/translate.py)
+TRANSLATIONS = {
+    "aucune": "",
+    "anglais": "en",
+    "français": "fr",
+    "allemand": "de",
+    "espagnol": "es",
+    "italien": "it",
+    "néerlandais": "nl",
+    "portugais": "pt",
+}
 LEVEL_LABELS = {
     "deny": "interdites",
     "confirm": "avec confirmation",
@@ -42,6 +53,8 @@ class Controls(Protocol):
 
     def set_punctuation(self, mode: str) -> None: ...
 
+    def set_translation(self, target: str) -> None: ...
+
     def set_speech(self, enabled: bool) -> str: ...
 
     def set_voice(self, voice: str) -> str: ...
@@ -55,6 +68,14 @@ def write_desktop_settings(config: Config, path: Path) -> None:
     import dataclasses
 
     path.write_text(json.dumps(dataclasses.asdict(config.desktop)), encoding="utf-8")
+
+
+def _translation_label(config: Config) -> str:
+    target = config.dictation.translate_to
+    if not target or target == config.language:
+        return "non (tapée telle que dite)"
+    name = next((k for k, v in TRANSLATIONS.items() if v == target), target)
+    return f"oui, en {name}"
 
 
 def _voices(config: Config) -> dict[str, str]:
@@ -92,15 +113,16 @@ def build_server(
 
     @server.tool(annotations=READ_ONLY)
     def assistant_settings() -> str:
-        """Réglages actuels de l'assistant : ponctuation de la dictée, réponses à voix haute, voix \
-(et voix disponibles), modèles de langage numérotés (le premier est utilisé), actions à risque \
-permises au modèle en cours, applications choisies par usage."""
+        """Réglages actuels de l'assistant : ponctuation de la dictée, dictée traduite, réponses \
+à voix haute, voix (et voix disponibles), modèles de langage numérotés (le premier est utilisé), \
+actions à risque permises au modèle en cours, applications choisies par usage."""
         from aivoicecontrol.desktop.recommended import ROLES
 
         voices = _voices(config)
         punctuation = config.dictation.punctuation
         lines = [
             f"Ponctuation de la dictée : {PUNCTUATION.get(punctuation, punctuation)}.",
+            f"Dictée traduite : {_translation_label(config)}.",
             f"Réponses à voix haute : {'oui' if config.tts.enabled else 'non'} ; voix : "
             f"{voices.get(config.tts.voice, config.tts.voice)}.",
             "Voix disponibles : " + ", ".join(voices.values()) + ".",
@@ -126,6 +148,27 @@ permises au modèle en cours, applications choisies par usage."""
         controls.set_punctuation(mode)
         changed()
         return f"Ponctuation de la dictée : {PUNCTUATION[mode]}."
+
+    @server.tool(annotations=OPENS)
+    def set_dictation_translation(
+        language: Annotated[
+            Literal[
+                "aucune", "anglais", "français", "allemand", "espagnol", "italien", "néerlandais", "portugais"
+            ],
+            Field(description="langue dans laquelle la dictée est tapée ; aucune : tapée telle que dite"),
+        ],
+    ) -> str:
+        """Traduire la dictée avant de la taper (le texte dicté part alors chez le fournisseur du \
+modèle de langage pour être traduit), ou ne plus la traduire."""
+        target = TRANSLATIONS[language]
+        if target == config.language:
+            target = ""
+        config.dictation.translate_to = target
+        controls.set_translation(target)
+        changed()
+        if not target:
+            return "Dictée tapée telle que dite, sans traduction."
+        return f"Dictée traduite en {language} avant d'être tapée (le texte dicté passe par le modèle)."
 
     @server.tool(annotations=OPENS)
     def set_speech(

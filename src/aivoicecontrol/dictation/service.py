@@ -178,6 +178,8 @@ class DictationService:
         self.on_status = on_status
         self.engine = engine
         self.formatter = make_formatter(config)
+        self._translator = None  # translated dictation (dictation/translate.py)
+        self.set_translation(config.dictation.translate_to)
         self.pipeline: DictationPipeline | None = None
         self.agent: AgentRunner | None = None
         self.speaker: Speaker | None = None  # answers read aloud
@@ -320,6 +322,7 @@ class DictationService:
         if close is not None:
             close()
         self._injector = None
+        self.set_translation("")
 
     # --- controls ------------------------------------------------------------------------
 
@@ -1106,6 +1109,25 @@ class DictationService:
 
     def set_punctuation(self, mode: Punctuation) -> None:
         self.formatter.punctuation = mode
+
+    @property
+    def translation(self) -> str:
+        """The language dictation is translated into; empty: typed as said."""
+        return self.formatter.translate_to
+
+    def set_translation(self, target: str) -> None:
+        """Translate dictation into ``target`` from now on (empty, or the language spoken: not)."""
+        from aivoicecontrol.dictation.translate import Translator
+
+        target = target if target != self.config.language else ""
+        old = self._translator
+        if target and old is not None and old.target == target:
+            return
+        self._translator = Translator(self.config, target) if target else None
+        self.formatter.translate = self._translator
+        self.formatter.translate_to = target
+        if old is not None:
+            old.close()
 
     def _on_status(self, status: Status) -> None:
         if self._timings is not None:

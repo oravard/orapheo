@@ -79,6 +79,7 @@ TOOL_LABELS = {
     "volume": N_("volume"),
     "assistant_settings": N_("réglages de l'assistant"),
     "set_punctuation": N_("ponctuation de la dictée"),
+    "set_dictation_translation": N_("dictée traduite"),
     "set_speech": N_("réponses à voix haute"),
     "set_voice": N_("voix de l'assistant"),
     "set_model": N_("changement de modèle"),

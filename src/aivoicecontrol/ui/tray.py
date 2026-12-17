@@ -145,6 +145,19 @@ class TrayApp(QObject):
             group.addAction(action)
             self.punct_actions[mode] = action
 
+        from aivoicecontrol.dictation.translate import TARGETS
+
+        translation = menu.addMenu(tr("Dictée traduite"))
+        group = QActionGroup(translation)
+        self.translate_actions: dict[str, QAction] = {}
+        for target, label in TARGETS:
+            text = tr(label)
+            action = translation.addAction(text[:1].upper() + text[1:])
+            action.setCheckable(True)
+            action.triggered.connect(lambda _=False, t=target: self.set_translation(t))
+            group.addAction(action)
+            self.translate_actions[target] = action
+
         menu.addAction(tr("Configuration…")).triggered.connect(self.open_settings)
         menu.addAction(tr("Journal des actions…")).triggered.connect(self.open_journal)
         menu.addAction(tr("Aide-mémoire…")).triggered.connect(self.open_help)
@@ -377,6 +390,15 @@ class TrayApp(QObject):
             self.service.set_punctuation(mode)
         self._refresh()
 
+    def set_translation(self, target: str) -> None:
+        """Translated dictation on or off; kept in the configuration, without restarting."""
+        if self.config.dictation.translate_to != target:
+            self.config.dictation.translate_to = target
+            save_config(self.config, self.config_path)
+        if self.service is not None:
+            self.service.set_translation(target)
+        self._refresh()
+
     def open_settings(self) -> None:
         from aivoicecontrol.ui.settings import SettingsDialog
 
@@ -607,7 +629,16 @@ class TrayApp(QObject):
         punctuation = self.service.punctuation if self.service else self.config.dictation.punctuation
         for mode, action in self.punct_actions.items():
             action.setChecked(mode == punctuation)
-        self.state_action.setText(f"{self._label()} — {tr(PUNCTUATION_LABELS[punctuation])}")
+        from aivoicecontrol.dictation.translate import TARGET_LABELS
+
+        target = self.service.translation if self.service else self.config.dictation.translate_to
+        if target == self.config.language:
+            target = ""
+        for key, action in self.translate_actions.items():
+            action.setChecked(key == target)
+        label = TARGET_LABELS.get(target) if target else None
+        translated = ", " + tr("traduite {target}").format(target=tr(label)) if label else ""
+        self.state_action.setText(f"{self._label()} — {tr(PUNCTUATION_LABELS[punctuation])}{translated}")
         name = self.config.wake.name
         self.wake_action.setText(tr("Mains libres (dire « {name} »)").format(name=name))
         self.restart_action.setVisible(self.state is TrayState.ERROR)
