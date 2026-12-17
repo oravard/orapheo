@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from aivoicecontrol import nelson
+from aivoicecontrol import nelson, vscode_ext
 from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize
 
@@ -214,7 +214,83 @@ LIBREOFFICE = CatalogServer(
     known_tools=Path(__file__).with_name("nelson_tools.json"),
     get_it=N_("la logithèque de votre système, ou https://www.libreoffice.org"),
 )
-CATALOG = (GIMP, LIBREOFFICE)
+VSCODE_TOOLS = (
+    "editor_state", "editor_read", "editor_propose_edit", "editor_apply_edit", "editor_discard_edit",
+    "editor_diagnostics", "editor_open", "editor_save",
+)  # fmt: skip
+VSCODE_SAFE = (
+    "editor_state", "editor_read", "editor_propose_edit", "editor_discard_edit", "editor_diagnostics",
+    "editor_open",
+)  # fmt: skip  # proposing changes nothing: the diff is shown, the file untouched
+
+VSCODE = CatalogServer(
+    "vscode",
+    "VSCodium / VS Code",
+    (
+        "codium.desktop",
+        "com.vscodium.codium.desktop",
+        "code.desktop",
+        "code-oss.desktop",
+        "com.visualstudio.code.desktop",
+        "visual-studio-code.desktop",
+    ),
+    "vscodium",
+    "",
+    N_("extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"),
+    {
+        "description": N_(
+            "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la "
+            "sélection et le curseur), proposer une modification montrée dans sa vue de différences, "
+            "l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
+        ),
+        "keywords": ["vscodium", "codium", "vs code", "vscode", "visual studio code"],
+        "tools": list(VSCODE_TOOLS),
+        "safe_tools": list(VSCODE_SAFE),
+        "save_tools": ["editor_save"],
+        "confirm_tools": ["editor_apply_edit"],
+        "advice": (
+            "Pour un fichier ouvert dans VSCodium ou VS Code, ces outils plutôt que ceux de fenêtre "
+            "(read_window, act, type_text) : ils lisent le fichier entier et modifient sans taper au "
+            "clavier. editor_state d'abord (fichier actif, sélection : « ce passage », « la fonction "
+            "sélectionnée »). Pour modifier : editor_read, puis editor_propose_edit (old_text copié "
+            "tel quel, sans les numéros de ligne), puis aussitôt editor_apply_edit : l'assistant "
+            "demande alors son accord à l'utilisateur, qui juge la proposition dans la vue de "
+            "différences ; s'il refuse, editor_discard_edit. Plusieurs changements d'un même fichier : "
+            "une seule proposition, ses modifications numérotées dans la vue ; s'il n'en veut qu'une "
+            "partie (« seulement la 2 », « pas la première »), editor_apply_edit avec changes ; s'il "
+            "en a écarté lui-même dans la vue, editor_apply_edit applique ce qui reste. Ne pas "
+            "enregistrer : la modification reste à l'écran, l'utilisateur enregistre avec Ctrl+S ; "
+            "editor_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Si un outil "
+            "répond que l'éditeur ne répond pas : il n'est pas ouvert (le lancer avec launch_app), "
+            "puis réessayer une fois."
+        ),
+        "hands_free": (
+            "L'utilisateur n'est peut-être pas devant l'écran : en lui demandant son accord, dire en "
+            "une phrase ce que change la proposition."
+        ),
+    },
+    install_note=N_(
+        "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium, sinon VS "
+        "Code), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne "
+        "son serveur."
+    ),
+    warning=N_(
+        "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement "
+        "(port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue "
+        "de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
+    ),
+    ready=N_(
+        "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») "
+        "ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
+    ),
+    install_label=N_("Installer l'extension"),
+    install_failed=N_("L'extension de {name} n'a pas été installée"),
+    url=lambda: (vscode_ext.URL, vscode_ext.token()),
+    starting=vscode_ext.running,
+    known_tools=vscode_ext.KNOWN_TOOLS,
+    get_it=N_("la logithèque de votre système, ou https://vscodium.com"),
+)
+CATALOG = (GIMP, LIBREOFFICE, VSCODE)
 
 
 def shown(text: str, name: str = "") -> str:
@@ -222,7 +298,13 @@ def shown(text: str, name: str = "") -> str:
     placeholders filled."""
     if not text:
         return ""
-    return tr(text).format(start=tr(GIMP_START), version=nelson.VERSION, author=nelson.AUTHOR, name=name)
+    return tr(text).format(
+        start=tr(GIMP_START),
+        version=nelson.VERSION,
+        author=nelson.AUTHOR,
+        name=name,
+        ext_version=vscode_ext.VERSION,
+    )
 
 
 BY_KEY = {s.key: s for s in CATALOG}
@@ -331,6 +413,8 @@ def plugin_state(server: CatalogServer, home: Path | None = None) -> tuple[bool,
     """(ready, what is said of the part installed in the application)."""
     if server is LIBREOFFICE:
         return nelson.plugin_state(home)
+    if server is VSCODE:
+        return vscode_ext.plugin_state()
     if server is not GIMP:
         return True, ""
     if gimp_plugin(home) is not None:
@@ -346,6 +430,8 @@ def can_install(server: CatalogServer) -> bool:
     settings folder made)."""
     if server is LIBREOFFICE:
         return nelson.profile() is not None
+    if server is VSCODE:
+        return vscode_ext.editor_command() is not None
     return server is GIMP and gimp3_settings() is not None
 
 
@@ -354,6 +440,8 @@ def install_plugin(server: CatalogServer) -> str:
     ``install-plugin``; LibreOffice's extension): what it said. RuntimeError when it failed."""
     if server is LIBREOFFICE:
         return nelson.install()
+    if server is VSCODE:
+        return vscode_ext.install()
     command, args = server.command
     program = shutil.which(command)
     if program is None:

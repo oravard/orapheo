@@ -71,115 +71,121 @@ msgstr ""
 msgid "Prêt : AIVoiceControl est dans {menu} (ou : aivc tray)."
 msgstr ""
 
-#. en: Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model.
+#. en: This action is always asked, whatever the settings: you see the proposed change before you answer.
 #: aivoicecontrol/agent/agent.py:359
+msgid ""
+"Cette action est toujours demandée, quels que soient les réglages : vous voyez la modification proposée avant de répondre."
+msgstr ""
+
+#. en: Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model.
+#: aivoicecontrol/agent/agent.py:363
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 
 #. en: Moving to the trash a file that existed before the request is asked even in an approved plan.
-#: aivoicecontrol/agent/agent.py:363
+#: aivoicecontrol/agent/agent.py:367
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: Asked even in an approved plan.
-#: aivoicecontrol/agent/agent.py:366
+#: aivoicecontrol/agent/agent.py:370
 msgid "Demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: A step of the plan failed: each change is asked again.
-#: aivoicecontrol/agent/agent.py:367
+#: aivoicecontrol/agent/agent.py:371
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr ""
 
 #. en: Scheduled action: asked every time (“for the session” holds for this time only).
-#: aivoicecontrol/agent/agent.py:368
+#: aivoicecontrol/agent/agent.py:372
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 
 #. en: This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan.
-#: aivoicecontrol/agent/agent.py:369
+#: aivoicecontrol/agent/agent.py:373
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 
 #. en: The plan did not say it would change anything: a single question, now, for all its steps.
-#: aivoicecontrol/agent/agent.py:373
+#: aivoicecontrol/agent/agent.py:377
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 
 #. en: Saving, replacing or deleting a macro or a quick command is always asked.
-#: aivoicecontrol/agent/agent.py:377
+#: aivoicecontrol/agent/agent.py:381
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 
 #. en: Quick command, with the permissions of the main model.
-#: aivoicecontrol/agent/agent.py:378
+#: aivoicecontrol/agent/agent.py:382
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr ""
 
 #. en: withdrawn or no longer free
-#: aivoicecontrol/agent/agent.py:380
+#: aivoicecontrol/agent/agent.py:384
 msgid "retiré ou plus gratuit"
 msgstr ""
 
 #. en: too busy
-#: aivoicecontrol/agent/agent.py:380
+#: aivoicecontrol/agent/agent.py:384
 msgid "trop sollicité"
 msgstr ""
 
 #. en: Request cancelled on the way.
-#: aivoicecontrol/agent/agent.py:791
+#: aivoicecontrol/agent/agent.py:804
 msgid "Demande annulée en cours de route."
 msgstr ""
 
 #. en: , set aside for an hour
-#: aivoicecontrol/agent/agent.py:576
+#: aivoicecontrol/agent/agent.py:589
 msgid ", mis de côté pour une heure"
 msgstr ""
 
 #. en: ; it would have done it without asking
-#: aivoicecontrol/agent/agent.py:1200
+#: aivoicecontrol/agent/agent.py:1213
 msgid " ; lui l'aurait fait sans demander"
 msgstr ""
 
 #. en: unreachable
-#: aivoicecontrol/agent/agent.py:573
+#: aivoicecontrol/agent/agent.py:586
 msgid "injoignable"
 msgstr ""
 
 #. en: the main model {model} did not answer
-#: aivoicecontrol/agent/agent.py:1195
+#: aivoicecontrol/agent/agent.py:1208
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr ""
 
 #. en: tool unavailable: {tools}.
-#: aivoicecontrol/agent/agent.py:762
+#: aivoicecontrol/agent/agent.py:775
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr ""
 
 #. en: HTTP error {code}
-#: aivoicecontrol/agent/agent.py:570
+#: aivoicecontrol/agent/agent.py:583
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr ""
 
 #. en: No answer from the model after {count} exchange(s).
-#: aivoicecontrol/agent/agent.py:705
+#: aivoicecontrol/agent/agent.py:718
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr ""
 
 #. en: Fallback model: {said}.
-#: aivoicecontrol/agent/agent.py:1201
+#: aivoicecontrol/agent/agent.py:1214
 #, python-brace-format
 msgid "Modèle de secours : {said}."
 msgstr ""
@@ -220,7 +226,7 @@ msgid "appel invalide"
 msgstr ""
 
 #. en: scheduled task
-#: aivoicecontrol/agent/journal.py:51 aivoicecontrol/agent/journal.py:117
+#: aivoicecontrol/agent/journal.py:51 aivoicecontrol/agent/journal.py:125
 msgid "tâche programmée"
 msgstr ""
 
@@ -359,809 +365,880 @@ msgstr ""
 msgid "dictée traduite"
 msgstr ""
 
-#. en: answers read aloud
+#. en: editor state
 #: aivoicecontrol/agent/journal.py:83
+msgid "état de l'éditeur"
+msgstr ""
+
+#. en: reading a file in the editor
+#: aivoicecontrol/agent/journal.py:84
+msgid "lecture d'un fichier de l'éditeur"
+msgstr ""
+
+#. en: change proposed in the editor
+#: aivoicecontrol/agent/journal.py:85
+msgid "modification proposée dans l'éditeur"
+msgstr ""
+
+#. en: change applied in the editor
+#: aivoicecontrol/agent/journal.py:86
+msgid "modification appliquée dans l'éditeur"
+msgstr ""
+
+#. en: proposal discarded
+#: aivoicecontrol/agent/journal.py:87
+msgid "proposition abandonnée"
+msgstr ""
+
+#. en: problems reported by the editor
+#: aivoicecontrol/agent/journal.py:88
+msgid "erreurs signalées par l'éditeur"
+msgstr ""
+
+#. en: opening in the editor
+#: aivoicecontrol/agent/journal.py:89
+msgid "ouverture dans l'éditeur"
+msgstr ""
+
+#. en: saving in the editor
+#: aivoicecontrol/agent/journal.py:90
+msgid "enregistrement dans l'éditeur"
+msgstr ""
+
+#. en: answers read aloud
+#: aivoicecontrol/agent/journal.py:91
 msgid "réponses à voix haute"
 msgstr ""
 
 #. en: assistant's voice
-#: aivoicecontrol/agent/journal.py:84
+#: aivoicecontrol/agent/journal.py:92
 msgid "voix de l'assistant"
 msgstr ""
 
 #. en: model change
-#: aivoicecontrol/agent/journal.py:85
+#: aivoicecontrol/agent/journal.py:93
 msgid "changement de modèle"
 msgstr ""
 
 #. en: model permissions
-#: aivoicecontrol/agent/journal.py:86
+#: aivoicecontrol/agent/journal.py:94
 msgid "autorisations du modèle"
 msgstr ""
 
 #. en: default application
-#: aivoicecontrol/agent/journal.py:87
+#: aivoicecontrol/agent/journal.py:95
 msgid "application par défaut"
 msgstr ""
 
 #. en: list of windows
-#: aivoicecontrol/agent/journal.py:88
+#: aivoicecontrol/agent/journal.py:96
 msgid "liste des fenêtres"
 msgstr ""
 
 #. en: reading a window
-#: aivoicecontrol/agent/journal.py:89
+#: aivoicecontrol/agent/journal.py:97
 msgid "lecture de fenêtre"
 msgstr ""
 
 #. en: switching to a window
-#: aivoicecontrol/agent/journal.py:90
+#: aivoicecontrol/agent/journal.py:98
 msgid "passage à la fenêtre"
 msgstr ""
 
 #. en: action in a window
-#: aivoicecontrol/agent/journal.py:91
+#: aivoicecontrol/agent/journal.py:99
 msgid "action dans une fenêtre"
 msgstr ""
 
 #. en: keys
-#: aivoicecontrol/agent/journal.py:92
+#: aivoicecontrol/agent/journal.py:100
 msgid "touches"
 msgstr ""
 
 #. en: typed text
-#: aivoicecontrol/agent/journal.py:93
+#: aivoicecontrol/agent/journal.py:101
 msgid "texte tapé"
 msgstr ""
 
 #. en: dictation
-#: aivoicecontrol/agent/journal.py:94
+#: aivoicecontrol/agent/journal.py:102
 msgid "dictée"
 msgstr ""
 
 #. en: reading the selection
-#: aivoicecontrol/agent/journal.py:95
+#: aivoicecontrol/agent/journal.py:103
 msgid "lecture de la sélection"
 msgstr ""
 
 #. en: replacing the selection
-#: aivoicecontrol/agent/journal.py:96
+#: aivoicecontrol/agent/journal.py:104
 msgid "remplacement de la sélection"
 msgstr ""
 
 #. en: reading the clipboard
-#: aivoicecontrol/agent/journal.py:97
+#: aivoicecontrol/agent/journal.py:105
 msgid "lecture du presse-papiers"
 msgstr ""
 
 #. en: copy to the clipboard
-#: aivoicecontrol/agent/journal.py:98
+#: aivoicecontrol/agent/journal.py:106
 msgid "copie dans le presse-papiers"
 msgstr ""
 
 #. en: contact search
-#: aivoicecontrol/agent/journal.py:99
+#: aivoicecontrol/agent/journal.py:107
 msgid "recherche de contact"
 msgstr ""
 
 #. en: writing a message
-#: aivoicecontrol/agent/journal.py:100
+#: aivoicecontrol/agent/journal.py:108
 msgid "rédaction de message"
 msgstr ""
 
 #. en: sending a message
-#: aivoicecontrol/agent/journal.py:101
+#: aivoicecontrol/agent/journal.py:109
 msgid "envoi de message"
 msgstr ""
 
 #. en: sending the message being written
-#: aivoicecontrol/agent/journal.py:102
+#: aivoicecontrol/agent/journal.py:110
 msgid "envoi du message en cours de rédaction"
 msgstr ""
 
 #. en: reading a document
-#: aivoicecontrol/agent/journal.py:103
+#: aivoicecontrol/agent/journal.py:111
 msgid "lecture de document"
 msgstr ""
 
 #. en: corrected copy
-#: aivoicecontrol/agent/journal.py:104
+#: aivoicecontrol/agent/journal.py:112
 msgid "copie corrigée"
 msgstr ""
 
 #. en: PDF creation
-#: aivoicecontrol/agent/journal.py:105
+#: aivoicecontrol/agent/journal.py:113
 msgid "création de PDF"
 msgstr ""
 
 #. en: plan
-#: aivoicecontrol/agent/journal.py:106
+#: aivoicecontrol/agent/journal.py:114
 msgid "plan"
 msgstr ""
 
 #. en: plan step
-#: aivoicecontrol/agent/journal.py:107
+#: aivoicecontrol/agent/journal.py:115
 msgid "étape du plan"
 msgstr ""
 
 #. en: macro
-#: aivoicecontrol/agent/journal.py:108
+#: aivoicecontrol/agent/journal.py:116
 msgid "macro"
 msgstr ""
 
 #. en: saving a macro
-#: aivoicecontrol/agent/journal.py:109
+#: aivoicecontrol/agent/journal.py:117
 msgid "enregistrement de macro"
 msgstr ""
 
 #. en: list of macros
-#: aivoicecontrol/agent/journal.py:110
+#: aivoicecontrol/agent/journal.py:118
 msgid "liste des macros"
 msgstr ""
 
 #. en: deleting a macro
-#: aivoicecontrol/agent/journal.py:111
+#: aivoicecontrol/agent/journal.py:119
 msgid "suppression de macro"
 msgstr ""
 
 #. en: list of received messages
-#: aivoicecontrol/agent/journal.py:112
+#: aivoicecontrol/agent/journal.py:120
 msgid "liste des messages reçus"
 msgstr ""
 
 #. en: reading a message
-#: aivoicecontrol/agent/journal.py:113
+#: aivoicecontrol/agent/journal.py:121
 msgid "lecture de message"
 msgstr ""
 
 #. en: reply to a message
-#: aivoicecontrol/agent/journal.py:114
+#: aivoicecontrol/agent/journal.py:122
 msgid "réponse à un message"
 msgstr ""
 
 #. en: saving an attachment
-#: aivoicecontrol/agent/journal.py:115
+#: aivoicecontrol/agent/journal.py:123
 msgid "enregistrement de pièce jointe"
 msgstr ""
 
 #. en: scheduled reminder
-#: aivoicecontrol/agent/journal.py:116
+#: aivoicecontrol/agent/journal.py:124
 msgid "rappel programmé"
 msgstr ""
 
 #. en: scheduled request
-#: aivoicecontrol/agent/journal.py:118
+#: aivoicecontrol/agent/journal.py:126
 msgid "demande programmée"
 msgstr ""
 
 #. en: list of scheduled tasks
-#: aivoicecontrol/agent/journal.py:119
+#: aivoicecontrol/agent/journal.py:127
 msgid "liste des tâches programmées"
 msgstr ""
 
 #. en: cancelling a scheduled task
-#: aivoicecontrol/agent/journal.py:120
+#: aivoicecontrol/agent/journal.py:128
 msgid "annulation de tâche programmée"
 msgstr ""
 
 #. en: click on
-#: aivoicecontrol/agent/journal.py:123
+#: aivoicecontrol/agent/journal.py:131
 msgid "cliquer sur"
 msgstr ""
 
 #. en: type
-#: aivoicecontrol/agent/journal.py:123
+#: aivoicecontrol/agent/journal.py:131
 msgid "saisir"
 msgstr ""
 
 #. en: replace
-#: aivoicecontrol/agent/journal.py:123
+#: aivoicecontrol/agent/journal.py:131
 msgid "remplacer"
 msgstr ""
 
 #. en: insert
-#: aivoicecontrol/agent/journal.py:124
+#: aivoicecontrol/agent/journal.py:132
 msgid "insérer"
 msgstr ""
 
 #. en: tick
-#: aivoicecontrol/agent/journal.py:125
+#: aivoicecontrol/agent/journal.py:133
 msgid "cocher"
 msgstr ""
 
 #. en: untick
-#: aivoicecontrol/agent/journal.py:125
+#: aivoicecontrol/agent/journal.py:133
 msgid "décocher"
 msgstr ""
 
 #. en: open
-#: aivoicecontrol/agent/journal.py:381
+#: aivoicecontrol/agent/journal.py:389
 msgid "ouvrir"
 msgstr ""
 
 #. en: start
-#: aivoicecontrol/agent/journal.py:381
+#: aivoicecontrol/agent/journal.py:389
 msgid "lancer"
 msgstr ""
 
 #. en: open the project
-#: aivoicecontrol/agent/journal.py:381
+#: aivoicecontrol/agent/journal.py:389
 msgid "ouvrir le projet"
 msgstr ""
 
 #. en: switch to the window
-#: aivoicecontrol/agent/journal.py:382
+#: aivoicecontrol/agent/journal.py:390
 msgid "passer à la fenêtre"
 msgstr ""
 
 #. en: read the window
-#: aivoicecontrol/agent/journal.py:382
+#: aivoicecontrol/agent/journal.py:390
 msgid "lire la fenêtre"
 msgstr ""
 
 #. en: write a message to
-#: aivoicecontrol/agent/journal.py:383
+#: aivoicecontrol/agent/journal.py:391
 msgid "écrire un message à"
 msgstr ""
 
 #. en: search the web for
-#: aivoicecontrol/agent/journal.py:383
+#: aivoicecontrol/agent/journal.py:391
 msgid "chercher sur le web"
 msgstr ""
 
 #. en: send a message to
-#: aivoicecontrol/agent/journal.py:384
+#: aivoicecontrol/agent/journal.py:392
 msgid "envoyer un message à"
 msgstr ""
 
 #. en: create the PDF of
-#: aivoicecontrol/agent/journal.py:384
+#: aivoicecontrol/agent/journal.py:392
 msgid "créer le PDF de"
 msgstr ""
 
 #. en: save a corrected copy of
-#: aivoicecontrol/agent/journal.py:385
+#: aivoicecontrol/agent/journal.py:393
 msgid "enregistrer une copie corrigée de"
 msgstr ""
 
 #. en: read the document
-#: aivoicecontrol/agent/journal.py:385
+#: aivoicecontrol/agent/journal.py:393
 msgid "lire le document"
 msgstr ""
 
 #. en: search for the files
-#: aivoicecontrol/agent/journal.py:386
+#: aivoicecontrol/agent/journal.py:394
 msgid "chercher les fichiers"
 msgstr ""
 
 #. en: stop
-#: aivoicecontrol/agent/journal.py:390
+#: aivoicecontrol/agent/journal.py:398
 msgid "arrêter"
 msgstr ""
 
 #. en: force-stop
-#: aivoicecontrol/agent/journal.py:391
+#: aivoicecontrol/agent/journal.py:399
 msgid "forcer l'arrêt de"
 msgstr ""
 
 #. en: suspend
-#: aivoicecontrol/agent/journal.py:392
+#: aivoicecontrol/agent/journal.py:400
 msgid "suspendre"
 msgstr ""
 
 #. en: resume
-#: aivoicecontrol/agent/journal.py:393
+#: aivoicecontrol/agent/journal.py:401
 msgid "reprendre"
 msgstr ""
 
 #. en: put the computer to sleep
-#: aivoicecontrol/agent/journal.py:396
+#: aivoicecontrol/agent/journal.py:404
 msgid "mettre l'ordinateur en veille"
 msgstr ""
 
 #. en: hibernate the computer
-#: aivoicecontrol/agent/journal.py:397
+#: aivoicecontrol/agent/journal.py:405
 msgid "mettre l'ordinateur en veille prolongée"
 msgstr ""
 
 #. en: shut down the computer
-#: aivoicecontrol/agent/journal.py:398
+#: aivoicecontrol/agent/journal.py:406
 msgid "éteindre l'ordinateur"
 msgstr ""
 
 #. en: restart the computer
-#: aivoicecontrol/agent/journal.py:398
+#: aivoicecontrol/agent/journal.py:406
 msgid "redémarrer l'ordinateur"
 msgstr ""
 
 #. en: log out
-#: aivoicecontrol/agent/journal.py:399
+#: aivoicecontrol/agent/journal.py:407
 msgid "fermer la session"
 msgstr ""
 
 #. en: allow without confirmation
-#: aivoicecontrol/agent/journal.py:403
+#: aivoicecontrol/agent/journal.py:411
 msgid "autoriser sans confirmation"
 msgstr ""
 
 #. en: ask for confirmation for
-#: aivoicecontrol/agent/journal.py:403
+#: aivoicecontrol/agent/journal.py:411
 msgid "demander confirmation pour"
 msgstr ""
 
 #. en: forbid
-#: aivoicecontrol/agent/journal.py:404
+#: aivoicecontrol/agent/journal.py:412
 msgid "interdire"
 msgstr ""
 
 #. en: close “{window}”
-#: aivoicecontrol/agent/journal.py:362
+#: aivoicecontrol/agent/journal.py:370
 #, python-brace-format
 msgid "fermer « {window} »"
 msgstr ""
 
 #. en: close the window in front
-#: aivoicecontrol/agent/journal.py:362
+#: aivoicecontrol/agent/journal.py:370
 msgid "fermer la fenêtre au premier plan"
 msgstr ""
 
 #. en: quit “{window}”
-#: aivoicecontrol/agent/journal.py:363
+#: aivoicecontrol/agent/journal.py:371
 #, python-brace-format
 msgid "quitter « {window} »"
 msgstr ""
 
 #. en: quit the application in front
-#: aivoicecontrol/agent/journal.py:363
+#: aivoicecontrol/agent/journal.py:371
 msgid "quitter l'application au premier plan"
 msgstr ""
 
 #. en: close the current tab or document in “{window}”
-#: aivoicecontrol/agent/journal.py:364
+#: aivoicecontrol/agent/journal.py:372
 #, python-brace-format
 msgid "fermer l'onglet ou le document en cours dans « {window} »"
 msgstr ""
 
 #. en: close the current tab or document
-#: aivoicecontrol/agent/journal.py:365
+#: aivoicecontrol/agent/journal.py:373
 msgid "fermer l'onglet ou le document en cours"
 msgstr ""
 
 #. en: save in “{window}”
-#: aivoicecontrol/agent/journal.py:366
+#: aivoicecontrol/agent/journal.py:374
 #, python-brace-format
 msgid "enregistrer dans « {window} »"
 msgstr ""
 
 #. en: save
-#: aivoicecontrol/agent/journal.py:366
+#: aivoicecontrol/agent/journal.py:374
 msgid "enregistrer"
 msgstr ""
 
 #. en: save under another name in “{window}”
-#: aivoicecontrol/agent/journal.py:367
+#: aivoicecontrol/agent/journal.py:375
 #, python-brace-format
 msgid "enregistrer sous un autre nom dans « {window} »"
 msgstr ""
 
 #. en: save under another name
-#: aivoicecontrol/agent/journal.py:368
+#: aivoicecontrol/agent/journal.py:376
 msgid "enregistrer sous un autre nom"
 msgstr ""
 
 #. en: print from “{window}”
-#: aivoicecontrol/agent/journal.py:369
+#: aivoicecontrol/agent/journal.py:377
 #, python-brace-format
 msgid "imprimer depuis « {window} »"
 msgstr ""
 
 #. en: print
-#: aivoicecontrol/agent/journal.py:369
+#: aivoicecontrol/agent/journal.py:377
 msgid "imprimer"
 msgstr ""
 
 #. en: undo the last change in “{window}”
-#: aivoicecontrol/agent/journal.py:370
+#: aivoicecontrol/agent/journal.py:378
 #, python-brace-format
 msgid "annuler la dernière modification dans « {window} »"
 msgstr ""
 
 #. en: undo the last change
-#: aivoicecontrol/agent/journal.py:371
+#: aivoicecontrol/agent/journal.py:379
 msgid "annuler la dernière modification"
 msgstr ""
 
 #. en: select everything in “{window}”
-#: aivoicecontrol/agent/journal.py:372
+#: aivoicecontrol/agent/journal.py:380
 #, python-brace-format
 msgid "tout sélectionner dans « {window} »"
 msgstr ""
 
 #. en: select everything
-#: aivoicecontrol/agent/journal.py:372
+#: aivoicecontrol/agent/journal.py:380
 msgid "tout sélectionner"
 msgstr ""
 
 #. en: cut the selection in “{window}”
-#: aivoicecontrol/agent/journal.py:373
+#: aivoicecontrol/agent/journal.py:381
 #, python-brace-format
 msgid "couper la sélection dans « {window} »"
 msgstr ""
 
 #. en: cut the selection
-#: aivoicecontrol/agent/journal.py:373
+#: aivoicecontrol/agent/journal.py:381
 msgid "couper la sélection"
 msgstr ""
 
 #. en: paste in “{window}”
-#: aivoicecontrol/agent/journal.py:374
+#: aivoicecontrol/agent/journal.py:382
 #, python-brace-format
 msgid "coller dans « {window} »"
 msgstr ""
 
 #. en: paste
-#: aivoicecontrol/agent/journal.py:374
+#: aivoicecontrol/agent/journal.py:382
 msgid "coller"
 msgstr ""
 
 #. en: confirm in “{window}”
-#: aivoicecontrol/agent/journal.py:375
+#: aivoicecontrol/agent/journal.py:383
 #, python-brace-format
 msgid "valider dans « {window} »"
 msgstr ""
 
 #. en: confirm
-#: aivoicecontrol/agent/journal.py:375
+#: aivoicecontrol/agent/journal.py:383
 msgid "valider"
 msgstr ""
 
 #. en: delete the selection in “{window}”
-#: aivoicecontrol/agent/journal.py:376
+#: aivoicecontrol/agent/journal.py:384
 #, python-brace-format
 msgid "supprimer la sélection dans « {window} »"
 msgstr ""
 
 #. en: delete the selection
-#: aivoicecontrol/agent/journal.py:376
+#: aivoicecontrol/agent/journal.py:384
 msgid "supprimer la sélection"
 msgstr ""
 
 #. en: permanently delete the selection in “{window}”
-#: aivoicecontrol/agent/journal.py:377
+#: aivoicecontrol/agent/journal.py:385
 #, python-brace-format
 msgid "supprimer définitivement la sélection dans « {window} »"
 msgstr ""
 
 #. en: permanently delete the selection
-#: aivoicecontrol/agent/journal.py:378
+#: aivoicecontrol/agent/journal.py:386
 msgid "supprimer définitivement la sélection"
 msgstr ""
 
+#. en: save the editor's active file
+#: aivoicecontrol/agent/journal.py:491
+msgid "enregistrer le fichier actif de l'éditeur"
+msgstr ""
+
 #. en: No action done.
-#: aivoicecontrol/agent/journal.py:527 aivoicecontrol/agent/journal.py:561
+#: aivoicecontrol/agent/journal.py:551 aivoicecontrol/agent/journal.py:585
 msgid "Aucune action effectuée."
 msgstr ""
 
 #. en: {count} tokens sent
-#: aivoicecontrol/agent/journal.py:242
+#: aivoicecontrol/agent/journal.py:250
 #, python-brace-format
 msgid "{count} jetons envoyés"
 msgstr ""
 
 #. en: , {count} received
-#: aivoicecontrol/agent/journal.py:245
+#: aivoicecontrol/agent/journal.py:253
 #, python-brace-format
 msgid ", {count} reçus"
 msgstr ""
 
 #. en: , free
-#: aivoicecontrol/agent/journal.py:252
+#: aivoicecontrol/agent/journal.py:260
 msgid ", gratuit"
 msgstr ""
 
 #. en: replace the macro “{name}” with
-#: aivoicecontrol/agent/journal.py:425
+#: aivoicecontrol/agent/journal.py:433
 #, python-brace-format
 msgid "remplacer la macro « {name} » par"
 msgstr ""
 
 #. en: save the macro “{name}”:
-#: aivoicecontrol/agent/journal.py:427
+#: aivoicecontrol/agent/journal.py:435
 #, python-brace-format
 msgid "enregistrer la macro « {name} » :"
 msgstr ""
 
 #. en: replace the quick command “{name}” with
-#: aivoicecontrol/agent/journal.py:433
+#: aivoicecontrol/agent/journal.py:441
 #, python-brace-format
 msgid "remplacer la commande rapide « {name} » par"
 msgstr ""
 
 #. en: save the quick command “{name}”:
-#: aivoicecontrol/agent/journal.py:435
+#: aivoicecontrol/agent/journal.py:443
 #, python-brace-format
 msgid "enregistrer la commande rapide « {name} » :"
 msgstr ""
 
 #. en: files
-#: aivoicecontrol/agent/journal.py:451
+#: aivoicecontrol/agent/journal.py:459
 msgid "des fichiers"
 msgstr ""
 
 #. en:  the risky actions of the current model
-#: aivoicecontrol/agent/journal.py:471
+#: aivoicecontrol/agent/journal.py:495
 msgid " les actions à risque du modèle en cours"
 msgstr ""
 
 #. en: send the message being written
-#: aivoicecontrol/agent/journal.py:473
+#: aivoicecontrol/agent/journal.py:497
 msgid "envoyer le message en cours de rédaction"
 msgstr ""
 
 #. en: replace the text of
-#: aivoicecontrol/agent/journal.py:483
+#: aivoicecontrol/agent/journal.py:507
 msgid "remplacer le texte de"
 msgstr ""
 
 #. en: add text at the end of
-#: aivoicecontrol/agent/journal.py:483
+#: aivoicecontrol/agent/journal.py:507
 msgid "ajouter du texte à la fin de"
 msgstr ""
 
 #. en: Request cancelled.
-#: aivoicecontrol/agent/journal.py:553 aivoicecontrol/dictation/service.py:866
+#: aivoicecontrol/agent/journal.py:577 aivoicecontrol/dictation/service.py:866
 msgid "Demande annulée."
 msgstr ""
 
 #. en:  (including {count} cached)
-#: aivoicecontrol/agent/journal.py:244
+#: aivoicecontrol/agent/journal.py:252
 #, python-brace-format
 msgid " (dont {count} en cache)"
 msgstr ""
 
 #. en:  (including {count} for reasoning)
-#: aivoicecontrol/agent/journal.py:247
+#: aivoicecontrol/agent/journal.py:255
 #, python-brace-format
 msgid " (dont {count} de réflexion)"
 msgstr ""
 
 #. en: , {count} tools offered
-#: aivoicecontrol/agent/journal.py:250
+#: aivoicecontrol/agent/journal.py:258
 #, python-brace-format
 msgid ", {count} outils offerts"
 msgstr ""
 
 #. en:  and confirm
-#: aivoicecontrol/agent/journal.py:315
+#: aivoicecontrol/agent/journal.py:323
 msgid " et valider"
 msgstr ""
 
 #. en: {verb} “{label}”
-#: aivoicecontrol/agent/journal.py:335
+#: aivoicecontrol/agent/journal.py:343
 #, python-brace-format
 msgid "{verb} « {label} »"
 msgstr ""
 
 #. en: {label}: all
-#: aivoicecontrol/agent/journal.py:351
+#: aivoicecontrol/agent/journal.py:359
 #, python-brace-format
 msgid "{label} : toutes"
 msgstr ""
 
 #. en: {label} “{target}”
-#: aivoicecontrol/agent/journal.py:355
+#: aivoicecontrol/agent/journal.py:363
 #, python-brace-format
 msgid "{label} « {target} »"
 msgstr ""
 
 #. en: follow this plan: {plan}
-#: aivoicecontrol/agent/journal.py:421
+#: aivoicecontrol/agent/journal.py:429
 #, python-brace-format
 msgid "suivre ce plan : {plan}"
 msgstr ""
 
 #. en: delete the quick command “{name}”
-#: aivoicecontrol/agent/journal.py:439
+#: aivoicecontrol/agent/journal.py:447
 #, python-brace-format
 msgid "supprimer la commande rapide « {name} »"
 msgstr ""
 
 #. en: delete the macro “{name}”
-#: aivoicecontrol/agent/journal.py:441
+#: aivoicecontrol/agent/journal.py:449
 #, python-brace-format
 msgid "supprimer la macro « {name} »"
 msgstr ""
 
 #. en: run the macro “{name}”
-#: aivoicecontrol/agent/journal.py:443
+#: aivoicecontrol/agent/journal.py:451
 #, python-brace-format
 msgid "lancer la macro « {name} »"
 msgstr ""
 
 #. en: search for “{what}” in the whole home folder
-#: aivoicecontrol/agent/journal.py:452
+#: aivoicecontrol/agent/journal.py:460
 #, python-brace-format
 msgid "chercher « {what} » dans tout le dossier personnel"
 msgstr ""
 
 #. en: move “{path}” to the trash
-#: aivoicecontrol/agent/journal.py:454
+#: aivoicecontrol/agent/journal.py:462
 #, python-brace-format
 msgid "mettre à la corbeille « {path} »"
 msgstr ""
 
 #. en: send a signal to
-#: aivoicecontrol/agent/journal.py:456
+#: aivoicecontrol/agent/journal.py:464
 msgid "envoyer un signal à"
 msgstr ""
 
 #. en: {verb} “{target}”
-#: aivoicecontrol/agent/journal.py:460
+#: aivoicecontrol/agent/journal.py:468
 #, python-brace-format
 msgid "{verb} « {target} »"
 msgstr ""
 
+#. en: apply in the editor the proposed change no. {number}
+#: aivoicecontrol/agent/journal.py:487
+#, python-brace-format
+msgid "appliquer dans l'éditeur la modification proposée n° {number}"
+msgstr ""
+
 #. en: use language model no. {number}
-#: aivoicecontrol/agent/journal.py:469
+#: aivoicecontrol/agent/journal.py:493
 #, python-brace-format
 msgid "utiliser le modèle de langage n° {number}"
 msgstr ""
 
 #. en: copy “{source}” to “{destination}”
-#: aivoicecontrol/agent/journal.py:477
+#: aivoicecontrol/agent/journal.py:501
 #, python-brace-format
 msgid "copier « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: create the folder “{path}”
-#: aivoicecontrol/agent/journal.py:481
+#: aivoicecontrol/agent/journal.py:505
 #, python-brace-format
 msgid "créer le dossier « {path} »"
 msgstr ""
 
 #. en: {verb} “{path}”
-#: aivoicecontrol/agent/journal.py:484
+#: aivoicecontrol/agent/journal.py:508
 #, python-brace-format
 msgid "{verb} « {path} »"
 msgstr ""
 
 #. en: move “{source}” to “{destination}”
-#: aivoicecontrol/agent/journal.py:491
+#: aivoicecontrol/agent/journal.py:515
 #, python-brace-format
 msgid "déplacer « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: done
-#: aivoicecontrol/agent/journal.py:521
+#: aivoicecontrol/agent/journal.py:545
 msgid "fait"
 msgstr ""
 
 #. en: failed
-#: aivoicecontrol/agent/journal.py:521
+#: aivoicecontrol/agent/journal.py:545
 msgid "échec"
 msgstr ""
 
 #. en: {done} action(s) done out of {count} requested.
-#: aivoicecontrol/agent/journal.py:530
+#: aivoicecontrol/agent/journal.py:554
 #, python-brace-format
 msgid "{done} action(s) effectuée(s) sur {count} demandée(s)."
 msgstr ""
 
 #. en: , cost {cost} $
-#: aivoicecontrol/agent/journal.py:252
+#: aivoicecontrol/agent/journal.py:260
 #, python-brace-format
 msgid ", coût {cost} $"
 msgstr ""
 
 #. en: delete “{find}” in “{field}”
-#: aivoicecontrol/agent/journal.py:318
+#: aivoicecontrol/agent/journal.py:326
 #, python-brace-format
 msgid "supprimer « {find} » dans « {field} »"
 msgstr ""
 
 #. en: replace “{find}” with “{text}” in “{field}”
-#: aivoicecontrol/agent/journal.py:322
+#: aivoicecontrol/agent/journal.py:330
 #, python-brace-format
 msgid "remplacer « {find} » par « {text} » dans « {field} »"
 msgstr ""
 
 #. en: insert “{text}” after “{find}” in “{field}”
-#: aivoicecontrol/agent/journal.py:332
+#: aivoicecontrol/agent/journal.py:340
 #, python-brace-format
 msgid "insérer « {text} » après « {find} » dans « {field} »"
 msgstr ""
 
 #. en:  in “{window}”
-#: aivoicecontrol/agent/journal.py:337 aivoicecontrol/agent/journal.py:342
+#: aivoicecontrol/agent/journal.py:345 aivoicecontrol/agent/journal.py:350
 #, python-brace-format
 msgid " dans « {window} »"
 msgstr ""
 
 #. en: press “{keys}”
-#: aivoicecontrol/agent/journal.py:338
+#: aivoicecontrol/agent/journal.py:346
 #, python-brace-format
 msgid "appuyer sur « {keys} »"
 msgstr ""
 
 #. en: type “{text}”
-#: aivoicecontrol/agent/journal.py:343
+#: aivoicecontrol/agent/journal.py:351
 #, python-brace-format
 msgid "taper « {text} »"
 msgstr ""
 
 #. en: {label} no. {number}
-#: aivoicecontrol/agent/journal.py:350
+#: aivoicecontrol/agent/journal.py:358
 #, python-brace-format
 msgid "{label} n° {number}"
 msgstr ""
 
 #. en: {need} (for: {plan})
-#: aivoicecontrol/agent/journal.py:418
+#: aivoicecontrol/agent/journal.py:426
 #, python-brace-format
 msgid "{need} (pour : {plan})"
 msgstr ""
 
 #. en: run the macro “{name}”: {plan}
-#: aivoicecontrol/agent/journal.py:420
+#: aivoicecontrol/agent/journal.py:428
 #, python-brace-format
 msgid "lancer la macro « {name} » : {plan}"
 msgstr ""
 
 #. en: {verb} the process {target}
-#: aivoicecontrol/agent/journal.py:459
+#: aivoicecontrol/agent/journal.py:467
 #, python-brace-format
 msgid "{verb} le processus {target}"
 msgstr ""
 
 #. en:  in {minutes} min
-#: aivoicecontrol/agent/journal.py:466
+#: aivoicecontrol/agent/journal.py:474
 #, python-brace-format
 msgid " dans {minutes} min"
 msgstr ""
 
-#. en: rename “{source}” to “{name}”
+#. en: apply in the editor change {changes} of proposal no. {number}
+#: aivoicecontrol/agent/journal.py:480
+#, python-brace-format
+msgid ""
+"appliquer dans l'éditeur la modification {changes} de la proposition n° {number}"
+msgstr ""
+
+#. en: apply in the editor changes {changes} of proposal no. {number}
+#: aivoicecontrol/agent/journal.py:484
+#, python-brace-format
+msgid ""
+"appliquer dans l'éditeur les modifications {changes} de la proposition n° {number}"
+msgstr ""
+
+#. en: save “{file}” in the editor
 #: aivoicecontrol/agent/journal.py:490
+#, python-brace-format
+msgid "enregistrer « {file} » dans l'éditeur"
+msgstr ""
+
+#. en: rename “{source}” to “{name}”
+#: aivoicecontrol/agent/journal.py:514
 #, python-brace-format
 msgid "renommer « {source} » en « {name} »"
 msgstr ""
 
 #. en: (no answer)
-#: aivoicecontrol/agent/journal.py:556
+#: aivoicecontrol/agent/journal.py:580
 msgid "(pas de réponse)"
 msgstr ""
 
 #. en: … and {count} more (see the journal)
-#: aivoicecontrol/agent/journal.py:566
+#: aivoicecontrol/agent/journal.py:590
 #, python-brace-format
 msgid "… et {count} autre(s) (voir le journal)"
 msgstr ""
 
 #. en: type “{text}” in “{field}”
-#: aivoicecontrol/agent/journal.py:316
+#: aivoicecontrol/agent/journal.py:324
 #, python-brace-format
 msgid "saisir « {text} » dans « {field} »"
 msgstr ""
 
 #. en: insert “{text}” at the end of “{field}”
-#: aivoicecontrol/agent/journal.py:327
+#: aivoicecontrol/agent/journal.py:335
 #, python-brace-format
 msgid "insérer « {text} » à la fin de « {field} »"
 msgstr ""
 
 #. en: insert “{text}” before “{find}” in “{field}”
-#: aivoicecontrol/agent/journal.py:329
+#: aivoicecontrol/agent/journal.py:337
 #, python-brace-format
 msgid "insérer « {text} » avant « {find} » dans « {field} »"
 msgstr ""
 
 #. en:  “{window}”
-#: aivoicecontrol/agent/journal.py:474
+#: aivoicecontrol/agent/journal.py:498
 #, python-brace-format
 msgid " « {window} »"
 msgstr ""
 
 #. en: create the file
-#: aivoicecontrol/agent/journal.py:485
+#: aivoicecontrol/agent/journal.py:509
 msgid "créer le fichier"
 msgstr ""
 
@@ -1628,6 +1705,13 @@ msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 
+#. en: the assistant's own extension {ext_version} (MIT licence), made for it, in its repository
+#: aivoicecontrol/catalog.py:239
+#, python-brace-format
+msgid ""
+"extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
+msgstr ""
+
 #. en: GIMP: editing of the image open in GIMP (size, cropping, rotation, colours, sharpness, text, export)
 #: aivoicecontrol/catalog.py:90
 msgid ""
@@ -1683,12 +1767,12 @@ msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr ""
 
 #. en: Install the extension
-#: aivoicecontrol/catalog.py:210
+#: aivoicecontrol/catalog.py:210 aivoicecontrol/catalog.py:285
 msgid "Installer l'extension"
 msgstr ""
 
 #. en: The extension of {name} was not installed
-#: aivoicecontrol/catalog.py:211
+#: aivoicecontrol/catalog.py:211 aivoicecontrol/catalog.py:286
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr ""
@@ -1698,31 +1782,61 @@ msgstr ""
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr ""
 
+#. en: VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file
+#: aivoicecontrol/catalog.py:241
+msgid ""
+"VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
+msgstr ""
+
+#. en: The assistant's extension {ext_version} will be installed in the editor (VSCodium, otherwise VS Code), which may stay open; an access token is written so that only the assistant can reach its server.
+#: aivoicecontrol/catalog.py:271
+#, python-brace-format
+msgid ""
+"L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium, sinon VS Code), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
+msgstr ""
+
+#. en: While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved.
+#: aivoicecontrol/catalog.py:276
+msgid ""
+"Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
+msgstr ""
+
+#. en: in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives
+#: aivoicecontrol/catalog.py:281
+msgid ""
+"dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
+msgstr ""
+
+#. en: your system's software centre, or https://vscodium.com
+#: aivoicecontrol/catalog.py:290
+msgid "la logithèque de votre système, ou https://vscodium.com"
+msgstr ""
+
 #. en: plug-in not installed in GIMP yet
-#: aivoicecontrol/catalog.py:341
+#: aivoicecontrol/catalog.py:424
 msgid "greffon pas encore installé dans GIMP"
 msgstr ""
 
 #. en: GIMP 3 has never been started yet (GIMP 2 will not do): start it once
-#: aivoicecontrol/catalog.py:340
+#: aivoicecontrol/catalog.py:423
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr ""
 
 #. en: plug-in installed in GIMP {version}
-#: aivoicecontrol/catalog.py:338
+#: aivoicecontrol/catalog.py:421
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr ""
 
 #. en: plug-in installation refused: {said}
-#: aivoicecontrol/catalog.py:373
+#: aivoicecontrol/catalog.py:460
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr ""
 
 #. en: plug-in installation impossible: {error}
-#: aivoicecontrol/catalog.py:370
+#: aivoicecontrol/catalog.py:457
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr ""
@@ -2030,42 +2144,42 @@ msgid "Micro indisponible : {error}"
 msgstr ""
 
 #. en: not translated
-#: aivoicecontrol/dictation/translate.py:43
+#: aivoicecontrol/dictation/translate.py:44
 msgid "non traduite"
 msgstr ""
 
 #. en: into English
-#: aivoicecontrol/dictation/translate.py:44
+#: aivoicecontrol/dictation/translate.py:45
 msgid "en anglais"
 msgstr ""
 
 #. en: into French
-#: aivoicecontrol/dictation/translate.py:45
+#: aivoicecontrol/dictation/translate.py:46
 msgid "en français"
 msgstr ""
 
 #. en: into German
-#: aivoicecontrol/dictation/translate.py:46
+#: aivoicecontrol/dictation/translate.py:47
 msgid "en allemand"
 msgstr ""
 
 #. en: into Spanish
-#: aivoicecontrol/dictation/translate.py:47
+#: aivoicecontrol/dictation/translate.py:48
 msgid "en espagnol"
 msgstr ""
 
 #. en: into Italian
-#: aivoicecontrol/dictation/translate.py:48
+#: aivoicecontrol/dictation/translate.py:49
 msgid "en italien"
 msgstr ""
 
 #. en: into Dutch
-#: aivoicecontrol/dictation/translate.py:49
+#: aivoicecontrol/dictation/translate.py:50
 msgid "en néerlandais"
 msgstr ""
 
 #. en: into Portuguese
-#: aivoicecontrol/dictation/translate.py:50
+#: aivoicecontrol/dictation/translate.py:51
 msgid "en portugais"
 msgstr ""
 
@@ -4630,6 +4744,33 @@ msgstr ""
 #, python-brace-format
 msgid ""
 "{found} « {name} » entendu(s) : recommencez, avec une pause d'une seconde entre chaque."
+msgstr ""
+
+#. en: neither VSCodium nor VS Code is installed
+#: aivoicecontrol/vscode_ext.py:207
+msgid "ni VSCodium ni VS Code n'est installé"
+msgstr ""
+
+#. en: the assistant's extension is not installed in the editor yet
+#: aivoicecontrol/vscode_ext.py:209
+msgid "extension de l'assistant pas encore installée dans l'éditeur"
+msgstr ""
+
+#. en: extension installed, without an access token: install it again
+#: aivoicecontrol/vscode_ext.py:211
+msgid "extension installée, sans jeton d'accès : à réinstaller"
+msgstr ""
+
+#. en: the assistant's extension {version} installed in the editor
+#: aivoicecontrol/vscode_ext.py:216
+#, python-brace-format
+msgid "extension de l'assistant {version} installée dans l'éditeur"
+msgstr ""
+
+#. en: extension {version} installed, {wanted} is to be installed
+#: aivoicecontrol/vscode_ext.py:213
+#, python-brace-format
+msgid "extension {version} installée, la {wanted} est à installer"
 msgstr ""
 
 #. en: close to the microphone

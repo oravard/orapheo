@@ -1,0 +1,51 @@
+{
+  "name": "aivoicecontrol-vscode",
+  "displayName": "AIVoiceControl — assistant vocal",
+  "description": "Lets the AIVoiceControl voice assistant read the active editor and propose edits shown as a diff, applied only once accepted.",
+  "version": "0.1.2",
+  "publisher": "aivoicecontrol",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "voice",
+    "mcp",
+    "accessibility"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "AIVoiceControl",
+      "properties": {
+        "aivoicecontrol.port": {
+          "type": "number",
+          "default": 8767,
+          "description": "Local port the voice assistant joins (127.0.0.1 only)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=dist/extension.js --minify",
+    "check": "tsc --noEmit",
+    "package": "npm run check && npm run build && vsce package --no-dependencies --allow-missing-repository --out dist/aivoicecontrol-vscode.vsix"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.130",
+    "@types/vscode": "1.85.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

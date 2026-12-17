@@ -80,6 +80,14 @@ TOOL_LABELS = {
     "assistant_settings": N_("réglages de l'assistant"),
     "set_punctuation": N_("ponctuation de la dictée"),
     "set_dictation_translation": N_("dictée traduite"),
+    "editor_state": N_("état de l'éditeur"),
+    "editor_read": N_("lecture d'un fichier de l'éditeur"),
+    "editor_propose_edit": N_("modification proposée dans l'éditeur"),
+    "editor_apply_edit": N_("modification appliquée dans l'éditeur"),
+    "editor_discard_edit": N_("proposition abandonnée"),
+    "editor_diagnostics": N_("erreurs signalées par l'éditeur"),
+    "editor_open": N_("ouverture dans l'éditeur"),
+    "editor_save": N_("enregistrement dans l'éditeur"),
     "set_speech": N_("réponses à voix haute"),
     "set_voice": N_("voix de l'assistant"),
     "set_model": N_("changement de modèle"),
@@ -465,6 +473,22 @@ def action_request(action: Action | dict[str, Any]) -> str:
             minutes = 0
         delay = tr(" dans {minutes} min").format(minutes=f"{minutes:g}") if minutes > 0 else ""
         return tr(POWER_VERBS[args["action"]]) + delay
+    if tool == "editor_apply_edit" and args.get("proposal"):
+        number = args["proposal"]
+        changes = [str(c) for c in args.get("changes") or [] if str(c).isdigit()]
+        if len(changes) == 1:
+            return tr(
+                "appliquer dans l'éditeur la modification {changes} de la proposition n° {number}"
+            ).format(changes=changes[0], number=number)
+        if changes:
+            return tr(
+                "appliquer dans l'éditeur les modifications {changes} de la proposition n° {number}"
+            ).format(changes=", ".join(changes), number=number)
+        return tr("appliquer dans l'éditeur la modification proposée n° {number}").format(number=number)
+    if tool == "editor_save":
+        if args.get("file"):
+            return tr("enregistrer « {file} » dans l'éditeur").format(file=args["file"])
+        return tr("enregistrer le fichier actif de l'éditeur")
     if tool == "set_model" and args.get("number"):
         return tr("utiliser le modèle de langage n° {number}").format(number=args["number"])
     if tool == "set_model_permission" and args.get("level") in PERMISSION_VERBS:

@@ -356,6 +356,10 @@ WHOLE_HOME_WORDS = (
 )  # fmt: skip
 
 # Why a confirmation is asked, besides the permission settings (agent/permissions.py rule_reason)
+ALWAYS_ASKED_WHY = N_(
+    "Cette action est toujours demandée, quels que soient les réglages : vous voyez la "
+    "modification proposée avant de répondre."
+)
 WHOLE_HOME_WHY = N_(  # translated where used
     "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même "
     "pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
@@ -533,7 +537,14 @@ class Agent:
         return self.quick.book if self.quick is not None else None
 
     def _level(self, model: str, tool: Tool, arguments: dict[str, Any] | None = None) -> Level:
-        return self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
+        level = self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
+        return "confirm" if level == "allow" and self._always_asked(tool) else level
+
+    def _always_asked(self, tool: Tool) -> bool:
+        """A tool its server's settings say to confirm every time (``ServerSpec.confirm_tools``:
+        applying the edit the editor shows)."""
+        spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
+        return spec is not None and self.hub.server_name(tool.name) in spec.confirm_tools
 
     def _policy_model(self, model: str) -> str:
         if model == QUICK_MODEL:  # a quick path has the permissions of the first model
@@ -548,6 +559,8 @@ class Agent:
         policy_model = self._policy_model(model)
         for tool, arguments in calls:
             level, source = self.policy.rule(policy_model, tool.name, tool.server, tool.risky, arguments)
+            if level == "allow" and self._always_asked(tool):
+                return tr(ALWAYS_ASKED_WHY)
             if level == "confirm":
                 why = rule_reason(policy_model, tool.name, tool.server, tool.risky, source)
                 return (tr(QUICK_WHY) + " " if model == QUICK_MODEL else "") + why
@@ -1261,7 +1274,7 @@ class Agent:
             return CONFIRMED if answer in ("yes", "session") else REFUSED
         if all(level == "allow" for level in levels):
             return AUTO
-        always = tool.name in ALWAYS_CONFIRM or target is not None
+        always = tool.name in ALWAYS_CONFIRM or target is not None or self._always_asked(tool)
         if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
         plan = self.plan

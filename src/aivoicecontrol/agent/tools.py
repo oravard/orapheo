@@ -73,6 +73,9 @@ class ServerSpec:
     unchecked_tools: list[str] = field(default_factory=list)
     # tools saving the user's document where it is: called only when the request says to save
     save_tools: list[str] = field(default_factory=list)
+    # its tools always confirmed, even for a model whose risky actions are allowed (the editor's
+    # « apply the edit shown »: the confirmation is when the user judges the diff)
+    confirm_tools: list[str] = field(default_factory=list)
     # reached at an address: its application runs (just started?), its server soon listens
     starting: Callable[[], bool] | None = None
     known_tools: Path | None = None  # what it lists, as tried (agent/remote.py): before ever joined
@@ -165,6 +168,7 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         advice=str(entry.get("advice", "")),
         hands_free=str(entry.get("hands_free", "")),
         save_tools=[str(t) for t in entry.get("save_tools", [])],
+        confirm_tools=[str(t) for t in entry.get("confirm_tools", [])],
     )
 
 

@@ -751,28 +751,30 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         return found
 
     dialog = SettingsDialog(Config(), microphones=[], applications=[])
-    assert dialog.offered_servers() == [] and dialog.missing_servers() == [catalog.GIMP, catalog.LIBREOFFICE]
+    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE]
+    assert dialog.offered_servers() == [] and dialog.missing_servers() == missing
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [False, False, False]  # GIMP, LibreOffice, WordCraft
+    assert [enabled for _, enabled, _ in shown] == [False] * 4  # GIMP, LibreOffice, VSCodium, WordCraft
     assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
-    assert "Pas installé" in shown[1][0] and "WordCraft" in shown[2][0] and "ArtCraft Launcher" in shown[2][0]
+    assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[2][0]
+    assert "WordCraft" in shown[3][0] and "ArtCraft Launcher" in shown[3][0]
 
     wordcraft = App(
         "ai.storyteller.wordcraft.desktop", Path("/x/w.desktop"), "WordCraft", categories=["WordProcessor"]
     )
     gimp = App("gimp.desktop", Path("/x/gimp.desktop"), "GIMP")
     dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, wordcraft])
-    assert dialog.missing_servers() == [catalog.LIBREOFFICE]
+    assert dialog.missing_servers() == [catalog.LIBREOFFICE, catalog.VSCODE]
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [True, False, True]
+    assert [enabled for _, enabled, _ in shown] == [True, False, False, True]
     assert "Ajouter…" in shown[0][2]
-    assert shown[2][2] == ["Le choisir comme traitement de texte"]
+    assert shown[3][2] == ["Le choisir comme traitement de texte"]
     button = next(
         b for b in dialog.findChildren(QPushButton) if b.text() == "Le choisir comme traitement de texte"
     )
     button.click()
     assert dialog.app_choices["word_processor"].currentData() == wordcraft.id
-    assert rows(dialog)[2][2] == []  # chosen: nothing more to do here
+    assert rows(dialog)[3][2] == []  # chosen: nothing more to do here
 
 
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):

@@ -192,12 +192,20 @@ def _status(exc: BaseException) -> int | None:
     return int(match.group(1)) if match else None
 
 
+# A session the server no longer knows, as the MCP client reports it: « Session terminated » (a
+# bare 404), or the server's own JSON-RPC error (the SDKs' « Session not found »; the editor
+# extension of 17 December 2026 said « unknown session », and the call failed without joining again)
+UNKNOWN_SESSION = re.compile(r"session (?:terminated|not found)|unknown session", re.IGNORECASE)
+
+
 def nothing_sent(exc: BaseException) -> bool:
     """The failure happened before the server could do anything: nothing listening, or a
-    session the server no longer knows (the application was opened again). Calling again is
-    then safe."""
+    session the server no longer knows (the application was opened again, the editor window
+    reloaded). Calling again is then safe."""
     for leaf in _leaves(exc):
         if type(leaf).__name__ in ("ConnectError", "ConnectTimeout") or _status(leaf) == 404:
+            return True
+        if UNKNOWN_SESSION.search(str(leaf)):
             return True
     return False
 
