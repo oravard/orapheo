@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "tests" / "corpus" / "en" / "commands.json"
 AUDIO = ROOT / "tests" / "corpus" / "en" / "audio"
 RATE = 16000
-LEAD_S, TAIL_S = 0.4, 1.0  # silence around each sentence
+LEAD_S, TAIL_S = 3.0, 1.0  # silence around each sentence
 HOW = {
     "dictation_key": "tenir la touche de dictée pendant la lecture",
     "command_key": "tenir la touche des commandes pendant la lecture",
