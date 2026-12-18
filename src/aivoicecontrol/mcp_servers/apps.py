@@ -25,7 +25,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from aivoicecontrol.desktop.applications import App, current_desktops, default_app_id, installed_apps
-from aivoicecontrol.desktop.recommended import ROLES, Role, chosen_app
+from aivoicecontrol.desktop.recommended import ROLES, ROLES_BY_KEY, Role, chosen_app
 from aivoicecontrol.mcp_servers._common import OPENS, desktop_settings, launch_env
 from aivoicecontrol.userdirs import display_path, normalize
 
@@ -194,12 +194,7 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
     if app is None:
         raise ToolError(f"aucune application ne correspond à « {name} »")
     if close:
-        names = ", ".join([app.name, *close])
-        raise ToolError(
-            f"plusieurs applications correspondent à « {name} » : {names}. Choisir d'après la demande "
-            "et les échanges récents (un fichier .doc dont on vient de parler → Writer, en proposant "
-            "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
-        )
+        raise ToolError(_several(name, app, close))
     before, since = _window_ids(), time.time()
     if os.name == "nt":
         from aivoicecontrol.platform.windows.apps import launch_command
@@ -212,6 +207,124 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
     return f"Lancé : {app.name}.{_observe_launch(app, before)}{wait_for_agents(app, since)}"
+
+
+def _several(name: str, app: App, close: list[str]) -> str:
+    names = ", ".join([app.name, *close])
+    return (
+        f"plusieurs applications correspondent à « {name} » : {names}. Choisir d'après la demande "
+        "et les échanges récents (un fichier .doc dont on vient de parler → Writer, en proposant "
+        "de l'ouvrir) ; sinon demander laquelle à l'utilisateur."
+    )
+
+
+# --- a file opened with the application the request names (PLAN 3.30) ------------------------
+
+FILE_CODES = ("%f", "%F", "%u", "%U")
+MAX_CANDIDATES = 8
+EXACT = 0.95  # how well a name matches to be taken as meant even when the application takes no file
+GIMP_BUSY = (
+    "GIMP ne recevrait pas ce fichier maintenant (son greffon d'outils retient ce qu'on lui envoie "
+    "de l'extérieur) : l'ouvrir avec l'outil open_image de GIMP, chemin complet."
+)
+
+
+def takes_files(app: App) -> bool:
+    """Its launcher hands it a file (%f, %u…); True when that cannot be known (Windows, a
+    launcher not read)."""
+    if WINDOWS:
+        return True
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read(app.path, encoding="utf-8")
+        args = shlex.split(parser["Desktop Entry"]["Exec"])
+    except (configparser.Error, KeyError, ValueError, OSError):
+        return True
+    return any(code in args for code in FILE_CODES)
+
+
+def file_type(target: str) -> str:
+    """The MIME type the desktop gives ``target`` (its content looked at too), "" when unknown."""
+    if not WINDOWS and shutil.which("xdg-mime"):
+        try:
+            out = subprocess.run(
+                ["xdg-mime", "query", "filetype", target], capture_output=True, text=True, timeout=5
+            )
+            if out.returncode == 0 and (mime := out.stdout.strip()):
+                return mime
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return mimetypes.guess_type(target)[0] or ""
+
+
+def is_text(target: str) -> bool:
+    """A file any text editor can show: its start is UTF-8 without a NUL byte (a .sbl, a .py)."""
+    try:
+        with open(target, "rb") as f:
+            head = f.read(4096)
+    except OSError:
+        return False
+    if b"\0" in head:
+        return False
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return exc.start >= len(head) - 3  # a character cut by the 4 096 bytes
+    return True
+
+
+def open_candidates(target: str, apps: list[App]) -> list[str]:
+    """Names of the applications that can open ``target``: those declaring its type, then, for
+    a text file, the text editor chosen (no editor declares a .sbl, all of them show it)."""
+    found: list[App] = []
+    mime = file_type(target) if os.path.isfile(target) else "inode/directory"
+    if mime:
+        found = sorted((a for a in apps if mime in a.mimes), key=lambda a: a.name)
+    if os.path.isfile(target) and is_text(target):
+        editor = app_for(ROLES_BY_KEY["text_editor"])
+        if editor is not None and editor not in found:
+            found.append(editor)
+    return [a.name for a in found[:MAX_CANDIDATES]]
+
+
+def open_with(name: str, target: str) -> App:
+    """Open ``target`` with the application ``name`` designates (« Gedit », « éditeur de
+    texte »), whatever is chosen for its type; the application, or ToolError saying why not."""
+    apps = installed_apps()
+    app, close, matched = choose_app(name, apps, desktop_settings().apps)
+    if app is not None and matched < EXACT and not takes_files(app):
+        app = None  # « gedit » not installed, « Regedit » close by its name: not the one meant
+    if app is None:
+        candidates = open_candidates(target, apps)
+        hint = (
+            f" Applications qui peuvent l'ouvrir : {', '.join(candidates)} ; proposer à l'utilisateur "
+            "celle qui convient, sans l'ouvrir avec une autre de soi-même."
+            if candidates
+            else ""
+        )
+        raise ToolError(f"aucune application ne correspond à « {name} ».{hint}")
+    if close:
+        raise ToolError(_several(name, app, close))
+    if not takes_files(app):
+        raise ToolError(
+            f"{app.name} ne s'ouvre pas sur un fichier : le dire à l'utilisateur, sans la lancer."
+        )
+    if _is_gimp(app):
+        from aivoicecontrol import gimp
+
+        if gimp.listening():
+            raise ToolError(GIMP_BUSY)
+    if not WINDOWS and shutil.which("gio"):
+        _detached(["gio", "launch", str(app.path), target], app)  # files reach Flatpak apps too
+    else:
+        launch_args(app, [target])
+    return app
+
+
+def _is_gimp(app: App) -> bool:
+    from aivoicecontrol.catalog import GIMP, is_app
+
+    return is_app(GIMP, app)
 
 
 def launch_with(app: App, uri: str) -> None:

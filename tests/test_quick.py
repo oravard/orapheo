@@ -489,3 +489,16 @@ def test_the_window_renames_and_deletes_them(tmp_path):
     panel.delete_current()
     assert [c.name for c in book.commands()] == ["deux"]
     win.close()
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Ouvre plan.sbl avec l'éditeur de texte.",
+        "Ouvre le dossier Documents avec Visual Studio Code",
+        "Ouvre Documents dans Firefox",
+    ],
+)
+def test_an_application_named_for_a_file_or_folder_is_left_to_the_model(home, said):
+    """« avec … », « dans … »: open_path with its application (PLAN 3.30), not the usual one."""
+    assert paths(home).match(said) is None

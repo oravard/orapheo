@@ -19,6 +19,7 @@ class App:
     generic: str = ""
     keywords: list[str] = field(default_factory=list)
     categories: list[str] = field(default_factory=list)
+    mimes: list[str] = field(default_factory=list)  # the types its launcher says it opens
 
 
 def _application_dirs() -> list[Path]:
@@ -67,8 +68,9 @@ def installed_apps(dirs: list[Path] | None = None) -> list[App]:
                 continue
             keywords = [k for k in _localized(entry, "Keywords").split(";") if k]
             categories = [c for c in entry.get("Categories", "").split(";") if c]
+            mimes = [m for m in entry.get("MimeType", "").split(";") if m]
             name, generic = _localized(entry, "Name"), _localized(entry, "GenericName")
-            apps[app_id] = App(app_id, path, name, generic, keywords, categories)
+            apps[app_id] = App(app_id, path, name, generic, keywords, categories, mimes)
     return [a for a in apps.values() if a.name]
 
 

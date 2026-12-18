@@ -359,6 +359,8 @@ def action_label(action: Action | dict[str, Any]) -> str:
         if args["number"]:
             return tr("{label} n° {number}").format(label=label, number=args["number"])
         return tr("{label} : toutes").format(label=label)
+    if a["tool"] == "open_path" and args.get("path") and args.get("app"):
+        return tr("{label} « {target} » avec {app}").format(label=label, target=args["path"], app=args["app"])
     keys = ("message", "request", "path", "source", "project", "name", "window", "query", "folder", "to")
     value = next((args[k] for k in keys if args.get(k)), "")
     target = ", ".join(map(str, value)) if isinstance(value, list) else str(value)

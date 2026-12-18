@@ -316,12 +316,27 @@ cachés ne sont pas parcourus."""
 @server.tool(annotations=OPENS)
 def open_path(
     path: Annotated[str, Field(description="Chemin du fichier ou du dossier, ex. ~/Documents/a.pdf")],
+    app: Annotated[
+        str | None,
+        Field(
+            description="Application nommée par la demande (« avec Gedit », « dans l'éditeur de "
+            "texte ») ; à omettre sinon"
+        ),
+    ] = None,
 ) -> str:
-    """Ouvrir un fichier ou un dossier avec l'application choisie pour lui. Un dossier s'ouvre \
-dans la fenêtre du gestionnaire de fichiers si elle est au premier plan, sinon dans une nouvelle."""
+    """Ouvrir un fichier ou un dossier avec l'application choisie pour lui, ou avec celle que la \
+demande nomme (app), même si elle n'est pas celle de ce type de fichier (un .sbl dans l'éditeur de \
+texte). Un dossier s'ouvre dans la fenêtre du gestionnaire de fichiers si elle est au premier \
+plan, sinon dans une nouvelle."""
     target = resolve_user_path(path)
     if not target.exists():
         raise ToolError(f"introuvable : {display_path(target)}{_near_names(target)}")
+    if app and app.strip():
+        before, since = apps._window_ids(), time.time()
+        chosen = apps.open_with(app.strip(), str(target))
+        opened = apps.observe_opening(before, target.name)
+        agents = apps.wait_for_agents(chosen, since)
+        return f"Ouvert avec {chosen.name} : {display_path(target)}{opened}{agents}"
     if target.is_dir() and (title := show_in_front_file_manager(target)) is not None:
         return f"Ouvert dans la fenêtre du gestionnaire de fichiers (« {title} ») : {display_path(target)}"
     before, since = apps._window_ids(), time.time()
