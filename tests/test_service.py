@@ -1199,3 +1199,22 @@ def test_dictation_asked_by_the_agent_given_up_when_nobody_speaks(fakes, feeders
     assert speakers[-1].said[-1] == (
         "Gérard demande l'heure du car. Je t'écoute. Dis « Jason, c'est fini » quand tu as terminé."
     )
+
+
+def test_each_spoken_answer_noted_in_the_journal(asking, fakes):
+    """A « oui » taken for a no (18 December 2026) left no trace of what was heard."""
+    from aivoicecontrol.agent.agent import Action, AgentResult
+    from aivoicecontrol.agent.journal import to_record
+
+    service, wake, _, _ = asking
+    action = Action("trash_path", {"path": "~/a.txt"})
+    future = service._confirming("jette a.txt", action, "tool")
+    wake.on_answer(None)
+    fakes["engine"].text = "La vie !"
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert future.result(timeout=1) == "no"
+    assert action.heard[0] == "rien entendu" and action.heard[1].startswith("« La vie ! » (")
+    assert len(action.heard) == 3
+    record = to_record(AgentResult("jette a.txt", actions=[action, Action("read_file", {})]))
+    assert record["actions"][0]["heard"] == action.heard and "heard" not in record["actions"][1]

@@ -1,6 +1,6 @@
 {
- "version": "0.1.2",
- "instructions": "Outils de l'éditeur de code (VS Code / VSCodium) de la fenêtre au premier plan : ils lisent le fichier entier, pas seulement ce qui est affiché. Commencer par editor_state (fichier actif, curseur, sélection). Pour modifier : editor_read pour avoir le texte exact, puis editor_propose_edit (old_text copié tel quel, retraits compris, et assez long pour être unique) : la proposition s'affiche dans la vue de différences de l'éditeur ; l'utilisateur la regarde, puis editor_apply_edit l'applique (l'assistant lui demande son accord ; changes : seulement certaines modifications, numérotées dans la vue) ou editor_discard_edit l'abandonne. La modification appliquée n'est pas enregistrée : editor_save seulement si l'utilisateur dit « enregistre » ou « sauvegarde ».",
+ "version": "0.1.3",
+ "instructions": "Outils de l'éditeur de code (VS Code / VSCodium) de la fenêtre au premier plan : ils lisent le fichier entier, pas seulement ce qui est affiché. Commencer par editor_state (fichier actif, curseur, sélection). Pour modifier : editor_read pour avoir le texte exact, puis editor_propose_edit (old_text copié tel quel, retraits compris, et assez long pour être unique) : la proposition s'affiche dans la vue de différences de l'éditeur, rien n'est appliqué, et la demande se termine là. L'utilisateur la regarde, peut y écarter des modifications (flèche de la marge), puis dit dans une demande suivante « valide » (editor_apply_edit) ou « abandonne » (editor_discard_edit), ou clique le bouton de la vue. La modification appliquée n'est pas enregistrée : editor_save seulement si l'utilisateur dit « enregistre » ou « sauvegarde ».",
  "tools": {
   "editor_state": {
    "description": "État de l'éditeur : dossiers de la fenêtre, fichier actif (langage, nombre de lignes, modifications non enregistrées), curseur, texte sélectionné, lignes visibles, autres fichiers ouverts.",
@@ -85,30 +85,18 @@
    }
   },
   "editor_apply_edit": {
-   "description": "Appliquer une proposition (n° donné par editor_propose_edit) dans l'éditeur, sans enregistrer (annulable par Ctrl+Z) : ce qui reste dans la vue de différences (l'utilisateur a pu y écarter des modifications), ou seulement les modifications nommées. Seulement si l'utilisateur la veut.",
+   "description": "Appliquer une proposition dans l'éditeur, sans enregistrer (annulable par Ctrl+Z) : ce qui reste dans la vue de différences (l'utilisateur a pu y écarter des modifications). Seulement quand sa demande le dit (« valide », « applique », « accepte »), jamais dans celle qui a fait la proposition.",
    "input_schema": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
      "proposal": {
+      "description": "numéro de la proposition ; absent : celle dont la vue de différences est au premier plan",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991,
-      "description": "numéro de la proposition"
-     },
-     "changes": {
-      "description": "numéros des modifications à appliquer, tels que montrés dans la vue ; absent : toutes celles qui y restent",
-      "type": "array",
-      "items": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 9007199254740991
-      }
+      "maximum": 9007199254740991
      }
-    },
-    "required": [
-     "proposal"
-    ]
+    }
    },
    "annotations": {
     "read_only": false,
@@ -122,15 +110,12 @@
     "type": "object",
     "properties": {
      "proposal": {
+      "description": "numéro de la proposition ; absent : celle dont la vue de différences est au premier plan",
       "type": "integer",
       "minimum": 1,
-      "maximum": 9007199254740991,
-      "description": "numéro de la proposition"
+      "maximum": 9007199254740991
      }
-    },
-    "required": [
-     "proposal"
-    ]
+    }
    },
    "annotations": {
     "read_only": false,

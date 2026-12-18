@@ -33,7 +33,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from aivoicecontrol.audio.wav import SAMPLE_RATE
 from aivoicecontrol.config import Config, key_label
@@ -87,6 +87,7 @@ class Question:
     text: str
     tries: int = 0
     by_voice: bool = False  # answered by voice (not a click): its reading needs no stopping
+    action: Any = None  # the agent's Action asked about: each spoken answer noted in it (journal)
 
 
 SPOKEN_STEPS = 4  # a longer plan is said in part (the window shows it all)
@@ -1292,6 +1293,7 @@ class DictationService:
             self._on_status(
                 Status(Stage.RETRACTED, text=status.text, raw=status.text, message=message, command=True)
             )
+            self._heard(question, f"« {status.text} » ({tr('touche de commande')})")
             self._answer(question, status.text)
             return
         if (
@@ -1372,7 +1374,7 @@ class DictationService:
         future = self._confirm(request, action, tool)
         label = action_request(action)
         rules = get_rules(self.config.language)
-        question = Question(future, confirm_sentence(rules, action, label))
+        question = Question(future, confirm_sentence(rules, action, label), action=action)
         for watch in list(self._watchers):
             watch({"event": "question", "text": question.text})
         with self._lock:
@@ -1397,6 +1399,7 @@ class DictationService:
             return
         rules = get_rules(self.config.language)
         if audio is None:  # the window stays open for a click
+            self._heard(question, tr("rien entendu"))
             if self.speaker is not None:
                 self.speaker.say(rules.confirm_nothing_heard)
             return
@@ -1411,7 +1414,16 @@ class DictationService:
             log.exception("Spoken answer not transcribed")
             text, confidence = "", float("-inf")
         log.info("Answer heard: « %s » (confidence %.2f)", text, confidence)
+        self._heard(question, f"« {text} » ({confidence:.2f})")
         self._answer(question, text, sure=confidence >= YES_MIN_CONFIDENCE)
+
+    @staticmethod
+    def _heard(question: Question, what: str) -> None:
+        """A spoken answer noted in the action asked about: the journal tells what was heard
+        when a « oui » was taken for a no (18 December 2026)."""
+        heard = getattr(question.action, "heard", None)
+        if isinstance(heard, list):
+            heard.append(what)
 
     def _answer(self, question: Question, text: str, *, sure: bool = True) -> None:
         """A spoken answer: yes, no, or asked once more; never a yes by default, nor when

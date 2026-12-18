@@ -1,0 +1,5 @@
+{
+  "aivc.apply": "Appliquer la proposition de l'assistant",
+  "aivc.discard": "Abandonner la proposition de l'assistant",
+  "aivc.port": "Port local que joint l'assistant vocal (127.0.0.1 seulement)."
+}

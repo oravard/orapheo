@@ -42,6 +42,13 @@ class ToolError(RuntimeError):
     """A tool server could not be started or reached."""
 
 
+# Said to the model when a server of ours answers in another version (``ServerSpec.server_version``)
+OUTDATED = (
+    "{name} répond dans une ancienne version ({found}, la {wanted} est installée) : il faut relancer "
+    "l'application pour qu'elle prenne la nouvelle."
+)
+
+
 @dataclass
 class ServerSpec:
     name: str
@@ -73,12 +80,18 @@ class ServerSpec:
     unchecked_tools: list[str] = field(default_factory=list)
     # tools saving the user's document where it is: called only when the request says to save
     save_tools: list[str] = field(default_factory=list)
-    # its tools always confirmed, even for a model whose risky actions are allowed (the editor's
-    # « apply the edit shown »: the confirmation is when the user judges the diff)
-    confirm_tools: list[str] = field(default_factory=list)
+    # tools called only when the user's request says to accept (« valide », « applique »…), in a
+    # request after the one that made the proposal (``propose_tools``): their words are the
+    # confirmation, none asked (the editor's « apply the edit shown », judged in its diff view)
+    accept_tools: list[str] = field(default_factory=list)
+    propose_tools: list[str] = field(default_factory=list)
     # reached at an address: its application runs (just started?), its server soon listens
     starting: Callable[[], bool] | None = None
     known_tools: Path | None = None  # what it lists, as tried (agent/remote.py): before ever joined
+    # the version its server says it is (ours, shipped with the assistant), and what is said when
+    # another answers ({found}, {wanted}): neither offered nor approved again (``ToolHub._outdated``)
+    server_version: str = ""
+    outdated: str = ""
 
     @property
     def outside(self) -> bool:
@@ -168,7 +181,8 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         advice=str(entry.get("advice", "")),
         hands_free=str(entry.get("hands_free", "")),
         save_tools=[str(t) for t in entry.get("save_tools", [])],
-        confirm_tools=[str(t) for t in entry.get("confirm_tools", [])],
+        accept_tools=[str(t) for t in entry.get("accept_tools", [])],
+        propose_tools=[str(t) for t in entry.get("propose_tools", [])],
     )
 
 
@@ -290,6 +304,9 @@ class ToolHub:
         link.start()
         try:
             client = await link.connect()
+            if outdated := self._outdated(spec, client):
+                link.drop()
+                raise LinkError(outdated)
             listing = await client.list_tools()
             tools, instructions = remote.remember(
                 spec, listing.tools, getattr(client, "instructions", None) or ""
@@ -310,6 +327,20 @@ class ToolHub:
         self._stack.push_async_callback(link.aclose)
         self._links[spec.name] = link
         self._register(spec, tools, instructions)
+
+    @staticmethod
+    def _outdated(spec: ServerSpec, client: Any) -> str:
+        """ "" or why the server answering is not the one shipped with the assistant: an editor
+        window started before its extension was updated still runs the former one (the address
+        goes to the window in front). Its tools are then neither those approved nor a change for
+        the user to approve again: only that window is to be reloaded."""
+        if not spec.server_version:
+            return ""
+        found = str(getattr(getattr(client, "server_info", None), "version", "") or "?")
+        if found == spec.server_version:
+            return ""
+        log.warning("MCP server %s answers in version %s, %s expected", spec.name, found, spec.server_version)
+        return (spec.outdated or OUTDATED).format(name=spec.name, found=found, wanted=spec.server_version)
 
     def _tools_changed(self, spec: ServerSpec, tools: list[Any]) -> str:
         """ "" when ``tools`` are those the user approved (agent/trust.py), else what changed."""
@@ -491,6 +522,9 @@ class ToolHub:
         application listing those of the document in front: Writer's once one is open)."""
         spec = link.spec
         link.stale = False
+        if outdated := self._outdated(spec, client):
+            link.drop()  # joined again at the next call: the window in front may have changed
+            raise LinkError(outdated)
         listing = await client.list_tools()
         tools, instructions = remote.remember(
             spec, listing.tools, getattr(client, "instructions", None) or ""
@@ -504,16 +538,3 @@ class ToolHub:
             raise LinkError(f"{server} attend l'accord de l'utilisateur ({WHERE}) : {why}")
         self._checked[server] = link.generation
         self._register(spec, tools, instructions)
-        spec = link.spec
-        listing = await client.list_tools()
-        tools, instructions = remote.remember(
-            spec, listing.tools, getattr(client, "instructions", None) or ""
-        )
-        if instructions.strip():
-            self.instructions[server] = instructions.strip()
-        if self.trust is not None and spec.needs_trust and (why := self._tools_changed(spec, tools)):
-            link.drop()
-            self._wait_for_user(spec, why)
-            raise LinkError(f"{server} attend l'accord de l'utilisateur ({WHERE}) : {why}")
-        self._checked[server] = link.generation
-        return client

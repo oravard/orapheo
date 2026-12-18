@@ -2,7 +2,7 @@
   "name": "aivoicecontrol-vscode",
   "displayName": "AIVoiceControl — assistant vocal",
   "description": "Lets the AIVoiceControl voice assistant read the active editor and propose edits shown as a diff, applied only once accepted.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "aivoicecontrol",
   "license": "MIT",
   "engines": {
@@ -27,9 +27,49 @@
         "aivoicecontrol.port": {
           "type": "number",
           "default": 8767,
-          "description": "Local port the voice assistant joins (127.0.0.1 only)."
+          "description": "%aivc.port%"
         }
       }
+    },
+    "commands": [
+      {
+        "command": "aivoicecontrol.applyProposal",
+        "title": "%aivc.apply%",
+        "category": "AIVoiceControl",
+        "icon": "$(check)",
+        "enablement": "aivoicecontrol.proposalInFront"
+      },
+      {
+        "command": "aivoicecontrol.discardProposal",
+        "title": "%aivc.discard%",
+        "category": "AIVoiceControl",
+        "icon": "$(close)",
+        "enablement": "aivoicecontrol.proposalInFront"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "aivoicecontrol.applyProposal",
+          "when": "aivoicecontrol.proposalInFront",
+          "group": "navigation@1"
+        },
+        {
+          "command": "aivoicecontrol.discardProposal",
+          "when": "aivoicecontrol.proposalInFront",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "aivoicecontrol.applyProposal",
+          "when": "aivoicecontrol.proposalInFront"
+        },
+        {
+          "command": "aivoicecontrol.discardProposal",
+          "when": "aivoicecontrol.proposalInFront"
+        }
+      ]
     }
   },
   "scripts": {

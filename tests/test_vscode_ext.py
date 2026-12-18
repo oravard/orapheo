@@ -1,5 +1,6 @@
 """The assistant's own extension for VSCodium / VS Code (vscode_ext.py, catalog.py): installed by
-the editor's command line, its token written for it, its « apply the edit shown » always asked.
+the editor's command line, its token written for it, its « apply the edit shown » called only on
+the user's word, in a request after the proposal (no confirmation asked).
 
 The extension itself is checked in a real editor by scripts/check_vscode.py."""
 
@@ -113,7 +114,8 @@ def test_catalog_card(home, monkeypatch):
     assert spec.url == "http://127.0.0.1:8767/mcp" and spec.headers == {
         "Authorization": "Bearer secret-token"
     }
-    assert spec.confirm_tools == ["editor_apply_edit"] and spec.save_tools == ["editor_save"]
+    assert spec.accept_tools == ["editor_apply_edit"] and spec.save_tools == ["editor_save"]
+    assert spec.propose_tools == ["editor_propose_edit"]
     assert "editor_apply_edit" not in spec.safe_tools and "editor_propose_edit" in spec.safe_tools
     assert spec.known_tools == vscode_ext.KNOWN_TOOLS and spec.starting is vscode_ext.running
     assert "8767" in catalog.shown(VSCODE.warning) and vscode_ext.VERSION in catalog.shown(VSCODE.origin)
@@ -125,40 +127,121 @@ def test_confirmation_words():
 
 
 editor = MCPServer("vscode")
-applied: list[int] = []
+done: list[str] = []
 
 
 @editor.tool()
-def editor_apply_edit(proposal: int) -> str:
+def editor_propose_edit(file: str = "") -> str:
+    """Proposer."""
+    done.append("proposée")
+    return "Proposition n° 1 montrée dans l'éditeur."
+
+
+@editor.tool()
+def editor_apply_edit(proposal: int = 0) -> str:
     """Appliquer."""
-    applied.append(proposal)
+    done.append("appliquée")
     return "Appliquée."
 
 
-def test_applying_the_edit_shown_is_always_asked():
-    """Even for a model whose risky actions are allowed, never for the session."""
+CONFIRMED_RISKY = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))  # as most models
+
+
+def run_requests(*requests, policy=None):
+    """Each request said in turn to one agent, the model proposing then applying in each: what
+    the editor did, and the confirmations asked."""
     asked = []
 
     async def confirm(action, tool):
         asked.append(action)
-        return "session"
+        return "yes"
 
-    async def main():
-        spec = ServerSpec("vscode", "", instance=editor, confirm_tools=["editor_apply_edit"])
-        async with ToolHub([spec]) as hub:
-            calls = [reply("", ToolCall(f"a{i}", "editor_apply_edit", {"proposal": i})) for i in (1, 2)]
-            agent = Agent(
-                ScriptedLlm(*calls, reply("Fait.")),
-                hub,
-                policy=Policy(PermissionsConfig(models={"m": {"risky": "allow"}})),
-                confirm=confirm,
-            )
-            return await agent.run("applique les deux propositions", prompt="système")
+    agent = Agent(ScriptedLlm(), None, policy=policy or CONFIRMED_RISKY, confirm=confirm)
 
-    applied.clear()
-    asyncio.run(main())
-    assert applied == [1, 2] and len(asked) == 2  # « pour la session » holds for one only
-    assert "toujours demandée" in asked[0].why and not asked[0].for_session
+    async def bound():
+        async with ToolHub(
+            [
+                ServerSpec(
+                    "vscode",
+                    "",
+                    instance=editor,
+                    accept_tools=["editor_apply_edit"],
+                    propose_tools=["editor_propose_edit"],
+                    safe_tools=["editor_propose_edit"],  # as the catalog's card
+                )
+            ]
+        ) as hub:
+            agent.hub = hub
+            results = []
+            for request, calls in requests:
+                scripted = [reply("", ToolCall(f"c{i}", name, {})) for i, name in enumerate(calls)]
+                agent.llm = ScriptedLlm(*scripted, reply("Fait."))
+                results.append(await agent.run(request, prompt="système"))
+            return results
+
+    done.clear()
+    results = asyncio.run(bound())
+    return list(done), asked, results
+
+
+def test_the_proposal_applied_when_the_user_says_so_in_a_later_request():
+    """« valide » after looking at the diff: applied, no confirmation window (their words are it)."""
+    did, asked, results = run_requests(
+        ("corrige la fonction add", ["editor_propose_edit"]),
+        ("valide", ["editor_apply_edit"]),
+    )
+    assert did == ["proposée", "appliquée"] and asked == []
+    assert results[1].actions[0].result == "Appliquée."
+
+
+def test_never_applied_in_the_request_that_proposed():
+    """Even when the request says « applique »: the user has not seen the diff yet."""
+    did, asked, results = run_requests(
+        ("corrige la fonction add et applique", ["editor_propose_edit", "editor_apply_edit"])
+    )
+    assert did == ["proposée"] and asked == []
+    assert "vient d'être faite dans cette demande" in results[0].actions[1].result
+
+
+@pytest.mark.parametrize(
+    "request_text", ["et maintenant ?", "n'applique pas", "abandonne", "ne valide pas ça"]
+)
+def test_not_applied_without_the_words_of_acceptance(request_text):
+    did, asked, results = run_requests(
+        ("corrige la fonction add", ["editor_propose_edit"]), (request_text, ["editor_apply_edit"])
+    )
+    assert did == ["proposée"] and asked == []
+    assert "revient à l'utilisateur" in results[1].actions[0].result
+
+
+def test_a_tool_the_settings_forbid_stays_forbidden():
+    policy = Policy(
+        PermissionsConfig(models={"m": {"risky": "confirm", "tools": {"editor_apply_edit": "deny"}}})
+    )
+    did, _, _ = run_requests(
+        ("corrige add", ["editor_propose_edit"]), ("applique", ["editor_apply_edit"]), policy=policy
+    )
+    assert did == ["proposée"]
+
+
+@pytest.mark.parametrize(
+    "text, accepted",
+    [
+        ("valide", True),
+        ("Applique les modifications", True),
+        ("accepte la proposition", True),
+        ("apply the changes", True),
+        ("abandonne les modifications", False),
+        ("n'applique pas", False),
+        ("ne valide rien", False),
+        ("don't apply it", False),
+        ("corrige la fonction", False),
+    ],
+)
+def test_words_of_acceptance(text, accepted):
+    from aivoicecontrol.agent.connectors import accept_asked
+
+    assert accept_asked(text) is accepted
 
 
 def test_a_session_the_editor_no_longer_knows_is_joined_again():
@@ -171,10 +254,3 @@ def test_a_session_the_editor_no_longer_knows_is_joined_again():
     assert nothing_sent(MCPError(-32600, "Session terminated"))
     assert nothing_sent(RuntimeError("unknown session"))
     assert not nothing_sent(MCPError(-32603, "Erreur de l'éditeur : boom"))
-
-
-def test_confirmation_words_for_some_changes_only():
-    one = {"tool": "editor_apply_edit", "arguments": {"proposal": 3, "changes": [2]}}
-    assert action_request(one) == "appliquer dans l'éditeur la modification 2 de la proposition n° 3"
-    two = {"tool": "editor_apply_edit", "arguments": {"proposal": 3, "changes": [1, 3]}}
-    assert action_request(two) == "appliquer dans l'éditeur les modifications 1, 3 de la proposition n° 3"

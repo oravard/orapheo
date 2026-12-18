@@ -291,3 +291,43 @@ def test_the_programs_it_starts_never_get_its_python_environment(monkeypatch):
         assert cleaned == env
     else:
         assert cleaned == {"PATH": "/usr/bin", "LANG": "fr_FR.UTF-8"}
+
+
+def test_an_editor_window_running_a_former_extension_is_not_a_change_to_approve(app, tmp_path):
+    """The editor's address goes to the window in front: one started before its extension was
+    updated answers with the former one (18 December 2026: 0.1.0 in front, 0.1.2 installed;
+    each change of window asked the user to approve its tools again). Its tools are neither
+    offered as they are nor taken for a change: that window is to be reloaded."""
+    from types import SimpleNamespace
+
+    tried = tmp_path / "tried.json"
+    tried.write_text('{"tools": {"add": {"description": "Ajouter", "input_schema": {}}}}', encoding="utf-8")
+    spec = spec_from_entry(
+        {
+            "name": "calculette",
+            "url": f"http://127.0.0.1:{app.port}/mcp",
+            "headers": {"Authorization": f"Bearer {TOKEN}"},
+        }
+    )
+    spec.known_tools, spec.server_version, spec.outdated = (
+        tried,
+        "0.1.2",
+        "ancienne {found}, la {wanted} installée",
+    )
+    store = TrustStore(tmp_path / "trusted.json")
+    store.approve(spec)
+    app.open()
+
+    async def main():
+        async with ToolHub([spec], trust=store) as hub:
+            offered = [t.name for t in hub.tools]
+            called = await hub.call("add", {"a": 1, "b": 1})
+            return offered, called, dict(hub.awaiting)
+
+    offered, called, awaiting = asyncio.run(main())
+    assert offered == ["add"]  # as listed before, until the window in front answers
+    assert called.is_error and "ancienne" in called.text and "la 0.1.2 installée" in called.text
+    assert awaiting == {} and "pending" not in store.record("calculette")  # nothing to approve again
+    assert remote.cached(spec)[0][0].description == "Ajouter"  # its former tools not kept
+    current = SimpleNamespace(server_info=SimpleNamespace(version="0.1.2"))
+    assert ToolHub._outdated(spec, current) == ""

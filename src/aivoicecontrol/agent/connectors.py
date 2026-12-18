@@ -148,6 +148,39 @@ def unasked_save_text(app: str) -> str:
     )
 
 
+# --- accepting a proposal (the editor's diff) ----------------------------------------------------
+
+ACCEPT_WORDS = re.compile(r"\b(valid|appliqu|accept|apply|approv)")
+# a refusal, or a negation: « n'applique pas », « abandonne », « don't apply »
+NOT_ACCEPTED = re.compile(
+    r"\b(abandon|annul|refus|rejet|ecart|discard|reject|cancel|drop)|\bn'|\b(ne|pas|jamais|not|never|dont|don't)\b"
+)
+
+
+def accept_asked(*texts: str) -> bool:
+    """The request (or a step of the user's macro) says to accept what was proposed, and nothing
+    in it refuses or negates."""
+    return any(
+        ACCEPT_WORDS.search(found) and not NOT_ACCEPTED.search(found)
+        for found in map(normalize, filter(None, texts))
+    )
+
+
+def unaccepted_text(tool: str, same_request: bool) -> str:
+    if same_request:
+        return (
+            f"{tool} non appelé : la proposition vient d'être faite dans cette demande. L'utilisateur la "
+            "regarde d'abord dans la vue de différences, puis dit « valide » ou « abandonne » dans une "
+            "demande suivante (ou clique le bouton de la vue). Dis-lui combien de modifications sont "
+            "proposées."
+        )
+    return (
+        f"{tool} non appelé : appliquer une proposition revient à l'utilisateur, quand sa demande le dit "
+        "(« valide », « applique », « accepte ») ; « abandonne » l'abandonne. Dis-lui que la proposition "
+        "attend dans la vue de différences de l'éditeur."
+    )
+
+
 def unasked_save_tool_text(tool: str) -> str:
     return (
         f"{tool} non appelé : enregistrer le document de l'utilisateur à sa place revient à lui, "

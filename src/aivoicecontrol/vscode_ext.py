@@ -29,7 +29,7 @@ from aivoicecontrol.translations import tr
 
 log = logging.getLogger(__name__)
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 EXTENSION_ID = "aivoicecontrol.aivoicecontrol-vscode"
 VSIX = Path(__file__).with_name(f"aivoicecontrol-vscode-{VERSION}.vsix")
 KNOWN_TOOLS = Path(__file__).with_name("vscode_tools.json")  # what it lists (scripts/check_vscode.py)

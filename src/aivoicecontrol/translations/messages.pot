@@ -71,121 +71,115 @@ msgstr ""
 msgid "Prêt : AIVoiceControl est dans {menu} (ou : aivc tray)."
 msgstr ""
 
-#. en: This action is always asked, whatever the settings: you see the proposed change before you answer.
-#: aivoicecontrol/agent/agent.py:359
-msgid ""
-"Cette action est toujours demandée, quels que soient les réglages : vous voyez la modification proposée avant de répondre."
-msgstr ""
-
 #. en: Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model.
-#: aivoicecontrol/agent/agent.py:363
+#: aivoicecontrol/agent/agent.py:361
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 
 #. en: Moving to the trash a file that existed before the request is asked even in an approved plan.
-#: aivoicecontrol/agent/agent.py:367
+#: aivoicecontrol/agent/agent.py:365
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: Asked even in an approved plan.
-#: aivoicecontrol/agent/agent.py:370
+#: aivoicecontrol/agent/agent.py:368
 msgid "Demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: A step of the plan failed: each change is asked again.
-#: aivoicecontrol/agent/agent.py:371
+#: aivoicecontrol/agent/agent.py:369
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr ""
 
 #. en: Scheduled action: asked every time (“for the session” holds for this time only).
-#: aivoicecontrol/agent/agent.py:372
+#: aivoicecontrol/agent/agent.py:370
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 
 #. en: This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan.
-#: aivoicecontrol/agent/agent.py:373
+#: aivoicecontrol/agent/agent.py:371
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 
 #. en: The plan did not say it would change anything: a single question, now, for all its steps.
-#: aivoicecontrol/agent/agent.py:377
+#: aivoicecontrol/agent/agent.py:375
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 
 #. en: Saving, replacing or deleting a macro or a quick command is always asked.
-#: aivoicecontrol/agent/agent.py:381
+#: aivoicecontrol/agent/agent.py:379
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 
 #. en: Quick command, with the permissions of the main model.
-#: aivoicecontrol/agent/agent.py:382
+#: aivoicecontrol/agent/agent.py:380
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr ""
 
 #. en: withdrawn or no longer free
-#: aivoicecontrol/agent/agent.py:384
+#: aivoicecontrol/agent/agent.py:382
 msgid "retiré ou plus gratuit"
 msgstr ""
 
 #. en: too busy
-#: aivoicecontrol/agent/agent.py:384
+#: aivoicecontrol/agent/agent.py:382
 msgid "trop sollicité"
 msgstr ""
 
 #. en: Request cancelled on the way.
-#: aivoicecontrol/agent/agent.py:804
+#: aivoicecontrol/agent/agent.py:815
 msgid "Demande annulée en cours de route."
 msgstr ""
 
 #. en: , set aside for an hour
-#: aivoicecontrol/agent/agent.py:589
+#: aivoicecontrol/agent/agent.py:599
 msgid ", mis de côté pour une heure"
 msgstr ""
 
 #. en: ; it would have done it without asking
-#: aivoicecontrol/agent/agent.py:1213
+#: aivoicecontrol/agent/agent.py:1228
 msgid " ; lui l'aurait fait sans demander"
 msgstr ""
 
 #. en: unreachable
-#: aivoicecontrol/agent/agent.py:586
+#: aivoicecontrol/agent/agent.py:596
 msgid "injoignable"
 msgstr ""
 
 #. en: the main model {model} did not answer
-#: aivoicecontrol/agent/agent.py:1208
+#: aivoicecontrol/agent/agent.py:1223
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr ""
 
 #. en: tool unavailable: {tools}.
-#: aivoicecontrol/agent/agent.py:775
+#: aivoicecontrol/agent/agent.py:786
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr ""
 
 #. en: HTTP error {code}
-#: aivoicecontrol/agent/agent.py:583
+#: aivoicecontrol/agent/agent.py:593
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr ""
 
 #. en: No answer from the model after {count} exchange(s).
-#: aivoicecontrol/agent/agent.py:718
+#: aivoicecontrol/agent/agent.py:729
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr ""
 
 #. en: Fallback model: {said}.
-#: aivoicecontrol/agent/agent.py:1214
+#: aivoicecontrol/agent/agent.py:1229
 #, python-brace-format
 msgid "Modèle de secours : {said}."
 msgstr ""
@@ -884,12 +878,12 @@ msgid "supprimer définitivement la sélection"
 msgstr ""
 
 #. en: save the editor's active file
-#: aivoicecontrol/agent/journal.py:491
+#: aivoicecontrol/agent/journal.py:482
 msgid "enregistrer le fichier actif de l'éditeur"
 msgstr ""
 
 #. en: No action done.
-#: aivoicecontrol/agent/journal.py:551 aivoicecontrol/agent/journal.py:585
+#: aivoicecontrol/agent/journal.py:542 aivoicecontrol/agent/journal.py:576
 msgid "Aucune action effectuée."
 msgstr ""
 
@@ -940,27 +934,27 @@ msgid "des fichiers"
 msgstr ""
 
 #. en:  the risky actions of the current model
-#: aivoicecontrol/agent/journal.py:495
+#: aivoicecontrol/agent/journal.py:486
 msgid " les actions à risque du modèle en cours"
 msgstr ""
 
 #. en: send the message being written
-#: aivoicecontrol/agent/journal.py:497
+#: aivoicecontrol/agent/journal.py:488
 msgid "envoyer le message en cours de rédaction"
 msgstr ""
 
 #. en: replace the text of
-#: aivoicecontrol/agent/journal.py:507
+#: aivoicecontrol/agent/journal.py:498
 msgid "remplacer le texte de"
 msgstr ""
 
 #. en: add text at the end of
-#: aivoicecontrol/agent/journal.py:507
+#: aivoicecontrol/agent/journal.py:498
 msgid "ajouter du texte à la fin de"
 msgstr ""
 
 #. en: Request cancelled.
-#: aivoicecontrol/agent/journal.py:577 aivoicecontrol/dictation/service.py:866
+#: aivoicecontrol/agent/journal.py:568 aivoicecontrol/dictation/service.py:867
 msgid "Demande annulée."
 msgstr ""
 
@@ -1053,53 +1047,53 @@ msgid "{verb} « {target} »"
 msgstr ""
 
 #. en: apply in the editor the proposed change no. {number}
-#: aivoicecontrol/agent/journal.py:487
+#: aivoicecontrol/agent/journal.py:478
 #, python-brace-format
 msgid "appliquer dans l'éditeur la modification proposée n° {number}"
 msgstr ""
 
 #. en: use language model no. {number}
-#: aivoicecontrol/agent/journal.py:493
+#: aivoicecontrol/agent/journal.py:484
 #, python-brace-format
 msgid "utiliser le modèle de langage n° {number}"
 msgstr ""
 
 #. en: copy “{source}” to “{destination}”
-#: aivoicecontrol/agent/journal.py:501
+#: aivoicecontrol/agent/journal.py:492
 #, python-brace-format
 msgid "copier « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: create the folder “{path}”
-#: aivoicecontrol/agent/journal.py:505
+#: aivoicecontrol/agent/journal.py:496
 #, python-brace-format
 msgid "créer le dossier « {path} »"
 msgstr ""
 
 #. en: {verb} “{path}”
-#: aivoicecontrol/agent/journal.py:508
+#: aivoicecontrol/agent/journal.py:499
 #, python-brace-format
 msgid "{verb} « {path} »"
 msgstr ""
 
 #. en: move “{source}” to “{destination}”
-#: aivoicecontrol/agent/journal.py:515
+#: aivoicecontrol/agent/journal.py:506
 #, python-brace-format
 msgid "déplacer « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: done
-#: aivoicecontrol/agent/journal.py:545
+#: aivoicecontrol/agent/journal.py:536
 msgid "fait"
 msgstr ""
 
 #. en: failed
-#: aivoicecontrol/agent/journal.py:545
+#: aivoicecontrol/agent/journal.py:536
 msgid "échec"
 msgstr ""
 
 #. en: {done} action(s) done out of {count} requested.
-#: aivoicecontrol/agent/journal.py:554
+#: aivoicecontrol/agent/journal.py:545
 #, python-brace-format
 msgid "{done} action(s) effectuée(s) sur {count} demandée(s)."
 msgstr ""
@@ -1176,39 +1170,25 @@ msgstr ""
 msgid " dans {minutes} min"
 msgstr ""
 
-#. en: apply in the editor change {changes} of proposal no. {number}
-#: aivoicecontrol/agent/journal.py:480
-#, python-brace-format
-msgid ""
-"appliquer dans l'éditeur la modification {changes} de la proposition n° {number}"
-msgstr ""
-
-#. en: apply in the editor changes {changes} of proposal no. {number}
-#: aivoicecontrol/agent/journal.py:484
-#, python-brace-format
-msgid ""
-"appliquer dans l'éditeur les modifications {changes} de la proposition n° {number}"
-msgstr ""
-
 #. en: save “{file}” in the editor
-#: aivoicecontrol/agent/journal.py:490
+#: aivoicecontrol/agent/journal.py:481
 #, python-brace-format
 msgid "enregistrer « {file} » dans l'éditeur"
 msgstr ""
 
 #. en: rename “{source}” to “{name}”
-#: aivoicecontrol/agent/journal.py:514
+#: aivoicecontrol/agent/journal.py:505
 #, python-brace-format
 msgid "renommer « {source} » en « {name} »"
 msgstr ""
 
 #. en: (no answer)
-#: aivoicecontrol/agent/journal.py:580
+#: aivoicecontrol/agent/journal.py:571
 msgid "(pas de réponse)"
 msgstr ""
 
 #. en: … and {count} more (see the journal)
-#: aivoicecontrol/agent/journal.py:590
+#: aivoicecontrol/agent/journal.py:581
 #, python-brace-format
 msgid "… et {count} autre(s) (voir le journal)"
 msgstr ""
@@ -1232,13 +1212,13 @@ msgid "insérer « {text} » avant « {find} » dans « {field} »"
 msgstr ""
 
 #. en:  “{window}”
-#: aivoicecontrol/agent/journal.py:498
+#: aivoicecontrol/agent/journal.py:489
 #, python-brace-format
 msgid " « {window} »"
 msgstr ""
 
 #. en: create the file
-#: aivoicecontrol/agent/journal.py:509
+#: aivoicecontrol/agent/journal.py:500
 msgid "créer le fichier"
 msgstr ""
 
@@ -1476,6 +1456,7 @@ msgstr ""
 msgid "chaque heure"
 msgstr ""
 
+#. en: as soon as possible
 #: aivoicecontrol/agent/tasks.py:389
 msgid "dès que possible"
 msgstr ""
@@ -1529,15 +1510,18 @@ msgstr ""
 msgid "toutes les {duration}"
 msgstr ""
 
+#. en: {weekday} {month}/{day} at {hour}
 #: aivoicecontrol/agent/tasks.py:396
 #, python-brace-format
 msgid "{weekday} {day}/{month} à {hour}"
 msgstr ""
 
+#. en: When
 #: aivoicecontrol/agent/tasks.py:458
 msgid "Quand"
 msgstr ""
 
+#. en: Created
 #: aivoicecontrol/agent/tasks.py:473
 msgid "Créée"
 msgstr ""
@@ -1590,33 +1574,39 @@ msgstr ""
 msgid "à {hour}"
 msgstr ""
 
+#. en: today at {hour}
 #: aivoicecontrol/agent/tasks.py:380 aivoicecontrol/agent/tasks.py:393
 #, python-brace-format
 msgid "aujourd'hui à {hour}"
 msgstr ""
 
+#. en: yesterday at {hour}
 #: aivoicecontrol/agent/tasks.py:382
 #, python-brace-format
 msgid "hier à {hour}"
 msgstr ""
 
+#. en: What it does
 #: aivoicecontrol/agent/tasks.py:446 aivoicecontrol/agent/tasks.py:449 aivoicecontrol/agent/tasks.py:452
 msgid "Ce qu'elle fait"
 msgstr ""
 
+#. en: Next time
 #: aivoicecontrol/agent/tasks.py:460
 msgid "Prochaine fois"
 msgstr ""
 
+#. en: End
 #: aivoicecontrol/agent/tasks.py:470
 msgid "Fin"
 msgstr ""
 
+#. en: Catching up
 #: aivoicecontrol/agent/tasks.py:472
 msgid "Rattrapage"
 msgstr ""
 
-#. en: 
+#. en: {count} time
 #: aivoicecontrol/agent/tasks.py:475
 #, python-brace-format
 msgid "{count} fois"
@@ -1624,10 +1614,12 @@ msgid_plural "{count} fois"
 msgstr[0] ""
 msgstr[1] ""
 
+#. en: Already done
 #: aivoicecontrol/agent/tasks.py:478 aivoicecontrol/agent/tasks.py:480
 msgid "Déjà faite"
 msgstr ""
 
+#. en: Failures in a row
 #: aivoicecontrol/agent/tasks.py:482
 msgid "Échecs de suite"
 msgstr ""
@@ -1694,20 +1686,24 @@ msgstr ""
 msgid "demande « {text} »"
 msgstr ""
 
+#. en: Makes the request “{text}” again through the model
 #: aivoicecontrol/agent/tasks.py:448
 #, python-brace-format
 msgid "Refait la demande « {text} » par le modèle"
 msgstr ""
 
+#. en: What it says
 #: aivoicecontrol/agent/tasks.py:455
 msgid "Ce qu'elle dit"
 msgstr ""
 
+#. en: {runs}, the last one {time}
 #: aivoicecontrol/agent/tasks.py:477
 #, python-brace-format
 msgid "{runs}, la dernière {time}"
 msgstr ""
 
+#. en: not yet
 #: aivoicecontrol/agent/tasks.py:480
 msgid "pas encore"
 msgstr ""
@@ -1717,16 +1713,18 @@ msgstr ""
 msgid "Tâche arrêtée."
 msgstr ""
 
+#. en: Says “{text}”
 #: aivoicecontrol/agent/tasks.py:446
 #, python-brace-format
 msgid "Dit « {text} »"
 msgstr ""
 
+#. en: Message
 #: aivoicecontrol/agent/tasks.py:457
 msgid "Message"
 msgstr ""
 
-#. en: 
+#. en: after {count} more time
 #: aivoicecontrol/agent/tasks.py:466
 #, python-brace-format
 msgid "après encore {count} fois"
@@ -1734,6 +1732,7 @@ msgid_plural "après encore {count} fois"
 msgstr[0] ""
 msgstr[1] ""
 
+#. en: none, until it is cancelled
 #: aivoicecontrol/agent/tasks.py:470
 msgid "aucune, jusqu'à son annulation"
 msgstr ""
@@ -1888,7 +1887,7 @@ msgid ""
 msgstr ""
 
 #. en: Tools › MCP › Start MCP Server
-#: aivoicecontrol/catalog.py:80
+#: aivoicecontrol/catalog.py:84
 msgid "Outils › MCP › Start MCP Server"
 msgstr ""
 
@@ -1904,150 +1903,150 @@ msgid "Le greffon de {name} n'a pas été installé"
 msgstr ""
 
 #. en: gimp3-mcp 0.2.0, by tifyr (GPL-3.0 licence), https://github.com/tifyr/gimp3-mcp
-#: aivoicecontrol/catalog.py:88
+#: aivoicecontrol/catalog.py:92
 msgid ""
 "gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"
 msgstr ""
 
 #. en: Nelson MCP extension {version}, by David Berlioz (MPL-2.0 licence), https://github.com/quazardous/nelson-mcp
-#: aivoicecontrol/catalog.py:160
+#: aivoicecontrol/catalog.py:164
 #, python-brace-format
 msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 
 #. en: the assistant's own extension {ext_version} (MIT licence), made for it, in its repository
-#: aivoicecontrol/catalog.py:239
+#: aivoicecontrol/catalog.py:243
 #, python-brace-format
 msgid ""
 "extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
 msgstr ""
 
 #. en: GIMP: editing of the image open in GIMP (size, cropping, rotation, colours, sharpness, text, export)
-#: aivoicecontrol/catalog.py:90
+#: aivoicecontrol/catalog.py:94
 msgid ""
 "GIMP : retouche de l'image ouverte dans GIMP (taille, recadrage, rotation, couleurs, netteté, texte, export)"
 msgstr ""
 
 #. en: Its plug-in will be installed in GIMP (GIMP 3's plug-ins folder).
-#: aivoicecontrol/catalog.py:123
+#: aivoicecontrol/catalog.py:127
 msgid "Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."
 msgstr ""
 
 #. en: In GIMP, {start} starts its plug-in; while it runs, any program of your session can drive GIMP, and make it run code, through the local port 9877: start it when you want the assistant to use it, and close GIMP afterwards.
-#: aivoicecontrol/catalog.py:124
+#: aivoicecontrol/catalog.py:128
 #, python-brace-format
 msgid ""
 "Dans GIMP, {start} démarre son greffon ; tant qu'il tourne, tout programme de votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : démarrez-le quand vous voulez que l'assistant s'en serve, et refermez GIMP ensuite."
 msgstr ""
 
 #. en: in GIMP, {start} before asking for an edit
-#: aivoicecontrol/catalog.py:130
+#: aivoicecontrol/catalog.py:134
 #, python-brace-format
 msgid "dans GIMP, {start} avant de demander une retouche"
 msgstr ""
 
 #. en: your system's software centre, or https://www.gimp.org
-#: aivoicecontrol/catalog.py:131
+#: aivoicecontrol/catalog.py:135
 msgid "la logithèque de votre système, ou https://www.gimp.org"
 msgstr ""
 
 #. en: LibreOffice Writer: read, correct and format in its window a text document (.odt, .docx…) open or to open, corrections shown with change tracking, save it on request, make a copy or a PDF of it
-#: aivoicecontrol/catalog.py:164
+#: aivoicecontrol/catalog.py:168
 msgid ""
 "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des modifications, l'enregistrer sur demande, en faire une copie ou un PDF"
 msgstr ""
 
 #. en: The Nelson {version} extension will be downloaded from GitHub (file checked), then installed in LibreOffice, which must be closed; an access token is written in its settings, so that only the assistant reaches its server.
-#: aivoicecontrol/catalog.py:199
+#: aivoicecontrol/catalog.py:203
 #, python-brace-format
 msgid ""
 "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses réglages, pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While LibreOffice is open, its tool server listens on this computer only (local port 8766), protected by this token. The assistant's corrections are signed “{author}” in the tracked changes.
-#: aivoicecontrol/catalog.py:204
+#: aivoicecontrol/catalog.py:208
 #, python-brace-format
 msgid ""
 "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées « {author} » dans le suivi des modifications."
 msgstr ""
 
 #. en: open LibreOffice: its tool server starts with it
-#: aivoicecontrol/catalog.py:209
+#: aivoicecontrol/catalog.py:213
 msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr ""
 
 #. en: Install the extension
-#: aivoicecontrol/catalog.py:210 aivoicecontrol/catalog.py:286
+#: aivoicecontrol/catalog.py:214 aivoicecontrol/catalog.py:292
 msgid "Installer l'extension"
 msgstr ""
 
 #. en: The extension of {name} was not installed
-#: aivoicecontrol/catalog.py:211 aivoicecontrol/catalog.py:287
+#: aivoicecontrol/catalog.py:215 aivoicecontrol/catalog.py:293
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr ""
 
 #. en: your system's software centre, or https://www.libreoffice.org
-#: aivoicecontrol/catalog.py:215
+#: aivoicecontrol/catalog.py:219
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr ""
 
 #. en: VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file
-#: aivoicecontrol/catalog.py:241
+#: aivoicecontrol/catalog.py:245
 msgid ""
 "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
 msgstr ""
 
 #. en: The assistant's extension {ext_version} will be installed in the editor (VSCodium, otherwise VS Code), which may stay open; an access token is written so that only the assistant can reach its server.
-#: aivoicecontrol/catalog.py:272
+#: aivoicecontrol/catalog.py:278
 #, python-brace-format
 msgid ""
 "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium, sinon VS Code), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved.
-#: aivoicecontrol/catalog.py:277
+#: aivoicecontrol/catalog.py:283
 msgid ""
 "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
 msgstr ""
 
 #. en: in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives
-#: aivoicecontrol/catalog.py:282
+#: aivoicecontrol/catalog.py:288
 msgid ""
 "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
 msgstr ""
 
 #. en: your system's software centre, or https://vscodium.com
-#: aivoicecontrol/catalog.py:291
+#: aivoicecontrol/catalog.py:303
 msgid "la logithèque de votre système, ou https://vscodium.com"
 msgstr ""
 
 #. en: plug-in not installed in GIMP yet
-#: aivoicecontrol/catalog.py:425
+#: aivoicecontrol/catalog.py:438
 msgid "greffon pas encore installé dans GIMP"
 msgstr ""
 
 #. en: GIMP 3 has never been started yet (GIMP 2 will not do): start it once
-#: aivoicecontrol/catalog.py:424
+#: aivoicecontrol/catalog.py:437
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr ""
 
 #. en: plug-in installed in GIMP {version}
-#: aivoicecontrol/catalog.py:422
+#: aivoicecontrol/catalog.py:435
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr ""
 
 #. en: plug-in installation refused: {said}
-#: aivoicecontrol/catalog.py:461
+#: aivoicecontrol/catalog.py:474
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr ""
 
 #. en: plug-in installation impossible: {error}
-#: aivoicecontrol/catalog.py:458
+#: aivoicecontrol/catalog.py:471
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr ""
@@ -2206,150 +2205,160 @@ msgid "rien à annuler"
 msgstr ""
 
 #. en: Voice commands are not available.
-#: aivoicecontrol/dictation/service.py:387
+#: aivoicecontrol/dictation/service.py:388
 msgid "Les commandes vocales ne sont pas disponibles."
 msgstr ""
 
 #. en: Dictation finished.
-#: aivoicecontrol/dictation/service.py:542 aivoicecontrol/dictation/service.py:546
+#: aivoicecontrol/dictation/service.py:543 aivoicecontrol/dictation/service.py:547
 msgid "Dictée terminée."
 msgstr ""
 
 #. en: Dictation dropped: the current sentence was not typed.
-#: aivoicecontrol/dictation/service.py:543
+#: aivoicecontrol/dictation/service.py:544
 msgid "Dictée abandonnée : la phrase en cours n'a pas été tapée."
 msgstr ""
 
 #. en: Dictation finished: nobody was speaking any more.
-#: aivoicecontrol/dictation/service.py:544
+#: aivoicecontrol/dictation/service.py:545
 msgid "Dictée terminée : plus personne ne parlait."
 msgstr ""
 
 #. en: Dictation finished (key).
-#: aivoicecontrol/dictation/service.py:545
+#: aivoicecontrol/dictation/service.py:546
 msgid "Dictée terminée (touche)."
 msgstr ""
 
 #. en: Microphone closed: I no longer listen for my name. To start again: the icon's menu, or the command key and “start listening”.
-#: aivoicecontrol/dictation/service.py:885
+#: aivoicecontrol/dictation/service.py:886
 msgid ""
 "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, ou la touche des commandes et « reprends l'écoute »."
 msgstr ""
 
 #. en: answer to the question
-#: aivoicecontrol/dictation/service.py:1291
+#: aivoicecontrol/dictation/service.py:1292
 msgid "réponse à la question"
 msgstr ""
 
 #. en: transcription not ready yet
-#: aivoicecontrol/dictation/service.py:367
+#: aivoicecontrol/dictation/service.py:368
 msgid "transcription pas encore prête"
 msgstr ""
 
 #. en: Dictating. To finish: “{name}, I'm done”.
-#: aivoicecontrol/dictation/service.py:485
+#: aivoicecontrol/dictation/service.py:486
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Dictating. To finish: press {key}.
-#: aivoicecontrol/dictation/service.py:599
+#: aivoicecontrol/dictation/service.py:600
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : un appui sur {key}."
 msgstr ""
 
 #. en: Dictating for the current command. To finish: “{name}, I'm done”.
-#: aivoicecontrol/dictation/service.py:686
+#: aivoicecontrol/dictation/service.py:687
 #, python-brace-format
 msgid ""
 "Dictée pour la commande en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Cheat sheet opened.
-#: aivoicecontrol/dictation/service.py:940
+#: aivoicecontrol/dictation/service.py:941
 msgid "Aide-mémoire ouvert."
 msgstr ""
 
+#. en: nothing heard
+#: aivoicecontrol/dictation/service.py:1402
+msgid "rien entendu"
+msgstr ""
+
 #. en: Dictation finished: the command goes on.
-#: aivoicecontrol/dictation/service.py:696
+#: aivoicecontrol/dictation/service.py:697
 msgid "Dictée terminée : la commande continue."
 msgstr ""
 
 #. en: {count} requests cancelled.
-#: aivoicecontrol/dictation/service.py:864
+#: aivoicecontrol/dictation/service.py:865
 #, python-brace-format
 msgid "{count} demandes annulées."
 msgstr ""
 
 #. en: Reading stopped.
-#: aivoicecontrol/dictation/service.py:868
+#: aivoicecontrol/dictation/service.py:869
 msgid "Lecture interrompue."
 msgstr ""
 
 #. en: Nothing was under way.
-#: aivoicecontrol/dictation/service.py:868
+#: aivoicecontrol/dictation/service.py:869
 msgid "Rien n'était en cours."
 msgstr ""
 
 #. en: Listening again: say “{name}” followed by your request.
-#: aivoicecontrol/dictation/service.py:897
+#: aivoicecontrol/dictation/service.py:898
 #, python-brace-format
 msgid "J'écoute de nouveau : dites « {name} » suivi de votre demande."
 msgstr ""
 
 #. en: Cheat sheet
-#: aivoicecontrol/dictation/service.py:957
+#: aivoicecontrol/dictation/service.py:958
 msgid "Aide-mémoire"
 msgstr ""
 
 #. en: Tool servers waiting
-#: aivoicecontrol/dictation/service.py:1012
+#: aivoicecontrol/dictation/service.py:1013
 msgid "Serveurs d'outils en attente"
 msgstr ""
 
 #. en: voice commands are not running
-#: aivoicecontrol/dictation/service.py:1061
+#: aivoicecontrol/dictation/service.py:1062
 msgid "les commandes vocales ne sont pas actives"
 msgstr ""
 
 #. en: I'm listening. Say {name} when you need me.
-#: aivoicecontrol/dictation/service.py:900
+#: aivoicecontrol/dictation/service.py:901
 #, python-brace-format
 msgid "Je vous écoute. Dites {name} quand vous avez besoin de moi."
 msgstr ""
 
+#. en: command key
+#: aivoicecontrol/dictation/service.py:1296
+msgid "touche de commande"
+msgstr ""
+
 #. en: dropped
-#: aivoicecontrol/dictation/service.py:1464
+#: aivoicecontrol/dictation/service.py:1476
 msgid "abandonnée"
 msgstr ""
 
 #. en: Continuous dictation needs Whisper on this computer.
-#: aivoicecontrol/dictation/service.py:579
+#: aivoicecontrol/dictation/service.py:580
 msgid "La dictée en continu demande Whisper sur cet ordinateur."
 msgstr ""
 
 #. en: The command could not be handled: {error}
-#: aivoicecontrol/dictation/service.py:1279
+#: aivoicecontrol/dictation/service.py:1280
 #, python-brace-format
 msgid "La commande n'a pas pu être traitée : {error}"
 msgstr ""
 
 #. en: These tool servers wait for your approval before being started: {names}. {where}.
-#: aivoicecontrol/dictation/service.py:1008
+#: aivoicecontrol/dictation/service.py:1009
 #, python-brace-format
 msgid ""
 "Ces serveurs d’outils attendent votre accord avant d'être lancés : {names}. {where}."
 msgstr ""
 
 #. en: This tool server waits for your approval before being started: {names}. {where}.
-#: aivoicecontrol/dictation/service.py:1010
+#: aivoicecontrol/dictation/service.py:1011
 #, python-brace-format
 msgid ""
 "Ce serveur d’outils attend votre accord avant d'être lancé : {names}. {where}."
 msgstr ""
 
 #. en: Microphone unavailable: {error}
-#: aivoicecontrol/dictation/service.py:594 aivoicecontrol/ui/voice.py:165
+#: aivoicecontrol/dictation/service.py:595 aivoicecontrol/ui/voice.py:165
 #, python-brace-format
 msgid "Micro indisponible : {error}"
 msgstr ""
@@ -4684,19 +4693,23 @@ msgstr ""
 msgid "<b>{name}</b>, à installer"
 msgstr ""
 
+#. en: AIVoiceControl — Scheduled tasks
 #: aivoicecontrol/ui/tasks.py:54
 msgid "AIVoiceControl — Tâches programmées"
 msgstr ""
 
+#. en: Tasks are scheduled by voice: “in 20 minutes, remind me to take the laundry out”, “every day at 9 am, check my mail”. They are cancelled here or by voice: “cancel task 2”.
 #: aivoicecontrol/ui/tasks.py:62
 msgid ""
 "Les tâches se programment à la voix : « dans 20 minutes, rappelle-moi de sortir le linge », « tous les jours à 9 h, vérifie mes mails ». Elles s'annulent ici ou à la voix : « annule la tâche 2 »."
 msgstr ""
 
+#. en: <b>Last result</b>
 #: aivoicecontrol/ui/tasks.py:82
 msgid "<b>Dernier résultat</b>"
 msgstr ""
 
+#. en: Cancel the task
 #: aivoicecontrol/ui/tasks.py:85
 msgid "Annuler la tâche"
 msgstr ""
@@ -4706,28 +4719,34 @@ msgstr ""
 msgid "Tout annuler"
 msgstr ""
 
+#. en: Voice commands not started: the tasks run with them.
 #: aivoicecontrol/ui/tasks.py:170
 msgid "Commandes vocales non démarrées : les tâches tournent avec elles."
 msgstr ""
 
+#. en: No scheduled task.
 #: aivoicecontrol/ui/tasks.py:172
 msgid "Aucune tâche programmée."
 msgstr ""
 
+#. en: (not read yet)
 #: aivoicecontrol/ui/tasks.py:207
 msgid "(pas encore lu)"
 msgstr ""
 
+#. en: Task {id} cancelled.
 #: aivoicecontrol/ui/tasks.py:232
 #, python-brace-format
 msgid "Tâche {id} annulée."
 msgstr ""
 
+#. en: {count} tasks cancelled.
 #: aivoicecontrol/ui/tasks.py:243
 #, python-brace-format
 msgid "{count} tâches annulées."
 msgstr ""
 
+#. en: Cancel task {id}?\n{task}
 #: aivoicecontrol/ui/tasks.py:225
 #, python-brace-format
 msgid ""
@@ -4735,11 +4754,13 @@ msgid ""
 "{task}"
 msgstr ""
 
+#. en: Cancel the {count} scheduled tasks?
 #: aivoicecontrol/ui/tasks.py:239
 #, python-brace-format
 msgid "Annuler les {count} tâches programmées ?"
 msgstr ""
 
+#. en: Task {id}: {kind}
 #: aivoicecontrol/ui/tasks.py:195
 #, python-brace-format
 msgid "Tâche n° {id} : {kind}"
@@ -4785,6 +4806,7 @@ msgstr ""
 msgid "Dictée (« virgule », « point »…)"
 msgstr ""
 
+#. en: Scheduled tasks…
 #: aivoicecontrol/ui/tray.py:346
 msgid "Tâches programmées…"
 msgstr ""
@@ -4858,6 +4880,7 @@ msgstr ""
 msgid "Démarrage impossible : {error}"
 msgstr ""
 
+#. en: Scheduled tasks ({count})…
 #: aivoicecontrol/ui/tray.py:346
 #, python-brace-format
 msgid "Tâches programmées ({count})…"

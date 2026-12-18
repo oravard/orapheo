@@ -61,6 +61,10 @@ class CatalogServer:
     url: Callable[[], tuple[str, str]] | None = None  # (address, token)
     starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
     known_tools: Path | None = None  # what its server lists, as tried: offered before ever joined
+    # the version its server says it is, when it is ours (ServerSpec.server_version), and what the
+    # model is told when another answers
+    server_version: str = ""
+    outdated: str = ""
     # where to get the application itself, shown greyed when it is not installed (« Applications
     # pilotées »: the whole catalog is shown, to suggest the free software it recommends)
     get_it: str = ""
@@ -247,26 +251,28 @@ VSCODE = CatalogServer(
         "tools": list(VSCODE_TOOLS),
         "safe_tools": list(VSCODE_SAFE),
         "save_tools": ["editor_save"],
-        "confirm_tools": ["editor_apply_edit"],
+        "accept_tools": ["editor_apply_edit"],
+        "propose_tools": ["editor_propose_edit"],
         "advice": (
             "Pour un fichier ouvert dans VSCodium ou VS Code, ces outils plutôt que ceux de fenêtre "
             "(read_window, act, type_text) : ils lisent le fichier entier et modifient sans taper au "
             "clavier. editor_state d'abord (fichier actif, sélection : « ce passage », « la fonction "
-            "sélectionnée »). Pour modifier : editor_read, puis editor_propose_edit (old_text copié "
-            "tel quel, sans les numéros de ligne), puis aussitôt editor_apply_edit : l'assistant "
-            "demande alors son accord à l'utilisateur, qui juge la proposition dans la vue de "
-            "différences ; s'il refuse, editor_discard_edit. Plusieurs changements d'un même fichier : "
-            "une seule proposition, ses modifications numérotées dans la vue ; s'il n'en veut qu'une "
-            "partie (« seulement la 2 », « pas la première »), editor_apply_edit avec changes ; s'il "
-            "en a écarté lui-même dans la vue, editor_apply_edit applique ce qui reste. Ne pas "
-            "enregistrer : la modification reste à l'écran, l'utilisateur enregistre avec Ctrl+S ; "
-            "editor_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Si un outil "
-            "répond que l'éditeur ne répond pas : il n'est pas ouvert (le lancer avec launch_app), "
-            "puis réessayer une fois."
+            "sélectionnée », propositions en attente). Pour modifier : editor_read, puis "
+            "editor_propose_edit (old_text copié tel quel, sans les numéros de ligne), plusieurs "
+            "changements d'un même fichier en une seule proposition ; puis terminer la demande en "
+            "disant combien de modifications sont proposées dans l'éditeur, et que l'utilisateur dit "
+            "« valide » pour les appliquer ou « abandonne » (une par une : la flèche de la marge de la "
+            "vue). Jamais editor_apply_edit dans la demande qui a fait la proposition. Dans une "
+            "demande suivante : « valide », « applique », « accepte » → editor_apply_edit (sans "
+            "numéro : la proposition au premier plan), il applique ce qui reste dans la vue ; "
+            "« abandonne » → editor_discard_edit. Ne pas enregistrer : la modification reste à "
+            "l'écran, l'utilisateur enregistre avec Ctrl+S ; editor_save seulement quand sa demande "
+            "dit « enregistre » ou « sauvegarde ». Si un outil répond que l'éditeur ne répond pas : il "
+            "n'est pas ouvert (le lancer avec launch_app), puis réessayer une fois."
         ),
         "hands_free": (
-            "L'utilisateur n'est peut-être pas devant l'écran : en lui demandant son accord, dire en "
-            "une phrase ce que change la proposition."
+            "L'utilisateur n'est peut-être pas devant l'écran : en terminant, dire en une phrase ce "
+            "que change la proposition."
         ),
     },
     install_note=N_(
@@ -288,6 +294,12 @@ VSCODE = CatalogServer(
     url=lambda: (vscode_ext.URL, vscode_ext.token()),
     starting=vscode_ext.running,
     known_tools=vscode_ext.KNOWN_TOOLS,
+    server_version=vscode_ext.VERSION,
+    outdated=(
+        "La fenêtre de l'éditeur au premier plan fait tourner une ancienne extension de l'assistant "
+        "({found} ; la {wanted} est installée) : demander à l'utilisateur de recharger cette fenêtre "
+        "(Ctrl+Maj+P › « Recharger la fenêtre »), puis réessayer."
+    ),
     get_it=N_("la logithèque de votre système, ou https://vscodium.com"),
 )
 CATALOG = (GIMP, LIBREOFFICE, VSCODE)
@@ -329,6 +341,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
     spec = spec_from_entry(entry_of(server))
     spec.offer_only = offer_only
     spec.starting, spec.known_tools = server.starting, server.known_tools
+    spec.server_version, spec.outdated = server.server_version, server.outdated
     return spec
 
 

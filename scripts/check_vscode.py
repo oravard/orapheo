@@ -199,16 +199,19 @@ async def check(port: int, token: str, folder: Path, shot) -> list[str]:
         expect("modifications numérotées de haut en bas", "(1 : ligne 2 ; 2 : ligne 6)" in proposed, proposed)
         state = text(await client.call_tool("editor_state", {}))
         expect("proposition en attente", "n° 3 (~" in state or "n° 3 (" in state, state)
-        unknown = await client.call_tool("editor_apply_edit", {"proposal": 3, "changes": [5]})
-        expect("modification inconnue refusée", unknown.is_error and "1 à 2" in text(unknown), text(unknown))
-        applied = text(await client.call_tool("editor_apply_edit", {"proposal": 3, "changes": [2]}))
+        applied = text(await client.call_tool("editor_apply_edit", {}))  # the one in front
         read = text(await client.call_tool("editor_read", {"file": "src/calc.py"}))
         expect(
-            "une seule modification appliquée",
-            "Dit bonjour" in read and "return a + b" in read and "Salue" not in read
-            and "modification 2" in applied and "laissée(s) de côté : 1" in applied,
+            "sans numéro : la proposition au premier plan appliquée",
+            "Proposition n° 3 appliquée" in applied and "Dit bonjour" in read and "return b + a" in read,
             applied + "\n" + read,
-        )  # fmt: skip
+        )
+        nothing = await client.call_tool("editor_discard_edit", {})
+        expect(
+            "plus rien en attente, dit",
+            nothing.is_error and "Aucune proposition" in text(nothing),
+            text(nothing),
+        )
         diagnostics = text(await client.call_tool("editor_diagnostics", {}))
         expect("diagnostics", "calc.py" in diagnostics, diagnostics)
         saved = text(await client.call_tool("editor_save", {}))

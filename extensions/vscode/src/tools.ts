@@ -85,10 +85,31 @@ function activeEditor(): vscode.TextEditor | undefined {
   return lastEditor;
 }
 
-/** The proposal whose diff view is in front, if any. */
-function proposalInFront(): Proposal | undefined {
+/** The proposal whose diff view is in front, if any: its tab is the active one (either side of
+ * the diff may have the focus). */
+export function proposalInFront(): Proposal | undefined {
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (tab?.input instanceof vscode.TabInputTextDiff) return proposalOf(tab.input.modified);
   const uri = vscode.window.activeTextEditor?.document.uri;
   return uri ? proposalOf(uri) : undefined;
+}
+
+/** The proposal a tool means: its number, else the one in front, else the only one waiting. */
+function proposalMeant(id?: number): Proposal {
+  if (id !== undefined) {
+    const p = proposals.get(id);
+    if (!p) throw new ToolError(`Pas de proposition n° ${id} en attente (déjà appliquée, abandonnée ou remplacée).`);
+    return p;
+  }
+  const inFront = proposalInFront();
+  if (inFront) return inFront;
+  const waiting = [...proposals.values()];
+  if (waiting.length === 1) return waiting[0];
+  if (!waiting.length) throw new ToolError("Aucune proposition en attente (déjà appliquée, abandonnée ou jamais faite).");
+  throw new ToolError(
+    `${waiting.length} propositions en attente, aucune au premier plan : ` +
+      `${waiting.map((p) => `n° ${p.id} (${label(p.doc)})`).join(", ")} ; donner son numéro.`,
+  );
 }
 
 export function followEditors(context: vscode.ExtensionContext): void {
@@ -402,6 +423,11 @@ function keep(doc: vscode.TextDocument): void {
   );
 }
 
+/** Whether a proposal's diff is in front: the view's buttons (« Appliquer », « Abandonner »). */
+function showButtons(): void {
+  void vscode.commands.executeCommand("setContext", "aivoicecontrol.proposalInFront", !!proposalInFront());
+}
+
 export function followProposals(context: vscode.ExtensionContext): void {
   numberStyle = vscode.window.createTextEditorDecorationType({
     before: {
@@ -415,6 +441,9 @@ export function followProposals(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     numberStyle,
     vscode.window.onDidChangeVisibleTextEditors(all),
+    vscode.window.tabGroups.onDidChangeTabs(showButtons),
+    vscode.window.tabGroups.onDidChangeTabGroups(showButtons),
+    vscode.window.onDidChangeActiveTextEditor(showButtons),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (!proposalOf(e.document.uri)) return;
       vscode.window.visibleTextEditors.filter((ed) => ed.document === e.document).forEach(decorate);
@@ -516,14 +545,15 @@ export async function proposeEdit(replacements: Replacement[], file?: string): P
   proposals.set(id, { id, doc, version: doc.version, original: text, edits, spans, uri, stored: proposed, mtime: Date.now() });
   const title = `${path.basename(doc.fileName)} ↔ proposition de l'assistant (n° ${id})`;
   await vscode.commands.executeCommand("vscode.diff", doc.uri, uri, title, { preview: false });
+  showButtons();
   const [added, removed] = lineCounts(text, edits);
   const numbers = spans.map((s, k) => `${k + 1} : ${where(s)}`).join(" ; ");
   return (
     `Proposition n° ${id} montrée dans l'éditeur (vue de différences) : ${edits.length} ${plural(edits.length, "modification")} de ` +
     `${label(doc)}, +${added} −${removed} ligne(s), numérotées dans la vue de haut en bas (${numbers}). ` +
-    `L'utilisateur la regarde, et peut y écarter lui-même une modification (flèche de sa marge). ` +
-    `editor_apply_edit(${id}) applique ce qui reste dans la vue ; avec changes, seulement les modifications ` +
-    `nommées (« garde seulement la 2 ») ; editor_discard_edit(${id}) s'il n'en veut aucune.`
+    `Rien n'est appliqué : terminer la demande en le disant à l'utilisateur. Il la regarde, peut y écarter lui-même ` +
+    `une modification (flèche de la marge), puis dit « valide » (editor_apply_edit, dans sa demande suivante) ou ` +
+    `« abandonne » (editor_discard_edit), ou clique le bouton de la vue.`
   );
 }
 
@@ -533,32 +563,22 @@ async function dropped(p: Proposal, why: string): Promise<never> {
   throw new ToolError(why);
 }
 
-export async function applyEdit(id: number, changes?: number[]): Promise<string> {
-  const p = proposals.get(id);
-  if (!p) throw new ToolError(`Pas de proposition n° ${id} en attente (déjà appliquée, abandonnée ou remplacée).`);
+/** The proposal applied as the view shows it: what the user set aside there (margin arrow) left
+ * out, their own touches kept. */
+export async function applyEdit(proposal?: number): Promise<string> {
+  const p = proposalMeant(proposal);
+  const id = p.id;
   if (p.doc.isClosed) await dropped(p, `Le fichier de la proposition n° ${id} a été fermé : refaire la proposition.`);
   if (p.doc.version !== p.version)
     await dropped(p, `${label(p.doc)} a changé depuis la proposition n° ${id} : la relire et en refaire une.`);
   const count = p.edits.length;
-  const unknown = (changes ?? []).filter((n) => n < 1 || n > count);
-  if (unknown.length)
-    throw new ToolError(
-      `La proposition n° ${id} a ${count} ${plural(count, "modification")} (1 à ${count}) : ${listed(unknown)} n'existe pas.`,
-    );
   const proposed = proposedText(p);
-  const hunks = hunksOf(p, proposed);
-  const wanted = changes?.length ? new Set(changes) : undefined;
-  const kept = hunks.filter((h) => !wanted || !h.numbers.length || h.numbers.some((n) => wanted.has(n)));
-  const inView = new Set(hunks.flatMap((h) => h.numbers));
+  const kept = hunksOf(p, proposed);
   const done = new Set(kept.flatMap((h) => h.numbers));
   const own = kept.some((h) => !h.numbers.length);
-  const setAside = p.edits.map((_, k) => k + 1).filter((n) => !inView.has(n));
-  const left = [...inView].filter((n) => !done.has(n));
+  const setAside = p.edits.map((_, k) => k + 1).filter((n) => !done.has(n));
   const notes: string[] = [];
   if (setAside.length) notes.push(`écartée(s) par l'utilisateur dans la vue : ${listed(setAside)}`);
-  if (left.length) notes.push(`laissée(s) de côté : ${listed(left)}`);
-  if (wanted && [...wanted].some((n) => !inView.has(n)))
-    notes.push(`déjà écartée(s) dans la vue, donc pas appliquée(s) : ${listed([...wanted].filter((n) => !inView.has(n)))}`);
   if (!kept.length) {
     proposals.delete(id);
     await closeDiff(p);
@@ -595,12 +615,12 @@ export async function applyEdit(id: number, changes?: number[]): Promise<string>
   );
 }
 
-export async function discardEdit(id: number): Promise<string> {
-  const p = proposals.get(id);
-  if (!p) return `Pas de proposition n° ${id} en attente.`;
-  proposals.delete(id);
+export async function discardEdit(proposal?: number): Promise<string> {
+  if (proposal !== undefined && !proposals.has(proposal)) return `Pas de proposition n° ${proposal} en attente.`;
+  const p = proposalMeant(proposal);
+  proposals.delete(p.id);
   await closeDiff(p);
-  return `Proposition n° ${id} abandonnée, fichier inchangé.`;
+  return `Proposition n° ${p.id} abandonnée, ${label(p.doc)} inchangé.`;
 }
 
 // --- files ------------------------------------------------------------------------------------

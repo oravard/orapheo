@@ -19,7 +19,7 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as tools from "./tools";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const MAX_BODY = 4 * 1024 * 1024;
 const LISTEN_TRIES = 20;
 const LISTEN_WAIT_MS = 100;
@@ -99,11 +99,11 @@ const INSTRUCTIONS =
   "fichier entier, pas seulement ce qui est affiché. Commencer par editor_state (fichier actif, " +
   "curseur, sélection). Pour modifier : editor_read pour avoir le texte exact, puis " +
   "editor_propose_edit (old_text copié tel quel, retraits compris, et assez long pour être unique) : " +
-  "la proposition s'affiche dans la vue de différences de l'éditeur ; l'utilisateur la regarde, " +
-  "puis editor_apply_edit l'applique (l'assistant lui demande son accord ; changes : seulement certaines " +
-  "modifications, numérotées dans la vue) ou editor_discard_edit " +
-  "l'abandonne. La modification appliquée n'est pas enregistrée : editor_save seulement si " +
-  "l'utilisateur dit « enregistre » ou « sauvegarde ».";
+  "la proposition s'affiche dans la vue de différences de l'éditeur, rien n'est appliqué, et la demande " +
+  "se termine là. L'utilisateur la regarde, peut y écarter des modifications (flèche de la marge), puis " +
+  "dit dans une demande suivante « valide » (editor_apply_edit) ou « abandonne » (editor_discard_edit), " +
+  "ou clique le bouton de la vue. La modification appliquée n'est pas enregistrée : editor_save " +
+  "seulement si l'utilisateur dit « enregistre » ou « sauvegarde ».";
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
@@ -127,6 +127,13 @@ const FILE = z
   .string()
   .optional()
   .describe("fichier visé (chemin, ~/… ou relatif au dossier de la fenêtre) ; absent : le fichier actif");
+
+const PROPOSAL = z
+  .number()
+  .int()
+  .min(1)
+  .optional()
+  .describe("numéro de la proposition ; absent : celle dont la vue de différences est au premier plan");
 
 function buildServer(): McpServer {
   const server = new McpServer({ name: "vscode", version: VERSION }, { instructions: INSTRUCTIONS });
@@ -181,28 +188,22 @@ function buildServer(): McpServer {
     "editor_apply_edit",
     {
       description:
-        "Appliquer une proposition (n° donné par editor_propose_edit) dans l'éditeur, sans enregistrer " +
-        "(annulable par Ctrl+Z) : ce qui reste dans la vue de différences (l'utilisateur a pu y écarter " +
-        "des modifications), ou seulement les modifications nommées. Seulement si l'utilisateur la veut.",
-      inputSchema: {
-        proposal: z.number().int().min(1).describe("numéro de la proposition"),
-        changes: z
-          .array(z.number().int().min(1))
-          .optional()
-          .describe("numéros des modifications à appliquer, tels que montrés dans la vue ; absent : toutes celles qui y restent"),
-      },
+        "Appliquer une proposition dans l'éditeur, sans enregistrer (annulable par Ctrl+Z) : ce qui reste " +
+        "dans la vue de différences (l'utilisateur a pu y écarter des modifications). Seulement quand sa " +
+        "demande le dit (« valide », « applique », « accepte »), jamais dans celle qui a fait la proposition.",
+      inputSchema: { proposal: PROPOSAL },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    guarded((a: { proposal: number; changes?: number[] }) => tools.applyEdit(a.proposal, a.changes)),
+    guarded((a: { proposal?: number }) => tools.applyEdit(a.proposal)),
   );
   server.registerTool(
     "editor_discard_edit",
     {
       description: "Abandonner une proposition : sa vue de différences se ferme, le fichier reste inchangé.",
-      inputSchema: { proposal: z.number().int().min(1).describe("numéro de la proposition") },
+      inputSchema: { proposal: PROPOSAL },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    guarded((a: { proposal: number }) => tools.discardEdit(a.proposal)),
+    guarded((a: { proposal?: number }) => tools.discardEdit(a.proposal)),
   );
   server.registerTool(
     "editor_diagnostics",
@@ -386,6 +387,18 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   tools.followEditors(context);
   tools.followProposals(context);
+  // The diff view's buttons: the user accepts or sets aside the proposal without a word
+  const button = (fn: () => Promise<string>) => async () => {
+    try {
+      await fn();
+    } catch (exc) {
+      void vscode.window.showWarningMessage(exc instanceof tools.ToolError ? exc.message : String(exc));
+    }
+  };
+  context.subscriptions.push(
+    vscode.commands.registerCommand("aivoicecontrol.applyProposal", button(() => tools.applyEdit())),
+    vscode.commands.registerCommand("aivoicecontrol.discardProposal", button(() => tools.discardEdit())),
+  );
   holder = new Holder();
   context.subscriptions.push(holder);
   context.subscriptions.push(

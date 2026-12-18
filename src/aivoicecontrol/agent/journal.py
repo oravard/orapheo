@@ -146,7 +146,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         if not entry["server"]:
             del entry["server"]  # the agent's own tools: plan, macros
         del entry["for_session"]  # the question's buttons
-        for key in ("why", "fallback"):  # only for a question
+        for key in ("why", "fallback", "heard"):  # only for a question
             if not entry[key]:
                 del entry[key]
         if len(entry["result"]) > MAX_RESULT_CHARS:
@@ -475,15 +475,6 @@ def action_request(action: Action | dict[str, Any]) -> str:
         return tr(POWER_VERBS[args["action"]]) + delay
     if tool == "editor_apply_edit" and args.get("proposal"):
         number = args["proposal"]
-        changes = [str(c) for c in args.get("changes") or [] if str(c).isdigit()]
-        if len(changes) == 1:
-            return tr(
-                "appliquer dans l'éditeur la modification {changes} de la proposition n° {number}"
-            ).format(changes=changes[0], number=number)
-        if changes:
-            return tr(
-                "appliquer dans l'éditeur les modifications {changes} de la proposition n° {number}"
-            ).format(changes=", ".join(changes), number=number)
         return tr("appliquer dans l'éditeur la modification proposée n° {number}").format(number=number)
     if tool == "editor_save":
         if args.get("file"):

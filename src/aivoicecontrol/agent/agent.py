@@ -21,12 +21,14 @@ from typing import TYPE_CHECKING, Any
 from aivoicecontrol.agent.availability import system_name, unavailable_rule
 from aivoicecontrol.agent.connectors import (
     USE_APP_TOOL,
+    accept_asked,
     activation_text,
     awaiting_text,
     named,
     save_asked,
     save_keys,
     saving_app,
+    unaccepted_text,
     unasked_save_text,
     unasked_save_tool_text,
     use_app_spec,
@@ -356,10 +358,6 @@ WHOLE_HOME_WORDS = (
 )  # fmt: skip
 
 # Why a confirmation is asked, besides the permission settings (agent/permissions.py rule_reason)
-ALWAYS_ASKED_WHY = N_(
-    "Cette action est toujours demandée, quels que soient les réglages : vous voyez la "
-    "modification proposée avant de répondre."
-)
 WHOLE_HOME_WHY = N_(  # translated where used
     "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même "
     "pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
@@ -414,6 +412,7 @@ class Action:
     why: str = ""  # why the user was asked, shown with the question
     fallback: str = ""  # asked by a fallback model: the first model, which did not answer
     for_session: bool = False  # the answer may hold for the session (« Autoriser pour la session »)
+    heard: list[str] = field(default_factory=list)  # spoken answers to its question, as transcribed
 
 
 @dataclass
@@ -474,6 +473,7 @@ class Agent:
         self.plan: Plan | None = None  # of the request being run
         self.made = MadeHere(resolve_user_path)  # files made by the request being run
         self.request = ""  # being run
+        self._proposed: set[str] = set()  # servers that made a proposal in it (``_unaccepted``)
         self.conversation = conversation or Conversation(size=0)
         self.commands = commands  # the assistant's own voice commands, for the prompt
         self.language = language  # the user's: the model answers in it
@@ -538,13 +538,25 @@ class Agent:
 
     def _level(self, model: str, tool: Tool, arguments: dict[str, Any] | None = None) -> Level:
         level = self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
-        return "confirm" if level == "allow" and self._always_asked(tool) else level
+        return "allow" if level == "confirm" and self._listed(tool, "accept_tools") else level
 
-    def _always_asked(self, tool: Tool) -> bool:
-        """A tool its server's settings say to confirm every time (``ServerSpec.confirm_tools``:
-        applying the edit the editor shows)."""
+    def _listed(self, tool: Tool, field: str) -> bool:
+        """``tool`` is in that list of its server's settings (``ServerSpec.accept_tools``…)."""
         spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
-        return spec is not None and self.hub.server_name(tool.name) in spec.confirm_tools
+        return spec is not None and self.hub.server_name(tool.name) in getattr(spec, field)
+
+    def _unaccepted(self, tool: Tool) -> str:
+        """Why a tool accepting a proposal (the editor's « apply the edit shown »:
+        ``ServerSpec.accept_tools``) is not called: the user's request does not say to accept, or
+        the proposal was made in this same request (they have not seen it yet). Their words are
+        the confirmation: none is asked (``_level``). A macro's steps count as the request."""
+        if not self._listed(tool, "accept_tools"):
+            return ""
+        if tool.server in self._proposed:
+            return unaccepted_text(tool.name, same_request=True)
+        plan = self.plan
+        steps = plan.steps if plan is not None and plan.macro else []
+        return "" if accept_asked(self.request, *steps) else unaccepted_text(tool.name, same_request=False)
 
     def _policy_model(self, model: str) -> str:
         if model == QUICK_MODEL:  # a quick path has the permissions of the first model
@@ -559,8 +571,6 @@ class Agent:
         policy_model = self._policy_model(model)
         for tool, arguments in calls:
             level, source = self.policy.rule(policy_model, tool.name, tool.server, tool.risky, arguments)
-            if level == "allow" and self._always_asked(tool):
-                return tr(ALWAYS_ASKED_WHY)
             if level == "confirm":
                 why = rule_reason(policy_model, tool.name, tool.server, tool.risky, source)
                 return (tr(QUICK_WHY) + " " if model == QUICK_MODEL else "") + why
@@ -613,6 +623,7 @@ class Agent:
         self.plan = None
         self.made = MadeHere(resolve_user_path)
         self.request = request
+        self._proposed = set()
         self._serial += 1
         request_id = f"{os.getpid()}-{self._serial}"  # given to the tools (web: one tab per request)
         if is_forget_request(request):  # answered here: no model needed
@@ -863,7 +874,9 @@ class Agent:
             action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
         elif isinstance(target := self._target(tool, call.arguments), str):
             action.decision, action.result = INVALID, target  # refused before asking the user
-        elif refused := await self._unasked_save(tool, call.arguments):
+        elif (refused := await self._unasked_save(tool, call.arguments)) or (
+            refused := self._unaccepted(tool)
+        ):
             action.decision, action.result = INVALID, refused
         else:
             action.decision = await self._decide(action, tool, target)
@@ -877,6 +890,8 @@ class Agent:
                     sent = {k: v for k, v in sent.items() if k != KEEP_ARG}  # the agent's, not the tool's
                 outcome = await self.hub.call(call.name, sent, request=request_id)
                 action.result, action.ok = outcome.text, not outcome.is_error
+                if self._listed(tool, "propose_tools"):
+                    self._proposed.add(tool.server)  # even failed: the user has not judged it
                 if self.tidy is not None:
                     await self.tidy.after(tool.server, call.name, call.arguments, self._macro_keeps())
                 self._images += [(call.name, m, d) for m, d in getattr(outcome, "images", None) or []]
@@ -1274,7 +1289,7 @@ class Agent:
             return CONFIRMED if answer in ("yes", "session") else REFUSED
         if all(level == "allow" for level in levels):
             return AUTO
-        always = tool.name in ALWAYS_CONFIRM or target is not None or self._always_asked(tool)
+        always = tool.name in ALWAYS_CONFIRM or target is not None
         if (action.model, tool.name) in self.session_approvals and not always:
             return SESSION
         plan = self.plan
