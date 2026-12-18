@@ -229,6 +229,21 @@ class TrustStore:
         self._save(servers)
         log.info("Tool server %s trusted by the user", spec.name)
 
+    def carry(self, old: ServerSpec, new: ServerSpec) -> bool:
+        """The approval of ``old`` given to ``new``, the same program under another entry (a
+        server added by hand become its catalog card, catalog.adopt_own): only when ``old`` was
+        approved as it is; its tools kept. Whether it was carried."""
+        servers = self._load()
+        record = servers.get(old.name)
+        if not record or record.get("refused") or record.get("launch") != launch_print(old):
+            return False
+        if old.name != new.name:
+            servers.pop(old.name)
+        servers[new.name] = {**record, "launch": launch_print(new)}
+        self._save(servers)
+        log.info("Approval of tool server %s carried to %s", old.name, new.name)
+        return True
+
     def refuse(self, name: str) -> None:
         """Not started, and not mentioned again (to the user or the model)."""
         servers = self._load()

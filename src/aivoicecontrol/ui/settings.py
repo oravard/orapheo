@@ -50,6 +50,7 @@ from aivoicecontrol.agent.trust import (
 )
 from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
 from aivoicecontrol.catalog import CATALOG, CatalogServer, can_install, install_plugin, plugin_state
+from aivoicecontrol.catalog import card_of as catalog_card_of
 from aivoicecontrol.catalog import missing as catalog_missing
 from aivoicecontrol.catalog import offered as catalog_offered
 from aivoicecontrol.catalog import shown as catalog_text
@@ -886,7 +887,7 @@ class SettingsDialog(QDialog):
         """Servers of a pasted JSON block added (saved with the window), each one's trust asked
         at once. What is wrong with the block, or ""."""
         try:
-            entries = parse_servers(text, self.taken_server_names())
+            cards, entries = self.parse_pasted(text)
         except PasteError as exc:
             return str(exc)
         if description.strip() and len(entries) == 1:
@@ -895,7 +896,22 @@ class SettingsDialog(QDialog):
         self._fill_servers()
         for entry in entries:
             self._confirm_trust(spec_from_entry(entry))
+        for server in cards:  # its card added instead, with the catalog's settings
+            if server.key not in self._catalog:
+                self._confirm_trust(catalog_spec(server), server)
         return ""
+
+    def parse_pasted(self, text: str) -> tuple[list[CatalogServer], list[dict[str, Any]]]:
+        """(catalog servers the block runs, the other servers it adds). A block giving a
+        catalog's server (Symbolical's « symbolical mcp », as its documentation gives it) adds
+        its card, whatever the name in the block. PasteError when the block is wrong."""
+        entries = parse_servers(text, self.taken_server_names() - set(CATALOG_BY_KEY))
+        cards = [card for card in map(catalog_card_of, entries) if card is not None]
+        others = [e for e in entries if catalog_card_of(e) is None]
+        for entry in others:
+            if entry["name"] in CATALOG_BY_KEY:
+                raise PasteError(f"Le nom « {entry['name']} » est déjà pris : changez-le dans le bloc collé.")
+        return cards, others
 
     def _paste_server(self) -> None:
         dialog = QDialog(self)
@@ -944,7 +960,7 @@ class SettingsDialog(QDialog):
 
         def add() -> None:
             try:
-                parse_servers(block.toPlainText(), self.taken_server_names())
+                self.parse_pasted(block.toPlainText())
             except PasteError as exc:
                 problem.setText(str(exc))
                 problem.show()

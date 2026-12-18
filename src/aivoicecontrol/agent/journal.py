@@ -88,6 +88,8 @@ TOOL_LABELS = {
     "editor_diagnostics": N_("erreurs signalées par l'éditeur"),
     "editor_open": N_("ouverture dans l'éditeur"),
     "editor_save": N_("enregistrement dans l'éditeur"),
+    "accept_proposal": N_("proposition acceptée dans Symbolical"),
+    "reject_proposal": N_("proposition rejetée dans Symbolical"),
     "set_speech": N_("réponses à voix haute"),
     "set_voice": N_("voix de l'assistant"),
     "set_model": N_("changement de modèle"),

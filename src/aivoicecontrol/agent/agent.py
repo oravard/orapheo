@@ -569,11 +569,15 @@ class Agent:
         the confirmation: none is asked (``_level``). A macro's steps count as the request."""
         if not self._listed(tool, "accept_tools"):
             return ""
+        spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
+        place = getattr(spec, "proposal_place", "")
         if tool.server in self._proposed:
-            return unaccepted_text(tool.name, same_request=True)
+            return unaccepted_text(tool.name, same_request=True, place=place)
         plan = self.plan
         steps = plan.steps if plan is not None and plan.macro else []
-        return "" if accept_asked(self.request, *steps) else unaccepted_text(tool.name, same_request=False)
+        if accept_asked(self.request, *steps):
+            return ""
+        return unaccepted_text(tool.name, same_request=False, place=place)
 
     def _policy_model(self, model: str) -> str:
         if model == QUICK_MODEL:  # a quick path has the permissions of the first model
@@ -743,7 +747,9 @@ class Agent:
                 if not reply.tool_calls or last:
                     result.answer = reply.content
                     if not result.answer:
-                        result.error = tr("Pas de réponse du modèle après {count} échange(s).").format(count=result.turns)
+                        result.error = tr("Pas de réponse du modèle après {count} échange(s).").format(
+                            count=result.turns
+                        )
                     break
                 messages.append(reply.message)
                 for call in reply.tool_calls:
@@ -800,7 +806,9 @@ class Agent:
         log.info("Quick path for « %s »: %s", result.request, match.calls or match.answer)
         result.models.append(QUICK_MODEL)
         if missing:  # the user's own command: the model would not know what it means
-            result.answer = rules.quick_failed.format(error=tr("outil indisponible : {tools}.").format(tools=", ".join(missing)))
+            result.answer = rules.quick_failed.format(
+                error=tr("outil indisponible : {tools}.").format(tools=", ".join(missing))
+            )
             return True
         answer = match.answer
         for i, (tool, arguments) in enumerate(match.calls):

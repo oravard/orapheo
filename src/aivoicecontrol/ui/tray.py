@@ -77,6 +77,7 @@ class TrayApp(QObject):
         super().__init__()
         self.config_path = config_path
         self.config: Config = load_config(config_path)
+        self._adopt_catalog_servers()
         self.service: DictationService | None = None
         self.state = TrayState.LOADING
         self.last_text = ""
@@ -116,6 +117,17 @@ class TrayApp(QObject):
         self.tray.show()
 
     # --- menu --------------------------------------------------------------------------
+
+    def _adopt_catalog_servers(self) -> None:
+        """A server added by hand that is a catalog's (Symbolical's relay, added before its card
+        existed) made its card, once, in the file too (catalog.adopt_own)."""
+        from aivoicecontrol.catalog import adopt_own
+
+        try:
+            if adopt_own(self.config):
+                save_config(self.config, self.config_path)
+        except Exception:  # the assistant starts all the same
+            log.exception("Servers added by hand not compared with the catalog")
 
     def _build_menu(self) -> QMenu:
         menu = QMenu()

@@ -8,7 +8,9 @@ its server (settings window, « Applications pilotées », where the application
 are shown greyed); adding it is trusting it (agent/trust.py). Its settings come from here: the
 version we tried (a new one asks the user again: its command changes), the tools kept, those
 only reading, the advice to the model. A ``[[mcp.servers]]`` of the same name takes precedence
-(the user's own). Nothing of these servers is shipped with the assistant.
+(the user's own), unless it runs the very program of a card: then it becomes that card
+(``adopt_own``, at the start; a pasted block, the same). Nothing of these servers is shipped with
+the assistant.
 
 The model is told of an application installed but whose server is not added (``offer_only``):
 asked for it, it says the user can add it, rather than doing it some other way.
@@ -27,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from aivoicecontrol import gimp, nelson, vscode_ext
+from aivoicecontrol import gimp, nelson, symbolical, vscode_ext
 from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize
 
@@ -69,10 +71,14 @@ class CatalogServer:
     # where to get the application itself, shown greyed when it is not installed (« Applications
     # pilotées »: the whole catalog is shown, to suggest the free software it recommends)
     get_it: str = ""
+    # its server's command when it comes with the application (Symbolical's relay), not by uvx
+    run: Callable[[], tuple[str, list[str]]] | None = None
+    # the assistant's own tools for it (agent/tools.py LocalTool), offered with its server's
+    local_tools: Callable[[], list[Any]] | None = None
 
     @property
     def command(self) -> tuple[str, list[str]]:
-        return "uvx", [self.package]
+        return self.run() if self.run is not None else ("uvx", [self.package])
 
 
 GIMP_TOOLS = (
@@ -311,7 +317,76 @@ VSCODE = CatalogServer(
     ),
     get_it=N_("la logithèque de votre système, ou https://vscodium.com"),
 )
-CATALOG = (GIMP, LIBREOFFICE, VSCODE)
+SYMBOLICAL_TOOLS = (
+    "read_primer", "read_sheet", "evaluate", "function_help", "search_functions", "read_example",
+    "check_changes", "add_region", "replace_region", "delete_region", "add_block", "add_plot", "rename",
+    "enable_region", "disable_region",
+)  # fmt: skip  # its 15 (Symbolical 1.0, 18 Dec 2026)
+SYMBOLICAL_CHANGES = (
+    "add_region", "replace_region", "delete_region", "add_block", "add_plot", "rename", "enable_region",
+    "disable_region",
+)  # fmt: skip  # each one only grows the proposal shown in the sheet: the user accepts or rejects it
+SYMBOLICAL_START = N_("Préférences › Assistant › Accepter les assistants d'IA (MCP)")  # its menu, in French
+
+SYMBOLICAL = CatalogServer(
+    "symbolical",
+    "Symbolical",
+    (f"{symbolical.APP_ID}.desktop", "symbolical.desktop"),
+    "symbolical",
+    "",
+    N_(
+        "serveur de Symbolical lui-même (commande « symbolical mcp »), https://gitlab.com/symbolical/symbolical"
+    ),
+    {
+        "description": N_(
+            "Symbolical : feuille de calcul d'ingénieur (comme Mathcad) ouverte dans Symbolical : la "
+            "lire, calculer, y proposer formules, textes, blocs et graphiques, accepter ou rejeter "
+            "la proposition quand l'utilisateur le dit"
+        ),
+        "keywords": ["symbolical"],
+        "tools": list(SYMBOLICAL_TOOLS),
+        # reading, computing, or growing the proposal the user judges in the sheet; the Python of a
+        # sheet runs only once the user trusted it in Symbolical
+        "safe_tools": list(SYMBOLICAL_TOOLS),
+        "accept_tools": [symbolical.ACCEPT_TOOL],
+        "propose_tools": list(SYMBOLICAL_CHANGES),
+        "proposal_place": "dans la feuille de Symbolical (la barre « Proposition de l'assistant »)",
+        "advice": (
+            "Ces outils travaillent sur la feuille ouverte dans Symbolical (la dernière fenêtre "
+            "utilisée) : read_primer une fois d'abord, puis read_sheet. Une feuille .sbl pas encore "
+            "ouverte : open_path (Symbolical l'ouvre), puis read_sheet. Chaque modification fait "
+            "grandir une proposition montrée dans la feuille ; quand c'est fini, check_changes, puis "
+            "terminer la demande en disant combien de modifications sont proposées et que "
+            "l'utilisateur dit « valide » pour les accepter ou « abandonne » pour les rejeter (une par "
+            "une : clic droit sur la région). Contrairement à ce que dit Symbolical (« no tool does "
+            f"it »), tu as {symbolical.ACCEPT_TOOL} et {symbolical.REJECT_TOOL}, qui pressent pour "
+            "l'utilisateur « Tout accepter » ou « Tout rejeter » dans la feuille. Jamais "
+            f"{symbolical.ACCEPT_TOOL} dans la demande qui a fait la proposition. Dans une demande "
+            f"suivante : « valide », « accepte », « applique » → {symbolical.ACCEPT_TOOL} ; "
+            f"« abandonne », « rejette », « refuse » → {symbolical.REJECT_TOOL}. Ne pas enregistrer "
+            "la feuille : l'utilisateur l'enregistre lui-même (inutile de le lui rappeler) ; "
+            "seulement quand sa demande dit « enregistre » ou « sauvegarde » : press_keys ctrl+s "
+            "dans la fenêtre de Symbolical. Si un outil répond que Symbolical n'est pas ouvert ou "
+            "n'accepte pas les assistants : l'ouvrir (open_path sur la feuille, ou launch_app "
+            "« Symbolical »), réessayer une fois ; sinon dire à l'utilisateur de cocher "
+            "Préférences › Assistant › Accepter les assistants d'IA (MCP) dans Symbolical."
+        ),
+        "hands_free": (
+            "L'utilisateur n'est peut-être pas devant l'écran : en terminant, dire en une phrase ce "
+            "que change la proposition."
+        ),
+    },
+    warning=N_(
+        "Symbolical n'écoute les assistants que si vous cochez {symbolical_start} ; ses modifications sont "
+        "proposées dans la feuille, et acceptées ou rejetées quand vous le dites (« valide », "
+        "« abandonne »), jamais enregistrées sans votre demande."
+    ),
+    ready=N_("dans Symbolical, cochez {symbolical_start}"),
+    get_it=N_("https://gitlab.com/symbolical/symbolical"),
+    run=symbolical.relay_command,
+    local_tools=symbolical.local_tools,
+)
+CATALOG = (GIMP, LIBREOFFICE, VSCODE, SYMBOLICAL)
 
 
 def shown(text: str, name: str = "") -> str:
@@ -321,6 +396,7 @@ def shown(text: str, name: str = "") -> str:
         return ""
     return tr(text).format(
         start=tr(GIMP_START),
+        symbolical_start=tr(SYMBOLICAL_START),
         version=nelson.VERSION,
         author=nelson.AUTHOR,
         name=name,
@@ -351,6 +427,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
     spec.offer_only = offer_only
     spec.starting, spec.known_tools, spec.prepare = server.starting, server.known_tools, server.prepare
     spec.server_version, spec.outdated = server.server_version, server.outdated
+    spec.local_tools = server.local_tools() if server.local_tools is not None else []
     return spec
 
 
@@ -379,6 +456,62 @@ def missing(config: Config, apps: list[App]) -> list[CatalogServer]:
     return [
         s for s in CATALOG if s.key not in config.mcp.catalog and s.key not in own and not installed(s, apps)
     ]
+
+
+def _program(command: str) -> str:
+    found = shutil.which(os.path.expanduser(command)) or os.path.expanduser(command)
+    return os.path.normcase(os.path.realpath(found))
+
+
+def card_of(entry: dict[str, Any]) -> CatalogServer | None:
+    """The catalog's server that a server added by hand runs, whatever its name: the same
+    program (found as the assistant finds it), the same arguments, nothing of its own in its
+    environment. Symbolical's relay added by hand before its card existed (the user's beta
+    tester, 18 Dec 2026): as its own entry it took precedence, without the card's tools to accept
+    the proposal by voice, and the card was not shown in the settings."""
+    command = entry.get("command")
+    if not isinstance(command, str) or not command or entry.get("url") or entry.get("env"):
+        return None
+    args = [str(a) for a in entry.get("args", [])]
+    for server in CATALOG:
+        if server.url is not None:
+            continue
+        own_command, own_args = server.command
+        if args == own_args and (_program(command) == _program(own_command) or _lost(command, own_command)):
+            return server
+    return None
+
+
+def _lost(command: str, own_command: str) -> bool:
+    """A bare name the assistant does not find (its PATH, from the desktop, lacks ~/.local/bin),
+    the card's program by its name: the entry could not start; the card finds it."""
+    bare = os.path.basename(command) == command and shutil.which(command) is None
+    return bare and Path(own_command).stem == command
+
+
+def adopt_own(config: Config, trust: Any = None) -> list[str]:
+    """Servers added by hand that are a catalog's (``card_of``) made its card: taken out of
+    ``[[mcp.servers]]``, the card added, the user's approval carried to it when they had given
+    it (the same program). The cards adopted; the caller saves the configuration."""
+    from aivoicecontrol.agent.tools import spec_from_entry
+    from aivoicecontrol.agent.trust import TrustStore
+
+    adopted = []
+    for entry in list(config.mcp.servers):
+        server = card_of(entry)
+        if server is None or not entry.get("name"):
+            continue
+        config.mcp.servers.remove(entry)
+        if server.key not in config.mcp.catalog:
+            config.mcp.catalog.append(server.key)
+        try:  # only for the very program it ran (not one found in its place: asked again)
+            if _program(str(entry["command"])) == _program(server.command[0]):
+                (trust or TrustStore()).carry(spec_from_entry(entry), spec_of(server))
+        except Exception:  # the approval asked again
+            log.exception("Approval of %s not carried to the catalog's card", entry.get("name"))
+        log.info("Server %s added by hand is the catalog's %s: its card used", entry["name"], server.key)
+        adopted.append(server.key)
+    return adopted
 
 
 def catalog_specs(config: Config, apps: list[App] | None = None) -> list[ServerSpec]:

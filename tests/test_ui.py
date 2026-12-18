@@ -753,30 +753,32 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         return found
 
     dialog = SettingsDialog(Config(), microphones=[], applications=[])
-    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE]
+    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL]
     assert dialog.offered_servers() == [] and dialog.missing_servers() == missing
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [False] * 4  # GIMP, LibreOffice, VSCodium, WordCraft
+    # GIMP, LibreOffice, VSCodium, Symbolical, WordCraft
+    assert [enabled for _, enabled, _ in shown] == [False] * 5
     assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
     assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[2][0]
-    assert "WordCraft" in shown[3][0] and "ArtCraft Launcher" in shown[3][0]
+    assert "gitlab.com/symbolical" in shown[3][0]
+    assert "WordCraft" in shown[4][0] and "ArtCraft Launcher" in shown[4][0]
 
     wordcraft = App(
         "ai.storyteller.wordcraft.desktop", Path("/x/w.desktop"), "WordCraft", categories=["WordProcessor"]
     )
     gimp = App("gimp.desktop", Path("/x/gimp.desktop"), "GIMP")
     dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, wordcraft])
-    assert dialog.missing_servers() == [catalog.LIBREOFFICE, catalog.VSCODE]
+    assert dialog.missing_servers() == [catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL]
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [True, False, False, True]
+    assert [enabled for _, enabled, _ in shown] == [True, False, False, False, True]
     assert "Ajouter…" in shown[0][2]
-    assert shown[3][2] == ["Le choisir comme traitement de texte"]
+    assert shown[4][2] == ["Le choisir comme traitement de texte"]
     button = next(
         b for b in dialog.findChildren(QPushButton) if b.text() == "Le choisir comme traitement de texte"
     )
     button.click()
     assert dialog.app_choices["word_processor"].currentData() == wordcraft.id
-    assert rows(dialog)[3][2] == []  # chosen: nothing more to do here
+    assert rows(dialog)[4][2] == []  # chosen: nothing more to do here
 
 
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):
@@ -838,3 +840,19 @@ def test_settings_libreoffice_offered_its_extension_installed(qapp, monkeypatch)
     monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: True)
     dialog._confirm_trust(spec, catalog.LIBREOFFICE)
     assert ready == ["libreoffice"] and dialog.result_config().mcp.catalog == ["libreoffice"]
+
+
+def test_settings_a_pasted_block_of_a_catalog_server_adds_its_card(qapp, monkeypatch):
+    from aivoicecontrol import catalog
+
+    dialog = SettingsDialog(Config(), microphones=[])
+    asked = []
+    monkeypatch.setattr(dialog, "ask_trust", lambda s, server=None: asked.append(s.name) or True)
+    # GIMP's server, under a name of the catalog: its card added
+    block = '{"mcpServers": {"symbolical": {"command": "uvx", "args": ["gimp3-mcp==0.2.0"]}}}'
+    assert dialog.add_pasted(block) == ""
+    assert asked == ["gimp"] and dialog.result_config().mcp.servers == []
+    assert dialog.result_config().mcp.catalog == ["gimp"] and catalog.GIMP.key == "gimp"
+    # a name of the catalog, another program: still refused
+    block = '{"mcpServers": {"symbolical": {"command": "uvx", "args": ["autre-mcp"]}}}'
+    assert dialog.add_pasted(block).startswith("Le nom « symbolical » est déjà pris")

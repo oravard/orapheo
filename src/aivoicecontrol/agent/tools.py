@@ -15,7 +15,7 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +47,22 @@ OUTDATED = (
     "{name} répond dans une ancienne version ({found}, la {wanted} est installée) : il faut relancer "
     "l'application pour qu'elle prenne la nouvelle."
 )
+
+
+@dataclass
+class LocalTool:
+    """A tool of the assistant itself, offered as one of a server's (``ServerSpec.local_tools``):
+    it acts on that server's application in a way its server does not (Symbolical's proposal
+    accepted through the accessibility tree), and shares its offer, its permissions category
+    and its lists (``accept_tools``…). ``run`` answers the model's text, or raises
+    LookupError with what to tell it."""
+
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+    run: Callable[[dict[str, Any]], Awaitable[str]]
+    risky: bool = True
+    read_only: bool = False
 
 
 @dataclass
@@ -88,6 +104,11 @@ class ServerSpec:
     # confirmation, none asked (the editor's « apply the edit shown », judged in its diff view)
     accept_tools: list[str] = field(default_factory=list)
     propose_tools: list[str] = field(default_factory=list)
+    # where the proposal waits for the user, told to the model when an accepting tool is not
+    # called (agent/connectors.py unaccepted_text)
+    proposal_place: str = ""
+    # the assistant's own tools for its application, offered with the server's (``LocalTool``)
+    local_tools: list[LocalTool] = field(default_factory=list)
     # reached at an address: its application runs (just started?), its server soon listens
     starting: Callable[[], bool] | None = None
     known_tools: Path | None = None  # what it lists, as tried (agent/remote.py): before ever joined
@@ -186,6 +207,7 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         save_tools=[str(t) for t in entry.get("save_tools", [])],
         accept_tools=[str(t) for t in entry.get("accept_tools", [])],
         propose_tools=[str(t) for t in entry.get("propose_tools", [])],
+        proposal_place=str(entry.get("proposal_place", "")),
     )
 
 
@@ -397,6 +419,29 @@ class ToolHub:
                     declared_safe or bool(annotations and annotations.read_only_hint),
                 )
             )
+        for local in spec.local_tools:
+            if local.name in known:
+                continue
+            if local.name in self._by_tool:
+                log.warning(
+                    "Tool %s of the assistant for %s hidden by %s",
+                    local.name,
+                    spec.name,
+                    self._by_tool[local.name],
+                )
+                continue
+            self._by_tool[local.name] = spec.name
+            known.add(local.name)
+            self.tools.append(
+                Tool(
+                    local.name,
+                    local.description,
+                    dict(local.input_schema),
+                    spec.name,
+                    local.risky,
+                    local.read_only,
+                )
+            )
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self._stack.aclose()
@@ -419,6 +464,9 @@ class ToolHub:
         if server is None:
             return ToolResult(f"Outil inconnu : {name}", is_error=True)
         spec = next((s for s in self.specs if s.name == server), None)
+        local = next((t for t in spec.local_tools if t.name == name), None) if spec is not None else None
+        if local is not None:
+            return await self._local_call(local, arguments)
         tool = self._server_names.get(name, name)
         checked = spec is not None and spec.check is not None and tool not in spec.unchecked_tools
         if checked and (problem := spec.check()):  # type: ignore[union-attr]
@@ -464,6 +512,20 @@ class ToolHub:
         if guard is not None:
             text += guard.report()
         return ToolResult(text, bool(result.is_error), images)
+
+    async def _local_call(self, local: LocalTool, arguments: dict[str, Any]) -> ToolResult:
+        """A tool of the assistant itself (``LocalTool``), in this process."""
+        timeout = LONG_TOOLS.get(local.name, self.call_timeout_s)
+        try:
+            with anyio.fail_after(timeout):
+                return ToolResult(await local.run(arguments))
+        except LookupError as exc:
+            return ToolResult(str(exc.args[0]) if exc.args else str(exc), is_error=True)
+        except TimeoutError:
+            return ToolResult(f"L'outil {local.name} n'a pas répondu en {timeout:.0f} s", is_error=True)
+        except Exception as exc:
+            log.exception("Tool %s failed", local.name)
+            return ToolResult(f"Échec de l'outil {local.name} : {exc}", is_error=True)
 
     async def _remote_call(self, server: str, tool: str, arguments: dict[str, Any], meta: Any) -> Any:
         """A call to a server at an address: joined first if needed; called again once when the

@@ -118,23 +118,33 @@ def save_asked(*texts: str) -> bool:
     return any(SAVE_WORDS.search(normalize(t)) for t in texts if t)
 
 
+# applications driven by a server whose window saves the user's document by Ctrl+S, without a
+# saving tool: the keys go only when the request says to save (as WordCraft's)
+SAVING_WINDOWS = ("Symbolical",)
+
+
 def saving_app(window: str | None, windows: list[Any] | None) -> str | None:
-    """The application with tools of its own (WordCraft) whose window keys sent with
-    ``press_keys(window=…)`` reach: the window named, else the one in front. None when unknown."""
+    """The application with tools of its own (WordCraft, ``SAVING_WINDOWS``) whose window keys
+    sent with ``press_keys(window=…)`` reach: the window named, else the one in front. None when
+    unknown."""
     from aivoicecontrol.connectors import CONNECTORS
 
+    names = [c.name for c in CONNECTORS] + list(SAVING_WINDOWS)
+
     def owner(title: str, app_id: str = "") -> str | None:
-        for connector in CONNECTORS:
-            name = _compact(connector.name)
+        for app in names:
+            name = _compact(app)
             if name in _compact(app_id) or _compact(title).endswith(name):
-                return connector.name
+                return app
+            if normalize(title).startswith(normalize(app) + ":"):  # « Symbolical: feuille.sbl »
+                return app
         return None
 
     if window:
         wanted = normalize(window)
         aimed = [w for w in windows or [] if wanted and wanted in normalize(w.title)]
         return next(filter(None, (owner(w.title, w.app_id) for w in aimed)), None) or (
-            next((c.name for c in CONNECTORS if _compact(c.name) in _compact(window)), None)
+            next((n for n in names if _compact(n) in _compact(window)), None)
         )
     front = next((w for w in windows or [] if w.active), None)
     return owner(front.title, front.app_id) if front is not None else None
@@ -166,18 +176,23 @@ def accept_asked(*texts: str) -> bool:
     )
 
 
-def unaccepted_text(tool: str, same_request: bool) -> str:
+EDITOR_PLACE = "dans la vue de différences de l'éditeur"
+
+
+def unaccepted_text(tool: str, same_request: bool, place: str = "") -> str:
+    """``place``: where the proposal waits (``ServerSpec.proposal_place``), the editor's diff view
+    by default."""
+    place = place or EDITOR_PLACE
     if same_request:
         return (
             f"{tool} non appelé : la proposition vient d'être faite dans cette demande. L'utilisateur la "
-            "regarde d'abord dans la vue de différences, puis dit « valide » ou « abandonne » dans une "
-            "demande suivante (ou clique le bouton de la vue). Dis-lui combien de modifications sont "
-            "proposées."
+            f"regarde d'abord {place}, puis dit « valide » ou « abandonne » dans une demande suivante "
+            "(ou clique lui-même). Dis-lui combien de modifications sont proposées."
         )
     return (
-        f"{tool} non appelé : appliquer une proposition revient à l'utilisateur, quand sa demande le dit "
-        "(« valide », « applique », « accepte ») ; « abandonne » l'abandonne. Dis-lui que la proposition "
-        "attend dans la vue de différences de l'éditeur."
+        f"{tool} non appelé : accepter une proposition revient à l'utilisateur, quand sa demande le dit "
+        f"(« valide », « applique », « accepte ») ; « abandonne » l'abandonne. Dis-lui que la proposition "
+        f"attend {place}."
     )
 
 
