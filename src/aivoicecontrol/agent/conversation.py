@@ -138,7 +138,11 @@ class Conversation:
             "proposer d'ouvrir ce fichier. Le dernier dossier ouvert est celui où se trouve l'utilisateur : "
             "après ~/Documents, « ouvre le dossier cours » veut dire ~/Documents/cours (ouvre-le "
             "directement), « reviens en arrière » le dossier parent ; ne cherche ailleurs que s'il n'y "
-            "est pas. Une demande sans rapport avec eux se traite seule. Une annonce de l'assistant "
+            "est pas. Un fichier désigné sans son nom (« cette image », « le fichier que tu as ouvert », "
+            "« celui que tu as chargé ») est le dernier de ce genre dans ces échanges, quelle que soit "
+            "l'application qui l'a ouvert, ou celui de la fenêtre au premier plan : reprends son chemin "
+            "exact tel qu'il est écrit dans l'action, sans le rechercher à nouveau ni le reconstruire. "
+            "Une demande sans rapport avec eux se traite seule. Une annonce de l'assistant "
             "(tâche programmée) dit ce qu'il a trouvé de lui-même : elle est plus récente que ce qui précède."
         ]
         for ex in exchanges:

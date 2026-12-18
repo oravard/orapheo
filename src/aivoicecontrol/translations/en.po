@@ -60,101 +60,101 @@ msgstr "Warning: {exe} is a development environment (uv run)."
 msgid "Prêt : AIVoiceControl est dans {menu} (ou : aivc tray)."
 msgstr "Ready: AIVoiceControl is in {menu} (or: aivc tray)."
 
-#: aivoicecontrol/agent/agent.py:361
+#: aivoicecontrol/agent/agent.py:378
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 "Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model."
 
-#: aivoicecontrol/agent/agent.py:365
+#: aivoicecontrol/agent/agent.py:382
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 "Moving to the trash a file that existed before the request is asked even in an approved plan."
 
-#: aivoicecontrol/agent/agent.py:368
+#: aivoicecontrol/agent/agent.py:385
 msgid "Demandé même dans un plan approuvé."
 msgstr "Asked even in an approved plan."
 
-#: aivoicecontrol/agent/agent.py:369
+#: aivoicecontrol/agent/agent.py:386
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr "A step of the plan failed: each change is asked again."
 
-#: aivoicecontrol/agent/agent.py:370
+#: aivoicecontrol/agent/agent.py:387
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 "Scheduled action: asked every time (“for the session” holds for this time only)."
 
-#: aivoicecontrol/agent/agent.py:371
+#: aivoicecontrol/agent/agent.py:388
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 "This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan."
 
-#: aivoicecontrol/agent/agent.py:375
+#: aivoicecontrol/agent/agent.py:392
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 "The plan did not say it would change anything: a single question, now, for all its steps."
 
-#: aivoicecontrol/agent/agent.py:379
+#: aivoicecontrol/agent/agent.py:396
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 "Saving, replacing or deleting a macro or a quick command is always asked."
 
-#: aivoicecontrol/agent/agent.py:380
+#: aivoicecontrol/agent/agent.py:397
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr "Quick command, with the permissions of the main model."
 
-#: aivoicecontrol/agent/agent.py:382
+#: aivoicecontrol/agent/agent.py:399
 msgid "retiré ou plus gratuit"
 msgstr "withdrawn or no longer free"
 
-#: aivoicecontrol/agent/agent.py:382
+#: aivoicecontrol/agent/agent.py:399
 msgid "trop sollicité"
 msgstr "too busy"
 
-#: aivoicecontrol/agent/agent.py:815
+#: aivoicecontrol/agent/agent.py:832
 msgid "Demande annulée en cours de route."
 msgstr "Request cancelled on the way."
 
-#: aivoicecontrol/agent/agent.py:599
+#: aivoicecontrol/agent/agent.py:616
 msgid ", mis de côté pour une heure"
 msgstr ", set aside for an hour"
 
-#: aivoicecontrol/agent/agent.py:1228
+#: aivoicecontrol/agent/agent.py:1245
 msgid " ; lui l'aurait fait sans demander"
 msgstr "; it would have done it without asking"
 
-#: aivoicecontrol/agent/agent.py:596
+#: aivoicecontrol/agent/agent.py:613
 msgid "injoignable"
 msgstr "unreachable"
 
-#: aivoicecontrol/agent/agent.py:1223
+#: aivoicecontrol/agent/agent.py:1240
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr "the main model {model} did not answer"
 
-#: aivoicecontrol/agent/agent.py:786
+#: aivoicecontrol/agent/agent.py:803
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr "tool unavailable: {tools}."
 
-#: aivoicecontrol/agent/agent.py:593
+#: aivoicecontrol/agent/agent.py:610
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr "HTTP error {code}"
 
-#: aivoicecontrol/agent/agent.py:729
+#: aivoicecontrol/agent/agent.py:746
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr "No answer from the model after {count} exchange(s)."
 
-#: aivoicecontrol/agent/agent.py:1229
+#: aivoicecontrol/agent/agent.py:1246
 #, python-brace-format
 msgid "Modèle de secours : {said}."
 msgstr "Fallback model: {said}."
@@ -1566,7 +1566,7 @@ msgid ""
 msgstr ""
 "Voice only {snr} dB above the room's noise: come closer to the microphone, or reduce the noise (fan, window…)."
 
-#: aivoicecontrol/catalog.py:84
+#: aivoicecontrol/catalog.py:85
 msgid "Outils › MCP › Start MCP Server"
 msgstr "Tools › MCP › Start MCP Server"
 
@@ -1579,138 +1579,136 @@ msgstr "Install the plug-in"
 msgid "Le greffon de {name} n'a pas été installé"
 msgstr "The plug-in of {name} was not installed"
 
-#: aivoicecontrol/catalog.py:92
+#: aivoicecontrol/catalog.py:93
 msgid ""
 "gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"
 msgstr ""
 "gimp3-mcp 0.2.0, by tifyr (GPL-3.0 licence), https://github.com/tifyr/gimp3-mcp"
 
-#: aivoicecontrol/catalog.py:164
+#: aivoicecontrol/catalog.py:170
 #, python-brace-format
 msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 "Nelson MCP extension {version}, by David Berlioz (MPL-2.0 licence), https://github.com/quazardous/nelson-mcp"
 
-#: aivoicecontrol/catalog.py:243
+#: aivoicecontrol/catalog.py:249
 #, python-brace-format
 msgid ""
 "extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
 msgstr ""
 "the assistant's own extension {ext_version} (MIT licence), made for it, in its repository"
 
-#: aivoicecontrol/catalog.py:94
+#: aivoicecontrol/catalog.py:95
 msgid ""
-"GIMP : retouche de l'image ouverte dans GIMP (taille, recadrage, rotation, couleurs, netteté, texte, export)"
-msgstr ""
-"GIMP: editing of the image open in GIMP (size, cropping, rotation, colours, sharpness, text, export)"
+"GIMP : retoucher une image dans GIMP (l'y ouvrir, taille, recadrage, rotation, couleurs, netteté, texte, export)"
+msgstr "GIMP: edit an image in GIMP (open it there, size, cropping, rotation, colours, sharpness, text, export)"
 
-#: aivoicecontrol/catalog.py:127
+#: aivoicecontrol/catalog.py:132
 msgid "Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."
 msgstr "Its plug-in will be installed in GIMP (GIMP 3's plug-ins folder)."
 
-#: aivoicecontrol/catalog.py:128
+#: aivoicecontrol/catalog.py:133
 #, python-brace-format
 msgid ""
-"Dans GIMP, {start} démarre son greffon ; tant qu'il tourne, tout programme de votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : démarrez-le quand vous voulez que l'assistant s'en serve, et refermez GIMP ensuite."
-msgstr ""
-"In GIMP, {start} starts its plug-in; while it runs, any program of your session can drive GIMP, and make it run code, through the local port 9877: start it when you want the assistant to use it, and close GIMP afterwards."
+"L'assistant démarre le greffon dans GIMP (ou vous, par {start}) quand vous lui demandez une retouche, en ouvrant GIMP s'il le faut ; tant qu'il tourne, tout programme de votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : refermez GIMP quand vous avez fini."
+msgstr "The assistant starts the plugin in GIMP (or you, with {start}) when you ask it for an edit, opening GIMP if needed; while it runs, any program of your session can drive GIMP, and make it run code, through local port 9877: close GIMP when you are done."
 
-#: aivoicecontrol/catalog.py:134
-#, python-brace-format
-msgid "dans GIMP, {start} avant de demander une retouche"
-msgstr "in GIMP, {start} before asking for an edit"
+#: aivoicecontrol/catalog.py:139
+msgid ""
+"l'assistant ouvre GIMP et démarre son greffon quand vous demandez une retouche"
+msgstr "the assistant opens GIMP and starts its plugin when you ask for an edit"
 
-#: aivoicecontrol/catalog.py:135
+#: aivoicecontrol/catalog.py:140
 msgid "la logithèque de votre système, ou https://www.gimp.org"
 msgstr "your system's software centre, or https://www.gimp.org"
 
-#: aivoicecontrol/catalog.py:168
+#: aivoicecontrol/catalog.py:174
 msgid ""
 "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des modifications, l'enregistrer sur demande, en faire une copie ou un PDF"
 msgstr ""
 "LibreOffice Writer: read, correct and format in its window a text document (.odt, .docx…) open or to open, corrections shown with change tracking, save it on request, make a copy or a PDF of it"
 
-#: aivoicecontrol/catalog.py:203
+#: aivoicecontrol/catalog.py:209
 #, python-brace-format
 msgid ""
 "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses réglages, pour que seul l'assistant joigne son serveur."
 msgstr ""
 "The Nelson {version} extension will be downloaded from GitHub (file checked), then installed in LibreOffice, which must be closed; an access token is written in its settings, so that only the assistant reaches its server."
 
-#: aivoicecontrol/catalog.py:208
+#: aivoicecontrol/catalog.py:214
 #, python-brace-format
 msgid ""
 "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées « {author} » dans le suivi des modifications."
 msgstr ""
 "While LibreOffice is open, its tool server listens on this computer only (local port 8766), protected by this token. The assistant's corrections are signed “{author}” in the tracked changes."
 
-#: aivoicecontrol/catalog.py:213
+#: aivoicecontrol/catalog.py:219
 msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr "open LibreOffice: its tool server starts with it"
 
-#: aivoicecontrol/catalog.py:214 aivoicecontrol/catalog.py:292
+#: aivoicecontrol/catalog.py:220 aivoicecontrol/catalog.py:298
 msgid "Installer l'extension"
 msgstr "Install the extension"
 
-#: aivoicecontrol/catalog.py:215 aivoicecontrol/catalog.py:293
+#: aivoicecontrol/catalog.py:221 aivoicecontrol/catalog.py:299
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr "The extension of {name} was not installed"
 
-#: aivoicecontrol/catalog.py:219
+#: aivoicecontrol/catalog.py:225
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr "your system's software centre, or https://www.libreoffice.org"
 
-#: aivoicecontrol/catalog.py:245
+#: aivoicecontrol/catalog.py:251
 msgid ""
 "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
 msgstr ""
 "VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file"
 
-#: aivoicecontrol/catalog.py:278
+#: aivoicecontrol/catalog.py:284
 #, python-brace-format
 msgid ""
 "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium, sinon VS Code), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
 msgstr ""
 "The assistant's extension {ext_version} will be installed in the editor (VSCodium, otherwise VS Code), which may stay open; an access token is written so that only the assistant can reach its server."
 
-#: aivoicecontrol/catalog.py:283
+#: aivoicecontrol/catalog.py:289
 msgid ""
 "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
 msgstr ""
 "While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved."
 
-#: aivoicecontrol/catalog.py:288
+#: aivoicecontrol/catalog.py:294
 msgid ""
 "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
 msgstr ""
 "in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives"
 
-#: aivoicecontrol/catalog.py:303
+#: aivoicecontrol/catalog.py:309
 msgid "la logithèque de votre système, ou https://vscodium.com"
 msgstr "your system's software centre, or https://vscodium.com"
 
-#: aivoicecontrol/catalog.py:438
+#: aivoicecontrol/catalog.py:444
 msgid "greffon pas encore installé dans GIMP"
 msgstr "plug-in not installed in GIMP yet"
 
-#: aivoicecontrol/catalog.py:437
+#: aivoicecontrol/catalog.py:443
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr "GIMP 3 has never been started yet (GIMP 2 will not do): start it once"
 
-#: aivoicecontrol/catalog.py:435
+#: aivoicecontrol/catalog.py:441
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr "plug-in installed in GIMP {version}"
 
-#: aivoicecontrol/catalog.py:474
+#: aivoicecontrol/catalog.py:480
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr "plug-in installation refused: {said}"
 
-#: aivoicecontrol/catalog.py:471
+#: aivoicecontrol/catalog.py:477
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr "plug-in installation impossible: {error}"

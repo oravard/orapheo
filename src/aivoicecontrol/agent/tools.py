@@ -78,6 +78,9 @@ class ServerSpec:
     # ``unchecked_tools`` (server-side names)
     check: Callable[[], str] | None = None
     unchecked_tools: list[str] = field(default_factory=list)
+    # asked before each call, apart from the event loop (it may start its application and wait
+    # for it): "" when the call can be made, else what to tell the model (gimp.prepare)
+    prepare: Callable[[str], str] | None = None
     # tools saving the user's document where it is: called only when the request says to save
     save_tools: list[str] = field(default_factory=list)
     # tools called only when the user's request says to accept (« valide », « applique »…), in a
@@ -419,6 +422,12 @@ class ToolHub:
         tool = self._server_names.get(name, name)
         checked = spec is not None and spec.check is not None and tool not in spec.unchecked_tools
         if checked and (problem := spec.check()):  # type: ignore[union-attr]
+            return ToolResult(problem, is_error=True)
+        if (
+            spec is not None
+            and spec.prepare is not None
+            and (problem := await asyncio.to_thread(spec.prepare, tool))
+        ):
             return ToolResult(problem, is_error=True)
         timeout = LONG_TOOLS.get(name, self.call_timeout_s)
         outside = spec is not None and spec.outside

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from aivoicecontrol import nelson, vscode_ext
+from aivoicecontrol import gimp, nelson, vscode_ext
 from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.userdirs import normalize
 
@@ -60,6 +60,7 @@ class CatalogServer:
     # served by the application itself, at an address (agent/remote.py), not run by uvx
     url: Callable[[], tuple[str, str]] | None = None  # (address, token)
     starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
+    prepare: Callable[[str], str] | None = None  # before a call: its server started (ServerSpec.prepare)
     known_tools: Path | None = None  # what its server lists, as tried: offered before ever joined
     # the version its server says it is, when it is ours (ServerSpec.server_version), and what the
     # model is told when another answers
@@ -75,12 +76,12 @@ class CatalogServer:
 
 
 GIMP_TOOLS = (
-    "list_images", "set_active_image", "get_image_metadata", "list_layers", "get_histogram",
+    "open_image", "list_images", "set_active_image", "get_image_metadata", "list_layers", "get_histogram",
     "get_pixel_color", "scale_image", "scale_to_fit", "crop_to_rect", "rotate_image", "flip_image",
     "adjust_brightness_contrast", "adjust_hue_saturation", "adjust_color_balance", "auto_levels",
     "desaturate", "sharpen", "denoise", "apply_gaussian_blur", "apply_vignette", "add_text",
     "duplicate_layer", "export_image", "export_web_optimized", "get_state_snapshot",
-)  # fmt: skip  # tried by voice (14 Dec 2026); call_api (Python inside GIMP) never offered
+)  # fmt: skip  # tried by voice (14 Dec 2026; open_image 18 Dec); call_api (Python in GIMP) never offered
 GIMP_START = N_("Outils › MCP › Start MCP Server")  # its menu, in GIMP's language
 
 GIMP = CatalogServer(
@@ -92,12 +93,13 @@ GIMP = CatalogServer(
     N_("gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"),
     {
         "description": N_(
-            "GIMP : retouche de l'image ouverte dans GIMP (taille, recadrage, rotation, "
+            "GIMP : retoucher une image dans GIMP (l'y ouvrir, taille, recadrage, rotation, "
             "couleurs, netteté, texte, export)"
         ),
         "keywords": ["gimp"],
         "tools": list(GIMP_TOOLS),
         "safe_tools": [
+            "open_image",
             "list_images",
             "get_image_metadata",
             "list_layers",
@@ -106,6 +108,12 @@ GIMP = CatalogServer(
             "get_state_snapshot",
         ],
         "advice": (
+            "Une image à retoucher pas encore ouverte dans GIMP (list_images dit lesquelles le "
+            "sont) : open_image avec son chemin exact, tel qu'écrit dans les échanges ou un résultat "
+            "(« ~/Images/photo.png » accepté), jamais deviné ; GIMP et son serveur sont démarrés "
+            "s'il le faut. « Cette image », « l'image que tu as ouverte » : la dernière ouverte, "
+            "dans la visionneuse (open_path) comme dans GIMP, pas une image retouchée plus tôt. "
+            "Seulement montrer une image (« ouvre la photo ») : open_path, pas GIMP. "
             "L'utilisateur voit l'image dans la fenêtre de GIMP et juge lui-même le résultat. Ne "
             "jamais écraser le fichier d'origine : exporter seulement sur demande. "
             "export_web_optimized et export_image écrivent sous le nom de l'image (photo.jpg, "
@@ -126,13 +134,14 @@ GIMP = CatalogServer(
     },
     install_note=N_("Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."),
     warning=N_(
-        "Dans GIMP, {start} démarre son greffon ; tant qu'il tourne, tout programme de "
-        "votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : "
-        "démarrez-le quand "
-        "vous voulez que l'assistant s'en serve, et refermez GIMP ensuite."
+        "L'assistant démarre le greffon dans GIMP (ou vous, par {start}) quand vous lui demandez "
+        "une retouche, en ouvrant GIMP s'il le faut ; tant qu'il tourne, tout programme de votre "
+        "session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : "
+        "refermez GIMP quand vous avez fini."
     ),
-    ready=N_("dans GIMP, {start} avant de demander une retouche"),
+    ready=N_("l'assistant ouvre GIMP et démarre son greffon quand vous demandez une retouche"),
     get_it=N_("la logithèque de votre système, ou https://www.gimp.org"),
+    prepare=gimp.prepare,
 )
 
 LIBREOFFICE_TOOLS = (
@@ -340,7 +349,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
 
     spec = spec_from_entry(entry_of(server))
     spec.offer_only = offer_only
-    spec.starting, spec.known_tools = server.starting, server.known_tools
+    spec.starting, spec.known_tools, spec.prepare = server.starting, server.known_tools, server.prepare
     spec.server_version, spec.outdated = server.server_version, server.outdated
     return spec
 
