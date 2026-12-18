@@ -354,6 +354,14 @@ def test_configured_server_tools_chosen_and_declared_safe():
     assert asyncio.run(main()) == {"add": (True, False), "wipe": (False, True)}
 
 
+def test_system_prompt_asks_brief_answers_after_actions():
+    """An action that went well: « C'est fait. », no list of the changes; the unexpected told."""
+    prompt = system_prompt(plan=True)
+    assert "C'est fait" in prompt and "Ne décris pas ce que tu as modifié" in prompt
+    assert "ne s'est pas passé comme prévu" in prompt
+    assert "sans raconter les étapes réussies" in prompt
+
+
 def test_system_prompt_hides_the_user_name(tmp_path, monkeypatch):
     home = tmp_path / "jdupont"
     for name in ("Documents", "Téléchargements", "secret-projet"):

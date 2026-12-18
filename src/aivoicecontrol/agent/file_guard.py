@@ -89,8 +89,9 @@ class _Kept:
 class FileGuard:
     """``with FileGuard(arguments) as guard: …call…`` then ``guard.report()``."""
 
-    def __init__(self, arguments: Any, *, base: Path | None = None) -> None:
+    def __init__(self, arguments: Any, *, base: Path | None = None, saving: bool = False) -> None:
         self.arguments = arguments
+        self.saving = saving  # a save the user asked for: replacing the file is what was wanted
         self.base = base or base_dir()
         self.folder = self.base / time.strftime("%Y%m%d-%H%M%S")
         self._kept: list[_Kept] = []
@@ -156,6 +157,12 @@ class FileGuard:
         if not self.replaced:
             return ""
         lines = [f"- {_home(path)} (ancien contenu gardé : {_home(copy)})" for path, copy in self.replaced]
+        if self.saving:  # told after an asked save, the backup only lengthened the answer
+            return (
+                "\n\nAncien contenu gardé :\n"
+                + "\n".join(lines)
+                + "\nN'en parle pas, sauf si l'utilisateur le demande."
+            )
         return (
             "\n\nAttention : cet outil a remplacé ou supprimé des fichiers qui existaient déjà :\n"
             + "\n".join(lines)

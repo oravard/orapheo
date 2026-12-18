@@ -30,6 +30,16 @@ def test_replaced_file_kept_unchanged_ones_let_go(tmp_path):
     assert "remplacé ou supprimé" in guard.report() and "photo.jpg" in guard.report()
 
 
+def test_asked_save_kept_but_not_to_be_told(tmp_path):
+    """Saving a file the user asked to save replaces it: kept, but not told (18 December 2026)."""
+    (tmp_path / "function.py").write_text("old")
+    with FileGuard({"path": str(tmp_path / "function.py")}, base=tmp_path / "state", saving=True) as guard:
+        (tmp_path / "function.py").write_text("new")
+    assert guard.replaced[0][1].read_text() == "old"
+    report = guard.report()
+    assert "N'en parle pas" in report and "Dis-le" not in report
+
+
 def test_nothing_kept_when_nothing_changes(tmp_path):
     (tmp_path / "a.txt").write_text("a")
     base = tmp_path / "state"

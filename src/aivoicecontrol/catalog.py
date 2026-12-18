@@ -184,8 +184,8 @@ LIBREOFFICE = CatalogServer(
             "d'abord le suivi des modifications (change_set) pour qu'il voie chaque correction et "
             "puisse l'accepter ou la refuser, puis une correction par faute (text_apply_range avec "
             "target=search, ou text_replace), sans reformuler le reste. Ne pas enregistrer : le "
-            "document reste modifié à l'écran, dire à l'utilisateur qu'il peut l'enregistrer avec "
-            "Ctrl+S ; doc_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Une "
+            "document reste modifié à l'écran, l'utilisateur l'enregistre lui-même (inutile de le "
+            "lui rappeler) ; doc_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Une "
             "copie : doc_save_as sous un autre nom, jamais celui de l'original (le document ouvert "
             "devient la copie ; le dire). Avant doc_export_pdf d'un document aux modifications "
             "suivies : change_accept_all, sinon le PDF montre l'ancien et le nouveau texte mêlés. "
@@ -196,8 +196,8 @@ LIBREOFFICE = CatalogServer(
             "Calc et Impress ne sont pas pilotés par ces outils : par leur fenêtre."
         ),
         "hands_free": (
-            "L'utilisateur n'est pas devant l'écran : dire ce qui a été corrigé, et qu'il peut "
-            "demander d'enregistrer."
+            "L'utilisateur n'est pas devant l'écran : dire en une phrase ce qui a été corrigé, et "
+            "qu'il peut demander d'enregistrer."
         ),
     },
     install_note=N_(
@@ -266,8 +266,8 @@ VSCODE = CatalogServer(
             "demande suivante : « valide », « applique », « accepte » → editor_apply_edit (sans "
             "numéro : la proposition au premier plan), il applique ce qui reste dans la vue ; "
             "« abandonne » → editor_discard_edit. Ne pas enregistrer : la modification reste à "
-            "l'écran, l'utilisateur enregistre avec Ctrl+S ; editor_save seulement quand sa demande "
-            "dit « enregistre » ou « sauvegarde ». Si un outil répond que l'éditeur ne répond pas : il "
+            "l'écran, l'utilisateur enregistre lui-même (inutile de le lui rappeler) ; editor_save "
+            "seulement quand sa demande dit « enregistre » ou « sauvegarde ». Si un outil répond que l'éditeur ne répond pas : il "
             "n'est pas ouvert (le lancer avec launch_app), puis réessayer une fois."
         ),
         "hands_free": (

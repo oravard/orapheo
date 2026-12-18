@@ -425,7 +425,7 @@ class ToolHub:
         if outside:
             arguments = with_full_home(arguments)
         guarded = spec is not None and spec.guard_files and tool not in spec.safe_tools
-        guard = FileGuard(arguments) if guarded else None
+        guard = FileGuard(arguments, saving=tool in spec.save_tools) if guarded else None  # type: ignore[union-attr]
         try:
             with guard or nullcontext(), anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None

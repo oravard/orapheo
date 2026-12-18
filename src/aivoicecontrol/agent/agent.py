@@ -116,6 +116,21 @@ OTHER_LANGUAGE_RULE = (
 )
 
 
+# An action that went as asked is told in a few words: the user sees the result on the screen
+# (the user's remark of 18 December 2026: corrections and code changes were listed one by one,
+# « on voit les modifications sur l'écran »). The unexpected is still told: an error, a refusal,
+# something not found or different from what was asked.
+BRIEF_RULE = (
+    "Quand une action demandée s'est passée comme prévu, réponds très brièvement (« C'est fait. ») : "
+    "l'utilisateur voit le résultat à l'écran. Ne décris pas ce que tu as modifié, écrit ou corrigé, ni "
+    "les étapes, ni ce qui reste à enregistrer : un nombre suffit (« C'est fait : 7 fautes "
+    "corrigées. »). Ajoute seulement ce qu'il doit savoir : la réponse à sa question, le nom d'un "
+    "fichier créé, ce qu'il doit dire ensuite, ce qu'une consigne d'application demande de dire. "
+    "Explique en revanche, simplement, ce qui ne s'est pas passé comme prévu : erreur, action "
+    "refusée, introuvable, résultat inattendu ou différent de la demande."
+)
+
+
 def standard_folders(home: Path | None = None) -> list[str]:
     """The user's standard folders (Documents, Téléchargements…), relative to the home folder.
 
@@ -157,8 +172,9 @@ PLAN_RULE = (
     "tour que l'outil de l'étape suivante). Deux actions sans risque (ouvrir, chercher) : sans plan. "
     "Une étape impossible (fichier, dossier ou contact introuvable…) : step_done avec ok=false et la "
     "raison, et continue seulement si la suite a encore un sens ; ne remplace jamais ce qui est demandé "
-    "par un autre fichier, dossier ou contact sans le demander. À la fin, dis ce qui a été fait, les "
-    "fichiers et dossiers créés (leur nom) et ce qui ne l'a pas été (une macro : voir plus bas)."
+    "par un autre fichier, dossier ou contact sans le demander. À la fin, une phrase courte, sans "
+    "raconter les étapes réussies : le nom des fichiers et dossiers créés, et ce qui n'a pas pu être "
+    "fait (une macro : voir plus bas)."
 )
 
 
@@ -259,6 +275,7 @@ Si la demande est ambiguë (plusieurs fichiers ou applications possibles) et que
 de choisir, pose une seule question courte au lieu d'agir : l'utilisateur répondra par une \
 nouvelle demande.
 Réponds en une ou deux phrases courtes, sans mise en forme : la réponse peut être lue à voix haute.
+{BRIEF_RULE}
 Date : {date}, {now:%H:%M}.
 Dossier personnel : ~ (dossiers usuels : {", ".join(folders) or "non précisés"}).
 Chercher un fichier ou un dossier : dans le dossier nommé dans la demande s'il y en a un, sinon \

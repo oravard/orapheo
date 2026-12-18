@@ -150,7 +150,8 @@ def test_in_its_window_when_chosen_so(home, monkeypatch):
     assert (
         "dans sa fenêtre" in spec.description and "~/Documents/ArtCraft/Agents/WordCraft" in spec.description
     )
-    assert "open_path" in spec.advice and "Ctrl+S" in spec.advice and f"dans {agent}" in spec.advice
+    assert "open_path" in spec.advice and "jamais ctrl+s" in spec.advice and f"dans {agent}" in spec.advice
+    assert "inutile de le lui rappeler" in spec.advice
     assert f"copie dans {agent}" in spec.hands_free
     assert f"Ne jamais copier le document dans {agent}" in spec.advice
     assert not (home / "config" / "ArtCraft").exists()  # the launcher's files: never written
