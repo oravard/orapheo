@@ -44,7 +44,8 @@ def test_placeholders_kept(messages):
         if any(b in msgid for b in LITERAL_BRACES):
             continue
         said = english[msgid]
-        assert set(re.findall(r"\{(\w*)\}", msgid)) == set(re.findall(r"\{(\w*)\}", said)), msgid
+        for form in said if isinstance(said, tuple) else (said,):  # a plural: each of its forms
+            assert set(re.findall(r"\{(\w*)\}", msgid)) == set(re.findall(r"\{(\w*)\}", form)), msgid
 
 
 def test_template_shows_english_for_translators():

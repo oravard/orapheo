@@ -56,10 +56,14 @@ def test_wording():
     assert action_request(action) == "dans 10 minutes : mettre à la corbeille « ~/a.txt »"
 
 
-def test_menu_line_says_what_sort_of_task_and_the_next_one_what_the_first_does_not():
+def test_list_line_says_what_sort_of_task_it_is():
     reminder = Task(1, "reminder", next_run=NOW + 5400, created=NOW, message="Sortir le linge.")
     assert tasks.headline(reminder, NOW) == "1. Rappel à 17:30 : Sortir le linge."
-    assert tasks.doing(reminder, NOW) == ""
+    assert tasks.details(reminder, NOW) == [
+        ("Ce qu'elle fait", "Dit « Sortir le linge. »"),
+        ("Quand", "À 17:30"),
+        ("Créée", "Aujourd'hui à 16:00"),
+    ]
     later = Task(
         2, "tool", next_run=NOW + 86400, created=NOW, tool="trash_path", arguments={"path": "~/a.txt"}
     )
@@ -69,17 +73,31 @@ def test_menu_line_says_what_sort_of_task_and_the_next_one_what_the_first_does_n
     assert tasks.headline(request, NOW).startswith("3. Demande toutes les 15 minutes : résume la page")
     assert len(tasks.headline(request, NOW)) == tasks.HEADLINE_CHARS
     assert tasks.headline(request, NOW)[-1] == "…"
-    assert tasks.doing(request, NOW) == "Jusqu'à 18:00"
+    assert ("Fin", "À 18:00") in tasks.details(request, NOW)
 
     watch = Task(
         4, "tool", next_run=NOW + 300, created=NOW, tool="list_emails", arguments={"unread_only": True},
         report="new", keep=True, every_s=300, until=NOW + 7200, message="Nouveau mail.",
+        runs=12, last_run=NOW - 60,
     )  # fmt: skip
+    watch.created = NOW - 86400 - 3600
     assert tasks.headline(watch, NOW) == "4. Surveillance toutes les 5 minutes : liste des messages reçus"
-    assert tasks.doing(watch, NOW) == "Prévient à chaque nouveauté, jusqu'à 18:00"
-    check = Task(5, "tool", next_run=NOW, created=NOW, tool="disk_usage", every_s=600, times=3)
+    assert tasks.details(watch, NOW) == [
+        ("Ce qu'elle fait", "Liste des messages reçus"),
+        ("Ce qu'elle dit", "Prévient à chaque nouveauté"),
+        ("Message", "Nouveau mail."),
+        ("Quand", "Toutes les 5 minutes"),
+        ("Prochaine fois", "Aujourd'hui à 16:05"),
+        ("Fin", "À 18:00"),
+        ("Créée", "Hier à 15:00"),
+        ("Déjà faite", "12 fois, la dernière aujourd'hui à 15:59"),
+    ]
+    check = Task(5, "tool", next_run=NOW, created=NOW, tool="disk_usage", every_s=600, times=3, errors=2)
     assert tasks.headline(check, NOW) == "5. Vérification toutes les 10 minutes : espace disque"
-    assert tasks.doing(check, NOW) == "Annonce le résultat, encore 3 fois"
+    shown = tasks.details(check, NOW)
+    assert ("Ce qu'elle dit", "Annonce le résultat") in shown and ("Fin", "Après encore 3 fois") in shown
+    assert ("Prochaine fois", "Dès que possible") in shown and ("Déjà faite", "pas encore") in shown
+    assert ("Échecs de suite", "2") in shown
 
 
 # --- the scheduler, with a fake clock and fake tools -----------------------------------------
@@ -162,6 +180,7 @@ def test_tasks_survive_a_restart_and_a_missed_reminder_says_its_time(tmp_path):
     assert requests == ["résume la page"]
     (left,) = s2.tasks()
     assert left.id == 2 and left.next_run == clock2.now + 1  # missed runs are not caught up
+    assert left.runs == 1 and left.last_run == clock2.now  # shown in the tasks window
 
 
 def test_repeated_check_reports_what_is_new_and_stops_at_its_end(tmp_path):
@@ -514,18 +533,26 @@ def test_calendar_wording():
                    days=list(range(7)), hours=["17:15"], catch_up="none")  # fmt: skip
     assert tasks.describe(pick_up, NOW) == "rappel « Aller chercher Léo. » tous les jours à 17:15"
     assert tasks.headline(pick_up, NOW) == "1. Rappel tous les jours à 17:15 : Aller chercher Léo."
-    assert tasks.doing(pick_up, NOW) == "PC en veille ou éteint à cette heure-là : sautée"
+    shown = dict(tasks.details(pick_up, NOW))
+    assert shown["Prochaine fois"] == "Aujourd'hui à 17:15"
+    assert shown["Fin"] == "Aucune, jusqu'à son annulation"
+    assert shown["Rattrapage"] == "PC en veille ou éteint à cette heure-là : sautée"
     mails = Task(2, "tool", next_run=at(9, 9), created=NOW, tool="disk_usage", days=[0, 1, 2, 3, 4],
                  hours=["8:00", "17:00"], catch_up="day")  # fmt: skip
     assert tasks.headline(mails, NOW) == "2. Vérification en semaine à 8:00 et 17:00 : espace disque"
-    assert tasks.doing(mails, NOW) == (
-        "Annonce le résultat, PC en veille ou éteint à cette heure-là : faite au réveil dans la journée, "
-        "sinon sautée"
+    shown = dict(tasks.details(mails, NOW))
+    assert shown["Prochaine fois"] == "Demain à 9:00" and shown["Ce qu'elle dit"] == "Annonce le résultat"
+    assert shown["Rattrapage"] == (
+        "PC en veille ou éteint à cette heure-là : faite au réveil dans la journée, sinon sautée"
     )
     bugs = Task(3, "request", next_run=NOW, created=NOW, request="regarde les bugs", days=[0, 3],
                 hours=["16:00"], any_hour=True, catch_up="next")  # fmt: skip
     assert tasks.headline(bugs, NOW) == "3. Demande le lundi et le jeudi vers 16:00 : regarde les bugs"
-    assert tasks.doing(bugs, NOW) == "PC en veille ou éteint à ce moment-là : faite à son réveil"
+    bugs.next_run = at(10, 16)
+    shown = dict(tasks.details(bugs, NOW))
+    assert shown["Ce qu'elle fait"] == "Refait la demande « regarde les bugs » par le modèle"
+    assert shown["Prochaine fois"] == "Jeudi 10/12 à 16:00"
+    assert shown["Rattrapage"] == "PC en veille ou éteint à ce moment-là : faite à son réveil"
     weekly = {"tool": "wipe", "arguments": {}, "days": "chaque lundi", "hours": ["9h"]}
     assert tasks.scheduled_request(weekly) == "chaque lundi à 9:00 : wipe"
 

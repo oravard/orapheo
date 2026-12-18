@@ -1185,222 +1185,313 @@ msgstr "tells at each change of the result"
 msgid "prévient à chaque nouveauté"
 msgstr "tells at each new item"
 
-#: aivoicecontrol/agent/tasks.py:284
+#: aivoicecontrol/agent/tasks.py:285
 msgid "PC en veille ou éteint à ce moment-là : faite à son réveil"
 msgstr "computer asleep or off at that time: done when it wakes up"
 
-#: aivoicecontrol/agent/tasks.py:285
+#: aivoicecontrol/agent/tasks.py:286
 msgid "PC en veille ou éteint à cette heure-là : sautée"
 msgstr "computer asleep or off at that time: skipped"
 
-#: aivoicecontrol/agent/tasks.py:286
+#: aivoicecontrol/agent/tasks.py:287
 msgid ""
 "PC en veille ou éteint à cette heure-là : faite au réveil dans l'heure, sinon sautée"
 msgstr ""
 "computer asleep or off at that time: done when it wakes up within the hour, otherwise skipped"
 
-#: aivoicecontrol/agent/tasks.py:287
+#: aivoicecontrol/agent/tasks.py:288
 msgid ""
 "PC en veille ou éteint à cette heure-là : faite au réveil dans la journée, sinon sautée"
 msgstr ""
 "computer asleep or off at that time: done when it wakes up the same day, otherwise skipped"
 
-#: aivoicecontrol/agent/tasks.py:258
+#: aivoicecontrol/agent/tasks.py:259
 msgid "tous les jours"
 msgstr "every day"
 
-#: aivoicecontrol/agent/tasks.py:260
+#: aivoicecontrol/agent/tasks.py:261
 msgid "en semaine"
 msgstr "on weekdays"
 
-#: aivoicecontrol/agent/tasks.py:262
+#: aivoicecontrol/agent/tasks.py:263
 msgid "le week-end"
 msgstr "at weekends"
 
-#: aivoicecontrol/agent/tasks.py:321
+#: aivoicecontrol/agent/tasks.py:322
 msgid "chaque minute"
 msgstr "every minute"
 
-#: aivoicecontrol/agent/tasks.py:323
+#: aivoicecontrol/agent/tasks.py:324
 msgid "chaque heure"
 msgstr "every hour"
 
-#: aivoicecontrol/agent/tasks.py:267 aivoicecontrol/agent/tasks.py:278
+#: aivoicecontrol/agent/tasks.py:389
+msgid "dès que possible"
+msgstr "as soon as possible"
+
+#: aivoicecontrol/agent/tasks.py:411 aivoicecontrol/agent/tasks.py:762
+msgid "Rappel"
+msgstr "Reminder"
+
+#: aivoicecontrol/agent/tasks.py:413
+msgid "Demande"
+msgstr "Request"
+
+#: aivoicecontrol/agent/tasks.py:415
+msgid "Action"
+msgstr "Action"
+
+#: aivoicecontrol/agent/tasks.py:416
+msgid "Vérification"
+msgstr "Check"
+
+#: aivoicecontrol/agent/tasks.py:416
+msgid "Surveillance"
+msgstr "Watch"
+
+#: aivoicecontrol/agent/tasks.py:268 aivoicecontrol/agent/tasks.py:279
 #, python-brace-format
 msgid "{first} et {last}"
 msgstr "{first} and {last}"
 
-#: aivoicecontrol/agent/tasks.py:280
+#: aivoicecontrol/agent/tasks.py:281
 #, python-brace-format
 msgid "{days} à {hours}"
 msgstr "{days} at {hours}"
 
-#: aivoicecontrol/agent/tasks.py:306
+#: aivoicecontrol/agent/tasks.py:307 aivoicecontrol/agent/tasks.py:383
 #, python-brace-format
 msgid "le {day}/{month} à {hour}"
 msgstr "on {month}/{day} at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:324
+#: aivoicecontrol/agent/tasks.py:325
 #, python-brace-format
 msgid "toutes les {duration}"
 msgstr "every {duration}"
 
-#: aivoicecontrol/agent/tasks.py:385 aivoicecontrol/agent/tasks.py:694
-msgid "Rappel"
-msgstr "Reminder"
+#: aivoicecontrol/agent/tasks.py:396
+#, python-brace-format
+msgid "{weekday} {day}/{month} à {hour}"
+msgstr "{weekday} {month}/{day} at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:265
+#: aivoicecontrol/agent/tasks.py:458
+msgid "Quand"
+msgstr "When"
+
+#: aivoicecontrol/agent/tasks.py:473
+msgid "Créée"
+msgstr "Created"
+
+#: aivoicecontrol/agent/tasks.py:266
 #, python-brace-format
 msgid "chaque {day}"
 msgstr "every {day}"
 
-#: aivoicecontrol/agent/tasks.py:266
+#: aivoicecontrol/agent/tasks.py:267
 #, python-brace-format
 msgid "le {day}"
 msgstr "{day}"
 
-#: aivoicecontrol/agent/tasks.py:274
+#: aivoicecontrol/agent/tasks.py:275
 #, python-brace-format
 msgid "{days} vers {hour}"
 msgstr "{days} around {hour}"
 
-#: aivoicecontrol/agent/tasks.py:305
+#: aivoicecontrol/agent/tasks.py:306 aivoicecontrol/agent/tasks.py:395
 #, python-brace-format
 msgid "demain à {hour}"
 msgstr "tomorrow at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:315
+#: aivoicecontrol/agent/tasks.py:316
 #, python-brace-format
 msgid "{count} minutes"
 msgstr "{count} minutes"
 
-#: aivoicecontrol/agent/tasks.py:315
+#: aivoicecontrol/agent/tasks.py:316
 #, python-brace-format
 msgid "{count} minute"
 msgstr "{count} minute"
 
-#: aivoicecontrol/agent/tasks.py:344
+#: aivoicecontrol/agent/tasks.py:345
 #, python-brace-format
 msgid "rappel « {text} »"
 msgstr "reminder “{text}”"
 
-#: aivoicecontrol/agent/tasks.py:370
+#: aivoicecontrol/agent/tasks.py:371
 #, python-brace-format
 msgid "à {hour}"
 msgstr "at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:387
-msgid "Demande"
-msgstr "Request"
+#: aivoicecontrol/agent/tasks.py:380 aivoicecontrol/agent/tasks.py:393
+#, python-brace-format
+msgid "aujourd'hui à {hour}"
+msgstr "today at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:390
-msgid "Action"
-msgstr "Action"
+#: aivoicecontrol/agent/tasks.py:382
+#, python-brace-format
+msgid "hier à {hour}"
+msgstr "yesterday at {hour}"
 
-#: aivoicecontrol/agent/tasks.py:474
+#: aivoicecontrol/agent/tasks.py:446 aivoicecontrol/agent/tasks.py:449 aivoicecontrol/agent/tasks.py:452
+msgid "Ce qu'elle fait"
+msgstr "What it does"
+
+#: aivoicecontrol/agent/tasks.py:460
+msgid "Prochaine fois"
+msgstr "Next time"
+
+#: aivoicecontrol/agent/tasks.py:470
+msgid "Fin"
+msgstr "End"
+
+#: aivoicecontrol/agent/tasks.py:472
+msgid "Rattrapage"
+msgstr "Catching up"
+
+#: aivoicecontrol/agent/tasks.py:475
+#, python-brace-format
+msgid "{count} fois"
+msgid_plural "{count} fois"
+msgstr[0] "{count} time"
+msgstr[1] "{count} times"
+
+#: aivoicecontrol/agent/tasks.py:478 aivoicecontrol/agent/tasks.py:480
+msgid "Déjà faite"
+msgstr "Already done"
+
+#: aivoicecontrol/agent/tasks.py:482
+msgid "Échecs de suite"
+msgstr "Failures in a row"
+
+#: aivoicecontrol/agent/tasks.py:541 aivoicecontrol/agent/tasks.py:463
 #, python-brace-format
 msgid "à {time}"
 msgstr "at {time}"
 
-#: aivoicecontrol/agent/tasks.py:489
+#: aivoicecontrol/agent/tasks.py:556
 msgid "plus tard"
 msgstr "later"
 
-#: aivoicecontrol/agent/tasks.py:674
+#: aivoicecontrol/agent/tasks.py:741
 msgid "Tâche terminée"
 msgstr "Task finished"
 
-#: aivoicecontrol/agent/tasks.py:715
+#: aivoicecontrol/agent/tasks.py:783
 msgid "Tâche manquée"
 msgstr "Task missed"
 
-#: aivoicecontrol/agent/tasks.py:754
+#: aivoicecontrol/agent/tasks.py:823
 msgid "Tâche arrêtée"
 msgstr "Task stopped"
 
-#: aivoicecontrol/agent/tasks.py:772
+#: aivoicecontrol/agent/tasks.py:841
 #, python-brace-format
 msgid "Tâche n° {id}"
 msgstr "Task no. {id}"
 
-#: aivoicecontrol/agent/tasks.py:314
+#: aivoicecontrol/agent/tasks.py:315
 #, python-brace-format
 msgid "{count} heures"
 msgstr "{count} hours"
 
-#: aivoicecontrol/agent/tasks.py:314
+#: aivoicecontrol/agent/tasks.py:315
 #, python-brace-format
 msgid "{count} heure"
 msgstr "{count} hour"
 
-#: aivoicecontrol/agent/tasks.py:334 aivoicecontrol/agent/tasks.py:410
+#: aivoicecontrol/agent/tasks.py:335
 #, python-brace-format
 msgid "jusqu'à {time}"
 msgstr "until {time}"
 
-#: aivoicecontrol/agent/tasks.py:336
+#: aivoicecontrol/agent/tasks.py:337
 #, python-brace-format
 msgid "(encore {count} fois)"
 msgstr "({count} more times)"
 
-#: aivoicecontrol/agent/tasks.py:346
+#: aivoicecontrol/agent/tasks.py:347
 #, python-brace-format
 msgid "demande « {text} »"
 msgstr "request “{text}”"
 
-#: aivoicecontrol/agent/tasks.py:392
-msgid "Vérification"
-msgstr "Check"
-
-#: aivoicecontrol/agent/tasks.py:394
-msgid "Surveillance"
-msgstr "Watch"
-
-#: aivoicecontrol/agent/tasks.py:414
+#: aivoicecontrol/agent/tasks.py:448
 #, python-brace-format
-msgid "encore {count} fois"
-msgstr "{count} more times"
+msgid "Refait la demande « {text} » par le modèle"
+msgstr "Makes the request “{text}” again through the model"
 
-#: aivoicecontrol/agent/tasks.py:780
+#: aivoicecontrol/agent/tasks.py:455
+msgid "Ce qu'elle dit"
+msgstr "What it says"
+
+#: aivoicecontrol/agent/tasks.py:477
+#, python-brace-format
+msgid "{runs}, la dernière {time}"
+msgstr "{runs}, the last one {time}"
+
+#: aivoicecontrol/agent/tasks.py:480
+msgid "pas encore"
+msgstr "not yet"
+
+#: aivoicecontrol/agent/tasks.py:849
 msgid "Tâche arrêtée."
 msgstr "Task stopped."
 
-#: aivoicecontrol/agent/tasks.py:477
+#: aivoicecontrol/agent/tasks.py:446
+#, python-brace-format
+msgid "Dit « {text} »"
+msgstr "Says “{text}”"
+
+#: aivoicecontrol/agent/tasks.py:457
+msgid "Message"
+msgstr "Message"
+
+#: aivoicecontrol/agent/tasks.py:466
+#, python-brace-format
+msgid "après encore {count} fois"
+msgid_plural "après encore {count} fois"
+msgstr[0] "after {count} more time"
+msgstr[1] "after {count} more times"
+
+#: aivoicecontrol/agent/tasks.py:470
+msgid "aucune, jusqu'à son annulation"
+msgstr "none, until it is cancelled"
+
+#: aivoicecontrol/agent/tasks.py:544
 #, python-brace-format
 msgid "dans {duration}"
 msgstr "in {duration}"
 
-#: aivoicecontrol/agent/tasks.py:481
+#: aivoicecontrol/agent/tasks.py:548
 #, python-brace-format
 msgid "{when}, puis {every}"
 msgstr "{when}, then {every}"
 
-#: aivoicecontrol/agent/tasks.py:675
+#: aivoicecontrol/agent/tasks.py:742
 #, python-brace-format
 msgid "Fin de la tâche : {task}."
 msgstr "End of the task: {task}."
 
-#: aivoicecontrol/agent/tasks.py:691
+#: aivoicecontrol/agent/tasks.py:759
 #, python-brace-format
 msgid "Rappel prévu à {time} : {text}"
 msgstr "Reminder planned at {time}: {text}"
 
-#: aivoicecontrol/agent/tasks.py:716
+#: aivoicecontrol/agent/tasks.py:784
 #, python-brace-format
 msgid "Prévue {time}, le PC était en veille ou éteint : {task}."
 msgstr "Planned {time}, the computer was asleep or off: {task}."
 
-#: aivoicecontrol/agent/tasks.py:755
+#: aivoicecontrol/agent/tasks.py:824
 #, python-brace-format
 msgid "Outil {tool} indisponible : {task}."
 msgstr "Tool {tool} unavailable: {task}."
 
-#: aivoicecontrol/agent/tasks.py:488
+#: aivoicecontrol/agent/tasks.py:555
 #, python-brace-format
 msgid "à {hours}"
 msgstr "at {hours}"
 
-#: aivoicecontrol/agent/tasks.py:782 aivoicecontrol/ui/voice.py:262
+#: aivoicecontrol/agent/tasks.py:851 aivoicecontrol/ui/voice.py:262
 #, python-brace-format
 msgid "Échec : {error}"
 msgstr "Failed: {error}"
@@ -2860,7 +2951,7 @@ msgstr "small — fair, usable without a GPU"
 msgid "base — rapide, moins précis"
 msgstr "base — fast, less accurate"
 
-#: aivoicecontrol/ui/settings.py:90 aivoicecontrol/ui/tray.py:141
+#: aivoicecontrol/ui/settings.py:90 aivoicecontrol/ui/tray.py:134
 msgid "Automatique"
 msgstr "Automatic"
 
@@ -3747,7 +3838,7 @@ msgid ""
 msgstr ""
 "Fallback models more restricted than the main model {model}: {listed}. When one of them answers in its place, it asks for confirmation more often, and the question says so."
 
-#: aivoicecontrol/ui/settings.py:771
+#: aivoicecontrol/ui/settings.py:771 aivoicecontrol/ui/tasks.py:201
 #, python-brace-format
 msgid "{label} :"
 msgstr "{label}:"
@@ -3883,149 +3974,192 @@ msgstr "To do: {what}."
 msgid "<b>{name}</b>, à installer"
 msgstr "<b>{name}</b>, to install"
 
-#: aivoicecontrol/ui/tray.py:133
+#: aivoicecontrol/ui/tasks.py:54
+msgid "AIVoiceControl — Tâches programmées"
+msgstr "AIVoiceControl — Scheduled tasks"
+
+#: aivoicecontrol/ui/tasks.py:62
+msgid ""
+"Les tâches se programment à la voix : « dans 20 minutes, rappelle-moi de sortir le linge », « tous les jours à 9 h, vérifie mes mails ». Elles s'annulent ici ou à la voix : « annule la tâche 2 »."
+msgstr "Tasks are scheduled by voice: “in 20 minutes, remind me to take the laundry out”, “every day at 9 am, check my mail”. They are cancelled here or by voice: “cancel task 2”."
+
+#: aivoicecontrol/ui/tasks.py:82
+msgid "<b>Dernier résultat</b>"
+msgstr "<b>Last result</b>"
+
+#: aivoicecontrol/ui/tasks.py:85
+msgid "Annuler la tâche"
+msgstr "Cancel the task"
+
+#: aivoicecontrol/ui/tasks.py:109
+msgid "Tout annuler"
+msgstr "Cancel all"
+
+#: aivoicecontrol/ui/tasks.py:170
+msgid "Commandes vocales non démarrées : les tâches tournent avec elles."
+msgstr "Voice commands not started: the tasks run with them."
+
+#: aivoicecontrol/ui/tasks.py:172
+msgid "Aucune tâche programmée."
+msgstr "No scheduled task."
+
+#: aivoicecontrol/ui/tasks.py:207
+msgid "(pas encore lu)"
+msgstr "(not read yet)"
+
+#: aivoicecontrol/ui/tasks.py:232
+#, python-brace-format
+msgid "Tâche {id} annulée."
+msgstr "Task {id} cancelled."
+
+#: aivoicecontrol/ui/tasks.py:243
+#, python-brace-format
+msgid "{count} tâches annulées."
+msgstr "{count} tasks cancelled."
+
+#: aivoicecontrol/ui/tasks.py:225
+#, python-brace-format
+msgid ""
+"Annuler la tâche {id} ?\n"
+"{task}"
+msgstr "Cancel task {id}?\n{task}"
+
+#: aivoicecontrol/ui/tasks.py:239
+#, python-brace-format
+msgid "Annuler les {count} tâches programmées ?"
+msgstr "Cancel the {count} scheduled tasks?"
+
+#: aivoicecontrol/ui/tasks.py:195
+#, python-brace-format
+msgid "Tâche n° {id} : {kind}"
+msgstr "Task {id}: {kind}"
+
+#: aivoicecontrol/ui/tray.py:126
 msgid "Dictée et commandes actives"
 msgstr "Dictation and commands on"
 
-#: aivoicecontrol/ui/tray.py:138
+#: aivoicecontrol/ui/tray.py:131
 msgid "Ponctuation"
 msgstr "Punctuation"
 
-#: aivoicecontrol/ui/tray.py:150
+#: aivoicecontrol/ui/tray.py:143
 msgid "Dictée traduite"
 msgstr "Translated dictation"
 
-#: aivoicecontrol/ui/tray.py:165 aivoicecontrol/ui/tray.py:357
-msgid "Tâches programmées"
-msgstr "Scheduled tasks"
-
-#: aivoicecontrol/ui/tray.py:174
+#: aivoicecontrol/ui/tray.py:169
 msgid "Macros…"
 msgstr "Macros…"
 
-#: aivoicecontrol/ui/tray.py:180
+#: aivoicecontrol/ui/tray.py:175
 msgid "Réponses à voix haute"
 msgstr "Answers read aloud"
 
-#: aivoicecontrol/ui/tray.py:184
+#: aivoicecontrol/ui/tray.py:179
 msgid "Relancer"
 msgstr "Restart"
 
-#: aivoicecontrol/ui/tray.py:341
+#: aivoicecontrol/ui/tray.py:336
 msgid "Nouvelle conversation : les commandes précédentes sont oubliées."
 msgstr "New conversation: the previous commands are forgotten."
 
-#: aivoicecontrol/ui/tray.py:141
+#: aivoicecontrol/ui/tray.py:134
 msgid "Dictée (« virgule », « point »…)"
 msgstr "Spoken (“comma”, “period”…)"
 
-#: aivoicecontrol/ui/tray.py:453
+#: aivoicecontrol/ui/tray.py:346
+msgid "Tâches programmées…"
+msgstr "Scheduled tasks…"
+
+#: aivoicecontrol/ui/tray.py:416
 msgid "l'assistant n'est pas lancé"
 msgstr "the assistant is not running"
 
-#: aivoicecontrol/ui/tray.py:591 aivoicecontrol/ui/tray.py:594
+#: aivoicecontrol/ui/tray.py:565 aivoicecontrol/ui/tray.py:568
 msgid "Je réfléchis…"
 msgstr "Thinking…"
 
-#: aivoicecontrol/ui/tray.py:658
+#: aivoicecontrol/ui/tray.py:632
 msgid "désactivées"
 msgstr "off"
 
-#: aivoicecontrol/ui/tray.py:701
+#: aivoicecontrol/ui/tray.py:675
 #, python-brace-format
 msgid "AIVoiceControl est déjà lancé (processus {pid})."
 msgstr "AIVoiceControl is already running (process {pid})."
 
-#: aivoicecontrol/ui/tray.py:361
-msgid "Aucune tâche"
-msgstr "No task"
-
-#: aivoicecontrol/ui/tray.py:361
-msgid "Commandes vocales non démarrées"
-msgstr "Voice commands not started"
-
-#: aivoicecontrol/ui/tray.py:444
+#: aivoicecontrol/ui/tray.py:407
 msgid "Réglages › Écoute › « Enregistrer ma voix… »."
 msgstr "Settings › Listening › “Record my voice…”."
 
-#: aivoicecontrol/ui/tray.py:643
+#: aivoicecontrol/ui/tray.py:617
 #, python-brace-format
 msgid "Mains libres (dire « {name} »)"
 msgstr "Hands-free (say “{name}”)"
 
-#: aivoicecontrol/ui/tray.py:682
+#: aivoicecontrol/ui/tray.py:656
 #, python-brace-format
 msgid "Veille (« {name} »)"
 msgstr "Standby (“{name}”)"
 
-#: aivoicecontrol/ui/tray.py:161
+#: aivoicecontrol/ui/tray.py:154
 msgid "Configuration…"
 msgstr "Settings…"
 
-#: aivoicecontrol/ui/tray.py:162
+#: aivoicecontrol/ui/tray.py:155
 msgid "Journal des actions…"
 msgstr "Action journal…"
 
-#: aivoicecontrol/ui/tray.py:163
+#: aivoicecontrol/ui/tray.py:156
 msgid "Aide-mémoire…"
 msgstr "Cheat sheet…"
 
-#: aivoicecontrol/ui/tray.py:164
+#: aivoicecontrol/ui/tray.py:157
 msgid "Nouvelle conversation"
 msgstr "New conversation"
 
-#: aivoicecontrol/ui/tray.py:189
+#: aivoicecontrol/ui/tray.py:184
 msgid "Quitter"
 msgstr "Quit"
 
-#: aivoicecontrol/ui/tray.py:252
+#: aivoicecontrol/ui/tray.py:247
 #, python-brace-format
 msgid "Démarrage impossible : {error}"
 msgstr "Cannot start: {error}"
 
-#: aivoicecontrol/ui/tray.py:357
+#: aivoicecontrol/ui/tray.py:346
 #, python-brace-format
-msgid "Tâches programmées ({count})"
-msgstr "Scheduled tasks ({count})"
+msgid "Tâches programmées ({count})…"
+msgstr "Scheduled tasks ({count})…"
 
-#: aivoicecontrol/ui/tray.py:640
+#: aivoicecontrol/ui/tray.py:614
 #, python-brace-format
 msgid "traduite {target}"
 msgstr "translated {target}"
 
-#: aivoicecontrol/ui/tray.py:660
+#: aivoicecontrol/ui/tray.py:634
 #, python-brace-format
 msgid "Dictée : {key} · {punctuation}"
 msgstr "Dictation: {key} · {punctuation}"
 
-#: aivoicecontrol/ui/tray.py:664
+#: aivoicecontrol/ui/tray.py:638
 #, python-brace-format
 msgid "Commandes : {key}"
 msgstr "Commands: {key}"
 
-#: aivoicecontrol/ui/tray.py:672
+#: aivoicecontrol/ui/tray.py:646
 #, python-brace-format
 msgid "Dernière dictée : {text}"
 msgstr "Last dictation: {text}"
 
-#: aivoicecontrol/ui/tray.py:674
+#: aivoicecontrol/ui/tray.py:648
 #, python-brace-format
 msgid "Dernière commande : {text}"
 msgstr "Last command: {text}"
 
-#: aivoicecontrol/ui/tray.py:376
-msgid "Tout annuler"
-msgstr "Cancel all"
-
-#: aivoicecontrol/ui/tray.py:667
+#: aivoicecontrol/ui/tray.py:641
 #, python-brace-format
 msgid "Mains libres : dites « {name} » suivi de la demande"
 msgstr "Hands-free: say “{name}” followed by the request"
-
-#: aivoicecontrol/ui/tray.py:371
-#, python-brace-format
-msgid "Annuler la tâche {id}"
-msgstr "Cancel task {id}"
 
 #: aivoicecontrol/ui/voice.py:26
 msgid ""

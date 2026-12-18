@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     from aivoicecontrol.agent.journal import ActionJournal
     from aivoicecontrol.agent.tools import Tool, ToolHub
 
-from aivoicecontrol.translations import N_, tr
+from aivoicecontrol.translations import N_, ntr, tr
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +118,7 @@ class Task:
     last_result: str | None = None  # tool task: previous result ("change", "new")
     errors: int = 0  # consecutive tool failures
     runs: int = 0
+    last_run: float = 0.0  # epoch seconds, 0: not run yet
     # calendar (days not empty): the days of the week (0: Monday) and times of day (« 9:00 »)
     days: list[int] = field(default_factory=list)
     hours: list[str] = field(default_factory=list)
@@ -353,7 +354,7 @@ def describe(task: Task, now: float | None = None) -> str:
     return f"{what} {when_text(task, now)}"
 
 
-# --- the tray menu: a line per task, and what it does when that line does not say it -------
+# --- the tasks window: a line per task in the list, its details beside -----------------------
 
 HEADLINE_CHARS = 90
 
@@ -371,49 +372,115 @@ def at_text(epoch: float, now: float) -> str:
     return clock_text(epoch, now)
 
 
+def past_text(epoch: float, now: float) -> str:
+    """« aujourd'hui à 9:00 », « hier à 17:15 », « le 12/12 à 8:30 »."""
+    when, today = datetime.fromtimestamp(epoch), datetime.fromtimestamp(now).date()
+    hour = f"{when.hour}:{when.minute:02d}"
+    if when.date() == today:
+        return tr("aujourd'hui à {hour}").format(hour=hour)
+    if when.date() == today - timedelta(days=1):
+        return tr("hier à {hour}").format(hour=hour)
+    return tr("le {day}/{month} à {hour}").format(day=when.day, month=when.month, hour=hour)
+
+
+def coming_text(epoch: float, now: float) -> str:
+    """« aujourd'hui à 17:15 », « demain à 9:00 », « jeudi 10/12 à 16:00 », « dès que possible »."""
+    if epoch <= now:
+        return tr("dès que possible")
+    when, today = datetime.fromtimestamp(epoch), datetime.fromtimestamp(now).date()
+    hour = f"{when.hour}:{when.minute:02d}"
+    if when.date() == today:
+        return tr("aujourd'hui à {hour}").format(hour=hour)
+    if when.date() == today + timedelta(days=1):
+        return tr("demain à {hour}").format(hour=hour)
+    return tr("{weekday} {day}/{month} à {hour}").format(
+        weekday=tr(WEEKDAY_NAMES[when.weekday()]), day=when.day, month=when.month, hour=hour
+    )
+
+
+def _rhythm(task: Task, now: float) -> str:
+    """« tous les jours à 9:00 », « toutes les 5 minutes », « à 17:30 » (no end said)."""
+    if task.days:
+        return calendar_text(task)
+    return every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
+
+
+def kind_text(task: Task) -> str:
+    """« Rappel », « Demande », « Action » (a tool once), « Vérification », « Surveillance »."""
+    if task.kind == "reminder":
+        return tr("Rappel")
+    if task.kind == "request":
+        return tr("Demande")
+    if not (task.every_s or task.days):
+        return tr("Action")
+    return tr("Vérification") if task.report == "always" else tr("Surveillance")
+
+
 def headline(task: Task, now: float | None = None) -> str:
-    """The task's entry in the tray menu, starting with what sort of task it is:
+    """The task's line in the list, starting with what sort of task it is:
     « 1. Rappel à 17:30 : Sortir le linge. », « 2. Surveillance toutes les 5 minutes : … »."""
     from aivoicecontrol.agent.journal import action_label
 
     now = time.time() if now is None else now
-    if task.days:
-        when = calendar_text(task)
-    else:
-        when = every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
     if task.kind == "reminder":
-        kind, what = tr("Rappel"), task.message
+        what = task.message
     elif task.kind == "request":
-        kind, what = tr("Demande"), task.request
+        what = task.request
     else:
-        kind = (
-            tr("Action")
-            if not (task.every_s or task.days)
-            else tr("Vérification")
-            if task.report == "always"
-            else tr("Surveillance")
-        )
         what = action_label({"tool": task.tool, "arguments": task.arguments})
-    return shortened(f"{task.id}. {kind} {when} : {what}", HEADLINE_CHARS)
+    return shortened(f"{task.id}. {kind_text(task)} {_rhythm(task, now)} : {what}", HEADLINE_CHARS)
 
 
-def doing(task: Task, now: float | None = None) -> str:
-    """What the menu says under the task's entry, « » when the entry says it all: when a
-    watch speaks up, when a repetition ends."""
-    now = time.time() if now is None else now
-    parts = []
-    if task.kind == "tool":
-        labels = KEPT_LABELS if task.keep else REPORT_LABELS
-        parts.append(tr(labels.get(task.report, REPORT_LABELS[task.report])).format(text=task.text))
-    repeated = task.every_s or task.days
-    if repeated and task.until:
-        parts.append(tr("jusqu'à {time}").format(time=clock_text(task.until, now)))
-    if task.days:
-        parts.append(catch_up_text(task))
-    if repeated and task.times:
-        parts.append(tr("encore {count} fois").format(count=task.times))
-    text = ", ".join(parts)
+def _capital(text: str) -> str:
     return text[:1].upper() + text[1:]
+
+
+def details(task: Task, now: float | None = None) -> list[tuple[str, str]]:
+    """The task told in full, (label, value) lines, for the tasks window."""
+    from aivoicecontrol.agent.journal import action_label
+
+    now = time.time() if now is None else now
+    repeated = bool(task.every_s or task.days)
+    lines: list[tuple[str, str]] = []
+    if task.kind == "reminder":
+        lines.append((tr("Ce qu'elle fait"), tr("Dit « {text} »").format(text=task.message)))
+    elif task.kind == "request":
+        request = tr("Refait la demande « {text} » par le modèle").format(text=task.request)
+        lines.append((tr("Ce qu'elle fait"), request))
+    else:
+        label = action_label({"tool": task.tool, "arguments": task.arguments})
+        lines.append((tr("Ce qu'elle fait"), _capital(label)))
+        labels = KEPT_LABELS if task.keep else REPORT_LABELS
+        report = tr(labels.get(task.report, REPORT_LABELS[task.report])).format(text=task.text)
+        lines.append((tr("Ce qu'elle dit"), _capital(report)))
+        if task.message:
+            lines.append((tr("Message"), task.message))
+    lines.append((tr("Quand"), _capital(_rhythm(task, now))))
+    if repeated:
+        lines.append((tr("Prochaine fois"), _capital(coming_text(task.next_run, now))))
+        ends = []
+        if task.until:
+            ends.append(tr("à {time}").format(time=clock_text(task.until, now)))
+        if task.times:
+            ends.append(
+                ntr("après encore {count} fois", "après encore {count} fois", task.times).format(
+                    count=task.times
+                )
+            )
+        lines.append((tr("Fin"), _capital(", ".join(ends) if ends else tr("aucune, jusqu'à son annulation"))))
+    if task.days:
+        lines.append((tr("Rattrapage"), _capital(catch_up_text(task))))
+    lines.append((tr("Créée"), _capital(past_text(task.created, now))))
+    if task.runs:
+        runs = ntr("{count} fois", "{count} fois", task.runs).format(count=task.runs)
+        if task.last_run:
+            runs = tr("{runs}, la dernière {time}").format(runs=runs, time=past_text(task.last_run, now))
+        lines.append((tr("Déjà faite"), runs))
+    elif repeated:
+        lines.append((tr("Déjà faite"), tr("pas encore")))
+    if task.errors:
+        lines.append((tr("Échecs de suite"), str(task.errors)))
+    return lines
 
 
 # --- checks shared by the agent (before asking the user) and the tool server ---------------
@@ -526,7 +593,7 @@ def default_tasks_path() -> Path:
 
 class Scheduler:
     """Tasks kept in a file and run on the agent's event loop (:meth:`run`). The listing and
-    cancelling methods may be called from any thread (the tray menu)."""
+    cancelling methods may be called from any thread (the tasks window)."""
 
     def __init__(
         self,
@@ -681,6 +748,7 @@ class Scheduler:
             return
         finished = await self._perform(task, task.next_run, now)
         task.runs += 1
+        task.last_run = now
         self._reschedule(task, finished)
 
     async def _perform(self, task: Task, planned: float, now: float) -> bool:
@@ -725,6 +793,7 @@ class Scheduler:
             return
         finished = await self._perform(task, slot, now)
         task.runs += 1
+        task.last_run = now
         task.last_day = today
         self._reschedule_calendar(task, now, finished, ran=True)
 

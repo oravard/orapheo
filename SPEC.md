@@ -326,7 +326,7 @@ Le LLM met lui-même en place une tâche à partir d'une demande comme « rappel
 - **Autorisations** : une tâche répétée n'appelle que des outils en lecture seule ; une action unique différée est confirmée à la création si son niveau le demande, la question disant quand elle aura lieu, pour cet appel seulement ; un outil devenu interdit arrête la tâche. Chaque exécution va dans le journal.
 - **Annonce** : notification tout de suite ; la voix attend la fin d'une dictée, d'une question ou d'une demande en cours. L'annonce entre aussi dans les échanges récents donnés au modèle (§6.6).
 - Les tâches tournent dans l'application et sont **gardées après un redémarrage** (`~/.local/state/aivoicecontrol/tasks.json`) ; un rappel manqué pendant l'arrêt est dit au démarrage avec son heure prévue.
-- Listées et annulées à la voix et dans le sous-menu « Tâches programmées » de l'icône.
+- Listées et annulées à la voix, et dans la fenêtre « Tâches programmées… » du menu de l'icône : chaque tâche racontée en entier (ce qu'elle fait et dit, quand, prochaine fois, fin, rattrapage, date de création, exécutions et dernière fois, échecs, dernier résultat d'une vérification ou d'une surveillance) ; on n'y fait que les annuler (une à une ou toutes, après confirmation).
 - Le LLM s'en sert aussi pour lui-même : vérifier plus tard qu'une action lancée a donné le résultat prévu (téléchargement terminé, application démarrée), puis prévenir.
 
 ### 6.9 Macros [à décider]
