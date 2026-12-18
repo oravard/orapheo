@@ -742,8 +742,10 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
 
     def rows(dialog):
         found = []
-        for i in range(dialog._servers_layout.count()):
-            widget = dialog._servers_layout.itemAt(i).widget()
+        items = [dialog._catalog_layout.itemAt(i) for i in range(dialog._catalog_layout.count())]
+        items += [dialog._own_layout.itemAt(i) for i in range(dialog._own_layout.count())]
+        for item in items:
+            widget = item.widget()
             if isinstance(widget, QFrame) and not isinstance(widget, QLabel):
                 text = " ".join(label.text() for label in widget.findChildren(QLabel))
                 buttons = [b.text() for b in widget.findChildren(QPushButton)]

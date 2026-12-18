@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -105,6 +106,32 @@ def list_microphones() -> list[str]:
 
 def _html(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+class _ListScroll(QScrollArea):
+    """A scrolled list of rows that asks for no more than ``rows_height`` pixels: a long list
+    scrolls instead of making the window taller (it still takes the room the window gives)."""
+
+    def __init__(self, rows_height: int) -> None:
+        super().__init__()
+        self._rows_height = rows_height
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content = QWidget()
+        self.rows = QVBoxLayout(content)
+        self.rows.setContentsMargins(4, 4, 4, 4)
+        self.setWidget(content)
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        content = self.widget().sizeHint().height() + 2 * self.frameWidth()
+        hint.setHeight(min(content, self._rows_height))
+        return hint
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setHeight(min(self.sizeHint().height(), 80))
+        return hint
 
 
 def _select(combo: QComboBox, value: object, label: str | None = None) -> None:
@@ -807,8 +834,25 @@ class SettingsDialog(QDialog):
         # the tools chosen in the window, for the servers the user added: name -> (offered, safe)
         self.tool_choices: dict[str, tuple[list[str], list[str]]] = {}
         self._catalog = [k for k in self._config.mcp.catalog if k in CATALOG_BY_KEY]
-        self._servers_layout = QVBoxLayout()
-        layout.addLayout(self._servers_layout)
+        # two scrolled lists under their fixed headings: the catalog, the servers added by hand
+        layout.addWidget(self._section(
+            tr("Catalogue de l'assistant"),
+            tr("Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
+               "cet ordinateur sont grisés : installez-les pour qu'il s'en serve."),
+        ))  # fmt: skip
+        catalog_list = _ListScroll(360)
+        self._catalog_layout = catalog_list.rows
+        layout.addWidget(catalog_list, 1)  # the room the window gives goes to the catalog
+        layout.addSpacing(6)
+        layout.addWidget(self._section(
+            tr("Serveurs que vous avez ajoutés"),
+            tr("Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la "
+               "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
+               "[[mcp.servers]] du fichier de configuration."),
+        ))  # fmt: skip
+        own_list = _ListScroll(200)
+        self._own_layout = own_list.rows
+        layout.addWidget(own_list)  # as tall as its rows, 200 px at most
         paste = QPushButton(tr("Ajouter un serveur (bloc JSON)…"))
         paste.setAutoDefault(False)
         paste.setToolTip(
@@ -822,7 +866,6 @@ class SettingsDialog(QDialog):
         row.addWidget(paste)
         row.addStretch()
         layout.addLayout(row)
-        layout.addStretch()
         self._fill_servers()
         return page
 
@@ -937,48 +980,40 @@ class SettingsDialog(QDialog):
     def _fill_servers(self) -> None:
         """The whole catalog (added, installed, or greyed when not installed), then the
         servers the user added."""
-        if not hasattr(self, "_servers_layout"):
+        if not hasattr(self, "_catalog_layout"):
             return  # the role choices of « Bureau » change before this tab exists
-        while self._servers_layout.count():
-            item = self._servers_layout.takeAt(0)
-            if (widget := item.widget()) is not None:
-                widget.hide()  # at once: deleted only once back in the event loop
-                widget.deleteLater()
+        for rows in (self._catalog_layout, self._own_layout):
+            while rows.count():
+                item = rows.takeAt(0)
+                if (widget := item.widget()) is not None:
+                    widget.hide()  # at once: deleted only once back in the event loop
+                    widget.deleteLater()
         added = self._added_servers()
         from_catalog = {server.key: (spec, server) for spec, server in added if server is not None}
         offers = {server.key for server in self.offered_servers()}
         missing = {server.key for server in self.missing_servers()}
-        self._servers_layout.addWidget(self._section(
-            tr("Catalogue de l'assistant"),
-            tr("Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
-               "cet ordinateur sont grisés : installez-les pour qu'il s'en serve."),
-        ))  # fmt: skip
         for server in CATALOG:
             if server.key in from_catalog:
-                self._servers_layout.addWidget(self._server_row(*from_catalog[server.key]))
+                self._catalog_layout.addWidget(self._server_row(*from_catalog[server.key]))
             elif server.key in offers:
-                self._servers_layout.addWidget(self._offer_row(server))
+                self._catalog_layout.addWidget(self._offer_row(server))
             elif server.key in missing:
-                self._servers_layout.addWidget(
+                self._catalog_layout.addWidget(
                     self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
                 )
         for connector in CONNECTORS:
-            self._servers_layout.addWidget(self._connector_row(connector))
-        self._servers_layout.addWidget(self._section(
-            tr("Serveurs que vous avez ajoutés"),
-            tr("Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la "
-               "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
-               "[[mcp.servers]] du fichier de configuration."),
-        ))  # fmt: skip
+            self._catalog_layout.addWidget(self._connector_row(connector))
+        self._catalog_layout.addStretch()
         own = [(spec, server) for spec, server in added if server is None]
         for spec, server in own:
-            self._servers_layout.addWidget(self._server_row(spec, server))
+            self._own_layout.addWidget(self._server_row(spec, server))
         if not own:
-            self._servers_layout.addWidget(QLabel(tr("Aucun pour l'instant.")))
+            self._own_layout.addWidget(QLabel(tr("Aucun pour l'instant.")))
+        self._own_layout.addStretch()
 
     @staticmethod
     def _section(title: str, text: str) -> QLabel:
-        label = QLabel(f"<br><b>{_html(title)}</b><br>{_html(text)}")
+        label = QLabel(f"<b>{_html(title)}</b><br>{_html(text)}")
         label.setTextFormat(Qt.TextFormat.RichText)
         label.setWordWrap(True)
         return label
