@@ -167,7 +167,10 @@ class TtsConfig:
     """Answers to voice commands read aloud (the ``tts`` extra must be installed)."""
 
     enabled: bool = True
-    voice: str = "estelle"  # Pocket TTS catalogue (the only native French voice), or an Azure voice
+    # Pocket TTS catalogue (« estelle », the only native French voice), an OpenRouter voice
+    # (« openrouter/heygen-nadine », read with the language model's OpenRouter key: tts/openrouter.py)
+    # or an Azure voice
+    voice: str = "estelle"
     # Azure Speech voices (« fr-FR-DeniseNeural »): the text of the answers is sent to Microsoft.
     azure_region: str = ""  # region of the Speech resource, e.g. « francecentral »
     api_key_file: str | None = None  # its key (default: « tts-api-key » next to the config)

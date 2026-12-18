@@ -47,21 +47,11 @@ def create_speaker(config: Config) -> Speaker:
 
 def preview_speaker(config: Config, key: str | None = None) -> Speaker:
     """The speaker of the voice test (settings window): the chosen voice alone, an online one
-    without the local voice behind it, whose reading would hide its errors. ``key``: an Azure
-    key typed in the window, not stored yet."""
-    from aivoicecontrol.tts.azure import is_azure_voice
-
-    if not is_azure_voice(config.tts.voice):
+    without the local voice behind it, whose reading would hide its errors. ``key``: the key
+    typed in the window, not stored yet (Azure's, or the language model's for OpenRouter)."""
+    engine = _online_engine(config, key)
+    if engine is None:
         return create_speaker(config)
-    from aivoicecontrol.config import resolve_tts_api_key
-    from aivoicecontrol.tts.azure import AzureEngine
-
-    if not key:
-        try:
-            key = resolve_tts_api_key(config.tts)
-        except OSError:
-            key = None
-    engine = AzureEngine(voice=config.tts.voice, region=config.tts.azure_region, key=key)
     prepare = (lambda text: text) if config.language != "fr" else _french
     return Speaker(
         engine, prepare=prepare, output_device=config.tts.output_device, wake_signal=wake_signal(config)
@@ -81,36 +71,57 @@ def sample_sentence(language: str, now: datetime | None = None) -> str:
 
 
 def create_engine(config: Config):
-    """Pocket TTS, or an online voice (Azure) with Pocket TTS behind it when installed."""
-    from aivoicecontrol.tts.azure import is_azure_voice
+    """Pocket TTS, or an online voice (Azure, OpenRouter) with Pocket TTS behind it when
+    installed."""
     from aivoicecontrol.tts.pocket import PocketEngine, available
 
     tts = config.tts
-    if not is_azure_voice(tts.voice):
+    online = _online_engine(config)
+    if online is None:
         return PocketEngine(voice=tts.voice, language=config.language, threads=tts.threads)
-    from aivoicecontrol.config import resolve_tts_api_key
-    from aivoicecontrol.tts.azure import AzureEngine
     from aivoicecontrol.tts.fallback import FallbackEngine
 
-    try:
-        key = resolve_tts_api_key(tts)
-    except OSError:
-        key = None
-    online = AzureEngine(voice=tts.voice, region=tts.azure_region, key=key)
     local = None
     if available():
         local = PocketEngine(voice=tts.fallback_voice, language=config.language, threads=tts.threads)
     return FallbackEngine(online, local)
 
 
+def _online_engine(config: Config, key: str | None = None):
+    """The online engine of the chosen voice (None: a Pocket TTS voice). ``key``: one typed
+    in the settings window, not stored yet."""
+    from aivoicecontrol.config import resolve_llm_api_key, resolve_tts_api_key
+    from aivoicecontrol.tts.azure import AzureEngine, is_azure_voice
+    from aivoicecontrol.tts.openrouter import OpenRouterEngine, is_openrouter_voice
+
+    tts = config.tts
+    if is_azure_voice(tts.voice):
+        resolve, settings = resolve_tts_api_key, tts
+    elif is_openrouter_voice(tts.voice):
+        resolve, settings = resolve_llm_api_key, config.llm
+    else:
+        return None
+    if not key:
+        try:
+            key = resolve(settings)
+        except OSError:
+            key = None
+    if is_azure_voice(tts.voice):
+        return AzureEngine(voice=tts.voice, region=tts.azure_region, key=key)
+    return OpenRouterEngine(voice=tts.voice, key=key, base_url=config.llm.api_base_url)
+
+
 def voices(config: Config | None = None) -> dict[str, str]:
-    """Voices to choose from: Pocket TTS's when installed, Azure's when set up (all of them
-    without configuration: the settings window, where they are set up)."""
-    from aivoicecontrol.tts import azure, pocket
+    """Voices to choose from: Pocket TTS's when installed, Azure's when set up, OpenRouter's
+    when the language model goes through OpenRouter (all of them without configuration: the
+    settings window, where they are set up)."""
+    from aivoicecontrol.tts import azure, openrouter, pocket
 
     result = dict(pocket.VOICES) if pocket.available() else {}
     if config is None or online_ready(config):
         result.update(azure.VOICES)
+    if config is None or openrouter_ready(config):
+        result.update(openrouter.VOICES)
     return result
 
 
@@ -124,9 +135,21 @@ def online_ready(config: Config) -> bool:
         return False
 
 
+def openrouter_ready(config: Config) -> bool:
+    """The language model goes through OpenRouter, with a key (not checked with OpenRouter)."""
+    from aivoicecontrol.config import resolve_llm_api_key
+    from aivoicecontrol.tts.openrouter import is_openrouter
+
+    try:
+        return is_openrouter(config.llm.api_base_url) and bool(resolve_llm_api_key(config.llm))
+    except OSError:
+        return False
+
+
 def unavailable(config: Config) -> str:
     """Why the answers cannot be read aloud with this configuration ("" when they can)."""
     from aivoicecontrol.tts.azure import is_azure_voice
+    from aivoicecontrol.tts.openrouter import is_openrouter_voice
     from aivoicecontrol.tts.pocket import available
 
     if is_azure_voice(config.tts.voice):
@@ -134,6 +157,13 @@ def unavailable(config: Config) -> str:
             return ""
         return (
             "Voix en ligne non réglée (région et clé Azure), lecture locale non installée (option « tts »)."
+        )
+    if is_openrouter_voice(config.tts.voice):
+        if openrouter_ready(config) or available():
+            return ""
+        return (
+            "Voix d'OpenRouter sans clé OpenRouter pour le modèle de langage, lecture locale non "
+            "installée (option « tts »)."
         )
     return "" if available() else "Lecture à voix haute non installée (option « tts »)."
 

@@ -71,7 +71,7 @@ from aivoicecontrol.desktop.applications import App, default_app_id, installed_a
 from aivoicecontrol.desktop.recommended import ROLES, ROLES_BY_KEY, SYSTEM, recommended_installed
 from aivoicecontrol.pasted_servers import PasteError, parse_servers
 from aivoicecontrol.translations import N_, tr
-from aivoicecontrol.tts import azure, pocket
+from aivoicecontrol.tts import azure, openrouter, pocket
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -531,18 +531,22 @@ class SettingsDialog(QDialog):
             )
         )
         form.addRow("", self.speech)
-        self.voice = _combo([*pocket.VOICES.items(), *azure.VOICES.items()])
+        self.voice = _combo([*pocket.VOICES.items(), *openrouter.VOICES.items(), *azure.VOICES.items()])
         self.voice.setToolTip(
             tr(
-                "Voix « en ligne » : synthèse par Azure Speech (Microsoft), plus naturelle ; le texte des "
-                "réponses est envoyé à Microsoft. Pocket TTS lit la réponse si Azure ne répond pas."
+                "Voix « en ligne » : synthèse par OpenRouter (avec la clé du modèle de langage) ou par "
+                "Azure Speech (Microsoft), plus naturelle ; le texte des réponses est envoyé au "
+                "service. Pocket TTS lit la réponse si la voix en ligne ne répond pas."
             )
         )
         form.addRow(tr("Voix :"), self.voice)
         from aivoicecontrol.ui.audio_test import VoiceTester
 
-        self.voice_test = VoiceTester(lambda: (self.result_config(), self.new_tts_api_key()))
+        self.voice_test = VoiceTester(lambda: (self.result_config(), self._voice_test_key()))
         form.addRow("", self.voice_test)
+        self.openrouter_note = QLabel()
+        self.openrouter_note.setWordWrap(True)
+        form.addRow("", self.openrouter_note)
         self.azure_region = QLineEdit()
         self.azure_region.setPlaceholderText(tr("ex. francecentral"))
         form.addRow(tr("Région Azure Speech :"), self.azure_region)
@@ -554,6 +558,7 @@ class SettingsDialog(QDialog):
         form.addRow("", self.tts_api_key_note)
         self.voice.currentIndexChanged.connect(self._update_voice_widgets)
         self.speech.toggled.connect(self._update_voice_widgets)
+        self.llm_api_base_url.textChanged.connect(self._update_voice_widgets)
         self.filler_delay = QSpinBox()
         self.filler_delay.setRange(0, 30)
         self.filler_delay.setSuffix(tr(" s sans réponse"))
@@ -1774,6 +1779,13 @@ class SettingsDialog(QDialog):
         """The online voice's API key typed in the window, if any."""
         return self.tts_api_key.text().strip() or None
 
+    def _voice_test_key(self) -> str | None:
+        """The key typed in the window that the voice test reads with: the language model's
+        for an OpenRouter voice, Azure's otherwise."""
+        if openrouter.is_openrouter_voice(self.voice.currentData() or ""):
+            return self.new_llm_api_key()
+        return self.new_tts_api_key()
+
     # --- behaviour -----------------------------------------------------------------------
 
     def _update_engine_page(self) -> None:
@@ -1796,9 +1808,31 @@ class SettingsDialog(QDialog):
         self.llm_api_key_note.setText(text)
 
     def _update_voice_widgets(self) -> None:
-        online = azure.is_azure_voice(self.voice.currentData() or "")
+        voice = self.voice.currentData() or ""
+        online = azure.is_azure_voice(voice)
         for widget in (self.azure_region, self.tts_api_key, self.tts_api_key_note):
             widget.setEnabled(online and self.speech.isChecked())
+        by_openrouter = openrouter.is_openrouter_voice(voice)
+        self.openrouter_note.setVisible(by_openrouter)
+        self.openrouter_note.setEnabled(self.speech.isChecked())
+        if by_openrouter and not openrouter.is_openrouter(self.llm_api_base_url.text()):
+            self.openrouter_note.setStyleSheet("color:#e8590c")
+            self.openrouter_note.setText(
+                tr(
+                    "Le modèle de langage ne passe pas par OpenRouter : cette voix lit avec sa clé, "
+                    "elle ne marchera pas (Pocket TTS lira les réponses)."
+                )
+            )
+        elif by_openrouter:
+            self.openrouter_note.setStyleSheet("")
+            self.openrouter_note.setText(
+                tr(
+                    "Lue avec la clé OpenRouter du modèle de langage : rien à créer. Le texte des "
+                    "réponses est envoyé à OpenRouter et au fournisseur de la voix (Fish Audio ou "
+                    "HeyGen). Voix gratuite, quota non publié : si elle est refusée, Pocket TTS lit "
+                    "la réponse."
+                )
+            )
         if os.environ.get(TTS_API_KEY_ENV):
             text = tr("La variable d'environnement {name} est définie : elle est prioritaire.").format(
                 name=TTS_API_KEY_ENV

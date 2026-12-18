@@ -240,3 +240,127 @@ def test_unavailable(monkeypatch):
     config.tts.azure_region = "francecentral"
     monkeypatch.setenv("AIVC_TTS_API_KEY", "k")
     assert unavailable(config) == ""
+
+
+# --- OpenRouter voices (the language model's key) -------------------------------------------
+
+OR_URL = "https://openrouter.ai/api/v1"
+
+
+def openrouter(handler, voice: str = "openrouter/heygen-nadine", key: str | None = "or-key"):
+    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+
+    return OpenRouterEngine(
+        voice=voice, key=key, base_url=OR_URL + "/", transport=httpx.MockTransport(handler)
+    )
+
+
+def test_openrouter_posts_the_model_and_voice_and_decodes_pcm():
+    import json
+
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers["Authorization"]
+        seen["body"] = json.loads(request.content)
+        data = pcm(0, 16384, -32768)
+        return httpx.Response(
+            200, stream=httpx.ByteStream(data), headers={"content-type": "audio/pcm;rate=44100;channels=1"}
+        )
+
+    audio = collect(openrouter(handler), "Il est midi.")
+    assert seen["url"] == OR_URL + "/audio/speech" and seen["auth"] == "Bearer or-key"
+    assert seen["body"] == {
+        "model": "heygen/heygen-voice-1-turbo:free",
+        "input": "Il est midi.",
+        "response_format": "pcm",
+        "voice": "nadine",
+    }
+    np.testing.assert_allclose(audio, [0, 0.5, -1])
+
+
+def test_openrouter_fish_keeps_its_default_voice_and_other_rates_are_resampled():
+    import json
+
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(
+            200, content=pcm(*([8192] * 100)), headers={"content-type": "audio/pcm;rate=22050"}
+        )
+
+    audio = collect(openrouter(handler, voice="openrouter/fish-s3-pro"))
+    assert bodies == [{"model": "fish-audio/s3-pro:free", "input": "Bonjour.", "response_format": "pcm"}]
+    assert len(audio) == 200 and np.allclose(audio, 0.25)
+
+
+@pytest.mark.parametrize(
+    ("status", "pause"), [(429, 60), (401, 3600), (402, 3600), (404, 3600), (400, 0), (502, 30)]
+)
+def test_openrouter_errors_tell_how_long_to_leave_the_voice_alone(status, pause):
+    engine = openrouter(lambda request: httpx.Response(status, json={"error": {"message": "non"}}))
+    with pytest.raises(OnlineVoiceError) as error:
+        collect(engine)
+    assert error.value.pause_s == pause
+
+
+def test_openrouter_network_failure_and_settings():
+    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+
+    def offline(request):
+        raise httpx.ConnectError("pas de réseau")
+
+    with pytest.raises(OnlineVoiceError, match="injoignable"):
+        collect(openrouter(offline))
+    with pytest.raises(OnlineVoiceError, match="clé"):
+        openrouter(offline, key=None).check()
+    with pytest.raises(OnlineVoiceError, match="inconnue"):
+        openrouter(offline, voice="openrouter/autre").check()
+    with pytest.raises(OnlineVoiceError, match="ne passe pas par OpenRouter"):
+        OpenRouterEngine(
+            voice="openrouter/fish-s3-pro", key="k", base_url="https://api.groq.com/openai/v1"
+        ).check()
+
+
+def test_openrouter_load_looks_at_the_voice_model():
+    def handler(request):
+        assert request.url.path == "/api/v1/audio/speech/models/fish-audio/s3-pro:free"
+        return httpx.Response(404 if "nadine" in seen else 200, json={})
+
+    seen: list[str] = []
+    openrouter(handler, voice="openrouter/fish-s3-pro").load()
+    seen.append("nadine")
+    with pytest.raises(OnlineVoiceError, match="ne propose plus"):
+        openrouter(handler, voice="openrouter/fish-s3-pro").load()
+
+
+def test_openrouter_voices_offered_with_the_language_models_key(monkeypatch):
+    from aivoicecontrol.tts import openrouter_ready
+
+    monkeypatch.delenv("AIVC_LLM_API_KEY", raising=False)
+    config = Config()
+    config.llm.api_key_file = "/nonexistent/llm-api-key"
+    assert "openrouter/heygen-nadine" not in voices(config) and not openrouter_ready(config)
+    assert voices(None)["openrouter/heygen-nadine"].startswith("Nadine")
+    monkeypatch.setenv("AIVC_LLM_API_KEY", "k")
+    assert voices(config)["openrouter/fish-s3-pro"].startswith("Fish")
+    config.llm.api_base_url = "https://api.groq.com/openai/v1"
+    assert "openrouter/fish-s3-pro" not in voices(config)
+
+
+def test_openrouter_engine_chosen_by_the_voice(monkeypatch):
+    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+
+    monkeypatch.setenv("AIVC_LLM_API_KEY", "llm-key")
+    monkeypatch.setattr("aivoicecontrol.tts.pocket.available", lambda: False)
+    config = Config()
+    config.tts.voice = "openrouter/heygen-bram"
+    engine = create_engine(config)
+    assert isinstance(engine, FallbackEngine) and isinstance(engine.primary, OpenRouterEngine)
+    assert engine.primary.key == "llm-key" and engine.sample_rate == 44100
+    assert unavailable(config) == ""
+    monkeypatch.delenv("AIVC_LLM_API_KEY")
+    config.llm.api_key_file = "/nonexistent/llm-api-key"
+    assert "OpenRouter" in unavailable(config)

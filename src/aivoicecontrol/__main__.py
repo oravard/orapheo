@@ -556,7 +556,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("say", help="read text aloud, as the answers to voice commands")
     p.add_argument("text", help='e.g. "Il te reste 52 Go libres."')
     p.add_argument(
-        "--voice", help="Pocket TTS (estelle) or Azure voice (fr-FR-DeniseNeural…); default: configuration"
+        "--voice", help="Pocket TTS (estelle), OpenRouter (openrouter/heygen-nadine…) or Azure voice "
+        "(fr-FR-DeniseNeural…); default: configuration"
     )
     p.add_argument(
         "--wake", type=float, default=2.0, metavar="S",

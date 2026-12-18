@@ -353,7 +353,8 @@ class VoiceTester(QWidget):
     def __init__(
         self, settings: Callable[[], tuple[object, str | None]], parent: QWidget | None = None
     ) -> None:
-        """``settings()``: (the configuration as shown in the window, the Azure key typed)."""
+        """``settings()``: (the configuration as shown in the window, the key typed for the
+        chosen voice: Azure's, or the language model's for OpenRouter)."""
         super().__init__(parent)
         self._settings = settings
         self._speakers: dict[tuple, tuple[object, _Reporting]] = {}  # loaded voices, kept while open
@@ -378,7 +379,14 @@ class VoiceTester(QWidget):
 
         config, key = self._settings()
         tts = config.tts
-        ident = (tts.voice, tts.azure_region, key, config.language, tts.output_device)
+        ident = (
+            tts.voice,
+            tts.azure_region,
+            config.llm.api_base_url,
+            key,
+            config.language,
+            tts.output_device,
+        )
         if ident not in self._speakers:
             speaker = preview_speaker(config, key)
             engine = _Reporting(speaker.engine)
