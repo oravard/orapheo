@@ -9,6 +9,15 @@ Three kinds, the model being called only when it cannot be avoided:
 - a **request** replayed through the model each time (flexible, but costs a request: not
   more often than every 15 minutes).
 
+When: once (in N minutes, at a time), every N minutes (8 hours at most unless given an end), or
+by the **calendar** (days of the week and times of day, no end): « tous les jours à 9 h »,
+« en semaine à 8:00 et 17:00 », « tous les jours » with no time (done at the time of day the
+task was made). A calendar occurrence missed while the computer slept or was off is caught up,
+once, if still useful: a task with no time until its next occurrence (never twice the same day),
+otherwise as the model chose from what the user meant (``catch_up``: not at all, within the
+hour, within the day); too late, it is skipped and said in a notification. Caught up a little
+after the computer wakes up or the application starts (network, browser).
+
 Permissions: a repeated tool task may only read (tools marked read-only); a one-off action is
 decided when it is created, like any call (the agent asks the user when needed: the question
 says when it will happen). When it runs, a tool now forbidden ends the task. Every tool run
@@ -30,7 +39,8 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as day_time
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -59,10 +69,18 @@ MIN_REQUEST_EVERY_S = 15 * 60.0  # a request replayed through the model: the fre
 MAX_SLEEP_S = 30.0  # the clock is looked at again at least this often (suspend, clock change)
 LATE_S = 120.0  # a reminder this late says when it was planned
 MAX_ERRORS = 3  # consecutive failures of a tool task: the task ends
+SETTLE_S = 90.0  # a calendar occurrence caught up this long after waking up or starting
+GAP_S = 30.0  # the clock looked at this much later than expected: the computer slept
+CATCH_UP_NONE_S = 600.0  # catch_up "none": the time matters, a few minutes late at most
+CATCH_UPS = ("none", "hour", "day")  # chosen by the model; "next": a task given no time
 SPOKEN_CHARS = 200
 NOTIFIED_CHARS = 600
 
 Kind = Literal["reminder", "tool", "request"]
+CatchUp = Literal["none", "hour", "day"]
+WEEKDAY_NAMES = (  # translated where used
+    N_("lundi"), N_("mardi"), N_("mercredi"), N_("jeudi"), N_("vendredi"), N_("samedi"), N_("dimanche"),
+)  # fmt: skip
 Report = Literal["always", "change", "new", "contains", "absent"]
 REPORTS = ("always", "change", "new", "contains", "absent")
 REPORT_LABELS = {  # translated where used
@@ -100,6 +118,13 @@ class Task:
     last_result: str | None = None  # tool task: previous result ("change", "new")
     errors: int = 0  # consecutive tool failures
     runs: int = 0
+    # calendar (days not empty): the days of the week (0: Monday) and times of day (« 9:00 »)
+    days: list[int] = field(default_factory=list)
+    hours: list[str] = field(default_factory=list)
+    any_hour: bool = False  # no time given: the time of day the task was made
+    catch_up: str = ""  # "none", "hour", "day", "next" (any_hour): missed, done late until when
+    last_day: str = ""  # any_hour: the day it last ran (ISO), never twice the same day
+    primed: bool = True  # False: a "change" / "new" watch's reference result is still to read
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Task:
@@ -136,6 +161,140 @@ def parse_time(text: str, now: datetime) -> datetime:
     return when if when > now else when + timedelta(days=1)
 
 
+_DAY_SETS = {
+    "tous les jours": range(7), "chaque jour": range(7), "daily": range(7), "every day": range(7),
+    "en semaine": range(5), "jours de semaine": range(5), "weekdays": range(5),
+    "week-end": (5, 6), "le week-end": (5, 6), "weekend": (5, 6), "the weekend": (5, 6),
+}  # fmt: skip
+_WEEKLY = ("chaque semaine", "toutes les semaines", "une fois par semaine", "weekly", "every week")
+_DAY_WORDS = {
+    "lundi": 0, "mardi": 1, "mercredi": 2, "jeudi": 3, "vendredi": 4, "samedi": 5, "dimanche": 6,
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
+}  # fmt: skip
+
+
+def parse_days(value: Any, today: date) -> list[int]:
+    """« tous les jours », « en semaine », « le week-end », « chaque semaine » (today's day),
+    « lundi », [« lundi », « jeudi »], « lundis et jeudis », English too: days of the week."""
+    items = value if isinstance(value, list) else re.split(r"[,;/]|\s+(?:et|and)\s+", str(value or ""))
+    days: set[int] = set()
+    for item in items:
+        word = " ".join(str(item).strip().lower().split()).rstrip(".")
+        if not word:
+            continue
+        if word in _DAY_SETS:
+            days.update(_DAY_SETS[word])
+            continue
+        if word in _WEEKLY:
+            days.add(today.weekday())
+            continue
+        word = re.sub(r"^(?:le|les|chaque|tous les|every|on)\s+", "", word)
+        word = word[:-1] if word.endswith("s") and word[:-1] in _DAY_WORDS else word
+        if word not in _DAY_WORDS:
+            raise ToolError(
+                f"jour illisible : « {item} » (attendu : tous les jours, en semaine, le week-end, "
+                "chaque semaine, lundi, mardi…)"
+            )
+        days.add(_DAY_WORDS[word])
+    if not days:
+        raise ToolError("days : quels jours ?")
+    return sorted(days)
+
+
+def parse_hour(text: str) -> str:
+    """« 9h », « 17:15 », « 8 h 30 » → « 9:00 », « 17:15 », « 8:30 »."""
+    match = _AT.match(" ".join(str(text).strip().lower().split()).replace(" h ", "h").replace(" h", "h"))
+    if not match or not match["h"] or match["date"] or match["tomorrow"]:
+        raise ToolError(f"heure du jour illisible : « {text} » (attendu : 9:00, 17h15)")
+    hour, minute = int(match["h"]), int(match["m"] or 0)
+    if hour > 23 or minute > 59:
+        raise ToolError(f"heure impossible : « {text} »")
+    return f"{hour}:{minute:02d}"
+
+
+def _slots_on(days: list[int], hours: list[str], day: date) -> list[float]:
+    if day.weekday() not in days:
+        return []
+    times = sorted(day_time(*map(int, h.split(":"))) for h in hours)
+    return [datetime.combine(day, t).timestamp() for t in times]
+
+
+def next_slot(days: list[int], hours: list[str], after: float) -> float:
+    """The calendar's first occurrence after ``after`` (local time: summer time kept)."""
+    start = datetime.fromtimestamp(after).date()
+    for offset in range(8):
+        for slot in _slots_on(days, hours, start + timedelta(days=offset)):
+            if slot > after:
+                return slot
+    raise ValueError("empty calendar")
+
+
+def latest_slot(days: list[int], hours: list[str], now: float) -> float:
+    """The calendar's last occurrence at or before ``now``."""
+    start = datetime.fromtimestamp(now).date()
+    for offset in range(8):
+        for slot in reversed(_slots_on(days, hours, start - timedelta(days=offset))):
+            if slot <= now:
+                return slot
+    raise ValueError("empty calendar")
+
+
+def catch_up_end(task: Task, slot: float) -> float:
+    """Until when the occurrence at ``slot`` is still worth doing, missed meanwhile."""
+    if task.catch_up == "none":
+        return slot + CATCH_UP_NONE_S
+    if task.catch_up == "hour":
+        return slot + 3600
+    if task.catch_up == "day":
+        next_day = datetime.fromtimestamp(slot).date() + timedelta(days=1)
+        return datetime.combine(next_day, day_time()).timestamp()
+    return next_slot(task.days, task.hours, slot)  # "next": a task given no time
+
+
+def days_text(days: list[int]) -> str:
+    """« tous les jours », « en semaine », « le week-end », « chaque lundi », « le lundi et le jeudi »."""
+    chosen = sorted(set(days))
+    if chosen == list(range(7)):
+        return tr("tous les jours")
+    if chosen == list(range(5)):
+        return tr("en semaine")
+    if chosen == [5, 6]:
+        return tr("le week-end")
+    names = [tr(WEEKDAY_NAMES[d]) for d in chosen]
+    if len(names) == 1:
+        return tr("chaque {day}").format(day=names[0])
+    listed_days = [tr("le {day}").format(day=n) for n in names]
+    return tr("{first} et {last}").format(first=", ".join(listed_days[:-1]), last=listed_days[-1])
+
+
+def calendar_text(task: Task) -> str:
+    """« tous les jours à 9:00 », « en semaine à 8:00 et 17:00 », « tous les jours vers 14:32 »."""
+    hours = sorted(task.hours, key=lambda h: tuple(map(int, h.split(":"))))
+    if task.any_hour:
+        return tr("{days} vers {hour}").format(days=days_text(task.days), hour=hours[0])
+    joined = (
+        hours[0]
+        if len(hours) == 1
+        else tr("{first} et {last}").format(first=", ".join(hours[:-1]), last=hours[-1])
+    )
+    return tr("{days} à {hours}").format(days=days_text(task.days), hours=joined)
+
+
+CATCH_UP_TEXTS = {  # translated where used
+    "next": N_("PC en veille ou éteint à ce moment-là : faite à son réveil"),
+    "none": N_("PC en veille ou éteint à cette heure-là : sautée"),
+    "hour": N_("PC en veille ou éteint à cette heure-là : faite au réveil dans l'heure, sinon sautée"),
+    "day": N_("PC en veille ou éteint à cette heure-là : faite au réveil dans la journée, sinon sautée"),
+}  # fmt: skip
+
+
+def catch_up_text(task: Task) -> str:
+    """What happens to an occurrence missed while the computer slept: « » for no calendar."""
+    if not task.days:
+        return ""
+    return tr(CATCH_UP_TEXTS.get(task.catch_up, CATCH_UP_TEXTS["day"]))
+
+
 def clock_text(epoch: float, now: float) -> str:
     """« 17:30 », « demain à 9:00 », « le 24/12 à 18:00 »."""
     when, today = datetime.fromtimestamp(epoch), datetime.fromtimestamp(now).date()
@@ -166,10 +325,11 @@ def every_text(seconds: float) -> str:
 
 
 def when_text(task: Task, now: float) -> str:
-    """When the task runs, in French: « à 17:30 », « toutes les 5 minutes jusqu'à 18:00 »."""
-    if not task.every_s:
+    """When the task runs, in French: « à 17:30 », « toutes les 5 minutes jusqu'à 18:00 »,
+    « tous les jours à 9:00 »."""
+    if not task.every_s and not task.days:
         return at_text(task.next_run, now)
-    text = every_text(task.every_s)
+    text = calendar_text(task) if task.days else every_text(task.every_s)
     if task.until:
         text += " " + tr("jusqu'à {time}").format(time=clock_text(task.until, now))
     if task.times:
@@ -217,7 +377,10 @@ def headline(task: Task, now: float | None = None) -> str:
     from aivoicecontrol.agent.journal import action_label
 
     now = time.time() if now is None else now
-    when = every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
+    if task.days:
+        when = calendar_text(task)
+    else:
+        when = every_text(task.every_s) if task.every_s else at_text(task.next_run, now)
     if task.kind == "reminder":
         kind, what = tr("Rappel"), task.message
     elif task.kind == "request":
@@ -225,7 +388,7 @@ def headline(task: Task, now: float | None = None) -> str:
     else:
         kind = (
             tr("Action")
-            if not task.every_s
+            if not (task.every_s or task.days)
             else tr("Vérification")
             if task.report == "always"
             else tr("Surveillance")
@@ -242,9 +405,12 @@ def doing(task: Task, now: float | None = None) -> str:
     if task.kind == "tool":
         labels = KEPT_LABELS if task.keep else REPORT_LABELS
         parts.append(tr(labels.get(task.report, REPORT_LABELS[task.report])).format(text=task.text))
-    if task.every_s and task.until:
+    repeated = task.every_s or task.days
+    if repeated and task.until:
         parts.append(tr("jusqu'à {time}").format(time=clock_text(task.until, now)))
-    if task.every_s and task.times:
+    if task.days:
+        parts.append(catch_up_text(task))
+    if repeated and task.times:
         parts.append(tr("encore {count} fois").format(count=task.times))
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
@@ -277,7 +443,7 @@ def scheduled_tool(hub: ToolHub, arguments: dict[str, Any]) -> Tool | str:
         return f"Outil inconnu : « {name} »."
     if tool.server == SERVER or name in ALWAYS_CONFIRM:
         return f"L'outil {name} ne peut pas être programmé."
-    if arguments.get("every_minutes") and not tool.read_only:
+    if (arguments.get("every_minutes") or arguments.get("days")) and not tool.read_only:
         return (
             f"L'outil {name} agit : il ne peut pas être répété. Seuls les outils qui lisent "
             "(sans rien changer) peuvent l'être ; une action ne peut être que différée."
@@ -313,6 +479,13 @@ def scheduled_request(arguments: dict[str, Any]) -> str:
         with contextlib.suppress(TypeError, ValueError):
             every = every_text(float(arguments["every_minutes"]) * 60)
             when = tr("{when}, puis {every}").format(when=when, every=every) if when else every
+    if arguments.get("days"):
+        with contextlib.suppress(ToolError):
+            when = days_text(parse_days(arguments["days"], date.today()))
+            hours = arguments.get("hours") or arguments.get("at")
+            if hours:
+                hours = [hours] if isinstance(hours, str) else list(hours)
+                when += " " + tr("à {hours}").format(hours=", ".join(parse_hour(h) for h in hours))
     return f"{when or tr('plus tard')} : {action_request(inner)}"
 
 
@@ -375,6 +548,8 @@ class Scheduler:
         self._tasks: dict[int, Task] = self._load()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._wakeup: asyncio.Event | None = None
+        self._looked: float | None = None  # when the clock was last looked at (run_due)
+        self._awake_since = 0.0  # started, or woken up (a gap in the clock)
 
     def attach(
         self,
@@ -461,13 +636,23 @@ class Scheduler:
             self._wakeup.clear()
             await self.run_due()
             tasks = self.tasks()
-            delay = min((t.next_run for t in tasks), default=self.clock() + MAX_SLEEP_S) - self.clock()
+            delay = min((self._due(t) for t in tasks), default=self.clock() + MAX_SLEEP_S) - self.clock()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._wakeup.wait(), max(0.05, min(delay, MAX_SLEEP_S)))
 
+    def _due(self, task: Task) -> float:
+        """When the task runs: a calendar occurrence caught up waits a little after the
+        computer woke up or the application started (network, browser, mail not ready)."""
+        if task.days and self._looked is not None and self._looked - task.next_run > LATE_S:
+            return max(task.next_run, self._awake_since + SETTLE_S)
+        return task.next_run
+
     async def run_due(self) -> None:
         now = self.clock()
-        for task in [t for t in self.tasks() if t.next_run <= now]:
+        if self._looked is None or now - self._looked > MAX_SLEEP_S + GAP_S:
+            self._awake_since = now  # started, or the computer slept
+        self._looked = now
+        for task in [t for t in self.tasks() if self._due(t) <= now]:
             try:
                 await self._run(task)
             except Exception:
@@ -491,22 +676,71 @@ class Scheduler:
                 "",
             )
             return
-        late = now - task.next_run > LATE_S
-        finished = False
-        if task.kind == "reminder":
-            spoken = task.message
-            if late:
-                spoken = tr("Rappel prévu à {time} : {text}").format(
-                    time=clock_text(task.next_run, now), text=task.message
-                )
-            self._tell(task, tr("Rappel"), spoken, spoken)
-        elif task.kind == "request":
-            if self.submit is not None:
-                self.submit(task.request)
-        else:
-            finished = await self._run_tool(task)
+        if task.days:
+            await self._run_calendar(task, now)
+            return
+        finished = await self._perform(task, task.next_run, now)
         task.runs += 1
         self._reschedule(task, finished)
+
+    async def _perform(self, task: Task, planned: float, now: float) -> bool:
+        """Do what the task does (``planned``: its time). True: the task is over."""
+        if task.kind == "reminder":
+            spoken = task.message
+            if now - planned > LATE_S:
+                spoken = tr("Rappel prévu à {time} : {text}").format(
+                    time=clock_text(planned, now), text=task.message
+                )
+            self._tell(task, tr("Rappel"), spoken, spoken)
+            return False
+        if task.kind == "request":
+            if self.submit is not None:
+                self.submit(task.request)
+            return False
+        return await self._run_tool(task)
+
+    async def _run_calendar(self, task: Task, now: float) -> None:
+        """The calendar's latest occurrence: done if still worth it, said missed otherwise; a
+        single one for all those missed meanwhile."""
+        if not task.primed:  # a watch's first result: the reference, nothing said
+            task.primed = True
+            finished = await self._run_tool(task) if task.kind == "tool" else False
+            self._reschedule_calendar(task, now, finished, ran=False)
+            return
+        slot = latest_slot(task.days, task.hours, now)
+        today = datetime.fromtimestamp(now).date().isoformat()
+        if now > catch_up_end(task, slot):
+            self._tell(
+                task,
+                tr("Tâche manquée"),
+                tr("Prévue {time}, le PC était en veille ou éteint : {task}.").format(
+                    time=at_text(slot, now), task=describe(task, now)
+                ),
+                "",
+            )
+            self._reschedule_calendar(task, now, False, ran=False)
+            return
+        if task.any_hour and task.last_day == today:  # caught up earlier today
+            self._reschedule_calendar(task, now, False, ran=False)
+            return
+        finished = await self._perform(task, slot, now)
+        task.runs += 1
+        task.last_day = today
+        self._reschedule_calendar(task, now, finished, ran=True)
+
+    def _reschedule_calendar(self, task: Task, now: float, finished: bool, *, ran: bool) -> None:
+        with self._lock:
+            if task.id not in self._tasks:  # cancelled while it ran
+                return
+            if ran and task.times:
+                task.times -= 1
+                finished = finished or task.times == 0
+            if not finished:
+                task.next_run = next_slot(task.days, task.hours, now)
+                finished = bool(task.until) and task.next_run > task.until
+            if finished:
+                del self._tasks[task.id]
+            self._save()
 
     async def _run_tool(self, task: Task) -> bool:
         """Call the tool, announce what the task asks for. True: the task is over."""
@@ -541,8 +775,9 @@ class Scheduler:
             return True
         if not action.ok:
             task.errors += 1
-            over = task.errors >= MAX_ERRORS or not task.every_s
-            end = " " + tr("Tâche arrêtée.") if over and task.every_s else ""
+            repeated = bool(task.every_s or task.days)
+            over = task.errors >= MAX_ERRORS or not repeated
+            end = " " + tr("Tâche arrêtée.") if over and repeated else ""
             self._tell(
                 task, title, tr("Échec : {error}").format(error=action.result[:NOTIFIED_CHARS]) + end, ""
             )
@@ -570,6 +805,8 @@ class Scheduler:
             spoken = excerpt.splitlines()[0].lstrip("-• ")[:SPOKEN_CHARS]
         message = f"{task.message}\n{excerpt}" if task.message else excerpt
         self._tell(task, title, message, spoken)
+        if task.days:  # by the calendar: goes on until cancelled
+            return False
         return task.report != "always" and not (task.keep and task.report in ("change", "new"))
 
     def _reschedule(self, task: Task, finished: bool) -> None:
@@ -611,6 +848,31 @@ Until = Annotated[
     str | None, Field(description="Répétition : jusqu'à quelle heure (« 18:00 ») ; sans fin : 8 heures")
 ]
 Times = Annotated[int | None, Field(description="Répétition : combien de fois au plus", ge=1)]
+Days = Annotated[
+    list[str] | str | None,
+    Field(
+        description="Répétition au calendrier, sans fin (jusqu'à ce qu'on l'annule) : « tous les jours », "
+        "« en semaine », « le week-end », « chaque semaine » (le jour d'aujourd'hui), ou des jours "
+        "[« lundi », « jeudi »]. Heures dans hours ; sans heure dite par l'utilisateur, ne pas en mettre "
+        "(faite à l'heure d'aujourd'hui, et au réveil du PC si elle a été manquée)"
+    ),
+]
+Hours = Annotated[
+    list[str] | None,
+    Field(
+        description="Avec days : heure(s) du jour, ex. [« 9:00 »] ou [« 8:00 », « 17:00 »] ; « deux fois par "
+        "jour » sans heure dite : choisis des heures raisonnables (elles seront dites à l'utilisateur)"
+    ),
+]
+CatchUpArg = Annotated[
+    CatchUp | None,
+    Field(
+        description="Avec days et hours : si le PC est en veille ou éteint à l'heure prévue, jusqu'à quand "
+        "la faire encore à son réveil, d'après le sens de la demande. none : après l'heure c'est trop "
+        "tard (« à 17 h 15, rappelle-moi d'aller chercher mon fils ») ; hour : encore utile dans "
+        "l'heure ; day : encore utile dans la journée (« vérifie mes mails à 9 h »)"
+    ),
+]
 
 
 def _timing(
@@ -623,10 +885,17 @@ def _timing(
     *,
     min_every_s: float = MIN_EVERY_S,
     start_now: bool = False,
+    days: Any = None,
+    hours: list[str] | None = None,
+    catch_up: str | None = None,
+    reminder: bool = False,
 ) -> dict[str, Any]:
-    """next_run, every_s, until, times. ``start_now``: a repetition without a start time runs
-    at once (its first result is the reference for "change" / "new")."""
+    """next_run, every_s, until, times, and the calendar's fields. ``start_now``: a repetition
+    without a start time runs at once (its first result is the reference for "change" / "new")."""
     now_dt = datetime.fromtimestamp(now)
+    if days:
+        return _calendar_timing(now, days, hours, at, catch_up, until, times, in_minutes, every_minutes,
+                                reminder=reminder)  # fmt: skip
     every_s = float(every_minutes or 0) * 60
     if every_s and every_s < min_every_s:
         raise ToolError(f"répétition trop fréquente : au plus {every_text(min_every_s)}")
@@ -648,13 +917,54 @@ def _timing(
     return {"next_run": next_run, "every_s": every_s, "until": end, "times": int(times or 0)}
 
 
+def _calendar_timing(
+    now: float,
+    days: Any,
+    hours: list[str] | None,
+    at: str | None,
+    catch_up: str | None,
+    until: str | None,
+    times: int | None,
+    in_minutes: float | None,
+    every_minutes: float | None,
+    *,
+    reminder: bool,
+) -> dict[str, Any]:
+    if in_minutes or every_minutes:
+        raise ToolError("days ne se combine ni avec in_minutes ni avec every_minutes")
+    now_dt = datetime.fromtimestamp(now)
+    said = [h for h in ([hours] if isinstance(hours, str) else list(hours or [])) if str(h).strip()]
+    if at:
+        said.append(at)  # « tous les jours, at 9:00 »: the time of day
+    chosen_days = parse_days(days, now_dt.date())
+    chosen_hours = sorted({parse_hour(h) for h in said}, key=lambda h: tuple(map(int, h.split(":"))))
+    any_hour = not chosen_hours
+    if any_hour:  # done at the time of day it was made (the user's choice), today first
+        chosen_hours = [f"{now_dt.hour}:{now_dt.minute:02d}"]
+        next_run, catch = next_slot(chosen_days, chosen_hours, now - 60), "next"
+    else:
+        next_run = next_slot(chosen_days, chosen_hours, now)
+        catch = catch_up if catch_up in CATCH_UPS else "none" if reminder else "day"
+    end = parse_time(until, now_dt).timestamp() if until else 0.0
+    return {
+        "next_run": next_run, "every_s": 0.0, "until": end, "times": int(times or 0), "days": chosen_days,
+        "hours": chosen_hours, "any_hour": any_hour, "catch_up": catch,
+    }  # fmt: skip
+
+
 def build_server(scheduler: Scheduler) -> MCPServer:
     server = MCPServer(SERVER, log_level="WARNING")
 
     def created(task: Task, until: str | None) -> str:
         task = scheduler.add(task)
         text = f"Tâche n° {task.id} programmée : {describe(task, scheduler.clock())}."
-        if task.every_s and not until and not task.times:
+        if task.days:
+            text += (
+                f" {catch_up_text(task)}."
+                + ("" if until or task.times else " Sans fin : jusqu'à ce qu'on l'annule.")
+                + " Dis-le à l'utilisateur, il peut le changer."
+            )
+        elif task.every_s and not until and not task.times:
             text += f" Sans fin donnée, elle s'arrête au bout de {minutes_text(DEFAULT_SPAN_S)}."
         return text
 
@@ -668,13 +978,20 @@ def build_server(scheduler: Scheduler) -> MCPServer:
         every_minutes: Every = None,
         until: Until = None,
         times: Times = None,
+        days: Days = None,
+        hours: Hours = None,
+        catch_up: CatchUpArg = None,
     ) -> str:
         """Programmer un rappel : une phrase dite à l'heure voulue (« rappelle-moi dans 10 \
-minutes de… », « à 17 h, dis-moi… »), éventuellement répétée."""
+minutes de… », « à 17 h, dis-moi… »), éventuellement répétée, ou au calendrier (« tous les \
+jours à 17 h 15, rappelle-moi… »)."""
         if not message.strip():
             raise ToolError("message vide")
         now = scheduler.clock()
-        timing = _timing(now, in_minutes, at, every_minutes, until, times)
+        timing = _timing(
+            now, in_minutes, at, every_minutes, until, times, days=days, hours=hours, catch_up=catch_up,
+            reminder=True,
+        )  # fmt: skip
         return created(Task(0, "reminder", created=now, message=message.strip(), **timing), until)
 
     @server.tool(annotations=OPENS)
@@ -711,10 +1028,14 @@ minutes de… », « à 17 h, dis-moi… »), éventuellement répétée."""
         every_minutes: Every = None,
         until: Until = None,
         times: Times = None,
+        days: Days = None,
+        hours: Hours = None,
+        catch_up: CatchUpArg = None,
     ) -> str:
         """Appeler un autre outil plus tard, ou régulièrement pour surveiller quelque chose \
-(« préviens-moi quand… », « vérifie toutes les 5 minutes… », « dans 10 minutes, ferme… ») : \
-l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être répétés."""
+(« préviens-moi quand… », « vérifie toutes les 5 minutes… », « tous les jours à 9 h, \
+liste mes mails », « dans 10 minutes, ferme… ») : l'appel est refait tel quel, sans toi. Seuls \
+les outils qui lisent peuvent être répétés."""
         if scheduler.hub is None:
             raise ToolError("outils indisponibles")
         if in_minutes and float(in_minutes) * 60 < MIN_TOOL_DELAY_S and not (at or every_minutes):
@@ -724,10 +1045,11 @@ l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être
                 "de la page ; pour vérifier, relire la fenêtre avec read_window maintenant."
             )
         call_arguments = scheduled_arguments(arguments)
-        if report != "always" and not (in_minutes or at or every_minutes):
+        if report != "always" and not (in_minutes or at or every_minutes or days):
             every_minutes = WATCH_EVERY_MINUTES  # small models often leave it out (bench 3.8)
         checked = scheduled_tool(
-            scheduler.hub, {"tool": tool, "arguments": call_arguments, "every_minutes": every_minutes}
+            scheduler.hub,
+            {"tool": tool, "arguments": call_arguments, "every_minutes": every_minutes, "days": days},
         )
         if isinstance(checked, str):
             raise ToolError(checked)
@@ -735,14 +1057,20 @@ l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être
             raise ToolError(f"report={report} demande text")
         now = scheduler.clock()
         start_now = report != "always"
-        timing = _timing(now, in_minutes, at, every_minutes, until, times, start_now=start_now)
-        if not timing["every_s"] and report in ("change", "new"):
+        timing = _timing(
+            now, in_minutes, at, every_minutes, until, times, start_now=start_now, days=days, hours=hours,
+            catch_up=catch_up,
+        )  # fmt: skip
+        calendar = bool(timing.get("days"))
+        if not timing["every_s"] and not calendar and report in ("change", "new"):
             report = "always"  # once: nothing to compare with
         task = Task(
             0, "tool", created=now, tool=checked.name, arguments=call_arguments, report=report,
             text=(text or "").strip(), message=(message or "").strip(),
-            keep=bool(keep_watching) and report in ("change", "new"), **timing,
+            keep=calendar or (bool(keep_watching) and report in ("change", "new")), **timing,
         )  # fmt: skip
+        if calendar and report in ("change", "new"):  # the reference result, read at once
+            task.primed, task.next_run = False, now
         return created(task, until)
 
     @server.tool(annotations=OPENS)
@@ -755,14 +1083,20 @@ l'appel est refait tel quel, sans toi. Seuls les outils qui lisent peuvent être
         every_minutes: Every = None,
         until: Until = None,
         times: Times = None,
+        days: Days = None,
+        hours: Hours = None,
+        catch_up: CatchUpArg = None,
     ) -> str:
         """Te refaire une demande plus tard, quand il faudra réfléchir (lire, résumer, \
-choisir). Si un seul outil suffit, préférer schedule_tool. Répétition : au plus toutes les \
-15 minutes."""
+choisir), ou lancer une macro (« tous les jours, lance la macro … »). Si un seul outil \
+suffit, préférer schedule_tool. Répétition : au plus toutes les 15 minutes."""
         if not request.strip():
             raise ToolError("demande vide")
         now = scheduler.clock()
-        timing = _timing(now, in_minutes, at, every_minutes, until, times, min_every_s=MIN_REQUEST_EVERY_S)
+        timing = _timing(
+            now, in_minutes, at, every_minutes, until, times, min_every_s=MIN_REQUEST_EVERY_S, days=days,
+            hours=hours, catch_up=catch_up,
+        )  # fmt: skip
         return created(Task(0, "request", created=now, request=request.strip(), **timing), until)
 
     @server.tool(annotations=READ_ONLY)
@@ -772,7 +1106,9 @@ choisir). Si un seul outil suffit, préférer schedule_tool. Répétition : au p
         if not tasks:
             return "Aucune tâche programmée."
         now = scheduler.clock()
-        return "\n".join(f"{t.id}. {describe(t, now)}" for t in tasks)
+        return "\n".join(
+            f"{t.id}. {describe(t, now)}" + (f" ({catch_up_text(t)})" if t.days else "") for t in tasks
+        )
 
     @server.tool(annotations=OPENS)
     def cancel_task(
