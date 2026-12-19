@@ -10,6 +10,15 @@ Assistant vocal pour l'ordinateur, en français (et en anglais) :
 
 Linux d'abord (bureau COSMIC, essayé sur Fedora et Pop!_OS), Windows 11 ensuite.
 
+**Pourquoi ce projet :**
+
+- **logiciel libre et open source** (licence AGPL-3.0) : chacun peut vérifier ce que fait l'assistant ;
+- **Linux d'abord, Windows aussi**, et **le français au même niveau que l'anglais** ;
+- **on sait quand et où partent les données** : pour la transcription, le modèle de langage et la voix, l'utilisateur choisit le fonctionnement qui convient à ses exigences de confidentialité ;
+- **à long terme**, si la communauté des utilisateurs permet de le financer : un serveur auto-hébergé, avec les données stockées en Europe.
+
+La vision complète : [VISION.fr.md](VISION.fr.md).
+
 **État : version bêta (0.1.0).** La dictée, les commandes vocales, le mode mains libres et la version anglaise sont utilisables au quotidien ; la version Windows est en cours d'essai chez des bêta-testeurs. Voir [SPEC.md](SPEC.md) pour les spécifications, [PLAN.md](PLAN.md) pour l'avancement et [spikes/REPORT.md](spikes/REPORT.md) pour les choix techniques.
 
 ## En bref
@@ -341,3 +350,7 @@ Le verrouillage des majuscules est neutralisé pendant la saisie (puis rétabli)
 Chaque dictée saisie ajoute une ligne à `~/.local/state/aivoicecontrol/latency.csv` : durées de chaque étape (VAD, transcription, saisie) et nombre de caractères, jamais le texte. `aivc stats` en fait la synthèse.
 
 Les dictées successives s'enchaînent : majuscule seulement en début de phrase, et pas d'espace devant la ponctuation. Le programme suppose que le curseur n'a pas bougé entre deux dictées ; il oublie ce contexte après 5 minutes sans dictée.
+
+## Licence
+
+AIVoiceControl est un logiciel libre, sous [licence publique générale GNU Affero, version 3 ou ultérieure](LICENSE) (AGPL-3.0-or-later). L'extension VS Code du dossier `extensions/vscode` est sous licence MIT.

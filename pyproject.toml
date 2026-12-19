@@ -3,6 +3,8 @@ name = "aivoicecontrol"
 version = "0.1.0"
 description = "Voice dictation and voice-driven desktop assistant (Linux first, Windows later)"
 readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "av>=12",

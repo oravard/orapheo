@@ -33,6 +33,7 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
 
 ## 3. Principes directeurs
 
+- **On sait quand et où partent les données** (pilier de la conception, posé le 19 décembre 2026) : pour chaque étage (transcription, modèle de langage, synthèse vocale), l'utilisateur choisit où il s'exécute, sur la machine ou chez un fournisseur, selon ses exigences de confidentialité. Tout ce qui quitte la machine part vers une destination qu'il a choisie, et cela lui est dit. Aucune télémétrie. Les principes ci-dessous (écoute, confidentialité) en découlent.
 - **Démarche hybride** : réutiliser des **bibliothèques** existantes et éprouvées (transcription, détection de voix, synthèse vocale, capture audio, SDK MCP), et **non des applications complètes** (whisrs, Voxtype), dont on hériterait la configuration et les limites. L'effort porte sur ce qui manque : post-traitement de la dictée, mode mains libres, couche agent, autorisations, interface.
 - **L'utilisateur contrôle l'écoute** : il décide quand l'écoute commence **et quand elle se termine**. Un blanc seul ne met jamais fin à une capture. Rien n'est transmis (à un LLM, a fortiori sur le net) avant la fin de la demande : relâcher le raccourci ou, en mains libres, une phrase reconnue comme finie (§4.4), encore rattrapable si l'on reprend aussitôt la parole.
 - **Deux destinations, choisies sans LLM** :
@@ -48,7 +49,12 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
   - une tâche programmée qui rejoue un outil tourne sans le modèle (§6.8).
 - **Gratuité** : toutes les solutions proposées doivent être utilisables gratuitement (OpenRouter accepté pour ses modèles gratuits).
 - **Configurable** : moteurs, modèles, langue, prénom, autorisations et voix se règlent dans l'interface, avec des choix clairs plutôt que l'édition d'un fichier ; certains réglages se changent aussi à la voix (§6.7).
-- **Libre et multiplateforme** : projet open source, **Linux en priorité**, Windows ensuite.
+- **Libre et multiplateforme** : logiciel libre sous AGPL-3.0 (§12), **Linux en priorité**, Windows ensuite. Le public visé est le grand public et les personnes qui ne peuvent pas utiliser le clavier et la souris ; les premiers utilisateurs seront ceux de Linux avancés. Ces publics sont surtout sous Windows, qui n'est donc pas écarté, mais l'esprit du libre fait de Linux la cible prioritaire.
+- **Engagements** [décidés le 19 décembre 2026] :
+  - **aucun compte obligatoire** : un compte ne sera demandé que pour le futur serveur (paiement) ; le fonctionnement sur la machine ou avec le fournisseur de son choix restera toujours possible sans compte ;
+  - **aucune télémétrie** ;
+  - **captures d'écran évitées** tant que c'est possible, sans s'interdire d'y recourir pour une application illisible autrement (§6.5) ; l'utilisateur en est **toujours averti**.
+- **Objectif à long terme** (pas une promesse) : un **serveur auto-hébergé en Europe**, avec les données stockées en Europe. Il fournirait les trois étages (transcription, modèle de langage, synthèse vocale), et serait financé par ses utilisateurs, quand la communauté le permettra.
 
 ## 4. Activation et écoute
 
@@ -261,7 +267,7 @@ La capture d'écran envoyée au LLM est **mise de côté** (5 décembre 2026) : 
 - **Agir** : cliquer, saisir, cocher, remplacer ou insérer un passage d'un document (seul le passage part chez le modèle), taper des touches (« ctrl+s », « Entrée »). Chaque action est vérifiée et la fenêtre relue : le modèle reçoit ce qui a changé. Les touches ne partent que si la bonne fenêtre est au premier plan, jamais dans celle où l'utilisateur travaille.
 - **Applications** : Firefox, LibreOffice Writer, Thunderbird, Gmail dans Firefox, éditeurs de texte de GNOME et KWrite, VSCodium (en mode lecteur d'écran) sont lisibles et pilotables ; les applications COSMIC, OnlyOffice et le texte des documents de WordCraft ne le sont pas. L'onglet « Bureau » incite à installer des **applications recommandées** (logiciels libres lisibles), lancées en priorité pour les demandes génériques (« le navigateur », « un tableur ») ; l'application par usage reste au choix. Les logiciels pilotés par leurs propres outils sont au catalogue (§6.11).
 - **Confidentialité** : la lecture d'une fenêtre est confirmée par défaut ; les mots de passe ne sont jamais lus, les programmes exclus jamais ouverts ; titres des onglets non affichés remplacés par leur nombre ; noms de l'utilisateur et de l'ordinateur masqués.
-- Capture d'écran : reste une piste pour les applications illisibles, comme outil soumis aux autorisations (vie privée) et réservée aux modèles qui lisent les images.
+- Capture d'écran : reste une piste pour les applications illisibles, comme outil soumis aux autorisations (vie privée) et réservée aux modèles qui lisent les images ; l'utilisateur est toujours averti quand une capture est prise (engagement, §3).
 
 ### 6.6 LLM
 
@@ -452,4 +458,5 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 - **Hallucinations en dictée mains libres** : filtre à régler sur des exemples réels (toux, « hmm »).
 - **Dictionnaire de mots-clés** : à compléter avec l'usage (fins naturelles : « merci » sera retiré si Whisper l'invente sur des silences).
 - **Prénom** : « Jason » par défaut (« Poséidon », « Orphéus » en choix secondaires) ; chacun peut choisir le sien, l'empreinte de voix est propre à chaque prénom.
-- **Licence** : libre et open source, sans exclure une distribution commerciale ultérieure (double licence, version payante…). Règle absolue : aucune dépendance, aucun modèle ni aucune voix à usage non commercial ; éviter le copyleft chargé dans le processus (Piper, GPL-3.0), préférer MIT, BSD, Apache, LGPL ; prévoir un accord de contribution (CLA) si des contributions externes sont acceptées.
+- **Nom** [décidé le 19 décembre 2026] : le projet s'appellera **Orapheo** (renommage à faire, voir PLAN.md, « Décisions transverses »).
+- **Licence** [décidé le 19 décembre 2026] : **AGPL-3.0-or-later** (fichier `LICENSE`), logiciel libre sans version commerciale. L'AGPL couvre aussi l'usage en service en ligne, ce qui protège le futur serveur européen (§3). L'extension VS Code reste sous MIT. Règle absolue maintenue : aucune dépendance, aucun modèle ni aucune voix à usage non commercial. Règles levées, car posées pour garder la porte commerciale ouverte : le copyleft chargé dans le processus est désormais possible s'il est compatible avec l'AGPL (Piper, GPL-3.0, par exemple) ; une signature des contributions (DCO) suffit, sans accord de contribution (CLA).

@@ -10,6 +10,15 @@ A voice assistant for the computer, in French (and English):
 
 Linux first (COSMIC desktop, tried on Fedora and Pop!_OS), Windows 11 next.
 
+**Why this project:**
+
+- **free and open-source software** (AGPL-3.0 licence): anyone can check what the assistant does;
+- **Linux first, Windows too**, and **French as well supported as English**;
+- **you know when and where your data goes**: for transcription, the language model and the voice, you choose the setup that fits your privacy needs;
+- **in the long run**, if the user community can fund it: a self-hosted server, with the data stored in Europe.
+
+The whole vision: [VISION.md](VISION.md).
+
 **Status: beta (0.1.0).** Dictation, voice commands, hands-free mode and the English version are usable every day; the Windows version is being tried by beta testers. The project was written in French: see [SPEC.md](SPEC.md) for the specifications, [PLAN.md](PLAN.md) for the progress and [spikes/REPORT.md](spikes/REPORT.md) for the technical choices (all in French).
 
 ## At a glance
@@ -341,3 +350,7 @@ Caps Lock is neutralized while typing (then restored), so as not to invert the c
 Each dictation typed adds a line to `~/.local/state/aivoicecontrol/latency.csv`: duration of each step (VAD, transcription, typing) and number of characters, never the text. `aivc stats` summarizes it.
 
 Successive dictations follow on from each other: a capital only at the start of a sentence, and no space before punctuation. The program assumes the cursor has not moved between two dictations; it forgets this context after 5 minutes without dictation.
+
+## License
+
+AIVoiceControl is free software, under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). The VS Code extension in `extensions/vscode` is under the MIT licence.
