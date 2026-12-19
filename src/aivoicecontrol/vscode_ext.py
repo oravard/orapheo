@@ -7,9 +7,11 @@ with the user on 17 December 2026; PLAN.md).
 
 Installing (the user's go, « Applications pilotées »): the ``.vsix`` shipped with the assistant
 (built from extensions/vscode by ``npm run package``, copied next to this file) is added by the
-editor's own command line (``codium --install-extension``), which works while the editor runs;
-a token is written in the assistant's configuration folder (``vscode-token``, readable by the
-user only), where the extension reads it: without it, the extension serves nothing.
+editor's own command line (``codium --install-extension``), which works while the editor runs,
+in each editor present (VSCodium and VS Code both: the user may choose either; asked by the
+user on 19 December 2026); a token is written in the assistant's configuration folder
+(``vscode-token``, readable by the user only), where the extension reads it: without it, the
+extension serves nothing.
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ PORT = 8767
 URL = f"http://127.0.0.1:{PORT}/mcp"
 TOKEN_FILE = "vscode-token"
 EDITORS = ("codium", "code")  # VSCodium first: the free build
+EDITOR_NAMES = {"codium": "VSCodium", "code": "VS Code"}
+FLATPAKS = {"codium": "com.vscodium.codium", "code": "com.visualstudio.code"}
 PROCESSES = {"codium", "codium.exe", "vscodium", "code", "code.exe", "code-oss"}
 COMMAND_TIMEOUT_S = 120
 
@@ -76,20 +80,37 @@ def _windows_candidates(name: str) -> list[Path]:
     return found
 
 
-def editor_command() -> list[str] | None:
-    """The command line of the editor installed (VSCodium first), or None."""
+@dataclass(frozen=True)
+class Editor:
+    name: str  # "VSCodium" or "VS Code", as the user knows it
+    command: list[str]
+
+
+def editors() -> list[Editor]:
+    """The editors installed (VSCodium first), each once: its command line, else its flatpak."""
+    found = []
     for name in EDITORS:
-        if found := shutil.which(name):
-            return [found]
-        if sys.platform == "win32":
-            for candidate in _windows_candidates(name):
-                if candidate.is_file():
-                    return [str(candidate)]
-    if shutil.which("flatpak"):
-        for app in ("com.vscodium.codium", "com.visualstudio.code"):
-            if (Path.home() / ".var" / "app" / app).is_dir():
-                return ["flatpak", "run", app]
-    return None
+        command = None
+        if program := shutil.which(name):
+            command = [program]
+        elif sys.platform == "win32":
+            command = next(([str(c)] for c in _windows_candidates(name) if c.is_file()), None)
+        flatpak = Path.home() / ".var" / "app" / FLATPAKS[name]
+        if command is None and shutil.which("flatpak") and flatpak.is_dir():
+            command = ["flatpak", "run", FLATPAKS[name]]
+        if command is not None:
+            found.append(Editor(EDITOR_NAMES[name], command))
+    return found
+
+
+def editor_command() -> list[str] | None:
+    """The command line of the first editor installed (VSCodium first), or None."""
+    return next((editor.command for editor in editors()), None)
+
+
+def editor_of(app_name: str) -> str:
+    """The editor an application of the system is (its name): "VSCodium" or "VS Code"."""
+    return EDITOR_NAMES["codium"] if "codium" in app_name.lower() else EDITOR_NAMES["code"]
 
 
 def _run(command: list[str], *args: str) -> subprocess.CompletedProcess[str]:
@@ -112,7 +133,8 @@ def extensions_folder(command: list[str]) -> Path:
         return Path.home() / ".var" / "app" / "com.vscodium.codium" / "data" / "codium" / "extensions"
     if "com.visualstudio.code" in joined:
         return Path.home() / ".var" / "app" / "com.visualstudio.code" / "data" / "vscode" / "extensions"
-    return Path.home() / (".vscode-oss" if "codium" in joined else ".vscode") / "extensions"
+    program = Path(command[0]).name.lower()  # the program, not its folders (« vscodium » in a path)
+    return Path.home() / (".vscode-oss" if "codium" in program else ".vscode") / "extensions"
 
 
 def _listed_version(folder: Path) -> str | bool | None:
@@ -155,14 +177,12 @@ def installed_version(command: list[str] | None = None) -> str | None:
 
 @dataclass
 class State:
-    editor: list[str] | None
-    version: str | None  # of the extension installed
+    editors: list[tuple[Editor, str | None]]  # each editor installed, the extension's version there
     token: str
 
 
 def state() -> State:
-    command = editor_command()
-    return State(command, installed_version(command) if command else None, token())
+    return State([(editor, installed_version(editor.command)) for editor in editors()], token())
 
 
 def running() -> bool:
@@ -176,43 +196,76 @@ def running() -> bool:
 
 
 def install() -> str:
-    """The extension installed in the editor and its token written: what was done. RuntimeError
-    when it could not be."""
-    command = editor_command()
-    if command is None:
+    """The extension installed in each editor present and its token written: what was done.
+    RuntimeError when it could not be (in one editor at least: the others are installed)."""
+    found = editors()
+    if not found:
         raise RuntimeError("ni VSCodium (codium) ni VS Code (code) n'est installé")
-    done = []
+    done, failed = [], []
     if not token():
         write_token()
         done.append("jeton d'accès écrit")
-    if installed_version(command) != VERSION:
+    for editor in found:
+        if installed_version(editor.command) == VERSION:
+            continue
         if not VSIX.is_file():
             raise RuntimeError(f"l'extension de l'assistant manque à cette installation ({VSIX.name})")
         try:
-            result = _run(command, "--install-extension", str(VSIX), "--force")
+            result = _run(editor.command, "--install-extension", str(VSIX), "--force")
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise RuntimeError(f"installation de l'extension impossible : {exc}") from exc
-        if result.returncode != 0 or installed_version(command) != VERSION:
+            failed.append(f"{editor.name} : installation impossible ({exc})")
+            continue
+        if result.returncode != 0 or installed_version(editor.command) != VERSION:
             said = (result.stderr or result.stdout).strip()
-            raise RuntimeError(f"installation de l'extension refusée par l'éditeur : {said[-400:]}")
-        done.append(f"extension {VERSION} installée")
-    log.info("Editor extension set up (%s): %s", " ".join(command), ", ".join(done) or "nothing to do")
+            failed.append(f"{editor.name} : installation refusée par l'éditeur ({said[-400:]})")
+            continue
+        done.append(f"extension {VERSION} installée dans {editor.name}")
+    log.info(
+        "Editor extension set up (%s): %s%s",
+        ", ".join(editor.name for editor in found),
+        ", ".join(done) or "nothing to do",
+        f"; failed: {'; '.join(failed)}" if failed else "",
+    )
+    if failed:
+        raise RuntimeError("; ".join(failed + done))
     return ", ".join(done) or "déjà en place"
 
 
-def plugin_state() -> tuple[bool, str]:
-    """(ready, what is said of the extension in the user's editor)."""
+def _names(editors_: list[Editor]) -> str:
+    names = [editor.name for editor in editors_]
+    if len(names) < 2:
+        return "".join(names)
+    return tr("{first} et {last}").format(first=", ".join(names[:-1]), last=names[-1])
+
+
+def plugin_state(app_name: str | None = None) -> tuple[bool, str]:
+    """(ready, what is said of the extension in the user's editors); with the name of an
+    application of the system, in that editor only (the one chosen in « Bureau »)."""
     found = state()
-    if found.editor is None:
+    if app_name is not None:
+        wanted = editor_of(app_name)
+        found.editors = [(editor, version) for editor, version in found.editors if editor.name == wanted]
+    if not found.editors:
         return False, tr("ni VSCodium ni VS Code n'est installé")
-    if found.version is None:
-        return False, tr("extension de l'assistant pas encore installée dans l'éditeur")
+    missing = [editor for editor, version in found.editors if version is None]
+    old = [(editor, version) for editor, version in found.editors if version not in (None, VERSION)]
+    if missing or old:
+        said = []
+        if missing:
+            said.append(
+                tr("extension de l'assistant pas encore installée dans {editors}").format(
+                    editors=_names(missing)
+                )
+            )
+        for editor, version in old:
+            said.append(
+                tr("extension {version} installée dans {editor}, la {wanted} est à installer").format(
+                    version=version, editor=editor.name, wanted=VERSION
+                )
+            )
+        return False, " ; ".join(said)
     if not found.token:
         return False, tr("extension installée, sans jeton d'accès : à réinstaller")
-    if found.version != VERSION:
-        return False, tr("extension {version} installée, la {wanted} est à installer").format(
-            version=found.version, wanted=VERSION
-        )
-    return True, tr("extension de l'assistant {version} installée dans l'éditeur").format(
-        version=found.version
+    return True, tr("extension de l'assistant {version} installée dans {editors}").format(
+        version=VERSION, editors=_names([editor for editor, _ in found.editors])
     )

@@ -253,7 +253,9 @@ VSCODE = CatalogServer(
     (
         "codium.desktop",
         "com.vscodium.codium.desktop",
+        "com.visualstudio.CodeOSS.desktop",  # VSCodium's own package, since 1.10x
         "code.desktop",
+        "com.microsoft.VSCode.desktop",  # Microsoft's package, since 1.10x
         "code-oss.desktop",
         "com.visualstudio.code.desktop",
         "visual-studio-code.desktop",
@@ -296,9 +298,9 @@ VSCODE = CatalogServer(
         ),
     },
     install_note=N_(
-        "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium, sinon VS "
-        "Code), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne "
-        "son serveur."
+        "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium et VS "
+        "Code, s'ils sont tous deux là), qui peut rester ouvert ; un jeton d'accès est écrit pour "
+        "que seul l'assistant joigne son serveur."
     ),
     warning=N_(
         "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement "
@@ -570,12 +572,13 @@ def gimp_plugin(home: Path | None = None) -> Path | None:
     return plugin if plugin.is_file() else None
 
 
-def plugin_state(server: CatalogServer, home: Path | None = None) -> tuple[bool, str]:
-    """(ready, what is said of the part installed in the application)."""
+def plugin_state(server: CatalogServer, home: Path | None = None, app: App | None = None) -> tuple[bool, str]:
+    """(ready, what is said of the part installed in the application); with the application
+    chosen in « Bureau », in that one (VSCodium or VS Code: each its own extension)."""
     if server is LIBREOFFICE:
         return nelson.plugin_state(home)
     if server is VSCODE:
-        return vscode_ext.plugin_state()
+        return vscode_ext.plugin_state(app.name if app is not None else None)
     if server is not GIMP:
         return True, ""
     if gimp_plugin(home) is not None:

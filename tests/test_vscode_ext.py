@@ -37,16 +37,17 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def fake_codium(home: Path) -> Path:
-    """A ``codium`` installing the .vsix as the editor does: listed in extensions.json."""
-    folder = home / ".vscode-oss" / "extensions"
-    script = home / "bin" / "codium"
-    script.parent.mkdir(parents=True)
+def fake_editor(home: Path, name: str = "codium") -> Path:
+    """A ``codium`` (or ``code``) installing the .vsix as the editor does: listed in its
+    extensions.json."""
+    folder = home / (".vscode-oss" if name == "codium" else ".vscode") / "extensions"
+    script = home / "bin" / name
+    script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(
         f"""#!{sys.executable}
 import json, pathlib, sys
 folder = pathlib.Path({str(folder)!r})
-(pathlib.Path({str(home)!r}) / "calls").open("a").write(" ".join(sys.argv[1:]) + "\\n")
+(pathlib.Path({str(home)!r}) / "calls").open("a").write({name!r} + " " + " ".join(sys.argv[1:]) + "\\n")
 if "--install-extension" in sys.argv:
     folder.mkdir(parents=True, exist_ok=True)
     entry = {{"identifier": {{"id": "aivoicecontrol.aivoicecontrol-vscode"}},
@@ -57,6 +58,11 @@ if "--install-extension" in sys.argv:
     )
     script.chmod(0o755)
     return script
+
+
+def on_path(monkeypatch, home: Path) -> None:
+    """Only the fake editors of ``home/bin`` found (not the ones of this computer)."""
+    monkeypatch.setenv("PATH", str(home / "bin"))
 
 
 def test_versions_agree_and_the_vsix_is_shipped():
@@ -71,15 +77,15 @@ def test_versions_agree_and_the_vsix_is_shipped():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a fake codium script")
 def test_installed_by_the_editor_with_a_token(home, monkeypatch):
-    script = fake_codium(home)
-    monkeypatch.setattr(vscode_ext, "editor_command", lambda: [str(script)])
+    fake_editor(home)
+    on_path(monkeypatch, home)
     assert vscode_ext.plugin_state() == (
         False,
-        "extension de l'assistant pas encore installée dans l'éditeur",
+        "extension de l'assistant pas encore installée dans VSCodium",
     )
     assert catalog.can_install(VSCODE)
     done = catalog.install_plugin(VSCODE)
-    assert done == f"jeton d'accès écrit, extension {vscode_ext.VERSION} installée"
+    assert done == f"jeton d'accès écrit, extension {vscode_ext.VERSION} installée dans VSCodium"
     assert f"--install-extension {vscode_ext.VSIX} --force" in (home / "calls").read_text()
     token = vscode_ext.token_path()
     assert token == home / "config" / "aivoicecontrol" / "vscode-token"
@@ -87,6 +93,49 @@ def test_installed_by_the_editor_with_a_token(home, monkeypatch):
     assert vscode_ext.plugin_state()[0]
     assert vscode_ext.install() == "déjà en place"  # the editor not asked again
     assert (home / "calls").read_text().count("--install-extension") == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="fake editor scripts")
+def test_installed_in_vscodium_and_vs_code_both(home, monkeypatch):
+    """VS Code next to VSCodium (asked by the user on 19 December 2026): the extension in each,
+    VS Code's told apart when it lacks it (the one chosen in « Bureau »)."""
+    fake_editor(home, "codium")
+    on_path(monkeypatch, home)
+    vscode_ext.install()  # VSCodium alone then
+    fake_editor(home, "code")  # VS Code installed afterwards
+    assert [e.name for e in vscode_ext.editors()] == ["VSCodium", "VS Code"]
+    assert vscode_ext.plugin_state() == (
+        False,
+        "extension de l'assistant pas encore installée dans VS Code",
+    )
+    assert vscode_ext.plugin_state("VSCodium")[0]
+    assert not vscode_ext.plugin_state("Visual Studio Code")[0]
+    vs_code = App(
+        "com.microsoft.VSCode.desktop", Path("/x/com.microsoft.VSCode.desktop"), "Visual Studio Code"
+    )
+    assert catalog.is_app(VSCODE, vs_code)
+    assert not catalog.plugin_state(VSCODE, app=vs_code)[0]
+    assert vscode_ext.install() == f"extension {vscode_ext.VERSION} installée dans VS Code"
+    assert vscode_ext.plugin_state() == (
+        True,
+        f"extension de l'assistant {vscode_ext.VERSION} installée dans VSCodium et VS Code",
+    )
+    assert catalog.plugin_state(VSCODE, app=vs_code)[0]
+    calls = (home / "calls").read_text().splitlines()
+    assert [c.split()[0] for c in calls if "--install-extension" in c] == ["codium", "code"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="fake editor scripts")
+def test_one_editor_refusing_does_not_stop_the_other(home, monkeypatch):
+    fake_editor(home, "codium").write_text("#!/bin/sh\necho 'no room' >&2\nexit 1\n")
+    fake_editor(home, "code")
+    on_path(monkeypatch, home)
+    with pytest.raises(
+        RuntimeError, match=r"VSCodium : installation refusée.*no room.*installée dans VS Code"
+    ):
+        vscode_ext.install()
+    assert vscode_ext.plugin_state("Visual Studio Code")[0]
+    assert not vscode_ext.plugin_state("VSCodium")[0]
 
 
 def test_installed_version_read_in_the_editors_list(home):

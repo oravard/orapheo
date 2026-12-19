@@ -1728,7 +1728,7 @@ class SettingsDialog(QDialog):
             if role_key in server.roles and is_catalog_app(server, app):
                 driven = True
                 added = added or server.key in {spec.name for spec, _ in self._added_servers()}
-                say(*self._catalog_status(server))
+                say(*self._catalog_status(server, app))
         for connector in CONNECTORS:
             if connector.role != role_key:
                 continue
@@ -1759,20 +1759,31 @@ class SettingsDialog(QDialog):
             say(False, text)
         return "<br>".join(lines)
 
-    def _catalog_status(self, server: CatalogServer) -> tuple[bool, str, tuple[str, str]]:
+    def _catalog_status(self, server: CatalogServer, app: App) -> tuple[bool, str, tuple[str, str]]:
         """(driven, what is said, its card's link) for an application of the catalog chosen."""
         link = f"catalog:{server.key}"
         added = {spec.name for spec, _ in self._added_servers()}
         if server.key in added:
-            if self.server_state(catalog_spec(server))[1]:
+            if not self.server_state(catalog_spec(server))[1]:
                 return (
-                    True,
-                    tr("{name} est piloté par ses propres outils.").format(name=server.name),
+                    False,
+                    tr("Les outils de {name} sont ajoutés, en attente de votre accord.").format(
+                        name=server.name
+                    ),
+                    (link, tr("Voir")),
+                )
+            ready, plugin = plugin_state(server, app=app)  # VS Code: its extension, not VSCodium's
+            if not ready:
+                return (
+                    False,
+                    tr("Les outils de {name} sont ajoutés, mais : {plugin}.").format(
+                        name=server.name, plugin=plugin
+                    ),
                     (link, tr("Voir")),
                 )
             return (
-                False,
-                tr("Les outils de {name} sont ajoutés, en attente de votre accord.").format(name=server.name),
+                True,
+                tr("{name} est piloté par ses propres outils.").format(name=server.name),
                 (link, tr("Voir")),
             )
         return (

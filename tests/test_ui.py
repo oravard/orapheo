@@ -526,13 +526,17 @@ def test_settings_mail_with_gmail(qapp, monkeypatch):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
-def test_settings_desktop_links_to_the_catalog(qapp):
+def test_settings_desktop_links_to_the_catalog(qapp, monkeypatch):
     from pathlib import Path
 
     from PySide6.QtWidgets import QLabel
 
     from aivoicecontrol import catalog
     from aivoicecontrol.desktop.applications import App
+    from aivoicecontrol.ui import settings
+
+    plugins = {"gimp": (True, "greffon installé dans GIMP 3.0")}
+    monkeypatch.setattr(settings, "plugin_state", lambda server, **_: plugins.get(server.key, (True, "")))
 
     gimp = App("org.gimp.GIMP.desktop", Path("/x/gimp.desktop"), "GIMP", categories=["RasterGraphics"])
     writer = App(
@@ -563,6 +567,49 @@ def test_settings_desktop_links_to_the_catalog(qapp):
     )
     dialog._decide("gimp", ("add", catalog.spec_of(catalog.GIMP)))
     assert "GIMP est piloté par ses propres outils" in dialog.app_status["image_editor"].text()
+    plugins["gimp"] = (False, "greffon pas encore installé dans GIMP")  # approved, plugin missing
+    dialog._fill_servers()
+    assert (
+        "Les outils de GIMP sont ajoutés, mais : greffon pas encore installé dans GIMP."
+        in dialog.app_status["image_editor"].text()
+    )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
+def test_settings_vs_code_chosen_without_its_extension(qapp, monkeypatch):
+    """VSCodium's extension is not VS Code's (asked by the user on 19 December 2026): VS Code
+    chosen in « Bureau » is driven only once its own extension is installed."""
+    from pathlib import Path
+
+    from aivoicecontrol import catalog
+    from aivoicecontrol.desktop.applications import App
+    from aivoicecontrol.ui import settings
+
+    def plugin_state(server, app=None, **_):
+        if app is not None and "codium" not in app.name.lower():
+            return False, "extension de l'assistant pas encore installée dans VS Code"
+        return True, "extension de l'assistant 0.1.3 installée dans VSCodium"
+
+    monkeypatch.setattr(settings, "plugin_state", plugin_state)
+    code = App(
+        "com.microsoft.VSCode.desktop",
+        Path("/x/code.desktop"),
+        "Visual Studio Code",
+        categories=["TextEditor"],
+    )
+    codium = App(
+        "com.visualstudio.CodeOSS.desktop", Path("/x/codium.desktop"), "VSCodium", categories=["TextEditor"]
+    )
+    dialog = SettingsDialog(Config(), microphones=[], applications=[code, codium])
+    dialog._decide("vscode", ("add", catalog.spec_of(catalog.VSCODE)))
+    box = dialog.app_choices["text_editor"]
+    box.setCurrentIndex(box.findData(code.id))
+    assert (
+        "Les outils de VSCodium / VS Code sont ajoutés, mais : extension de l'assistant pas encore "
+        "installée dans VS Code." in dialog.app_status["text_editor"].text()
+    )
+    box.setCurrentIndex(box.findData(codium.id))
+    assert "VSCodium / VS Code est piloté par ses propres outils" in dialog.app_status["text_editor"].text()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
@@ -835,7 +882,7 @@ def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypa
 
     monkeypatch.setattr(settings, "can_install", lambda server: True)  # GIMP 3 started once
     monkeypatch.setattr(
-        settings, "plugin_state", lambda server: (False, "greffon pas encore installé dans GIMP")
+        settings, "plugin_state", lambda server, **_: (False, "greffon pas encore installé dans GIMP")
     )
     installed = []
     monkeypatch.setattr(settings, "install_plugin", lambda server: installed.append(server.key) or "ok")
@@ -957,7 +1004,9 @@ def test_settings_libreoffice_offered_its_extension_installed(qapp, monkeypatch)
     monkeypatch.setattr(
         settings,
         "plugin_state",
-        lambda server: (True, "extension installée") if ready else (False, "extension pas encore installée"),
+        lambda server, **_: (
+            (True, "extension installée") if ready else (False, "extension pas encore installée")
+        ),
     )
     monkeypatch.setattr(settings, "install_plugin", lambda server: ready.append(server.key) or "ok")
     writer = App("libreoffice-writer.desktop", Path("/x/libreoffice-writer.desktop"), "LibreOffice Writer")
