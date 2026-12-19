@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aivoicecontrol.agent.ticket import Ticket
-from aivoicecontrol.i18n import get_rules
-from aivoicecontrol.wake.turn import TurnJudge, TurnOptions, natural_ending, unfinished
+from orapheo.agent.ticket import Ticket
+from orapheo.i18n import get_rules
+from orapheo.wake.turn import TurnJudge, TurnOptions, natural_ending, unfinished
 
 FR = get_rules("fr")
 AUDIO = Path(__file__).parent / "corpus" / "audio"
@@ -106,8 +106,8 @@ def test_smart_turn_failure_leaves_the_text_alone():
 def test_smart_turn_on_a_recorded_hesitation():
     """turn-01: « Jason, envoie un mail à Paul pour lui dire que… [3 s] la réunion est annulée »
     (the user's voice, spike 4.2): suspended in the pause, finished at the end."""
-    from aivoicecontrol.audio.wav import SAMPLE_RATE, read_wav
-    from aivoicecontrol.wake import turn
+    from orapheo.audio.wav import SAMPLE_RATE, read_wav
+    from orapheo.wake import turn
 
     path = AUDIO / "turn-01_take2.wav"
     if not path.exists():

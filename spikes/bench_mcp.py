@@ -74,10 +74,10 @@ def snapshot() -> None:
     import asyncio
     import tempfile
 
-    from aivoicecontrol.agent import tasks
-    from aivoicecontrol.agent.settings_tools import build_server
-    from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
-    from aivoicecontrol.config import Config
+    from orapheo.agent import tasks
+    from orapheo.agent.settings_tools import build_server
+    from orapheo.agent.tools import ServerSpec, ToolHub, server_specs
+    from orapheo.config import Config
 
     class Controls:  # the running service, for the in-app settings server
         def __init__(self, config):
@@ -115,9 +115,9 @@ def load_tools() -> list[dict]:
 
 
 def system_prompt(tools: list[dict]) -> str:
-    from aivoicecontrol.agent import agent
-    from aivoicecontrol.help import commands_for_model
-    from aivoicecontrol.i18n import get_rules
+    from orapheo.agent import agent
+    from orapheo.help import commands_for_model
+    from orapheo.i18n import get_rules
 
     agent.standard_folders = lambda home=None: FOLDERS  # nothing personal is sent
     names = {t["function"]["name"] for t in tools}
@@ -132,8 +132,8 @@ def system_prompt(tools: list[dict]) -> str:
 
 def front_window(command: dict) -> str:
     """The window in front, as the agent describes it (desktop/context.py)."""
-    from aivoicecontrol.desktop.context import describe_front
-    from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+    from orapheo.desktop.context import describe_front
+    from orapheo.desktop.wayland import ACTIVATED, Window
 
     window = command.get("window") or DEFAULT_WINDOW
     return describe_front(Window("w", window["title"], window["app_id"], {ACTIVATED}), ["keepassxc"])
@@ -141,15 +141,15 @@ def front_window(command: dict) -> str:
 
 def user_message(command: dict, desktop: bool = False) -> str:
     """The request, after the recent exchanges and the window in front as the agent writes them."""
-    from aivoicecontrol.agent.agent import user_content
+    from orapheo.agent.agent import user_content
 
     return user_content(command["text"], recent(command), front_window(command) if desktop else "")
 
 
 def recent(command: dict) -> str:
     """The command's context: the recent exchanges, as the agent's conversation tracking writes them."""
-    from aivoicecontrol.agent.agent import Action, AgentResult
-    from aivoicecontrol.agent.conversation import Conversation
+    from orapheo.agent.agent import Action, AgentResult
+    from orapheo.agent.conversation import Conversation
 
     context = command.get("context") or []
     if not context:
@@ -244,7 +244,7 @@ def ask(
     client: httpx.Client, model: str, messages: list[dict], tools: list[dict], reasoning: str = "default"
 ) -> dict:
     """The agent's request (agent/llm.py): temperature 0, tools, tool_choice auto."""
-    from aivoicecontrol.agent.agent import clean_arguments
+    from orapheo.agent.agent import clean_arguments
 
     schemas = {t["function"]["name"]: t["function"]["parameters"] for t in tools}
     body = {

@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-from aivoicecontrol import session_env
+from orapheo import session_env
 
 LINUX = pytest.mark.skipif(sys.platform == "win32", reason="Linux session files")
 
-ENV = {"CRAFT_FLAGS": "AI-MCP", "CRAFT_MCP_DIR": "/home/u/.cache/aivoicecontrol/connectors/agents"}
+ENV = {"CRAFT_FLAGS": "AI-MCP", "CRAFT_MCP_DIR": "/home/u/.cache/orapheo/connectors/agents"}
 
 
 @LINUX
@@ -19,13 +19,13 @@ def test_session_files_written_then_taken_away(tmp_path):
     bashrc = home / ".bashrc"
     bashrc.write_text('if [ -d ~/.bashrc.d ]; then\n\tfor rc in ~/.bashrc.d/*; do . "$rc"; done\nfi\n')
     session_env.apply(ENV, home=home, config_home=config)
-    environment_d = config / "environment.d" / "60-aivoicecontrol-craft.conf"
-    assert "CRAFT_FLAGS=AI-MCP\nCRAFT_MCP_DIR=/home/u/.cache/aivoicecontrol/connectors/agents\n" in (
+    environment_d = config / "environment.d" / "60-orapheo-craft.conf"
+    assert "CRAFT_FLAGS=AI-MCP\nCRAFT_MCP_DIR=/home/u/.cache/orapheo/connectors/agents\n" in (
         environment_d.read_text()
     )
-    shell = home / ".bashrc.d" / "aivoicecontrol-craft.sh"
-    assert "export CRAFT_MCP_DIR='/home/u/.cache/aivoicecontrol/connectors/agents'" in shell.read_text()
-    assert "AIVoiceControl" in shell.read_text().splitlines()[0]  # says whose it is
+    shell = home / ".bashrc.d" / "orapheo-craft.sh"
+    assert "export CRAFT_MCP_DIR='/home/u/.cache/orapheo/connectors/agents'" in shell.read_text()
+    assert "Orapheo" in shell.read_text().splitlines()[0]  # says whose it is
     session_env.apply(None, home=home, config_home=config)
     assert not environment_d.exists() and not shell.exists()
     assert bashrc.read_text().startswith("if [ -d ~/.bashrc.d ]")  # the user's own: never edited
@@ -37,14 +37,14 @@ def test_no_shell_file_when_the_shell_does_not_read_the_folder(tmp_path):
     (home / ".bashrc.d").mkdir(parents=True)
     (home / ".bashrc").write_text("alias ll='ls -l'\n")
     session_env.apply(ENV, home=home, config_home=home / ".config")
-    assert not (home / ".bashrc.d" / "aivoicecontrol-craft.sh").exists()
-    assert (home / ".config" / "environment.d" / "60-aivoicecontrol-craft.conf").exists()
+    assert not (home / ".bashrc.d" / "orapheo-craft.sh").exists()
+    assert (home / ".config" / "environment.d" / "60-orapheo-craft.conf").exists()
 
 
 @LINUX
 def test_tests_never_touch_the_real_session(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    session_env.apply(ENV)  # AIVC_TESTS_NO_DESKTOP (conftest): nothing written
+    session_env.apply(ENV)  # ORAPHEO_TESTS_NO_DESKTOP (conftest): nothing written
     assert not any(tmp_path.iterdir())
 
 
@@ -85,7 +85,7 @@ def test_windows_user_variables_set_then_only_the_assistants_removed(monkeypatch
     monkeypatch.setitem(sys.modules, "winreg", registry)
     told = []
     monkeypatch.setattr(session_env, "_broadcast", lambda: told.append(1))
-    monkeypatch.setattr(session_env, "_own_dir", lambda: "C:\\cache\\agents")
+    monkeypatch.setattr(session_env, "_own_dirs", lambda: ("C:\\cache\\agents", "C:\\old\\agents"))
     session_env._apply_windows({"CRAFT_FLAGS": "OTHER,AI-MCP", "CRAFT_MCP_DIR": "C:\\cache\\agents"})
     assert registry.values == {
         "Path": "C:\\x",

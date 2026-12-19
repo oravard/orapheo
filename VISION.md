@@ -1,4 +1,4 @@
-# The vision behind AIVoiceControl
+# The vision behind Orapheo
 
 **English** · [Français](VISION.fr.md)
 
@@ -13,7 +13,7 @@ Assistants that can act on the computer by voice are arriving from the big vendo
 - they are **tied to one system**, macOS or Windows. The most advanced one is not even offered in Europe, and another one's wake word only understands English;
 - **on Linux**, there is little more than prototypes.
 
-AIVoiceControl wants to offer the other way: a free assistant that respects its users, and that works first where the others do not go.
+Orapheo wants to offer the other way: a free assistant that respects its users, and that works first where the others do not go.
 
 ## Who it is for
 
@@ -23,7 +23,7 @@ Its first users will be Linux users, often advanced ones. The general public and
 
 ## The pillars
 
-**Free software.** AIVoiceControl is released under the AGPL-3.0 licence. The code is open: anyone can check what the assistant does, and the promises about data can be verified instead of taken on trust. The licence also guarantees that the assistant and its modified versions will stay free, including when they are offered as an online service.
+**Free software.** Orapheo is released under the AGPL-3.0 licence. The code is open: anyone can check what the assistant does, and the promises about data can be verified instead of taken on trust. The licence also guarantees that the assistant and its modified versions will stay free, including when they are offered as an online service.
 
 **You know when and where your data goes.** This is the principle behind the whole design. For each of the three stages, transcribing the voice, the language model and the voice that answers, the user chooses where it runs: on their own computer or at a provider, according to their privacy needs. Nothing leaves before the request is finished, and nothing leaves without the user knowing. To understand a window, the assistant reads its content through the desktop's accessibility and drives applications through their own tools, rather than filming the screen: less data goes out, and actions are more precise.
 

@@ -8,18 +8,18 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 from test_agent import ScriptedLlm, reply
 
-from aivoicecontrol import catalog, symbolical
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.connectors import saving_app
-from aivoicecontrol.agent.journal import action_label
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import LocalTool, ServerSpec, ToolHub
-from aivoicecontrol.catalog import SYMBOLICAL, catalog_specs
-from aivoicecontrol.config import Config, PermissionsConfig
-from aivoicecontrol.desktop.applications import App
-from aivoicecontrol.desktop.atspi import SHOWING, VISIBLE, AppWindow, Node
-from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+from orapheo import catalog, symbolical
+from orapheo.agent.agent import Agent
+from orapheo.agent.connectors import saving_app
+from orapheo.agent.journal import action_label
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import LocalTool, ServerSpec, ToolHub
+from orapheo.catalog import SYMBOLICAL, catalog_specs
+from orapheo.config import Config, PermissionsConfig
+from orapheo.desktop.applications import App
+from orapheo.desktop.atspi import SHOWING, VISIBLE, AppWindow, Node
+from orapheo.desktop.wayland import ACTIVATED, Window
 
 SHOWN = 1 << VISIBLE | 1 << SHOWING
 
@@ -309,8 +309,8 @@ def test_a_server_added_by_hand_known_as_the_card(relay):
 
 
 def test_a_server_added_by_hand_becomes_the_card_approval_kept(relay, tmp_path):
-    from aivoicecontrol.agent.tools import spec_from_entry
-    from aivoicecontrol.agent.trust import NEW, TrustStore
+    from orapheo.agent.tools import spec_from_entry
+    from orapheo.agent.trust import NEW, TrustStore
 
     store = TrustStore(tmp_path / "trusted.json")
     own = {"name": "sbl", "command": "symbolical", "args": ["mcp"]}
@@ -335,8 +335,8 @@ def test_a_server_added_by_hand_becomes_the_card_approval_kept(relay, tmp_path):
 
 
 def test_a_bare_name_not_found_becomes_the_card_approval_asked_again(monkeypatch, tmp_path):
-    from aivoicecontrol.agent.tools import spec_from_entry
-    from aivoicecontrol.agent.trust import TrustStore
+    from orapheo.agent.tools import spec_from_entry
+    from orapheo.agent.trust import TrustStore
 
     script = tmp_path / ".local" / "bin" / "symbolical"
     script.parent.mkdir(parents=True)

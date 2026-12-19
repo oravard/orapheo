@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from aivoicecontrol.agent.llm import LlmError, LlmReply
-from aivoicecontrol.config import Config
-from aivoicecontrol.dictation.postprocess import DictationFormatter
-from aivoicecontrol.dictation.service import DictationService
-from aivoicecontrol.dictation.translate import TranslationError, Translator, clean_answer
+from orapheo.agent.llm import LlmError, LlmReply
+from orapheo.config import Config
+from orapheo.dictation.postprocess import DictationFormatter
+from orapheo.dictation.service import DictationService
+from orapheo.dictation.translate import TranslationError, Translator, clean_answer
 
 ENGLISH = {
     "Bonjour, comment vas-tu\u202f?": "Hello, how are you?",

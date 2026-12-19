@@ -12,14 +12,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from aivoicecontrol.agent import tasks
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.journal import ActionJournal, action_request, read_journal
-from aivoicecontrol.agent.llm import LlmReply, ToolCall
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tasks import Scheduler, Task, parse_time
-from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub, ToolResult
-from aivoicecontrol.config import PermissionsConfig
+from orapheo.agent import tasks
+from orapheo.agent.agent import Agent
+from orapheo.agent.journal import ActionJournal, action_request, read_journal
+from orapheo.agent.llm import LlmReply, ToolCall
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tasks import Scheduler, Task, parse_time
+from orapheo.agent.tools import ServerSpec, Tool, ToolHub, ToolResult
+from orapheo.config import PermissionsConfig
 
 NOW = datetime(2026, 12, 8, 16, 0).timestamp()
 
@@ -237,7 +237,7 @@ def test_mail_watch_reports_each_new_message_and_nothing_once_they_are_read(tmp_
     """The user's test (9 December 2026): two mails one after the other, then both read and
     deleted. « Aucun message non lu » replacing the list is not a new message; each notice
     goes to the conversation, so that « qui m'a envoyé le nouveau mail ? » finds the second."""
-    from aivoicecontrol.agent.conversation import Conversation
+    from orapheo.agent.conversation import Conversation
 
     none = "Aucun message non lu (boîte de réception)."
     head = "Messages non lus les plus récents (boîte de réception) :"

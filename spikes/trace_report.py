@@ -28,13 +28,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
-from aivoicecontrol.config import load_config  # noqa: E402
-from aivoicecontrol.dictation.service import make_formatter  # noqa: E402
-from aivoicecontrol.dictation.stream import DictationEnd, StreamingDictation, StreamOptions  # noqa: E402
-from aivoicecontrol.dictation.trace import default_dir  # noqa: E402
-from aivoicecontrol.i18n import get_rules  # noqa: E402
-from aivoicecontrol.wake.vad import FRAME  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
+from orapheo.config import load_config  # noqa: E402
+from orapheo.dictation.service import make_formatter  # noqa: E402
+from orapheo.dictation.stream import DictationEnd, StreamingDictation, StreamOptions  # noqa: E402
+from orapheo.dictation.trace import default_dir  # noqa: E402
+from orapheo.i18n import get_rules  # noqa: E402
+from orapheo.wake.vad import FRAME  # noqa: E402
 
 
 class Screen:
@@ -177,7 +177,7 @@ def main() -> int:
     config = load_config()
     engine = None
     if args.scores:
-        from aivoicecontrol.stt.local import FasterWhisperEngine
+        from orapheo.stt.local import FasterWhisperEngine
 
         engine = ScoringEngine(FasterWhisperEngine(config.stt.model, language=config.language))
         engine.engine.load()

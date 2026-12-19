@@ -1,4 +1,4 @@
-# La vision d'AIVoiceControl
+# La vision d'Orapheo
 
 [English](VISION.md) · **Français**
 
@@ -13,7 +13,7 @@ Les assistants capables d'agir sur l'ordinateur à la voix arrivent chez les gra
 - ils sont **liés à un système**, macOS ou Windows. Le plus avancé n'est même pas proposé en Europe, et le mot d'éveil d'un autre ne comprend que l'anglais ;
 - **sous Linux**, il n'existe guère que des prototypes.
 
-AIVoiceControl veut offrir l'autre voie : un assistant libre, qui respecte ses utilisateurs, et qui fonctionne d'abord là où les autres ne vont pas.
+Orapheo veut offrir l'autre voie : un assistant libre, qui respecte ses utilisateurs, et qui fonctionne d'abord là où les autres ne vont pas.
 
 ## Pour qui
 
@@ -23,7 +23,7 @@ Ses premiers utilisateurs seront ceux de Linux, souvent avancés. Le grand publi
 
 ## Les piliers
 
-**Un logiciel libre.** AIVoiceControl est publié sous licence AGPL-3.0. Le code est ouvert : chacun peut vérifier ce que fait l'assistant, et les promesses sur les données se contrôlent au lieu de se croire sur parole. La licence garantit aussi que l'assistant et ses versions modifiées resteront libres, y compris lorsqu'ils sont proposés comme service en ligne.
+**Un logiciel libre.** Orapheo est publié sous licence AGPL-3.0. Le code est ouvert : chacun peut vérifier ce que fait l'assistant, et les promesses sur les données se contrôlent au lieu de se croire sur parole. La licence garantit aussi que l'assistant et ses versions modifiées resteront libres, y compris lorsqu'ils sont proposés comme service en ligne.
 
 **On sait quand et où partent les données.** C'est le principe qui guide toute la conception. Pour chacun des trois étages, la transcription de la voix, le modèle de langage et la voix qui répond, l'utilisateur choisit où il s'exécute : sur sa machine ou chez un fournisseur, selon ses exigences de confidentialité. Rien ne part avant la fin de la demande, et rien ne part sans que l'utilisateur le sache. Pour comprendre une fenêtre, l'assistant lit son contenu par l'accessibilité du bureau et pilote les applications par leurs propres outils, plutôt que de filmer l'écran : moins de données sortent, et l'action est plus précise.
 

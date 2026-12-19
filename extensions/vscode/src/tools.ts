@@ -9,7 +9,7 @@ import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
 
-export const PROPOSAL_SCHEME = "aivc-proposal";
+export const PROPOSAL_SCHEME = "orapheo-proposal";
 const MAX_READ_LINES = 1500;
 const MAX_READ_CHARS = 120_000;
 const MAX_SELECTION_CHARS = 4000;
@@ -425,7 +425,7 @@ function keep(doc: vscode.TextDocument): void {
 
 /** Whether a proposal's diff is in front: the view's buttons (« Appliquer », « Abandonner »). */
 function showButtons(): void {
-  void vscode.commands.executeCommand("setContext", "aivoicecontrol.proposalInFront", !!proposalInFront());
+  void vscode.commands.executeCommand("setContext", "orapheo.proposalInFront", !!proposalInFront());
 }
 
 export function followProposals(context: vscode.ExtensionContext): void {

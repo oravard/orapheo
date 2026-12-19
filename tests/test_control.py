@@ -8,8 +8,8 @@ import stat
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.agent.settings_tools import dictation_result
-from aivoicecontrol.control import UNIX, ControlServer, send
+from orapheo.agent.settings_tools import dictation_result
+from orapheo.control import UNIX, ControlServer, send
 
 KINDS = [pytest.param(True, id="unix", marks=pytest.mark.skipif(not UNIX, reason="no Unix socket")), False]
 
@@ -96,8 +96,8 @@ def test_what_the_model_is_told_of_a_dictation():
 
 
 def test_a_new_paragraph_starts_plain_in_libreoffice(monkeypatch):
-    from aivoicecontrol.agent.settings_tools import new_paragraph_keys
-    from aivoicecontrol.desktop import wayland
+    from orapheo.agent.settings_tools import new_paragraph_keys
+    from orapheo.desktop import wayland
 
     front = wayland.Window(
         "w", "compte rendu.odt — LibreOffice Writer", "libreoffice-writer", {wayland.ACTIVATED}

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import connectors
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.config import Config, McpConfig
-from aivoicecontrol.connectors import WORDCRAFT, connector_specs, server_command, status_for
-from aivoicecontrol.desktop.applications import App
+from orapheo import connectors
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.config import Config, McpConfig
+from orapheo.connectors import WORDCRAFT, connector_specs, server_command, status_for
+from orapheo.desktop.applications import App
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux launchers and AppImages")
 
@@ -96,7 +96,7 @@ def test_given_to_the_agent_when_chosen_as_word_processor(home):
     )
     assert f"que dans {documents / 'WordCraft-assistant'} :" in spec.advice  # full path, for save_document
     assert set(spec.hidden_tools) == {"screenshot", "click", "key", "ui_inspect"}
-    from aivoicecontrol.agent.connectors import named
+    from orapheo.agent.connectors import named
 
     assert named("corrige les fautes du document sortie au musée", spec)
     assert named("ouvre lettre.docx", spec) and not named("quelle heure est-il", spec)
@@ -140,7 +140,7 @@ def test_in_its_window_when_chosen_so(home, monkeypatch):
     config.desktop.apps["word_processor"] = app.id
     config.desktop.app_windows = ["wordcraft"]
     (spec,) = connector_specs(config, [app])
-    agents = home / "cache" / "aivoicecontrol" / "connectors" / "agents"
+    agents = home / "cache" / "orapheo" / "connectors" / "agents"
     assert spec.args == ["mcp"]  # no folders: the window's own
     assert spec.env == {"CRAFT_FLAGS": "OTHER,AI-MCP", "CRAFT_MCP_DIR": str(agents)}
     listed = json.loads((agents / "apps.json").read_text())

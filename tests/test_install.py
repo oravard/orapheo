@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import install
-from aivoicecontrol.instance import acquire_instance_lock
-from aivoicecontrol.platform.windows import integration
+from orapheo import install
+from orapheo.instance import acquire_instance_lock
+from orapheo.platform.windows import integration
 
 linux_only = pytest.mark.skipif(os.name == "nt", reason="XDG desktop entries")
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows shortcuts")
@@ -24,22 +24,22 @@ def xdg(tmp_path, monkeypatch):
 
 @linux_only
 def test_desktop_entry_runs_the_tray():
-    entry = install.desktop_entry(Path("/opt/bin/aivc"))
-    assert "Exec=/opt/bin/aivc tray\n" in entry
-    assert "Icon=aivoicecontrol\n" in entry
+    entry = install.desktop_entry(Path("/opt/bin/orapheo"))
+    assert "Exec=/opt/bin/orapheo tray\n" in entry
+    assert "Icon=orapheo\n" in entry
     assert "Autostart" not in entry
     assert "X-GNOME-Autostart-enabled=true" in install.desktop_entry(Path("/x"), autostart=True)
 
 
 def test_install_and_uninstall(xdg):
-    exe = xdg / "venv" / "aivc"
+    exe = xdg / "venv" / "orapheo"
     written = install.install(exe)
     assert install.launcher_path() in written and install.autostart_path() in written
     assert all(str(path).startswith(str(xdg)) for path in written)
     if os.name == "nt":
         for path in (install.launcher_path(), install.autostart_path()):
             target, arguments = integration.read_shortcut(path)
-            assert Path(target) == exe.with_name("pythonw.exe") and arguments == "-m aivoicecontrol tray"
+            assert Path(target) == exe.with_name("pythonw.exe") and arguments == "-m orapheo tray"
         assert install.icon_path().read_bytes()[:4] == b"\0\0\1\0"  # .ico
     else:
         assert f"Exec={exe} tray" in install.launcher_path().read_text(encoding="utf-8")
@@ -49,20 +49,34 @@ def test_install_and_uninstall(xdg):
 
 
 def test_install_without_autostart_removes_previous_one(xdg):
-    install.install(xdg / "aivc")
-    install.install(xdg / "aivc", autostart=False)
+    install.install(xdg / "orapheo")
+    install.install(xdg / "orapheo", autostart=False)
     assert install.launcher_path().exists()
     assert not install.autostart_path().exists()
+
+
+def test_entries_of_the_old_name_removed(xdg):
+    """AIVoiceControl's launcher, autostart entry and icon start a program that no longer
+    exists after the renaming: removed by ``orapheo setup`` (and by ``--remove``)."""
+    old = install.old_paths()
+    assert all("aivoicecontrol" in path.name.lower() for path in old)
+    for path in old:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("old")
+    install.install(xdg / "orapheo")
+    assert not any(path.exists() for path in old)
+    old[0].write_text("old")
+    assert old[0] in install.uninstall()
 
 
 @windows_only
 def test_shortcut_with_quotes_and_accents(tmp_path):
     path = tmp_path / "l'été" / "Raccourci.lnk"
     integration.write_shortcut(
-        path, Path(r"C:\Program Files\x\pythonw.exe"), "-m aivoicecontrol tray",
+        path, Path(r"C:\Program Files\x\pythonw.exe"), "-m orapheo tray",
         icon=tmp_path / "i.ico", description="Dictée", workdir=tmp_path,
     )  # fmt: skip
-    assert integration.read_shortcut(path) == (r"C:\Program Files\x\pythonw.exe", "-m aivoicecontrol tray")
+    assert integration.read_shortcut(path) == (r"C:\Program Files\x\pythonw.exe", "-m orapheo tray")
 
 
 def test_icon_file_holds_each_size():
@@ -96,15 +110,15 @@ def test_udev_rules_scan(tmp_path):
     ]
 
 
-def test_aivc_executable_is_found():
-    assert install.aivc_executable().stem.lower() == "aivc"  # aivc.EXE on Windows (PATHEXT)
+def test_orapheo_executable_is_found():
+    assert install.orapheo_executable().stem.lower() == "orapheo"  # orapheo.EXE on Windows (PATHEXT)
 
 
 def test_second_instance_is_refused(tmp_path):
     lock = tmp_path / "instance.lock"
     assert acquire_instance_lock(lock)
     other = subprocess.run(
-        [sys.executable, "-c", f"from aivoicecontrol.instance import acquire_instance_lock as a; "
+        [sys.executable, "-c", f"from orapheo.instance import acquire_instance_lock as a; "
          f"print(a(__import__('pathlib').Path({str(lock)!r})))"],
         capture_output=True, text=True, check=True,
     )  # fmt: skip

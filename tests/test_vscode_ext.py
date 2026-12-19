@@ -15,15 +15,15 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 from test_agent import ScriptedLlm, reply
 
-from aivoicecontrol import catalog, vscode_ext
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.journal import action_request
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.catalog import VSCODE, catalog_specs
-from aivoicecontrol.config import Config, PermissionsConfig
-from aivoicecontrol.desktop.applications import App
+from orapheo import catalog, vscode_ext
+from orapheo.agent.agent import Agent
+from orapheo.agent.journal import action_request
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.catalog import VSCODE, catalog_specs
+from orapheo.config import Config, PermissionsConfig
+from orapheo.desktop.applications import App
 
 ROOT = Path(__file__).resolve().parent.parent
 CODIUM_APP = App("codium.desktop", Path("/usr/share/applications/codium.desktop"), "VSCodium")
@@ -48,12 +48,18 @@ def fake_editor(home: Path, name: str = "codium") -> Path:
 import json, pathlib, sys
 folder = pathlib.Path({str(folder)!r})
 (pathlib.Path({str(home)!r}) / "calls").open("a").write({name!r} + " " + " ".join(sys.argv[1:]) + "\\n")
+listed = folder / "extensions.json"
+entries = json.loads(listed.read_text()) if listed.exists() else []
 if "--install-extension" in sys.argv:
     folder.mkdir(parents=True, exist_ok=True)
-    entry = {{"identifier": {{"id": "aivoicecontrol.aivoicecontrol-vscode"}},
+    entry = {{"identifier": {{"id": "orapheo.orapheo-vscode"}},
              "version": {vscode_ext.VERSION!r},
-             "relativeLocation": "aivoicecontrol.aivoicecontrol-vscode-{vscode_ext.VERSION}"}}
-    (folder / "extensions.json").write_text(json.dumps([entry]))
+             "relativeLocation": "orapheo.orapheo-vscode-{vscode_ext.VERSION}"}}
+    entries = [e for e in entries if e["identifier"]["id"] != entry["identifier"]["id"]] + [entry]
+    listed.write_text(json.dumps(entries))
+if "--uninstall-extension" in sys.argv:
+    gone = sys.argv[sys.argv.index("--uninstall-extension") + 1]
+    listed.write_text(json.dumps([e for e in entries if e["identifier"]["id"] != gone]))
 """
     )
     script.chmod(0o755)
@@ -88,7 +94,7 @@ def test_installed_by_the_editor_with_a_token(home, monkeypatch):
     assert done == f"jeton d'accès écrit, extension {vscode_ext.VERSION} installée dans VSCodium"
     assert f"--install-extension {vscode_ext.VSIX} --force" in (home / "calls").read_text()
     token = vscode_ext.token_path()
-    assert token == home / "config" / "aivoicecontrol" / "vscode-token"
+    assert token == home / "config" / "orapheo" / "vscode-token"
     assert len(vscode_ext.token()) >= 40 and stat.S_IMODE(os.stat(token).st_mode) == 0o600
     assert vscode_ext.plugin_state()[0]
     assert vscode_ext.install() == "déjà en place"  # the editor not asked again
@@ -138,11 +144,37 @@ def test_one_editor_refusing_does_not_stop_the_other(home, monkeypatch):
     assert not vscode_ext.plugin_state("VSCodium")[0]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a fake codium script")
+def test_the_extension_of_the_old_name_replaced(home, monkeypatch):
+    """AIVoiceControl's extension (its name until 19 December 2026) is an old version: the
+    new one installed, the old one removed (both would want the same port)."""
+    fake_editor(home)
+    on_path(monkeypatch, home)
+    folder = home / ".vscode-oss" / "extensions"
+    folder.mkdir(parents=True)
+    old = {
+        "identifier": {"id": vscode_ext.OLD_EXTENSION_ID},
+        "version": "0.1.3",
+        "relativeLocation": "aivoicecontrol.aivoicecontrol-vscode-0.1.3",
+    }
+    (folder / "extensions.json").write_text(json.dumps([old]))
+    assert vscode_ext.installed_version() == "0.1.3"
+    assert not vscode_ext.plugin_state()[0]
+    done = vscode_ext.install()
+    assert done.endswith(
+        f"extension {vscode_ext.VERSION} installée dans VSCodium, ancienne extension retirée de VSCodium"
+    )
+    assert f"--uninstall-extension {vscode_ext.OLD_EXTENSION_ID}" in (home / "calls").read_text()
+    listed = json.loads((folder / "extensions.json").read_text())
+    assert [e["identifier"]["id"] for e in listed] == [vscode_ext.EXTENSION_ID]
+    assert vscode_ext.plugin_state()[0]
+
+
 def test_installed_version_read_in_the_editors_list(home):
     folder = home / ".vscode-oss" / "extensions"
     folder.mkdir(parents=True)
     entry = {
-        "identifier": {"id": "aivoicecontrol.aivoicecontrol-vscode"},
+        "identifier": {"id": "orapheo.orapheo-vscode"},
         "version": "0.0.9",
         "relativeLocation": "a-0.0.9",
     }
@@ -288,7 +320,7 @@ def test_a_tool_the_settings_forbid_stays_forbidden():
     ],
 )
 def test_words_of_acceptance(text, accepted):
-    from aivoicecontrol.agent.connectors import accept_asked
+    from orapheo.agent.connectors import accept_asked
 
     assert accept_asked(text) is accepted
 
@@ -297,7 +329,7 @@ def test_a_session_the_editor_no_longer_knows_is_joined_again():
     """The window reloaded (or another one in front): the call is made again on a new session."""
     from mcp.shared.exceptions import MCPError
 
-    from aivoicecontrol.agent.remote import nothing_sent
+    from orapheo.agent.remote import nothing_sent
 
     assert nothing_sent(MCPError(-32001, "Session not found"))
     assert nothing_sent(MCPError(-32600, "Session terminated"))

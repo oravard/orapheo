@@ -1,0 +1,186 @@
+{
+ "version": "0.2.0",
+ "instructions": "Outils de l'éditeur de code (VS Code / VSCodium) de la fenêtre au premier plan : ils lisent le fichier entier, pas seulement ce qui est affiché. Commencer par editor_state (fichier actif, curseur, sélection). Pour modifier : editor_read pour avoir le texte exact, puis editor_propose_edit (old_text copié tel quel, retraits compris, et assez long pour être unique) : la proposition s'affiche dans la vue de différences de l'éditeur, rien n'est appliqué, et la demande se termine là. L'utilisateur la regarde, peut y écarter des modifications (flèche de la marge), puis dit dans une demande suivante « valide » (editor_apply_edit) ou « abandonne » (editor_discard_edit), ou clique le bouton de la vue. La modification appliquée n'est pas enregistrée : editor_save seulement si l'utilisateur dit « enregistre » ou « sauvegarde ».",
+ "tools": {
+  "editor_state": {
+   "description": "État de l'éditeur : dossiers de la fenêtre, fichier actif (langage, nombre de lignes, modifications non enregistrées), curseur, texte sélectionné, lignes visibles, autres fichiers ouverts.",
+   "input_schema": {
+    "type": "object",
+    "properties": {}
+   },
+   "annotations": {
+    "read_only": true,
+    "destructive": false
+   }
+  },
+  "editor_read": {
+   "description": "Lire le texte d'un fichier ouvert (ou du dossier de la fenêtre), lignes numérotées.",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "file": {
+      "description": "fichier visé (chemin, ~/… ou relatif au dossier de la fenêtre) ; absent : le fichier actif",
+      "type": "string"
+     },
+     "start_line": {
+      "description": "première ligne (défaut 1)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "end_line": {
+      "description": "dernière ligne (défaut : la fin)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "annotations": {
+    "read_only": true,
+    "destructive": false
+   }
+  },
+  "editor_propose_edit": {
+   "description": "Proposer une modification d'un fichier : montrée à l'utilisateur dans la vue de différences de l'éditeur, rien n'est encore changé. Chaque old_text doit se trouver une seule fois, tel quel.",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "edits": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "old_text": {
+         "type": "string",
+         "description": "texte actuel exact à remplacer (copié de editor_read, sans les numéros de ligne)"
+        },
+        "new_text": {
+         "type": "string",
+         "description": "texte qui le remplace (vide : le supprimer)"
+        }
+       },
+       "required": [
+        "old_text",
+        "new_text"
+       ]
+      },
+      "description": "remplacements, appliqués ensemble"
+     },
+     "file": {
+      "description": "fichier visé (chemin, ~/… ou relatif au dossier de la fenêtre) ; absent : le fichier actif",
+      "type": "string"
+     }
+    },
+    "required": [
+     "edits"
+    ]
+   },
+   "annotations": {
+    "read_only": false,
+    "destructive": false
+   }
+  },
+  "editor_apply_edit": {
+   "description": "Appliquer une proposition dans l'éditeur, sans enregistrer (annulable par Ctrl+Z) : ce qui reste dans la vue de différences (l'utilisateur a pu y écarter des modifications). Seulement quand sa demande le dit (« valide », « applique », « accepte »), jamais dans celle qui a fait la proposition.",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "proposal": {
+      "description": "numéro de la proposition ; absent : celle dont la vue de différences est au premier plan",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "annotations": {
+    "read_only": false,
+    "destructive": true
+   }
+  },
+  "editor_discard_edit": {
+   "description": "Abandonner une proposition : sa vue de différences se ferme, le fichier reste inchangé.",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "proposal": {
+      "description": "numéro de la proposition ; absent : celle dont la vue de différences est au premier plan",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    }
+   },
+   "annotations": {
+    "read_only": false,
+    "destructive": false
+   }
+  },
+  "editor_diagnostics": {
+   "description": "Erreurs et avertissements que l'éditeur signale dans un fichier (compilateur, analyseur).",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "file": {
+      "description": "fichier visé (chemin, ~/… ou relatif au dossier de la fenêtre) ; absent : le fichier actif",
+      "type": "string"
+     }
+    }
+   },
+   "annotations": {
+    "read_only": true,
+    "destructive": false
+   }
+  },
+  "editor_open": {
+   "description": "Ouvrir un fichier dans l'éditeur, éventuellement à une ligne.",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "file": {
+      "type": "string",
+      "description": "chemin du fichier (~/… ou relatif au dossier de la fenêtre)"
+     },
+     "line": {
+      "description": "ligne à montrer",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     }
+    },
+    "required": [
+     "file"
+    ]
+   },
+   "annotations": {
+    "read_only": true,
+    "destructive": false
+   }
+  },
+  "editor_save": {
+   "description": "Enregistrer un fichier modifié. Seulement quand l'utilisateur dit « enregistre » ou « sauvegarde ».",
+   "input_schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+     "file": {
+      "description": "fichier visé (chemin, ~/… ou relatif au dossier de la fenêtre) ; absent : le fichier actif",
+      "type": "string"
+     }
+    }
+   },
+   "annotations": {
+    "read_only": false,
+    "destructive": true
+   }
+  }
+ }
+}

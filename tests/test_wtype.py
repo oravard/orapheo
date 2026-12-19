@@ -2,8 +2,8 @@ import subprocess
 
 import pytest
 
-from aivoicecontrol.platform.base import PlatformError
-from aivoicecontrol.platform.linux import wtype as wtype_mod
+from orapheo.platform.base import PlatformError
+from orapheo.platform.linux import wtype as wtype_mod
 
 
 @pytest.fixture

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import catalog, nelson
-from aivoicecontrol.catalog import LIBREOFFICE, catalog_specs
-from aivoicecontrol.config import Config
-from aivoicecontrol.desktop.applications import App
+from orapheo import catalog, nelson
+from orapheo.catalog import LIBREOFFICE, catalog_specs
+from orapheo.config import Config
+from orapheo.desktop.applications import App
 
 XCU = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
@@ -96,7 +96,7 @@ def test_installed_with_its_token_and_author_libreoffice_closed(home, monkeypatc
     assert 'oor:name="FirstRun"' in text  # the user's settings kept
     token = nelson.setting(user, nelson.HTTP, "auth_token")
     assert nelson.setting(user, nelson.WRITER, "change_author") == "Assistant vocal"
-    assert (home / "state" / "aivoicecontrol" / "libreoffice" / "registrymodifications.xcu").read_text(
+    assert (home / "state" / "orapheo" / "libreoffice" / "registrymodifications.xcu").read_text(
         encoding="utf-8"
     ) == XCU  # the former file kept
     assert nelson.install() == "déjà en place"

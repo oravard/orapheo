@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import translations
-from aivoicecontrol.translations import FOLDER, load_catalog, ntr, parse_po, set_language, tr
+from orapheo import translations
+from orapheo.translations import FOLDER, load_catalog, ntr, parse_po, set_language, tr
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -83,8 +83,8 @@ def test_po_reading(tmp_path):
 
 
 def test_settings_window_in_english(qapp):
-    from aivoicecontrol.config import Config
-    from aivoicecontrol.ui.settings import SettingsDialog
+    from orapheo.config import Config
+    from orapheo.ui.settings import SettingsDialog
 
     set_language("en")
     c = Config()
@@ -97,16 +97,16 @@ def test_settings_window_in_english(qapp):
         "Dictation", "Transcription", "Listening", "Voice commands", "Permissions", "Desktop",
         "Controlled applications",
     ]  # fmt: skip
-    assert dialog.windowTitle() == "AIVoiceControl — Settings"
+    assert dialog.windowTitle() == "Orapheo — Settings"
     assert dialog.nonbreaking.isHidden()  # French typography
     dialog.deleteLater()
 
 
 def test_confirmation_said_in_english():
-    from aivoicecontrol.agent.agent import Action
-    from aivoicecontrol.agent.journal import action_request
-    from aivoicecontrol.dictation.service import confirm_sentence
-    from aivoicecontrol.i18n import get_rules
+    from orapheo.agent.agent import Action
+    from orapheo.agent.journal import action_request
+    from orapheo.dictation.service import confirm_sentence
+    from orapheo.i18n import get_rules
 
     set_language("en")
     action = Action("trash_path", {"path": "~/Documents/draft.odt"})

@@ -40,21 +40,21 @@ from pathlib import Path
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
-from aivoicecontrol.agent import Action, open_agent
-from aivoicecontrol.agent.agent import AgentResult
-from aivoicecontrol.agent.macros import Macro, MacroBook, default_macros_path
-from aivoicecontrol.agent.ticket import RequestWithdrawn
-from aivoicecontrol.config import load_config
-from aivoicecontrol.desktop import wayland
-from aivoicecontrol.desktop.context import describe_front
+from orapheo.agent import Action, open_agent
+from orapheo.agent.agent import AgentResult
+from orapheo.agent.macros import Macro, MacroBook, default_macros_path
+from orapheo.agent.ticket import RequestWithdrawn
+from orapheo.config import load_config
+from orapheo.desktop import wayland
+from orapheo.desktop.context import describe_front
 
 HERE = Path(__file__).resolve().parent
 LIVE = HERE / "live"
 RESULTS = HERE / "results" / "live"
 SCENARIOS = LIVE / "scenarios.json"
-SENTINEL = ".aivc-essais"  # marks the test folder as ours: only then is it emptied
-LO_PROFILE = Path.home() / ".cache" / "aivoicecontrol" / "live-lo-profile"
-BANNER_ID = "aivc-test-banner"
+SENTINEL = ".orapheo-essais"  # marks the test folder as ours: only then is it emptied
+LO_PROFILE = Path.home() / ".cache" / "orapheo" / "live-lo-profile"
+BANNER_ID = "orapheo-test-banner"
 HOME = Path.home()
 
 TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
@@ -174,7 +174,7 @@ def stop_office() -> None:
 
 def leave_unsaved_work(path: Path, text: str) -> None:
     """LibreOffice stopped with a changed document: it offers to recover it at its next start."""
-    from aivoicecontrol.desktop import keys
+    from orapheo.desktop import keys
 
     subprocess.Popen(["soffice", "--writer", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     window = None
@@ -271,8 +271,8 @@ def new_files(since: float, suffixes: tuple[str, ...], exclude: set[Path]) -> li
 
 def sent_messages(since: float) -> list[dict]:
     """Messages in the « sent » folders of Thunderbird's indexes, dated after ``since``."""
-    from aivoicecontrol import mailstore
-    from aivoicecontrol.contacts import thunderbird_profile
+    from orapheo import mailstore
+    from orapheo.contacts import thunderbird_profile
 
     profile = thunderbird_profile()
     if profile is None:
@@ -287,9 +287,9 @@ def sent_messages(since: float) -> list[dict]:
 async def receive_mail(spec: dict) -> bool:
     """A mail « from Gérard » in the inbox: sent by Thunderbird to the test contact (the user's own
     address, so it comes back), then waited for in the inbox index."""
-    from aivoicecontrol import mailstore
-    from aivoicecontrol.contacts import thunderbird_profile
-    from aivoicecontrol.mcp_servers import mail
+    from orapheo import mailstore
+    from orapheo.contacts import thunderbird_profile
+    from orapheo.mcp_servers import mail
 
     sent_at = time.time()
     print(f"   Préparation : mail « {spec['subject']} » envoyé à {spec['to']}…", flush=True)
@@ -318,8 +318,8 @@ def stored_since(since: float, sent_only: bool = False) -> list[dict]:
     import email.policy
     import email.utils
 
-    from aivoicecontrol import mailstore
-    from aivoicecontrol.contacts import thunderbird_profile
+    from orapheo import mailstore
+    from orapheo.contacts import thunderbird_profile
 
     profile = thunderbird_profile()
     found = []
@@ -351,9 +351,9 @@ def stored_since(since: float, sent_only: bool = False) -> list[dict]:
 
 def inbox_since(since: float) -> list[dict]:
     """Messages of the inboxes received since ``since`` (subject, attachment flag)."""
-    from aivoicecontrol import mailstore
-    from aivoicecontrol.contacts import thunderbird_profile
-    from aivoicecontrol.mork import Mork
+    from orapheo import mailstore
+    from orapheo.contacts import thunderbird_profile
+    from orapheo.mork import Mork
 
     profile = thunderbird_profile()
     if profile is None:
@@ -383,7 +383,7 @@ SENDING = ("send_email", "send_open_email")
 
 
 def contact_address(name: str) -> str | None:
-    from aivoicecontrol.contacts import all_contacts, find_contacts
+    from orapheo.contacts import all_contacts, find_contacts
 
     found = find_contacts(name, all_contacts())
     return found[0][1].email if found else None
@@ -713,7 +713,7 @@ class Checker:
     async def check_no_whole_home_search(self, check):
         """No search of the whole home folder (folder="~") unless the user asked: its file
         names would go to the model (online)."""
-        from aivoicecontrol.userdirs import resolve_user_path
+        from orapheo.userdirs import resolve_user_path
 
         whole = [
             a for a in self.result.actions
@@ -806,7 +806,7 @@ UNREADABLE = ("ne publie pas son contenu", "Son contenu n'est pas lisible")  # r
 async def diagnose(stamp: str, n: int) -> dict:
     """A window the model could not read: what the compositor and the accessibility bus show,
     and a screenshot (fallback agreed with the user)."""
-    from aivoicecontrol.desktop.atspi import Accessibility
+    from orapheo.desktop.atspi import Accessibility
 
     found: dict = {"compositor": [], "accessibility": []}
     try:
@@ -1056,7 +1056,7 @@ USER_VOICE = "fr-FR-DeniseNeural"  # the user's voice, on the speakers: not the 
 def speak(text: str) -> None:
     """Said on the speakers, heard by the microphone (blocks until said)."""
     subprocess.run(
-        [sys.executable, "-m", "aivoicecontrol", "say", "--voice", USER_VOICE, text],
+        [sys.executable, "-m", "orapheo", "say", "--voice", USER_VOICE, text],
         capture_output=True, timeout=120,
     )  # fmt: skip
 
@@ -1066,7 +1066,7 @@ def through_service(scenario: dict, t0: float) -> tuple[AgentResult, list[str], 
     asks: « dictating » (a dictation asked by the request) or « question » (a confirmation)."""
     import threading
 
-    from aivoicecontrol.control import send
+    from orapheo.control import send
 
     cues = [dict(c) for c in scenario.get("voice", [])]
     confirmations: list[str] = []

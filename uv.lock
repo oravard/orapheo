@@ -13,74 +13,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "aivoicecontrol"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "av" },
-    { name = "comtypes", marker = "sys_platform == 'win32'" },
-    { name = "evdev", marker = "sys_platform == 'linux'" },
-    { name = "faster-whisper" },
-    { name = "httpx" },
-    { name = "jeepney", marker = "sys_platform == 'linux'" },
-    { name = "mcp" },
-    { name = "numpy" },
-    { name = "platformdirs" },
-    { name = "psutil" },
-    { name = "pyside6-essentials" },
-    { name = "sounddevice" },
-    { name = "tomlkit" },
-]
-
-[package.optional-dependencies]
-cuda = [
-    { name = "nvidia-cublas-cu12", version = "12.9.2.10", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
-    { name = "nvidia-cublas-cu12", version = "12.9.3.13", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux'" },
-]
-tts = [
-    { name = "pocket-tts" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "av", specifier = ">=12" },
-    { name = "comtypes", marker = "sys_platform == 'win32'", specifier = ">=1.4" },
-    { name = "evdev", marker = "sys_platform == 'linux'", specifier = ">=2.0.0" },
-    { name = "faster-whisper", specifier = ">=1.2.1" },
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "jeepney", marker = "sys_platform == 'linux'", specifier = ">=0.8" },
-    { name = "mcp", specifier = ">=2.3" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = ">=12.9.3.13" },
-    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'win32' and extra == 'cuda'", specifier = ">=12.9.2.10,<12.9.3" },
-    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = ">=9,<10" },
-    { name = "platformdirs", specifier = ">=4.0" },
-    { name = "pocket-tts", marker = "extra == 'tts'", specifier = ">=4.0.1" },
-    { name = "psutil", specifier = ">=6" },
-    { name = "pyside6-essentials", specifier = ">=6.8" },
-    { name = "sounddevice", specifier = ">=0.5.6" },
-    { name = "tomlkit", specifier = ">=0.13" },
-    { name = "torch", marker = "sys_platform == 'linux' and extra == 'tts'", specifier = ">=2.5", index = "https://download.pytorch.org/whl/cpu" },
-    { name = "torch", marker = "sys_platform != 'linux' and extra == 'tts'", specifier = ">=2.5" },
-]
-provides-extras = ["cuda", "tts"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=8.0" },
-    { name = "ruff", specifier = ">=0.8" },
-]
-
-[[package]]
 name = "annotated-doc"
 version = "0.0.7"
 source = { registry = "https://pypi.org/simple" }
@@ -1134,6 +1066,74 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c1/6f/232335085d0f5b1fd61fcbae1099a2d433ac4d0e5ab5f8423a1a9861a8d8/opentelemetry_api-1.45.3.tar.gz", hash = "sha256:3b8b2769fffe5118a310c93639da9c02cbbcfde488866c721b0e7bc0d67a4ab5", size = 73279, upload-time = "2026-12-01T09:38:28.314Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/47/20/9cae605f31522831fdda12161c543b011295177d5179dcf48b3f3d89913c/opentelemetry_api-1.45.3-py3-none-any.whl", hash = "sha256:7b9fcabfdfda5167446caa86641f085915fc1eb7ea9cbd23038c861f6a3c02bf", size = 60336, upload-time = "2026-12-01T09:38:07.013Z" },
+]
+
+[[package]]
+name = "orapheo"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "av" },
+    { name = "comtypes", marker = "sys_platform == 'win32'" },
+    { name = "evdev", marker = "sys_platform == 'linux'" },
+    { name = "faster-whisper" },
+    { name = "httpx" },
+    { name = "jeepney", marker = "sys_platform == 'linux'" },
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "platformdirs" },
+    { name = "psutil" },
+    { name = "pyside6-essentials" },
+    { name = "sounddevice" },
+    { name = "tomlkit" },
+]
+
+[package.optional-dependencies]
+cuda = [
+    { name = "nvidia-cublas-cu12", version = "12.9.2.10", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "nvidia-cublas-cu12", version = "12.9.3.13", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux'" },
+]
+tts = [
+    { name = "pocket-tts" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", specifier = ">=12" },
+    { name = "comtypes", marker = "sys_platform == 'win32'", specifier = ">=1.4" },
+    { name = "evdev", marker = "sys_platform == 'linux'", specifier = ">=2.0.0" },
+    { name = "faster-whisper", specifier = ">=1.2.1" },
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "jeepney", marker = "sys_platform == 'linux'", specifier = ">=0.8" },
+    { name = "mcp", specifier = ">=2.3" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = ">=12.9.3.13" },
+    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'win32' and extra == 'cuda'", specifier = ">=12.9.2.10,<12.9.3" },
+    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = ">=9,<10" },
+    { name = "platformdirs", specifier = ">=4.0" },
+    { name = "pocket-tts", marker = "extra == 'tts'", specifier = ">=4.0.1" },
+    { name = "psutil", specifier = ">=6" },
+    { name = "pyside6-essentials", specifier = ">=6.8" },
+    { name = "sounddevice", specifier = ">=0.5.6" },
+    { name = "tomlkit", specifier = ">=0.13" },
+    { name = "torch", marker = "sys_platform == 'linux' and extra == 'tts'", specifier = ">=2.5", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "torch", marker = "sys_platform != 'linux' and extra == 'tts'", specifier = ">=2.5" },
+]
+provides-extras = ["cuda", "tts"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "ruff", specifier = ">=0.8" },
 ]
 
 [[package]]

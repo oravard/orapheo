@@ -10,8 +10,8 @@ if not sys.platform.startswith("linux"):
 
 from evdev import ecodes as e
 
-from aivoicecontrol.platform.linux.uinput import UInputInjector
-from aivoicecontrol.platform.linux.xkb import (
+from orapheo.platform.linux.uinput import UInputInjector
+from orapheo.platform.linux.xkb import (
     CharMap,
     KeyStroke,
     LayoutName,
@@ -47,7 +47,7 @@ def test_fr_oss_keys(fr_oss):
 
 @needs_xkb
 def test_only_main_block_keys_for_common_text(fr_oss):
-    from aivoicecontrol.platform.linux.xkb import MAIN_BLOCK_KEYS
+    from orapheo.platform.linux.xkb import MAIN_BLOCK_KEYS
 
     text = FRENCH_TEXT.replace("\n", "") + "0123456789+-*/=%$#@&()[]{}<>|_~^`"
     for char in text:

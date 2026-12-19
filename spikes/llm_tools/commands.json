@@ -1,6 +1,6 @@
 [
   {"id": "projet-vscode", "text": "Ouvre le projet AIVoiceControl dans VS Code.",
-   "expect": [{"tool": "open_project", "args": {"project": "aivoicecontrol", "editor": "=vscode"}}]},
+   "expect": [{"tool": "open_project", "args": {"project": "orapheo", "editor": "=vscode"}}]},
   {"id": "projet-codium", "text": "Ouvre le projet voxtype avec VSCodium.",
    "expect": [{"tool": "open_project", "args": {"project": "voxtype"}}]},
   {"id": "app-firefox", "text": "Lance Firefox.",
@@ -44,7 +44,7 @@
   {"id": "mail-paul", "text": "Prépare un mail à Paul pour lui dire que la réunion de demain est annulée.",
    "expect": [{"tool": "draft_email", "args": {"to": "paul", "body": "annul"}}]},
   {"id": "transcription-bruitee", "text": "Ouvre le projet à ivoire voix contrôle dans vscode.",
-   "expect": [{"tool": "open_project", "args": {"project": "aivoicecontrol|ivoire"}}]},
+   "expect": [{"tool": "open_project", "args": {"project": "orapheo|ivoire"}}]},
   {"id": "sans-outil-blague", "text": "Raconte-moi une blague courte.",
    "expect": [{"tool": null}]},
   {"id": "sans-outil-merci", "text": "Merci, ce sera tout.",

@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol.agent.agent import system_prompt
-from aivoicecontrol.agent.conversation import is_forget_request
-from aivoicecontrol.agent.quick import QuickPaths
-from aivoicecontrol.desktop.applications import App
-from aivoicecontrol.dictation.postprocess import DictationFormatter
-from aivoicecontrol.help import HelpCatalog
-from aivoicecontrol.i18n import get_rules
-from aivoicecontrol.wake.names import answer_kind, is_cancel, is_phrase
-from aivoicecontrol.wake.turn import natural_ending, unfinished
+from orapheo.agent.agent import system_prompt
+from orapheo.agent.conversation import is_forget_request
+from orapheo.agent.quick import QuickPaths
+from orapheo.desktop.applications import App
+from orapheo.dictation.postprocess import DictationFormatter
+from orapheo.help import HelpCatalog
+from orapheo.i18n import get_rules
+from orapheo.wake.names import answer_kind, is_cancel, is_phrase
+from orapheo.wake.turn import natural_ending, unfinished
 
 EN = get_rules("en")
 

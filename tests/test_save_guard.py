@@ -6,14 +6,14 @@ import asyncio
 from mcp.server.mcpserver import MCPServer
 from test_agent import ScriptedLlm, reply
 
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.connectors import save_asked, save_keys, saving_app
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.macros import Macro, MacroBook
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.config import PermissionsConfig
-from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+from orapheo.agent.agent import Agent
+from orapheo.agent.connectors import save_asked, save_keys, saving_app
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.macros import Macro, MacroBook
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.config import PermissionsConfig
+from orapheo.desktop.wayland import ACTIVATED, Window
 
 FREE = Policy(PermissionsConfig(models={"m": {"risky": "allow"}}))
 CRAFT = Window("w1", "Sortie au musée.docx - WordCraft", "ai.storyteller.wordcraft", {ACTIVATED})

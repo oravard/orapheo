@@ -43,7 +43,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
 
 CORPORA = {
     "tune": ROOT / "tests" / "corpus" / "wake_tune.json",
@@ -167,7 +167,7 @@ def snap(names: list[tuple[float, float]], words, audio: np.ndarray) -> list[tup
 
 
 def make_labels(recs: list[Rec]) -> dict:
-    from aivoicecontrol.stt.cuda_libs import preload_nvidia_libs
+    from orapheo.stt.cuda_libs import preload_nvidia_libs
 
     preload_nvidia_libs()
     from faster_whisper import WhisperModel
@@ -211,11 +211,11 @@ def attach_labels(recs: list[Rec]) -> None:
 
 
 def baseline(recs: list[Rec]) -> None:
-    from aivoicecontrol.i18n import get_rules
-    from aivoicecontrol.stt.local import FasterWhisperEngine
-    from aivoicecontrol.wake.listener import WakeEvent, WakeListener
-    from aivoicecontrol.wake.names import name_prompt
-    from aivoicecontrol.wake.vad import StreamingVad
+    from orapheo.i18n import get_rules
+    from orapheo.stt.local import FasterWhisperEngine
+    from orapheo.wake.listener import WakeEvent, WakeListener
+    from orapheo.wake.names import name_prompt
+    from orapheo.wake.vad import StreamingVad
 
     engine = FasterWhisperEngine("large-v3-turbo")
     engine.load()
@@ -593,7 +593,7 @@ CONFIRM_PROMPT = "Bon, c'est fait. Jason, ouvre le dossier Documents."
 def fusion(spec: str, recs: list[Rec], thresholds: list[float]) -> None:
     """The comparison raises an alert (wider threshold); Whisper turbo confirms on the seconds
     around it: the name must start a sentence (first word, after . ! ? …, or after a pause)."""
-    from aivoicecontrol.stt.local import FasterWhisperEngine
+    from orapheo.stt.local import FasterWhisperEngine
 
     feat = make_features(spec)
     engine = FasterWhisperEngine("large-v3-turbo")

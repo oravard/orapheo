@@ -1,11 +1,11 @@
-# AIVoiceControl installer for Windows 10/11 (x64), for beta testers.
+# Orapheo installer for Windows 10/11 (x64), for beta testers.
 # Started by « Installer.cmd » (double click) from the extracted archive; can be run again to
 # update: the settings are kept. Written in UTF-8 with a byte order mark (Windows PowerShell 5.1
 # reads a file without it in the ANSI code page) and CRLF line ends: scripts/make_beta.py takes care.
 #Requires -Version 5.1
 
 $ErrorActionPreference = 'Stop'
-$Src = Join-Path $PSScriptRoot 'aivoicecontrol'
+$Src = Join-Path $PSScriptRoot 'orapheo'
 $VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
 $VcMin = [version]'14.40'
 
@@ -24,10 +24,10 @@ function Fail([string]$m) {
 }
 
 if (Test-Path (Join-Path $PSScriptRoot 'VERSION.txt')) {
-    Write-Host ('AIVoiceControl ' + (Get-Content (Join-Path $PSScriptRoot 'VERSION.txt') -Raw).Trim())
+    Write-Host ('Orapheo ' + (Get-Content (Join-Path $PSScriptRoot 'VERSION.txt') -Raw).Trim())
 }
 if (-not (Test-Path (Join-Path $Src 'pyproject.toml'))) {
-    Fail "Dossier « aivoicecontrol » introuvable à côté de ce script : extraire toute l'archive (clic droit > Extraire tout…), puis lancer Installer.cmd depuis le dossier extrait."
+    Fail "Dossier « orapheo » introuvable à côté de ce script : extraire toute l'archive (clic droit > Extraire tout…), puis lancer Installer.cmd depuis le dossier extrait."
 }
 
 # --- 1. This computer -----------------------------------------------------------------------
@@ -93,17 +93,33 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 Info (uv --version)
 
 # --- 4. The application ---------------------------------------------------------------------
-Step "Installation d'AIVoiceControl"
-# A running assistant holds its program files: stopped first (an update).
+Step "Installation d'Orapheo"
+# A running assistant holds its program files: stopped first (an update). Found by its command
+# line too: the launcher of the tool's environment starts uv's own Python as a child process,
+# which outlives the launcher stopped alone.
 $toolsDir = (uv tool dir).Trim()
+# 'aivoicecontrol': the application's name until December 2026 (AIVoiceControl), replaced here
 $running = @(Get-CimInstance Win32_Process | Where-Object {
-    $_.ExecutablePath -and $_.ExecutablePath.StartsWith((Join-Path $toolsDir 'aivoicecontrol'), 'OrdinalIgnoreCase')
+    $path = $_.ExecutablePath
+    ($_.CommandLine -match '\s-m\s+(orapheo|aivoicecontrol)(\s|\.|$)') -or
+    ($path -and @('orapheo', 'aivoicecontrol' | Where-Object {
+        $path.StartsWith((Join-Path $toolsDir $_) + '\', 'OrdinalIgnoreCase')
+    }).Count -gt 0)
 })
 if ($running.Count -gt 0) {
-    Info "AIVoiceControl est en marche (mise à jour)."
-    if (-not (Ask "Le quitter pour continuer ?")) { Fail "Quitter AIVoiceControl (icône > Quitter), puis relancer Installer.cmd." }
+    Info "Orapheo est en marche (mise à jour)."
+    if (-not (Ask "Le quitter pour continuer ?")) { Fail "Quitter Orapheo (icône > Quitter), puis relancer Installer.cmd." }
     $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 1
+}
+if (Test-Path (Join-Path $toolsDir 'aivoicecontrol')) {
+    Info "Ancienne version trouvée (AIVoiceControl) : remplacée par Orapheo, réglages conservés."
+    uv tool uninstall aivoicecontrol
+}
+$oldConfDir = Join-Path $env:APPDATA 'aivoicecontrol'
+if ((Test-Path $oldConfDir) -and -not (Test-Path (Join-Path $env:APPDATA 'orapheo'))) {
+    Move-Item $oldConfDir (Join-Path $env:APPDATA 'orapheo')
+    Info "réglages déplacés dans $(Join-Path $env:APPDATA 'orapheo')"
 }
 # A NVIDIA card with its driver (nvidia-smi comes with it): transcription on the GPU, with the
 # cuBLAS libraries (option cuda, about 600 MB more).
@@ -135,12 +151,12 @@ try {
     Pop-Location
 }
 if ($code -ne 0) { Fail "L'installation a échoué (code $code). Copier ce qui précède pour le signaler." }
-$aivc = Join-Path (uv tool dir --bin).Trim() 'aivc.exe'
-if (-not (Test-Path $aivc)) { Fail "aivc.exe introuvable après l'installation ($aivc)." }
+$orapheo = Join-Path (uv tool dir --bin).Trim() 'orapheo.exe'
+if (-not (Test-Path $orapheo)) { Fail "orapheo.exe introuvable après l'installation ($orapheo)." }
 
 # --- 5. Settings ----------------------------------------------------------------------------
 Step 'Réglages'
-$confDir = Join-Path $env:APPDATA 'aivoicecontrol'
+$confDir = Join-Path $env:APPDATA 'orapheo'
 $conf = Join-Path $confDir 'config.toml'
 if (Test-Path $conf) {
     Info "réglages existants conservés ($conf)"
@@ -157,15 +173,15 @@ if (Test-Path $conf) {
 
 # --- 6. Start menu, autostart and checks ----------------------------------------------------
 Step 'Menu Démarrer, démarrage avec Windows, vérification'
-& $aivc setup
-if ($LASTEXITCODE -ne 0) { Warn "« aivc setup » signale un problème (voir ci-dessus)." }
+& $orapheo setup
+if ($LASTEXITCODE -ne 0) { Warn "« orapheo setup » signale un problème (voir ci-dessus)." }
 
 Step 'Terminé'
-Info "AIVoiceControl est dans le menu Démarrer et démarrera avec Windows."
+Info "Orapheo est dans le menu Démarrer et démarrera avec Windows."
 Info "Au premier lancement, les modèles se téléchargent (1 à 2 Go) : la première dictée est lente."
 Info "Ensuite : icône près de l'horloge > Configuration… > onglet « Commandes vocales » : saisir votre clé OpenRouter."
 Info "Voir LISEZMOI.txt pour la suite."
-if (Ask 'Lancer AIVoiceControl maintenant ?') {
-    $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'AIVoiceControl.lnk'
-    if (Test-Path $lnk) { Start-Process $lnk } else { Start-Process $aivc -ArgumentList 'tray' -WindowStyle Hidden }
+if (Ask 'Lancer Orapheo maintenant ?') {
+    $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Orapheo.lnk'
+    if (Test-Path $lnk) { Start-Process $lnk } else { Start-Process $orapheo -ArgumentList 'tray' -WindowStyle Hidden }
 }

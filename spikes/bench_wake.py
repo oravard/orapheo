@@ -32,8 +32,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
-from aivoicecontrol.stt.local import FasterWhisperEngine  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
+from orapheo.stt.local import FasterWhisperEngine  # noqa: E402
 
 CORPUS = ROOT / "tests" / "corpus" / "wake.json"
 AUDIO_DIR = ROOT / "tests" / "corpus" / "audio"

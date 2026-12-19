@@ -3,16 +3,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aivoicecontrol.dictation.prompt import build_prompt
-from aivoicecontrol.dictation.vad import trim_silence
+from orapheo.dictation.prompt import build_prompt
+from orapheo.dictation.vad import trim_silence
 
 AUDIO = Path(__file__).parent / "corpus" / "audio"
 
 
 def test_dictee_prompt_has_spelled_punctuation_and_vocabulary():
-    prompt = build_prompt("fr", "dictee", ["AIVoiceControl", " pytest ", ""])
+    prompt = build_prompt("fr", "dictee", ["Orapheo", " pytest ", ""])
     assert "virgule" in prompt and "point d'interrogation" in prompt
-    assert prompt.endswith("AIVoiceControl pytest")
+    assert prompt.endswith("Orapheo pytest")
     assert "," not in prompt and "?" not in prompt  # no symbols: they would leak into the style
 
 
@@ -38,7 +38,7 @@ def _wav(name):
     path = AUDIO / name
     if not path.exists():
         pytest.skip("personal corpus recordings not available")
-    from aivoicecontrol.audio import read_wav
+    from orapheo.audio import read_wav
 
     return read_wav(path)
 
@@ -66,7 +66,7 @@ def test_vad_keeps_no_room_noise():
 
 
 def test_level_gate():
-    from aivoicecontrol.wake.vad import FRAME, LevelGate
+    from orapheo.wake.vad import FRAME, LevelGate
 
     gate = LevelGate(db=6, frames=2)
     rng = np.random.default_rng(0)

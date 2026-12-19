@@ -28,7 +28,7 @@ def ensure_cuda_libs() -> None:
     The dynamic loader reads LD_LIBRARY_PATH only at process start, so we set it
     and re-exec ourselves once.
     """
-    if os.environ.get("_AIVC_CUDA_LIBS"):
+    if os.environ.get("_ORAPHEO_CUDA_LIBS"):
         return
     import site
 
@@ -38,7 +38,7 @@ def ensure_cuda_libs() -> None:
     if dirs:
         env = dict(os.environ)
         env["LD_LIBRARY_PATH"] = os.pathsep.join([*dirs, env.get("LD_LIBRARY_PATH", "")])
-        env["_AIVC_CUDA_LIBS"] = "1"
+        env["_ORAPHEO_CUDA_LIBS"] = "1"
         os.execve(sys.executable, [sys.executable, *sys.argv], env)
 
 

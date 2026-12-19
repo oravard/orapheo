@@ -8,10 +8,10 @@ import subprocess
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol import documents
-from aivoicecontrol.desktop.wayland import ACTIVATED, Window
-from aivoicecontrol.mcp_servers import desktop
-from aivoicecontrol.mcp_servers import documents as server
+from orapheo import documents
+from orapheo.desktop.wayland import ACTIVATED, Window
+from orapheo.mcp_servers import desktop
+from orapheo.mcp_servers import documents as server
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows documents")
 

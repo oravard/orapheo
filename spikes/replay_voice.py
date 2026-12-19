@@ -26,13 +26,13 @@ sys.path.insert(0, str(ROOT / "spikes"))
 
 from bench_wake_match import LABELS, attach_labels, load_recs  # noqa: E402
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE  # noqa: E402
-from aivoicecontrol.i18n import get_rules  # noqa: E402
-from aivoicecontrol.stt.local import FasterWhisperEngine  # noqa: E402
-from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
-from aivoicecontrol.wake.names import from_name, name_prompt, name_starts_sentence, strip_name  # noqa: E402
-from aivoicecontrol.wake.vad import StreamingVad  # noqa: E402
-from aivoicecontrol.wake.voice import Encoder, VoiceMatcher, build_voice  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE  # noqa: E402
+from orapheo.i18n import get_rules  # noqa: E402
+from orapheo.stt.local import FasterWhisperEngine  # noqa: E402
+from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
+from orapheo.wake.names import from_name, name_prompt, name_starts_sentence, strip_name  # noqa: E402
+from orapheo.wake.vad import StreamingVad  # noqa: E402
+from orapheo.wake.voice import Encoder, VoiceMatcher, build_voice  # noqa: E402
 
 
 def main() -> int:

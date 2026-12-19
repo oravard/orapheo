@@ -1,10 +1,10 @@
-// AIVoiceControl's own MCP server inside VS Code / VSCodium: the voice assistant joins it at
+// Orapheo's own MCP server inside VS Code / VSCodium: the voice assistant joins it at
 // http://127.0.0.1:<port>/mcp (Streamable HTTP) with the token the assistant wrote when it
 // installed this extension (« vscode-token » in its configuration folder). No token file: no
 // server (the extension does nothing until the assistant sets it up).
 //
 // Every window runs its own copy of the extension; one address only: the window last in front
-// holds it. A window coming in front asks the holder to let it go (POST /aivc/handover), then
+// holds it. A window coming in front asks the holder to let it go (POST /orapheo/handover), then
 // listens; the assistant, finding its session unknown, joins again.
 
 import { randomUUID, timingSafeEqual } from "crypto";
@@ -19,7 +19,7 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as tools from "./tools";
 
-const VERSION = "0.1.3";
+const VERSION = "0.2.0";
 const MAX_BODY = 4 * 1024 * 1024;
 const LISTEN_TRIES = 20;
 const LISTEN_WAIT_MS = 100;
@@ -33,15 +33,15 @@ function say(message: string): void {
 /** The assistant's configuration folder (its appdirs.config_dir). */
 export function configDir(): string {
   const xdg = process.env.XDG_CONFIG_HOME;
-  if (xdg) return path.join(xdg, "aivoicecontrol");
+  if (xdg) return path.join(xdg, "orapheo");
   if (process.platform === "win32")
-    return path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), "aivoicecontrol");
-  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "aivoicecontrol");
-  return path.join(os.homedir(), ".config", "aivoicecontrol");
+    return path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), "orapheo");
+  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "orapheo");
+  return path.join(os.homedir(), ".config", "orapheo");
 }
 
 function tokenFile(): string {
-  return process.env.AIVC_VSCODE_TOKEN_FILE || path.join(configDir(), "vscode-token");
+  return process.env.ORAPHEO_VSCODE_TOKEN_FILE || path.join(configDir(), "vscode-token");
 }
 
 function readToken(): string | undefined {
@@ -54,14 +54,14 @@ function readToken(): string | undefined {
 }
 
 function port(): number {
-  const env = Number(process.env.AIVC_VSCODE_PORT);
+  const env = Number(process.env.ORAPHEO_VSCODE_PORT);
   if (env > 0) return env;
-  return vscode.workspace.getConfiguration("aivoicecontrol").get<number>("port", 8767);
+  return vscode.workspace.getConfiguration("orapheo").get<number>("port", 8767);
 }
 
 function authorized(req: http.IncomingMessage, token: string): boolean {
   const header = req.headers.authorization ?? "";
-  const given = header.startsWith("Bearer ") ? header.slice(7).trim() : String(req.headers["x-aivc-token"] ?? "");
+  const given = header.startsWith("Bearer ") ? header.slice(7).trim() : String(req.headers["x-orapheo-token"] ?? "");
   const a = Buffer.from(given);
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -319,7 +319,7 @@ class Holder {
       if (!localRequest(req, this.listening)) return reply(res, 403, "local requests only");
       if (!token || !authorized(req, token)) return reply(res, 401, "unauthorized");
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      if (url.pathname === "/aivc/handover" && req.method === "POST") {
+      if (url.pathname === "/orapheo/handover" && req.method === "POST") {
         res.writeHead(200).end("ok");
         void this.release();
         return;
@@ -362,7 +362,7 @@ class Holder {
 async function handover(at: number, token: string): Promise<void> {
   await new Promise<void>((resolve) => {
     const req = http.request(
-      { host: "127.0.0.1", port: at, path: "/aivc/handover", method: "POST", timeout: 1000, headers: { authorization: `Bearer ${token}` } },
+      { host: "127.0.0.1", port: at, path: "/orapheo/handover", method: "POST", timeout: 1000, headers: { authorization: `Bearer ${token}` } },
       (res) => {
         res.resume();
         res.on("end", () => resolve());
@@ -380,7 +380,7 @@ async function handover(at: number, token: string): Promise<void> {
 let holder: Holder | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
-  log = vscode.window.createOutputChannel("AIVoiceControl");
+  log = vscode.window.createOutputChannel("Orapheo");
   context.subscriptions.push(log);
   context.subscriptions.push(
     vscode.workspace.registerFileSystemProvider(tools.PROPOSAL_SCHEME, new tools.ProposalFiles(), { isCaseSensitive: true }),
@@ -396,8 +396,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
   context.subscriptions.push(
-    vscode.commands.registerCommand("aivoicecontrol.applyProposal", button(() => tools.applyEdit())),
-    vscode.commands.registerCommand("aivoicecontrol.discardProposal", button(() => tools.discardEdit())),
+    vscode.commands.registerCommand("orapheo.applyProposal", button(() => tools.applyEdit())),
+    vscode.commands.registerCommand("orapheo.discardProposal", button(() => tools.discardEdit())),
   );
   holder = new Holder();
   context.subscriptions.push(holder);

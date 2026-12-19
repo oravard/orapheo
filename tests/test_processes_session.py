@@ -13,7 +13,7 @@ import psutil
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.mcp_servers import processes, session
+from orapheo.mcp_servers import processes, session
 
 
 @pytest.fixture
@@ -58,15 +58,15 @@ def test_processes_grouped_by_program():
         fake(10, "firefox", "/usr/lib64/firefox/firefox", 1),
         fake(11, "Isolated Web Co", "/usr/lib64/firefox/firefox", 10),
         fake(12, "bash", "/usr/bin/bash", 10),  # launched from Firefox: its own program
-        fake(13, "aivc", "/usr/bin/python3", 1),
+        fake(13, "orapheo", "/usr/bin/python3", 1),
         fake(14, "python", "/usr/bin/python3", 13),  # a tool server: the assistant
     ]
     assert processes._program_names(procs) == {
         10: "firefox",
         11: "firefox",
         12: "bash",
-        13: "aivc",
-        14: "aivc",
+        13: "orapheo",
+        14: "orapheo",
     }
 
 
@@ -75,7 +75,7 @@ def test_session_and_others_processes_refused(monkeypatch):
     with pytest.raises(ToolError, match="essentiel à la session"):
         processes._check("cosmic-comp", [fake(5, "cosmic-comp", "/usr/bin/cosmic-comp", 1)])
     with pytest.raises(ToolError, match="l'assistant lui-même"):
-        processes._check("aivc", [fake(13, "aivc", "/usr/bin/python3", 1)])
+        processes._check("orapheo", [fake(13, "orapheo", "/usr/bin/python3", 1)])
     with pytest.raises(ToolError, match="un autre utilisateur"):
         processes._check("httpd", [fake(6, "httpd", "/usr/sbin/httpd", 1, uid=0)])
     processes._check("firefox", [fake(10, "firefox", "/usr/lib64/firefox/firefox", 1)])  # allowed
@@ -94,7 +94,7 @@ def commands(monkeypatch):
         if args[:2] == ["busctl", "--system"]:
             out = '{"type":"s","data":["yes"]}'
         elif args[:3] == ["systemctl", "--user", "show"] and "Description" in args:
-            out = f"active\nAIVoiceControl : {state['timer']}\n" if state["timer"] else "inactive\n\n"
+            out = f"active\nOrapheo : {state['timer']}\n" if state["timer"] else "inactive\n\n"
         elif args[0] == "systemd-run":
             state["timer"] = next(a for a in args if a.startswith("--description=")).split(" : ")[1]
         elif args[:3] == ["systemctl", "--user", "stop"]:

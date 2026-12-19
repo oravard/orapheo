@@ -5,12 +5,12 @@ import pytest
 # Tests must never reach the desktop session: Qt would register tray icons on the real panel
 # (COSMIC then keeps a grey ghost for each one) and send real notifications. Set before any
 # Qt import; subprocesses (MCP test servers) inherit it too.
-os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/aivoicecontrol-tests"
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/orapheo-tests"
 # Nor the compositor: the window list and window activation (desktop/wayland.py).
-os.environ["WAYLAND_DISPLAY"] = "/nonexistent/aivoicecontrol-tests-wayland"
+os.environ["WAYLAND_DISPLAY"] = "/nonexistent/orapheo-tests-wayland"
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # On Windows, the window list is asked to Windows itself: kept away too (desktop/wayland.py).
-os.environ["AIVC_TESTS_NO_DESKTOP"] = "1"
+os.environ["ORAPHEO_TESTS_NO_DESKTOP"] = "1"
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +23,8 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
     # Nor their configuration: keys, macros, quick commands (default paths beside config.toml).
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    # Nor their cache (LibreOffice's profile for conversions, the connectors' servers).
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     # The default language follows the system's (config.system_language): French in tests.
     for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
         monkeypatch.delenv(name, raising=False)
@@ -32,7 +34,7 @@ def isolated_state_dir(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def french_texts():
     """Texts shown and said in French (the code's own), whatever a test loaded."""
-    from aivoicecontrol.translations import set_language
+    from orapheo.translations import set_language
 
     set_language("fr")
     yield
@@ -87,7 +89,7 @@ class FakeSpeaker:
 @pytest.fixture(autouse=True)
 def tones(monkeypatch):
     """Never play a sound on the real speakers: the sounds asked for."""
-    from aivoicecontrol.audio import tones as module
+    from orapheo.audio import tones as module
 
     played = []
     monkeypatch.setattr(module, "play", lambda kind, device=None: played.append(kind))
@@ -97,8 +99,8 @@ def tones(monkeypatch):
 @pytest.fixture(autouse=True)
 def speakers(monkeypatch):
     """Never load the real voice (PyTorch, a download the first time): the speakers created."""
-    import aivoicecontrol.tts as tts
-    from aivoicecontrol.tts import pocket
+    import orapheo.tts as tts
+    from orapheo.tts import pocket
 
     made = []
 

@@ -7,11 +7,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from aivoicecontrol.agent.agent import Agent, standard_folders, system_prompt
-from aivoicecontrol.agent.llm import LlmClient, LlmError, LlmReply, ToolCall
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub, is_risky, server_specs
-from aivoicecontrol.config import McpConfig, PermissionsConfig
+from orapheo.agent.agent import Agent, standard_folders, system_prompt
+from orapheo.agent.llm import LlmClient, LlmError, LlmReply, ToolCall
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import ServerSpec, ToolHub, is_risky, server_specs
+from orapheo.config import McpConfig, PermissionsConfig
 
 TEST_SERVER = ServerSpec("test", sys.executable, [str(Path(__file__).with_name("mcp_test_server.py"))])
 
@@ -76,7 +76,7 @@ def test_an_empty_answer_cut_at_the_length_limit_gives_way_to_the_next():
 
 
 def test_a_model_answering_404_is_not_asked_again_at_each_turn(monkeypatch):
-    from aivoicecontrol.agent import llm as llm_module
+    from orapheo.agent import llm as llm_module
 
     seen = []
 
@@ -356,7 +356,7 @@ def test_server_specs(monkeypatch):
         servers=[{"name": "x", "command": "npx", "args": ["srv"], "env": {"K": "v"}}, {"name": "bad"}],
     )
     web, other = server_specs(config)
-    assert web.args == ["-m", "aivoicecontrol.mcp_servers.web"]
+    assert web.args == ["-m", "orapheo.mcp_servers.web"]
     assert web.env["WAYLAND_DISPLAY"] == "wayland-1"  # built-in: whole environment
     assert (other.command, other.args, other.env) == ("npx", ["srv"], {"K": "v"})
 
@@ -417,8 +417,8 @@ class FakeBrowser:
     """A browser window whose shown tab changes with the addresses opened or typed."""
 
     def __init__(self, monkeypatch, pages=None, activates=True):
-        from aivoicecontrol.desktop import keys, page, wayland
-        from aivoicecontrol.mcp_servers import web
+        from orapheo.desktop import keys, page, wayland
+        from orapheo.mcp_servers import web
 
         self.wayland = wayland
         self.pages = pages or {}
@@ -475,7 +475,7 @@ class FakeBrowser:
         self.typed = text
 
     async def read_page(self, choose, max_chars=5000, controls_only=None):
-        from aivoicecontrol.desktop.page import PageRead
+        from orapheo.desktop.page import PageRead
 
         window = next((w for w in self.windows if choose(w)), None)
         if window is None or window.title not in self.pages:
@@ -486,7 +486,7 @@ class FakeBrowser:
 def ctx(request):
     from types import SimpleNamespace
 
-    from aivoicecontrol.agent.tools import REQUEST_META
+    from orapheo.agent.tools import REQUEST_META
 
     return SimpleNamespace(request_context=SimpleNamespace(meta={REQUEST_META: request}))
 
@@ -494,7 +494,7 @@ def ctx(request):
 def test_web_search_tool(monkeypatch):
     import asyncio
 
-    from aivoicecontrol.mcp_servers import web
+    from orapheo.mcp_servers import web
 
     lyon = "https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Lyon"
     b = FakeBrowser(monkeypatch)
@@ -506,7 +506,7 @@ def test_web_search_tool(monkeypatch):
         "heading « Météo Lyon »\n  paragraph : Demain : 12 °C, averses"
     )
     assert "la lire avec read_window" in asyncio.run(web.web_search("introuvable"))
-    monkeypatch.setenv("AIVC_DESKTOP", '{"read_windows": false}')
+    monkeypatch.setenv("ORAPHEO_DESKTOP", '{"read_windows": false}')
     assert asyncio.run(web.web_search("météo Lyon")) == (
         "Recherche « météo Lyon » ouverte dans le navigateur (nouvel onglet)."
     )
@@ -517,7 +517,7 @@ def test_web_search_tool(monkeypatch):
 def test_the_pages_of_a_request_share_one_tab(monkeypatch):
     import asyncio
 
-    from aivoicecontrol.mcp_servers import web
+    from orapheo.mcp_servers import web
 
     b = FakeBrowser(monkeypatch)
     for query in ("DeepSeek gratuit", "DeepSeek API prix"):
@@ -543,7 +543,7 @@ def test_the_pages_of_a_request_share_one_tab(monkeypatch):
 def test_a_new_tab_when_the_request_tab_is_not_shown(monkeypatch):
     import asyncio
 
-    from aivoicecontrol.mcp_servers import web
+    from orapheo.mcp_servers import web
 
     b = FakeBrowser(monkeypatch)
     b.pages[b.title(web.search_url("météo Brest"))] = "Brest"
@@ -568,7 +568,7 @@ def test_a_new_tab_when_the_request_tab_is_not_shown(monkeypatch):
 def test_an_address_is_opened_not_searched(monkeypatch):
     import asyncio
 
-    from aivoicecontrol.mcp_servers import web
+    from orapheo.mcp_servers import web
 
     b = FakeBrowser(monkeypatch)
     url = "https://mwm.ai/fr/apps/deepsync-multi-ai-assistant/6760448998"
@@ -626,7 +626,7 @@ def test_suspend_follows_the_model_level_unlike_a_shutdown():
 
 
 def test_rule_reason_names_the_setting():
-    from aivoicecontrol.agent.permissions import rule_reason
+    from orapheo.agent.permissions import rule_reason
 
     assert "Autorisations" in rule_reason("m", "wipe", "test", True, "risk")
     assert "à risque avec confirmation" in rule_reason("m", "wipe", "test", True, "risk")
@@ -636,7 +636,7 @@ def test_rule_reason_names_the_setting():
 
 
 def test_stricter_fallbacks_are_named():
-    from aivoicecontrol.agent.permissions import stricter_fallbacks
+    from orapheo.agent.permissions import stricter_fallbacks
 
     config = PermissionsConfig(
         models={"a": {"risky": "allow"}, "b": {"risky": "confirm"}, "c": {"risky": "allow"}}
@@ -761,7 +761,7 @@ def test_fallback_after_a_model_set_aside_says_why():
 
 
 def test_null_words_in_optional_arguments_are_dropped():
-    from aivoicecontrol.agent.agent import clean_arguments
+    from orapheo.agent.agent import clean_arguments
 
     schema = {"properties": {"name": {}, "folder": {}, "ports": {}}, "required": ["name"]}
     assert clean_arguments({"name": "None", "folder": " None ", "ports": False}, schema) == {
@@ -776,8 +776,8 @@ def test_null_words_in_optional_arguments_are_dropped():
 
 
 def test_request_taken_back_before_a_tool_leaves_no_trace():
-    from aivoicecontrol.agent.conversation import Conversation
-    from aivoicecontrol.agent.ticket import RequestWithdrawn
+    from orapheo.agent.conversation import Conversation
+    from orapheo.agent.ticket import RequestWithdrawn
 
     llm = ScriptedLlm(reply("", ToolCall("1", "add", {"a": 2, "b": 3})), reply("5"))
     conversation = Conversation(size=3)
@@ -795,7 +795,7 @@ def test_request_taken_back_before_a_tool_leaves_no_trace():
 
 
 def test_request_taken_back_stops_waiting_for_the_model():
-    from aivoicecontrol.agent.ticket import RequestWithdrawn
+    from orapheo.agent.ticket import RequestWithdrawn
 
     class SlowLlm:
         cancelled = False
@@ -825,8 +825,8 @@ def test_request_taken_back_stops_waiting_for_the_model():
 def test_request_cancelled_between_two_tools_keeps_what_was_done():
     """« Laisse tomber » after a first tool call: the second is not called; the first stays in
     the conversation and the journal."""
-    from aivoicecontrol.agent.conversation import Conversation
-    from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
+    from orapheo.agent.conversation import Conversation
+    from orapheo.agent.ticket import RequestWithdrawn, Ticket
 
     llm = ScriptedLlm(
         reply("", ToolCall("1", "add", {"a": 2, "b": 3}), ToolCall("2", "add", {"a": 1, "b": 1}))
@@ -852,7 +852,7 @@ def test_request_cancelled_between_two_tools_keeps_what_was_done():
 
 
 def test_request_cancelled_during_a_confirmation_calls_nothing():
-    from aivoicecontrol.agent.ticket import RequestWithdrawn, Ticket
+    from orapheo.agent.ticket import RequestWithdrawn, Ticket
 
     ticket = Ticket()
 
@@ -869,7 +869,7 @@ def test_request_cancelled_during_a_confirmation_calls_nothing():
 def test_a_search_through_the_whole_home_folder_is_asked_unless_said(monkeypatch, tmp_path):
     """The names found go to the model: only when the request says so, else asked, even for a
     model allowed everything (models give folder="~" of themselves)."""
-    from aivoicecontrol.agent.journal import action_request
+    from orapheo.agent.journal import action_request
 
     monkeypatch.setenv("HOME", str(tmp_path))
 
@@ -902,7 +902,7 @@ def test_a_search_through_the_whole_home_folder_is_asked_unless_said(monkeypatch
 
 def test_home_hidden_from_and_given_to_outside_servers(monkeypatch, tmp_path):
     """GIMP answers with full paths (the user name), and takes none written with « ~ »."""
-    from aivoicecontrol.agent.tools import home_as_tilde, with_full_home
+    from orapheo.agent.tools import home_as_tilde, with_full_home
 
     home = "/home/jdupont"
     text = "Exporté : /home/jdupont/Téléchargements/a.jpg, /home/jdupont, /home/jdupont2/x"
@@ -917,7 +917,7 @@ def test_home_hidden_from_and_given_to_outside_servers(monkeypatch, tmp_path):
         "c": "texte ~/",
     }
     assert ServerSpec("gimp", "uvx", ["gimp3-mcp"]).outside
-    assert not ServerSpec("web", sys.executable, ["-m", "aivoicecontrol.mcp_servers.web"]).outside
+    assert not ServerSpec("web", sys.executable, ["-m", "orapheo.mcp_servers.web"]).outside
 
 
 # --- images rendered by tools (GIMP's snapshot) ------------------------------------------------
@@ -951,7 +951,7 @@ def test_images_sent_only_to_models_that_see_them():
 
 
 def test_only_the_last_images_kept():
-    from aivoicecontrol.agent.agent import IMAGE_REMOVED, add_images
+    from orapheo.agent.agent import IMAGE_REMOVED, add_images
 
     messages = [{"role": "user", "content": "voir"}]
     for n in range(3):
@@ -975,6 +975,6 @@ def test_tool_image_follows_the_tools_answers():
     assert messages[-1]["role"] == "user" and messages[-1]["content"][1]["image_url"]["url"].startswith(
         "data:image/png;base64,"
     )
-    from aivoicecontrol.agent.journal import to_record
+    from orapheo.agent.journal import to_record
 
     assert "base64" not in json.dumps(to_record(result))  # never in the journal

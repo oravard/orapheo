@@ -6,18 +6,18 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-import aivoicecontrol.agent.runner as runner
-import aivoicecontrol.audio.capture as capture
-import aivoicecontrol.desktop.wayland as wayland
-import aivoicecontrol.dictation.service as service_module
-import aivoicecontrol.dictation.vad as vad
-import aivoicecontrol.platform as platform
-import aivoicecontrol.stt as stt
-from aivoicecontrol.agent.agent import AgentResult
-from aivoicecontrol.config import Config
-from aivoicecontrol.dictation.pipeline import Stage
-from aivoicecontrol.dictation.service import DictationService, engine_reusable
-from aivoicecontrol.dictation.timings import read_log
+import orapheo.agent.runner as runner
+import orapheo.audio.capture as capture
+import orapheo.desktop.wayland as wayland
+import orapheo.dictation.service as service_module
+import orapheo.dictation.vad as vad
+import orapheo.platform as platform
+import orapheo.stt as stt
+from orapheo.agent.agent import AgentResult
+from orapheo.config import Config
+from orapheo.dictation.pipeline import Stage
+from orapheo.dictation.service import DictationService, engine_reusable
+from orapheo.dictation.timings import read_log
 
 
 class FakeEngine:
@@ -153,7 +153,7 @@ def fakes(monkeypatch):
     monkeypatch.setattr(platform, "create_text_injector", lambda config: made["injector"])
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
     monkeypatch.setattr(vad, "warm_up", lambda: None)
-    import aivoicecontrol.stt.local as local
+    import orapheo.stt.local as local
 
     monkeypatch.setattr(local, "computes_float16", lambda: True)  # the dictation's model reused
     # never the user's desktop
@@ -288,12 +288,12 @@ def loaded(statuses, config=None):
 def test_voice_command_goes_to_the_agent(fakes):
     statuses = []
     service = loaded(statuses)
-    fakes["engine"].text = "Ouvre le projet AIVoiceControl."
+    fakes["engine"].text = "Ouvre le projet Orapheo."
     run_dictation(service, fakes["command_hotkey"])
     (agent,) = FakeRunner.instances
-    assert agent.started and agent.submitted == ["Ouvre le projet AIVoiceControl."]
+    assert agent.started and agent.submitted == ["Ouvre le projet Orapheo."]
     assert agent.voice == {
-        "heard": "Ouvre le projet AIVoiceControl.",
+        "heard": "Ouvre le projet Orapheo.",
         "audio_s": 1.0,
         "speech_s": 1.0,
         "stt_s": 0.0,
@@ -304,7 +304,7 @@ def test_voice_command_goes_to_the_agent(fakes):
     answer = statuses[-1]
     assert answer.command and answer.text == "C'est ouvert."
     assert answer.message == "C'est ouvert.\nAucune action effectuée."
-    assert answer.raw == "Ouvre le projet AIVoiceControl."
+    assert answer.raw == "Ouvre le projet Orapheo."
     assert read_log() == []  # commands are not in the dictation latency log
     assert agent.desktop == "Fenêtre au premier plan : aucune (le bureau)."
     service.stop()
@@ -429,7 +429,7 @@ def test_no_waiting_sentence_over_the_user(fakes, speakers, monkeypatch):
 def test_no_waiting_sentence_over_a_confirmation(fakes, speakers, monkeypatch):
 
     _pending, config = late_answers(monkeypatch)
-    from aivoicecontrol.agent.agent import Action
+    from orapheo.agent.agent import Action
 
     asked = []
 
@@ -461,7 +461,7 @@ def test_reading_aloud_switched_off_and_on(fakes, speakers):
 
 
 def test_reading_aloud_not_installed(fakes, speakers, monkeypatch):
-    from aivoicecontrol.tts import pocket
+    from orapheo.tts import pocket
 
     monkeypatch.setattr(pocket, "available", lambda: False)
     service = loaded([])
@@ -551,7 +551,7 @@ class FakeListener:
 
 @pytest.fixture
 def hands_free(fakes, monkeypatch):
-    import aivoicecontrol.wake.listener as listener
+    import orapheo.wake.listener as listener
 
     FakeListener.instances = []
     monkeypatch.setattr(listener, "WakeListener", FakeListener)
@@ -582,7 +582,7 @@ def test_hands_free_listens_for_the_name(hands_free, fakes):
 
 
 def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):
-    from aivoicecontrol.wake.listener import WakeEvent
+    from orapheo.wake.listener import WakeEvent
 
     service, wake, statuses = hands_free
     wake.on_event(WakeEvent.WAKE, None)
@@ -600,7 +600,7 @@ def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers
 
 
 def test_dictation_request_starts_a_streaming_dictation(hands_free, fakes, speakers):
-    from aivoicecontrol.dictation.stream import DictationEnd, StreamingDictation
+    from orapheo.dictation.stream import DictationEnd, StreamingDictation
 
     service, wake, statuses = hands_free
     fakes["engine"].stream_words = lambda audio, prompt=None: []
@@ -625,7 +625,7 @@ def test_key_request_opens_no_follow_up(hands_free, fakes):
 
 
 def test_hands_free_events_reach_the_status(hands_free):
-    from aivoicecontrol.wake.listener import WakeEvent
+    from orapheo.wake.listener import WakeEvent
 
     _, wake, statuses = hands_free
     for event in (WakeEvent.CANCEL, WakeEvent.FOLLOW_UP, WakeEvent.STANDBY):
@@ -666,8 +666,8 @@ def test_hands_free_needs_the_agent(fakes):
 
 
 def test_cloud_dictation_looks_for_the_name_locally(fakes, monkeypatch):
-    import aivoicecontrol.stt.local as local
-    import aivoicecontrol.wake.listener as listener
+    import orapheo.stt.local as local
+    import orapheo.wake.listener as listener
 
     FakeListener.instances = []
     monkeypatch.setattr(listener, "WakeListener", FakeListener)
@@ -722,8 +722,8 @@ def test_nothing_said_with_a_key_stays_silent(hands_free, fakes, speakers):
 
 
 def test_hands_free_sounds_when_asked(fakes, monkeypatch, tones):
-    import aivoicecontrol.wake.listener as listener
-    from aivoicecontrol.wake.listener import WakeEvent
+    import orapheo.wake.listener as listener
+    from orapheo.wake.listener import WakeEvent
 
     FakeListener.instances = []
     monkeypatch.setattr(listener, "WakeListener", FakeListener)
@@ -740,7 +740,7 @@ def test_hands_free_sounds_when_asked(fakes, monkeypatch, tones):
 def test_hands_free_request_taken_back_then_completed(hands_free, fakes):
     """« Ouvre le dossier Images. » [speech resumes at once] « Non, Vidéos »: the first request is
     withdrawn before any effect; the interface stops waiting for it."""
-    from aivoicecontrol.wake.listener import WakeEvent
+    from orapheo.wake.listener import WakeEvent
 
     service, wake, statuses = hands_free
     FakeRunner.hold = True
@@ -763,7 +763,7 @@ def test_hands_free_request_taken_back_then_completed(hands_free, fakes):
 
 
 def test_hands_free_request_that_acted_is_not_taken_back(hands_free, fakes):
-    from aivoicecontrol.wake.listener import WakeEvent
+    from orapheo.wake.listener import WakeEvent
 
     service, wake, statuses = hands_free
     FakeRunner.hold = True
@@ -830,7 +830,7 @@ def test_forget_with_nothing_under_way_forgets_the_conversation(fakes):
 
 
 def test_hands_free_request_ending_with_cancel_is_dropped(hands_free, fakes, speakers):
-    from aivoicecontrol.wake.listener import WakeEvent
+    from orapheo.wake.listener import WakeEvent
 
     service, wake, statuses = hands_free
     fakes["engine"].text = "Jason, ouvre le navigateur, non, laisse tomber."
@@ -847,8 +847,8 @@ def test_hands_free_request_ending_with_cancel_is_dropped(hands_free, fakes, spe
 @pytest.fixture
 def asking(fakes, monkeypatch):
     """Hands-free service whose window (a future) is asked to confirm moving a file to the bin."""
-    import aivoicecontrol.wake.listener as listener
-    from aivoicecontrol.agent.agent import Action
+    import orapheo.wake.listener as listener
+    from orapheo.agent.agent import Action
 
     FakeListener.instances = []
     monkeypatch.setattr(listener, "WakeListener", FakeListener)
@@ -961,7 +961,7 @@ class FakeFeeder:
         pass
 
     def stop(self, reason=None):
-        from aivoicecontrol.dictation.stream import DictationEnd
+        from orapheo.dictation.stream import DictationEnd
 
         self.stops.append(reason or DictationEnd.STOPPED)
 
@@ -973,7 +973,7 @@ class FakeFeeder:
 
 @pytest.fixture
 def feeders(fakes, monkeypatch):
-    import aivoicecontrol.dictation.stream as stream
+    import orapheo.dictation.stream as stream
 
     FakeFeeder.instances = []
     monkeypatch.setattr(stream, "StreamFeeder", FakeFeeder)
@@ -989,7 +989,7 @@ def double_tap(hotkey):
 
 
 def test_double_tap_starts_a_streaming_dictation_a_tap_ends_it(fakes, feeders, tones, speakers, monkeypatch):
-    from aivoicecontrol.dictation.stream import DictationEnd
+    from orapheo.dictation.stream import DictationEnd
 
     statuses, config = [], Config()
     config.audio.keep_open = False  # the microphone opens with the keys only
@@ -1024,7 +1024,7 @@ def test_double_tap_starts_a_streaming_dictation_a_tap_ends_it(fakes, feeders, t
 
 
 def test_keyboard_dictation_hands_the_microphone_back_to_the_standby(hands_free, fakes, feeders, tones):
-    from aivoicecontrol.dictation.stream import DictationEnd
+    from orapheo.dictation.stream import DictationEnd
 
     service, wake, statuses = hands_free
     recorder = service.pipeline.recorder
@@ -1039,7 +1039,7 @@ def test_keyboard_dictation_hands_the_microphone_back_to_the_standby(hands_free,
 
 
 def test_command_key_ends_a_keyboard_dictation_once_held(fakes, feeders, monkeypatch):
-    from aivoicecontrol.dictation.stream import DictationEnd
+    from orapheo.dictation.stream import DictationEnd
 
     service = loaded([])
     double_tap(fakes["hotkey"])
@@ -1058,7 +1058,7 @@ def test_command_key_ends_a_keyboard_dictation_once_held(fakes, feeders, monkeyp
 
 
 def test_the_name_looked_for_by_a_small_model_unless_the_gpu_computes_float16(fakes, monkeypatch):
-    import aivoicecontrol.stt.local as local
+    import orapheo.stt.local as local
 
     service = DictationService(Config(), lambda status: None)
     service.engine = fakes["engine"]
@@ -1082,7 +1082,7 @@ def test_the_name_looked_for_by_a_small_model_unless_the_gpu_computes_float16(fa
 
 
 def test_keyboard_dictation_needs_a_local_whisper(fakes, monkeypatch):
-    import aivoicecontrol.dictation.stream as stream
+    import orapheo.dictation.stream as stream
 
     monkeypatch.setattr(stream, "StreamFeeder", FakeFeeder)
     statuses = []
@@ -1157,7 +1157,7 @@ def test_dictation_asked_by_the_agent(hands_free, fakes, feeders, speakers):
     import threading
     import time
 
-    from aivoicecontrol.dictation.stream import DictationEnd, Piece
+    from orapheo.dictation.stream import DictationEnd, Piece
 
     service, wake, statuses = hands_free
     recorder = service.pipeline.recorder
@@ -1188,7 +1188,7 @@ def test_dictation_asked_by_the_agent(hands_free, fakes, feeders, speakers):
 
 
 def test_dictation_asked_by_the_agent_given_up_when_nobody_speaks(fakes, feeders, speakers):
-    from aivoicecontrol.dictation.stream import DictationEnd
+    from orapheo.dictation.stream import DictationEnd
 
     service = loaded([])
     assert service.dictate_for_agent(start_timeout_s=0.05) == ("", "silent")
@@ -1203,8 +1203,8 @@ def test_dictation_asked_by_the_agent_given_up_when_nobody_speaks(fakes, feeders
 
 def test_each_spoken_answer_noted_in_the_journal(asking, fakes):
     """A « oui » taken for a no (18 December 2026) left no trace of what was heard."""
-    from aivoicecontrol.agent.agent import Action, AgentResult
-    from aivoicecontrol.agent.journal import to_record
+    from orapheo.agent.agent import Action, AgentResult
+    from orapheo.agent.journal import to_record
 
     service, wake, _, _ = asking
     action = Action("trash_path", {"path": "~/a.txt"})

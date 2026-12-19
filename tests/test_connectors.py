@@ -6,10 +6,10 @@ import os
 
 from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.connectors import USE_APP_TOOL, named
-from aivoicecontrol.agent.journal import ActionJournal, application_of, read_journal
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
+from orapheo.agent.agent import Agent
+from orapheo.agent.connectors import USE_APP_TOOL, named
+from orapheo.agent.journal import ActionJournal, application_of, read_journal
+from orapheo.agent.tools import ServerSpec, ToolHub
 
 CALC = ServerSpec(
     "calculette",
@@ -89,7 +89,7 @@ def test_unknown_application_and_new_conversation():
 
 
 def test_home_given_as_a_full_path_to_an_application():
-    from aivoicecontrol.agent.agent import expand_home
+    from orapheo.agent.agent import expand_home
 
     home = os.path.expanduser("~")
     assert expand_home({"path": "~/Documents/a.docx", "n": 2, "text": "~ et ~/"}) == {
@@ -108,7 +108,7 @@ def test_named():
 def test_hands_free_advice_only_for_a_request_said_hands_free():
     from dataclasses import replace
 
-    from aivoicecontrol.agent.connectors import activation_text
+    from orapheo.agent.connectors import activation_text
 
     spec = replace(CALC, hands_free="Mains libres : en faire une copie.")
     assert "Mains libres" not in activation_text(spec, ["add"])

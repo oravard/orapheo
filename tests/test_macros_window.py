@@ -8,8 +8,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from aivoicecontrol.agent.macros import Macro, MacroBook  # noqa: E402
-from aivoicecontrol.ui.macros import NEW_LABEL, MacrosWindow, home_path  # noqa: E402
+from orapheo.agent.macros import Macro, MacroBook  # noqa: E402
+from orapheo.ui.macros import NEW_LABEL, MacrosWindow, home_path  # noqa: E402
 
 TP = Macro("prépare le TP", ["créer le dossier ~/TP {numéro}", "ouvrir ~/TP {numéro}"], ["numéro"], True)
 PAUL = Macro("demande à Paul {question}", ["dire exactement : Paul, {question}"], ["question"], False)
@@ -202,7 +202,7 @@ def test_many_macros_scroll_in_the_list(qapp, tmp_path):
 
 
 def test_the_file_opens_in_the_text_editor(window, monkeypatch):
-    from aivoicecontrol.ui import macros
+    from orapheo.ui import macros
 
     opened = []
     monkeypatch.setattr(macros.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))

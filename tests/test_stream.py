@@ -7,11 +7,11 @@ amplitude codes it, so pauses, passes and buffers behave as with a microphone.
 import numpy as np
 import pytest
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
-from aivoicecontrol.dictation.postprocess import DictationFormatter
-from aivoicecontrol.dictation.stream import DictationEnd, StreamingDictation, StreamOptions, Word, drop_loops
-from aivoicecontrol.i18n import get_rules
-from aivoicecontrol.wake.vad import FRAME
+from orapheo.audio.wav import SAMPLE_RATE
+from orapheo.dictation.postprocess import DictationFormatter
+from orapheo.dictation.stream import DictationEnd, StreamingDictation, StreamOptions, Word, drop_loops
+from orapheo.i18n import get_rules
+from orapheo.wake.vad import FRAME
 
 WORD_S = 0.25  # a word's sound
 GAP_S = 0.1  # between words of a sentence (no pause)
@@ -329,7 +329,7 @@ def test_drop_loops():
     "phrase", ["dictée", "Prends note.", "Mode prise de notes", "mode dictée, s'il te plaît"]
 )
 def test_dictation_start_phrases(phrase):
-    from aivoicecontrol.wake.names import is_phrase
+    from orapheo.wake.names import is_phrase
 
     rules = get_rules("fr")
     assert is_phrase(phrase, rules.dictation_start, rules.politeness)
@@ -337,7 +337,7 @@ def test_dictation_start_phrases(phrase):
 
 def test_feeder_runs_the_dictation_on_its_own_thread():
     """From the keyboard: the microphone's blocks (any rate) to the dictation, until a key."""
-    from aivoicecontrol.dictation.stream import StreamFeeder
+    from orapheo.dictation.stream import StreamFeeder
 
     d = Dictation()
     feeder = StreamFeeder(d.stream, vad=lambda frames: (np.abs(frames).max(axis=1) > 0).astype(np.float32))
@@ -353,7 +353,7 @@ def test_feeder_runs_the_dictation_on_its_own_thread():
 
 
 def test_feeder_ignores_the_assistant_voice_and_ends_with_the_dictation():
-    from aivoicecontrol.dictation.stream import StreamFeeder
+    from orapheo.dictation.stream import StreamFeeder
 
     d = Dictation()
     vad = lambda frames: (np.abs(frames).max(axis=1) > 0).astype(np.float32)  # noqa: E731
@@ -371,7 +371,7 @@ def test_dictation_recording(tmp_path):
     import json
     import wave
 
-    from aivoicecontrol.dictation.trace import StreamTrace
+    from orapheo.dictation.trace import StreamTrace
 
     d = Dictation()
     d.stream.trace = StreamTrace.create(mode="key", base=tmp_path)
@@ -392,7 +392,7 @@ def test_dictation_recording(tmp_path):
 
 
 def test_a_failing_recording_does_not_stop_the_dictation(tmp_path):
-    from aivoicecontrol.dictation.trace import StreamTrace
+    from orapheo.dictation.trace import StreamTrace
 
     blocked = tmp_path / "file"
     blocked.write_text("", encoding="utf-8")  # a file where the folder should be
@@ -407,7 +407,7 @@ def test_a_failing_recording_does_not_stop_the_dictation(tmp_path):
 def test_old_recordings_are_deleted(tmp_path):
     import os
 
-    from aivoicecontrol.dictation.trace import prune
+    from orapheo.dictation.trace import prune
 
     old, new = tmp_path / "old", tmp_path / "new"
     old.mkdir()
@@ -419,7 +419,7 @@ def test_old_recordings_are_deleted(tmp_path):
 
 def helped(**options):
     """A dictation answering help questions: the questions answered, in ``d.helps``."""
-    from aivoicecontrol.help import HelpCatalog
+    from orapheo.help import HelpCatalog
 
     d = Dictation(**options)
     catalog = HelpCatalog(get_rules("fr"), "Jason")

@@ -1,5 +1,5 @@
-from aivoicecontrol.dictation.pipeline import Stage, Status
-from aivoicecontrol.dictation.timings import TimingLog, read_log, summarize
+from orapheo.dictation.pipeline import Stage, Status
+from orapheo.dictation.timings import TimingLog, read_log, summarize
 
 
 def typed(speech_s, latency_s, text="Bonjour."):

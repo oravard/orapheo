@@ -80,8 +80,8 @@
       "id": "voc-01",
       "category": "vocabulaire technique",
       "mode": "dictee",
-      "read": "Ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pytest point",
-      "expected": "Ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pytest."
+      "read": "Ouvre le projet Orapheo dans VS Code puis lance les tests avec pytest point",
+      "expected": "Ouvre le projet Orapheo dans VS Code puis lance les tests avec pytest."
     },
     {
       "id": "voc-02",

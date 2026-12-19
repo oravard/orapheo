@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import contacts, mailstore
-from aivoicecontrol.desktop import keys
-from aivoicecontrol.desktop.applications import App
-from aivoicecontrol.mcp_servers import apps
-from aivoicecontrol.platform.windows.keypress import KEYEVENTF_EXTENDEDKEY, KeyNotOnLayout, events_for
-from aivoicecontrol.platform.windows.sendinput import KEYEVENTF_KEYUP
+from orapheo import contacts, mailstore
+from orapheo.desktop import keys
+from orapheo.desktop.applications import App
+from orapheo.mcp_servers import apps
+from orapheo.platform.windows.keypress import KEYEVENTF_EXTENDEDKEY, KeyNotOnLayout, events_for
+from orapheo.platform.windows.sendinput import KEYEVENTF_KEYUP
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows")
 
@@ -40,7 +40,7 @@ def test_thunderbird_profile_and_process():
 
 @windows_only
 def test_program_of_a_start_menu_entry():
-    from aivoicecontrol.platform.windows.apps import program_of
+    from orapheo.platform.windows.apps import program_of
 
     system = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}"  # FOLDERID_System
     notepad = program_of(App(f"{system}\\notepad.exe", Path("."), "Bloc-notes (ancien)"))
@@ -50,7 +50,7 @@ def test_program_of_a_start_menu_entry():
 
 @windows_only
 def test_started_with_arguments_or_by_windows(monkeypatch):
-    from aivoicecontrol.platform.windows import apps as windows_apps
+    from orapheo.platform.windows import apps as windows_apps
 
     started, opened = [], []
     monkeypatch.setattr(apps, "_detached", lambda cmd, app=None, env=None: started.append(cmd))

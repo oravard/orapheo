@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
-from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions
-from aivoicecontrol.wake.names import is_phrase, name_prompt, starts_with_name, strip_name
-from aivoicecontrol.wake.vad import FRAME
+from orapheo.audio.wav import SAMPLE_RATE
+from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions
+from orapheo.wake.names import is_phrase, name_prompt, starts_with_name, strip_name
+from orapheo.wake.vad import FRAME
 
 # --- the name ---------------------------------------------------------------------------------
 
@@ -56,7 +56,7 @@ def test_name_prompt_is_a_command():
 
 
 def test_listening_phrases():
-    from aivoicecontrol.i18n import get_rules
+    from orapheo.i18n import get_rules
 
     rules = get_rules("fr")
     stop = rules.stop_listening, rules.politeness
@@ -75,7 +75,7 @@ def test_listening_phrases():
 def test_streaming_vad_matches_the_whole_recording():
     from faster_whisper.vad import get_vad_model
 
-    from aivoicecontrol.wake.vad import StreamingVad
+    from orapheo.wake.vad import StreamingVad
 
     rng = np.random.default_rng(0)
     t = np.arange(SAMPLE_RATE * 2) / SAMPLE_RATE
@@ -93,7 +93,7 @@ def test_streaming_vad_matches_the_whole_recording():
 def test_streaming_vad_forgets_its_state_without_speech():
     """A second without speech: the state is forgotten, the next frames are analysed as by a
     fresh Silero (its state drifts through long silences: Silero then misses speech)."""
-    from aivoicecontrol.wake.vad import StreamingVad
+    from orapheo.wake.vad import StreamingVad
 
     frames = (0.01 * np.random.default_rng(1).standard_normal((80, FRAME))).astype(np.float32)
     vad = StreamingVad(reset_after_s=1.0)
@@ -107,7 +107,7 @@ def test_streaming_vad_forgets_its_state_without_speech():
 
 
 def test_streaming_vad_gives_the_same_probabilities_whatever_the_blocks():
-    from aivoicecontrol.wake.vad import StreamingVad
+    from orapheo.wake.vad import StreamingVad
 
     rng = np.random.default_rng(2)
     frames = (0.01 * rng.standard_normal((150, FRAME))).astype(np.float32)
@@ -422,7 +422,7 @@ def test_microphone_rate_is_converted():
 
 
 def test_recorder_gives_audio_outside_captures():
-    from aivoicecontrol.audio.capture import Recorder
+    from orapheo.audio.capture import Recorder
 
     recorder = Recorder(keep_open=True)
     received = []
@@ -438,7 +438,7 @@ def test_recorder_gives_audio_outside_captures():
 
 
 def test_tones():
-    from aivoicecontrol.audio.tones import RATE, tone
+    from orapheo.audio.tones import RATE, tone
 
     for kind in ("wake", "end"):
         data = tone(kind)
@@ -466,8 +466,8 @@ def test_tones():
     ],
 )
 def test_cancel_phrases(text):
-    from aivoicecontrol.i18n import get_rules
-    from aivoicecontrol.wake.names import is_cancel
+    from orapheo.i18n import get_rules
+    from orapheo.wake.names import is_cancel
 
     assert is_cancel(text, get_rules("fr"))
 
@@ -486,8 +486,8 @@ def test_cancel_phrases(text):
     ],
 )
 def test_not_cancel_phrases(text):
-    from aivoicecontrol.i18n import get_rules
-    from aivoicecontrol.wake.names import is_cancel
+    from orapheo.i18n import get_rules
+    from orapheo.wake.names import is_cancel
 
     assert not is_cancel(text, get_rules("fr"))
 
@@ -588,7 +588,7 @@ def test_other_requests_are_still_sent():
 
 
 def test_a_key_ends_the_dictation():
-    from aivoicecontrol.dictation.stream import DictationEnd
+    from orapheo.dictation.stream import DictationEnd
 
     stream = FakeStream()
     h = Harness("Jason, dictée.", judge=TextJudge("Jason, dictée.", 1.0), dictation=lambda heard: stream)

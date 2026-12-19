@@ -4,8 +4,8 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-from aivoicecontrol.audio import SAMPLE_RATE, read_wav, to_wav_bytes
-from aivoicecontrol.audio.capture import CaptureError
+from orapheo.audio import SAMPLE_RATE, read_wav, to_wav_bytes
+from orapheo.audio.capture import CaptureError
 
 
 def test_wav_roundtrip(tmp_path):
@@ -41,7 +41,7 @@ def test_rejects_wrong_format(tmp_path):
 
 
 def test_resample_keeps_duration_and_filters_aliasing():
-    from aivoicecontrol.audio.wav import resample
+    from orapheo.audio.wav import resample
 
     t = np.arange(48000) / 48000
     x = (0.5 * np.sin(2 * np.pi * 440 * t) + 0.3 * np.sin(2 * np.pi * 12000 * t)).astype(np.float32)
@@ -57,7 +57,7 @@ def test_recorder_falls_back_to_native_rate(monkeypatch):
     import sys
     import types
 
-    from aivoicecontrol.audio.capture import Recorder
+    from orapheo.audio.capture import Recorder
 
     opened = []
 
@@ -118,7 +118,7 @@ def open_mic(monkeypatch):
     import sys
     import types
 
-    from aivoicecontrol.audio.capture import Recorder
+    from orapheo.audio.capture import Recorder
 
     OpenStream.instances = []
     fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
@@ -277,7 +277,7 @@ def test_watchdog_thread_keeps_trying_while_the_microphone_is_wanted(monkeypatch
     import sys
     import types
 
-    from aivoicecontrol.audio import capture
+    from orapheo.audio import capture
 
     monkeypatch.setattr(capture, "WATCH_INTERVAL_S", 0.01)
     fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
@@ -302,7 +302,7 @@ def test_watchdog_thread_ends_when_the_microphone_closes(monkeypatch):
     import sys
     import types
 
-    from aivoicecontrol.audio import capture
+    from orapheo.audio import capture
 
     monkeypatch.setattr(capture, "WATCH_INTERVAL_S", 0.01)
     fake = types.SimpleNamespace(InputStream=OpenStream, query_devices=lambda device, kind: {})
@@ -365,7 +365,7 @@ def test_windows_microphones_offered_once_and_opened_through_one_interface(monke
     opened (its name matched several devices: sounddevice gave « Invalid device »)."""
     import sys
 
-    from aivoicecontrol.audio import devices
+    from orapheo.audio import devices
 
     fake, _ = _windows_sd(CONSOLE)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
@@ -391,8 +391,8 @@ def test_the_device_list_is_read_again_when_the_microphone_fails_to_open(monkeyp
     read at its start, the USB microphone back as a new device)."""
     import sys
 
-    from aivoicecontrol.audio import devices
-    from aivoicecontrol.audio.capture import Recorder
+    from orapheo.audio import devices
+    from orapheo.audio.capture import Recorder
 
     def stale_until_read_again(state, device):
         if state.reads == 0:
@@ -413,7 +413,7 @@ def test_the_device_list_is_read_again_when_the_microphone_fails_to_open(monkeyp
 def test_the_device_list_is_not_read_again_while_a_stream_is_open(monkeypatch):
     import sys
 
-    from aivoicecontrol.audio import devices
+    from orapheo.audio import devices
 
     fake, state = _windows_sd(CONSOLE)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
@@ -451,7 +451,7 @@ def test_a_click_as_the_stream_opens_does_not_bring_reopening_back_to_short_dela
 def test_zeros_of_a_remote_desktop_microphone_leave_the_stream_open(open_mic, monkeypatch):
     """Its microphone gives exact zeros until the remote computer sends its sound, which it
     starts once the stream is open: reopening it would stop it again."""
-    from aivoicecontrol.audio import devices
+    from orapheo.audio import devices
 
     monkeypatch.setattr(devices, "remote_session", lambda: True)
     rec = open_mic

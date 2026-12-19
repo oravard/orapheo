@@ -1,9 +1,9 @@
 {
-  "name": "aivoicecontrol-vscode",
-  "displayName": "AIVoiceControl — assistant vocal",
-  "description": "Lets the AIVoiceControl voice assistant read the active editor and propose edits shown as a diff, applied only once accepted.",
-  "version": "0.1.3",
-  "publisher": "aivoicecontrol",
+  "name": "orapheo-vscode",
+  "displayName": "Orapheo — assistant vocal",
+  "description": "Lets the Orapheo voice assistant read the active editor and propose edits shown as a diff, applied only once accepted.",
+  "version": "0.2.0",
+  "publisher": "orapheo",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
@@ -22,52 +22,52 @@
   "main": "./dist/extension.js",
   "contributes": {
     "configuration": {
-      "title": "AIVoiceControl",
+      "title": "Orapheo",
       "properties": {
-        "aivoicecontrol.port": {
+        "orapheo.port": {
           "type": "number",
           "default": 8767,
-          "description": "%aivc.port%"
+          "description": "%orapheo.port%"
         }
       }
     },
     "commands": [
       {
-        "command": "aivoicecontrol.applyProposal",
-        "title": "%aivc.apply%",
-        "category": "AIVoiceControl",
+        "command": "orapheo.applyProposal",
+        "title": "%orapheo.apply%",
+        "category": "Orapheo",
         "icon": "$(check)",
-        "enablement": "aivoicecontrol.proposalInFront"
+        "enablement": "orapheo.proposalInFront"
       },
       {
-        "command": "aivoicecontrol.discardProposal",
-        "title": "%aivc.discard%",
-        "category": "AIVoiceControl",
+        "command": "orapheo.discardProposal",
+        "title": "%orapheo.discard%",
+        "category": "Orapheo",
         "icon": "$(close)",
-        "enablement": "aivoicecontrol.proposalInFront"
+        "enablement": "orapheo.proposalInFront"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "aivoicecontrol.applyProposal",
-          "when": "aivoicecontrol.proposalInFront",
+          "command": "orapheo.applyProposal",
+          "when": "orapheo.proposalInFront",
           "group": "navigation@1"
         },
         {
-          "command": "aivoicecontrol.discardProposal",
-          "when": "aivoicecontrol.proposalInFront",
+          "command": "orapheo.discardProposal",
+          "when": "orapheo.proposalInFront",
           "group": "navigation@2"
         }
       ],
       "commandPalette": [
         {
-          "command": "aivoicecontrol.applyProposal",
-          "when": "aivoicecontrol.proposalInFront"
+          "command": "orapheo.applyProposal",
+          "when": "orapheo.proposalInFront"
         },
         {
-          "command": "aivoicecontrol.discardProposal",
-          "when": "aivoicecontrol.proposalInFront"
+          "command": "orapheo.discardProposal",
+          "when": "orapheo.proposalInFront"
         }
       ]
     }
@@ -75,7 +75,7 @@
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=dist/extension.js --minify",
     "check": "tsc --noEmit",
-    "package": "npm run check && npm run build && vsce package --no-dependencies --allow-missing-repository --out dist/aivoicecontrol-vscode.vsix"
+    "package": "npm run check && npm run build && vsce package --no-dependencies --allow-missing-repository --out dist/orapheo-vscode.vsix"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

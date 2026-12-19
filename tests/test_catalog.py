@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from test_agent import TEST_SERVER
 
-from aivoicecontrol import catalog
-from aivoicecontrol.agent.connectors import awaiting_text, catalog_line
-from aivoicecontrol.agent.tools import ToolHub
-from aivoicecontrol.agent.trust import NOT_ADDED, TrustStore
-from aivoicecontrol.catalog import GIMP, catalog_specs, gimp_plugin, install_plugin, plugin_state
-from aivoicecontrol.config import Config
-from aivoicecontrol.desktop.applications import App
+from orapheo import catalog
+from orapheo.agent.connectors import awaiting_text, catalog_line
+from orapheo.agent.tools import ToolHub
+from orapheo.agent.trust import NOT_ADDED, TrustStore
+from orapheo.catalog import GIMP, catalog_specs, gimp_plugin, install_plugin, plugin_state
+from orapheo.config import Config
+from orapheo.desktop.applications import App
 
 GIMP_APP = App("gimp.desktop", Path("/usr/share/applications/gimp.desktop"), "Éditeur d’image GIMP")
 OTHER = App("org.gnome.Loupe.desktop", Path("/x/org.gnome.Loupe.desktop"), "Visionneur d'images")

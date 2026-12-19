@@ -2,7 +2,7 @@
 
 The microphone is opened by the application's Recorder (configured input device, same host API
 and rate), its blocks go to the real WakeListener (real Silero, the user's voice model, Whisper
-turbo confirming), as in ``aivc tray``. After each utterance: its level, Silero's highest
+turbo confirming), as in ``orapheo tray``. After each utterance: its level, Silero's highest
 probability and the best distance to the user's takes of the name (an alert needs less than the
 model's threshold). Ctrl+C ends; the audio received (16 kHz, after the application's
 resampling) is then saved to ``--save`` for spikes/bench_wake_soft.py ``--wav``.
@@ -29,15 +29,15 @@ sys.path.insert(0, str(ROOT / "spikes"))
 
 from bench_wake_soft import Probe, level  # noqa: E402
 
-from aivoicecontrol.audio.capture import Recorder  # noqa: E402
-from aivoicecontrol.audio.wav import SAMPLE_RATE, StreamResampler, to_wav_bytes  # noqa: E402
-from aivoicecontrol.config import load_config  # noqa: E402
-from aivoicecontrol.i18n import get_rules  # noqa: E402
-from aivoicecontrol.stt.local import FasterWhisperEngine  # noqa: E402
-from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
-from aivoicecontrol.wake.names import name_starts_sentence  # noqa: E402
-from aivoicecontrol.wake.vad import StreamingVad  # noqa: E402
-from aivoicecontrol.wake.voice import Encoder, VoiceModel  # noqa: E402
+from orapheo.audio.capture import Recorder  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE, StreamResampler, to_wav_bytes  # noqa: E402
+from orapheo.config import load_config  # noqa: E402
+from orapheo.i18n import get_rules  # noqa: E402
+from orapheo.stt.local import FasterWhisperEngine  # noqa: E402
+from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
+from orapheo.wake.names import name_starts_sentence  # noqa: E402
+from orapheo.wake.vad import StreamingVad  # noqa: E402
+from orapheo.wake.voice import Encoder, VoiceModel  # noqa: E402
 
 
 def main() -> int:

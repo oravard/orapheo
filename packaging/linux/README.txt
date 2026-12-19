@@ -1,7 +1,7 @@
-AIVoiceControl {version}: beta version for Linux (COSMIC desktop)
+Orapheo {version}: beta version for Linux (COSMIC desktop)
 ==================================================================
 
-AIVoiceControl is a voice assistant. It was made in French; English works too
+Orapheo is a voice assistant. It was made in French; English works too
 (dictation, voice commands, settings window), other languages only for plain dictation.
 The language is taken from the system at the first start, English when the system's
 language is neither French nor English; it can be changed in the settings window
@@ -24,8 +24,8 @@ transcription fast; without one, prefer an online transcription engine.
 
 Installation
 ------------
-  tar xzf AIVoiceControl-*.tar.gz
-  cd AIVoiceControl-*/
+  tar xzf Orapheo-*.tar.gz
+  cd Orapheo-*/
   ./install.sh
 
 The script asks for the password (sudo) to:
@@ -35,21 +35,23 @@ The script asks for the password (sudo) to:
   - install the udev rule of /dev/uinput.
 It then installs uv if missing (after confirmation), then the application with
 « uv tool install »: with the GPU when an NVIDIA card is found, otherwise on the
-processor. It finally runs « aivc setup »: launcher in the menu, start with the
+processor. It finally runs « orapheo setup »: launcher in the menu, start with the
 session and system checks.
 For a new version: extract the new archive and run its install.sh again.
+Orapheo was called AIVoiceControl before: install.sh replaces that version and keeps
+its settings, keys and journal (the « aivc » command becomes « orapheo »).
 
 
 After the installation
 ----------------------
   1. If the script asks for it, log out and log in again (input group).
-  2. Start AIVoiceControl from the applications menu.
+  2. Start Orapheo from the applications menu.
   3. At the first start, the models are downloaded (about 2 GB in all). Internet is
      needed, and the first dictation takes a while to come.
   4. Icon in the system tray > « Settings… »:
        - « Listening » tab: choose the microphone, then « Test the microphone »;
        - « Voice commands » tab: enter the OpenRouter key (see below).
-  5. Check at any time: ~/.local/bin/aivc setup --check-only
+  5. Check at any time: ~/.local/bin/orapheo setup --check-only
 
 OpenRouter key (for voice commands): create an account on https://openrouter.ai,
 account menu > « Keys » > « Create Key », paste the key (« sk-or-… ») in « Settings… »
@@ -62,7 +64,7 @@ Groq (free key on https://console.groq.com; the sound of the dictations is then 
 to it).
 
 Not available in English yet: reading and sending mail with Gmail in the browser (mail
-works with Thunderbird). Some messages of the « aivc » command line and of the action
+works with Thunderbird). Some messages of the « orapheo » command line and of the action
 journal's details are still in French.
 
 
@@ -80,12 +82,12 @@ Reporting a problem
 -------------------
 Note what you said or did, the time, and what happened. If the problem comes back:
 quit the assistant (icon menu > « Quit »), start it again from a terminal with
-« ~/.local/bin/aivc tray », try again and attach what it shows (warnings, never the
+« ~/.local/bin/orapheo tray », try again and attach what it shows (warnings, never the
 dictated text).
 
 
 Uninstalling
 ------------
-  aivc setup --remove
-  uv tool uninstall aivoicecontrol
-  (settings: ~/.config/aivoicecontrol; models: ~/.cache/huggingface)
+  orapheo setup --remove
+  uv tool uninstall orapheo
+  (settings: ~/.config/orapheo; models: ~/.cache/huggingface)

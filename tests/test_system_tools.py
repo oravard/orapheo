@@ -9,8 +9,8 @@ import psutil
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.mcp_servers import system
-from aivoicecontrol.mcp_servers._common import human_size
+from orapheo.mcp_servers import system
+from orapheo.mcp_servers._common import human_size
 
 
 @pytest.fixture

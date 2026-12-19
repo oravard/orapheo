@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol.agent import settings_tools
-from aivoicecontrol.agent.agent import CONFIRMED, Action, Agent
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import ServerSpec, Tool, ToolHub
-from aivoicecontrol.config import Config, PermissionsConfig
-from aivoicecontrol.desktop import applications
-from aivoicecontrol.mcp_servers import _common, session
+from orapheo.agent import settings_tools
+from orapheo.agent.agent import CONFIRMED, Action, Agent
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import ServerSpec, Tool, ToolHub
+from orapheo.config import Config, PermissionsConfig
+from orapheo.desktop import applications
+from orapheo.mcp_servers import _common, session
 
 
 class FakeControls:
@@ -96,8 +96,8 @@ def test_settings_changed_by_voice(tmp_path, monkeypatch):
 def test_tool_servers_read_the_desktop_settings_file(tmp_path, monkeypatch):
     path = tmp_path / "desktop.json"
     path.write_text(json.dumps({"apps": {"browser": "chromium.desktop"}}), encoding="utf-8")
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"apps": {}}))
-    monkeypatch.setenv("AIVC_DESKTOP_FILE", str(path))
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps({"apps": {}}))
+    monkeypatch.setenv("ORAPHEO_DESKTOP_FILE", str(path))
     assert _common.desktop_settings().apps == {"browser": "chromium.desktop"}
 
 

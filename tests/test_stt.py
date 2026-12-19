@@ -7,9 +7,9 @@ import httpx
 import numpy as np
 import pytest
 
-from aivoicecontrol.config import Config
-from aivoicecontrol.stt import SttError, create_engine
-from aivoicecontrol.stt.openai_compat import OpenAICompatEngine
+from orapheo.config import Config
+from orapheo.stt import SttError, create_engine
+from orapheo.stt.openai_compat import OpenAICompatEngine
 
 CORPUS = Path(__file__).parent / "corpus"
 SPEECH = np.zeros(16000, dtype=np.float32)
@@ -84,7 +84,7 @@ def _corpus_sample():
     wav = CORPUS / "audio" / "dict-01_take1.wav"
     if not wav.exists():
         pytest.skip("personal corpus recordings not available")
-    from aivoicecontrol.audio import read_wav
+    from orapheo.audio import read_wav
 
     return read_wav(wav)
 
@@ -121,7 +121,7 @@ def test_corpus_file_is_valid():
 
 
 def test_missing_cached_model_is_recognized():
-    from aivoicecontrol.stt.local import _is_missing_model
+    from orapheo.stt.local import _is_missing_model
 
     class LocalEntryNotFoundError(Exception):
         pass
@@ -143,8 +143,8 @@ def test_missing_cached_model_is_recognized():
 def test_local_engine_device(monkeypatch, device, gpus, missing, expected):
     import ctranslate2
 
-    from aivoicecontrol.stt import cuda_libs
-    from aivoicecontrol.stt.local import FasterWhisperEngine
+    from orapheo.stt import cuda_libs
+    from orapheo.stt.local import FasterWhisperEngine
 
     monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
     monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: missing)
@@ -155,8 +155,8 @@ def test_local_engine_device(monkeypatch, device, gpus, missing, expected):
 def test_local_engine_cuda_requested_without_libraries(monkeypatch):
     import ctranslate2
 
-    from aivoicecontrol.stt import cuda_libs
-    from aivoicecontrol.stt.local import FasterWhisperEngine
+    from orapheo.stt import cuda_libs
+    from orapheo.stt.local import FasterWhisperEngine
 
     monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
     monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: ["libcublas.so.12"])
@@ -176,8 +176,8 @@ def test_local_engine_cuda_requested_without_libraries(monkeypatch):
 def test_the_gpu_compute_type_is_one_the_card_supports(monkeypatch, supported, expected):
     import ctranslate2
 
-    from aivoicecontrol.stt import cuda_libs
-    from aivoicecontrol.stt.local import FasterWhisperEngine
+    from orapheo.stt import cuda_libs
+    from orapheo.stt.local import FasterWhisperEngine
 
     monkeypatch.setattr(cuda_libs, "preload_nvidia_libs", lambda: [])
     monkeypatch.setattr(cuda_libs, "missing_cuda_libs", lambda: [])
@@ -189,14 +189,14 @@ def test_the_gpu_compute_type_is_one_the_card_supports(monkeypatch, supported, e
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="CUDA libraries named for Linux")
 def test_cuda_libs_are_loadable_in_the_dev_environment():
-    from aivoicecontrol.stt import cuda_libs
+    from orapheo.stt import cuda_libs
 
     cuda_libs.preload_nvidia_libs()
     assert cuda_libs.missing_cuda_libs() == []  # dev environment: uv sync --extra cuda
 
 
 def test_cuda_libs_are_preloaded_on_windows():
-    from aivoicecontrol.stt import cuda_libs
+    from orapheo.stt import cuda_libs
 
     if sys.platform != "win32" or not cuda_libs._nvidia_dirs("bin"):
         pytest.skip("Windows with the cuda option (uv sync --extra cuda)")

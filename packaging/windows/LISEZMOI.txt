@@ -1,7 +1,7 @@
-AIVoiceControl {version} : version bêta pour Windows 11
+Orapheo {version} : version bêta pour Windows 11
 ========================================================
 
-AIVoiceControl est un assistant vocal en français :
+Orapheo est un assistant vocal en français :
   - DICTÉE : tenir la touche Ctrl de droite enfoncée, parler, relâcher. Le texte est
     tapé dans la fenêtre où se trouve le curseur.
   - COMMANDES : tenir la touche Maj de droite, demander (« ouvre le dossier
@@ -31,9 +31,11 @@ Installation
          (Windows demande l'autorisation) ;
        - uv, qui installe Python et les bibliothèques de l'assistant (dans votre
          dossier personnel, sans droits d'administrateur) ;
-       - AIVoiceControl, avec une entrée dans le menu Démarrer et un démarrage
+       - Orapheo, avec une entrée dans le menu Démarrer et un démarrage
          automatique avec Windows.
-  4. À la fin, accepter de lancer AIVoiceControl. Une icône apparaît près de l'horloge
+     Orapheo s'appelait avant AIVoiceControl : cette version est remplacée, ses
+     réglages, ses clés et son journal sont gardés.
+  4. À la fin, accepter de lancer Orapheo. Une icône apparaît près de l'horloge
      (au besoin dans la flèche « ^ » des icônes cachées).
   5. Au premier lancement, les modèles de reconnaissance vocale et de voix se
      téléchargent : la première dictée peut prendre une ou deux minutes.
@@ -95,7 +97,7 @@ Signaler un problème
 --------------------
 Noter ce que vous avez dit ou fait, l'heure, et ce qui s'est passé. Joindre si possible
 le fichier journal :
-  %LOCALAPPDATA%\aivoicecontrol\aivc.log
+  %LOCALAPPDATA%\orapheo\orapheo.log
 (coller ce chemin dans la barre d'adresse de l'Explorateur). Il contient les
 avertissements de l'assistant, jamais le texte dicté.
 En cas de blocage : clic droit sur l'icône > « Relancer », ou « Quitter » puis le
@@ -105,9 +107,9 @@ relancer depuis le menu Démarrer.
 Désinstallation
 ---------------
 Double-cliquer sur « Desinstaller.cmd » (dans le dossier extrait de l'archive) : il
-quitte AIVoiceControl, retire ses entrées du menu Démarrer et du démarrage, puis
+quitte Orapheo, retire ses entrées du menu Démarrer et du démarrage, puis
 l'application. Restent, à supprimer à la main si on le souhaite :
-  %APPDATA%\aivoicecontrol            réglages et clés
-  %LOCALAPPDATA%\aivoicecontrol       journal et historique
+  %APPDATA%\orapheo            réglages et clés
+  %LOCALAPPDATA%\orapheo       journal et historique
   %USERPROFILE%\.cache\huggingface    modèles téléchargés
 uv lui-même : https://docs.astral.sh/uv/ (« Uninstallation »).

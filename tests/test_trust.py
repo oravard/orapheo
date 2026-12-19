@@ -6,10 +6,10 @@ import dataclasses
 
 from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
-from aivoicecontrol.agent.agent import Agent
-from aivoicecontrol.agent.connectors import USE_APP_TOOL
-from aivoicecontrol.agent.tools import ToolHub, spec_from_entry
-from aivoicecontrol.agent.trust import COMMAND_CHANGED, NEW, TOOLS_CHANGED, TrustStore, launch_print
+from orapheo.agent.agent import Agent
+from orapheo.agent.connectors import USE_APP_TOOL
+from orapheo.agent.tools import ToolHub, spec_from_entry
+from orapheo.agent.trust import COMMAND_CHANGED, NEW, TOOLS_CHANGED, TrustStore, launch_print
 
 ENTRY = {
     "name": "calculette",

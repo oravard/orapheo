@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol import gmailweb as g
-from aivoicecontrol.contacts import Contact
-from aivoicecontrol.desktop.atspi import SELECTED, SHOWING, AppWindow, Node
+from orapheo import gmailweb as g
+from orapheo.contacts import Contact
+from orapheo.desktop.atspi import SELECTED, SHOWING, AppWindow, Node
 
 PAGES = Path(__file__).parent / "gmail_pages"
 ACCOUNT = "camille.essai@gmail.com"
@@ -245,7 +245,7 @@ def test_list_page_accepted_once_the_search_typed_is_the_one_shown():
 
 @pytest.fixture
 def with_gmail(monkeypatch):
-    from aivoicecontrol.mcp_servers import mail
+    from orapheo.mcp_servers import mail
 
     gmail = g.Gmail(ACCOUNT, open_url=lambda url: None)
     monkeypatch.setattr(mail, "_gmail", lambda: gmail)
@@ -262,7 +262,7 @@ class _Ctx:
     """A tool call's context: with the user's request, or replayed by a scheduled task."""
 
     def __init__(self, request: str | None) -> None:
-        from aivoicecontrol.agent.tools import REQUEST_META
+        from orapheo.agent.tools import REQUEST_META
 
         meta = {REQUEST_META: request} if request else {}
         self.request_context = type("R", (), {"meta": meta})()
@@ -418,8 +418,8 @@ def test_send_open_email_picks_the_message_being_written(with_gmail, monkeypatch
 
 
 def test_gmail_account_of_the_settings_checked(monkeypatch):
-    from aivoicecontrol.config import DesktopConfig
-    from aivoicecontrol.mcp_servers import mail
+    from orapheo.config import DesktopConfig
+    from orapheo.mcp_servers import mail
 
     monkeypatch.setattr(mail, "desktop_settings", lambda: DesktopConfig(gmail=""))
     assert mail._gmail() is None
@@ -431,7 +431,7 @@ def test_gmail_account_of_the_settings_checked(monkeypatch):
 
 
 def test_clipboard_given_back_after_pasting_files(monkeypatch):
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     copied = []
     monkeypatch.setattr(clipboard, "copy", lambda text: copied.append(("text", text)))
@@ -482,7 +482,7 @@ def test_file_downloaded_once_the_browser_has_finished(tmp_path):
 
 
 def test_window_choosing_where_to_save():
-    from aivoicecontrol.desktop import wayland
+    from orapheo.desktop import wayland
 
     assert g._save_dialog(wayland.Window("1", "", "com.system76.CosmicFilesDialog"))
     assert g._save_dialog(wayland.Window("2", "Enregistrer", "xdg-desktop-portal-gnome"))
@@ -499,7 +499,7 @@ class _NoBus:
 
 
 def test_name_taken_given_a_free_one_in_the_window_choosing_where_to_save(monkeypatch, tmp_path):
-    from aivoicecontrol.desktop import wayland
+    from orapheo.desktop import wayland
 
     (tmp_path / "Fiche.odt").write_bytes(b"old")  # in the browser's folder: never replaced
     dialog = wayland.Window("9", "Enregistrer", "com.system76.CosmicFilesDialog")

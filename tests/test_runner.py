@@ -11,11 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from aivoicecontrol.agent.agent import Action, AgentResult
-from aivoicecontrol.agent.llm import LlmError
-from aivoicecontrol.agent.runner import AgentRunner
-from aivoicecontrol.agent.tools import Tool
-from aivoicecontrol.config import Config
+from orapheo.agent.agent import Action, AgentResult
+from orapheo.agent.llm import LlmError
+from orapheo.agent.runner import AgentRunner
+from orapheo.agent.tools import Tool
+from orapheo.config import Config
 
 TRASH = Tool("trash_path", "Corbeille", {}, "files")
 
@@ -152,14 +152,14 @@ class WithdrawableAgent(FakeAgent):
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(withdrawn.wait(), 0.3)
         if not commit():
-            from aivoicecontrol.agent.ticket import RequestWithdrawn
+            from orapheo.agent.ticket import RequestWithdrawn
 
             raise RequestWithdrawn
         return AgentResult(request, answer=f"ok {request}")
 
 
 def test_request_taken_back_is_never_answered():
-    from aivoicecontrol.agent.ticket import Ticket
+    from orapheo.agent.ticket import Ticket
 
     opener = Opener()
     runner = started(opener)
@@ -186,7 +186,7 @@ class CancellableAgent(FakeAgent):
     """« slow »: waits for the model until stopped; « risky »: asks a question first."""
 
     async def run(self, request, *, on_event, voice=None, commit=lambda: True, withdrawn=None, desktop=""):
-        from aivoicecontrol.agent.ticket import RequestWithdrawn
+        from orapheo.agent.ticket import RequestWithdrawn
 
         if request == "risky":
             action = Action("trash_path", {"path": "~/a.txt"}, model="m")
@@ -249,7 +249,7 @@ def wait_until(condition, timeout=3):
 
 
 def test_requests_are_all_cancelled_before_the_one_under_way_is_told():
-    from aivoicecontrol.agent.ticket import Ticket
+    from orapheo.agent.ticket import Ticket
 
     under_way, waiting = Ticket(), Ticket()
     seen = []

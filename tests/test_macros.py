@@ -5,10 +5,10 @@ import asyncio
 from test_agent import TEST_SERVER, ScriptedLlm, reply
 from test_plan import CONFIRMING, asking
 
-from aivoicecontrol.agent.agent import PLANNED, Action, Agent, system_prompt
-from aivoicecontrol.agent.journal import action_request
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.macros import (
+from orapheo.agent.agent import PLANNED, Action, Agent, system_prompt
+from orapheo.agent.journal import action_request
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.macros import (
     Macro,
     MacroBook,
     check,
@@ -17,11 +17,11 @@ from aivoicecontrol.agent.macros import (
     macro_rule,
     with_params,
 )
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tools import ToolHub
-from aivoicecontrol.config import PermissionsConfig
-from aivoicecontrol.dictation.service import confirm_sentence
-from aivoicecontrol.i18n import get_rules
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tools import ToolHub
+from orapheo.config import PermissionsConfig
+from orapheo.dictation.service import confirm_sentence
+from orapheo.i18n import get_rules
 
 FREE = Policy(PermissionsConfig(models={"m": {"risky": "allow"}}))
 TP = Macro("prépare le TP", ["effacer le TP {numéro}", "effacer b"], ["numéro"], True)

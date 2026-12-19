@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from aivoicecontrol.audio.capture import CaptureError
-from aivoicecontrol.dictation.pipeline import DictationPipeline, Stage
-from aivoicecontrol.dictation.postprocess import DictationFormatter, Edit, PlainFormatter
-from aivoicecontrol.platform.base import PlatformError, TextInjector
-from aivoicecontrol.stt.base import SttEngine, SttError
+from orapheo.audio.capture import CaptureError
+from orapheo.dictation.pipeline import DictationPipeline, Stage
+from orapheo.dictation.postprocess import DictationFormatter, Edit, PlainFormatter
+from orapheo.platform.base import PlatformError, TextInjector
+from orapheo.stt.base import SttEngine, SttError
 
 ONE_SECOND = np.ones(16000, dtype=np.float32) * 0.1
 
@@ -213,21 +213,21 @@ def test_leading_mode_command_transcribes_again_with_the_new_prompt():
 
 
 def test_command_is_transcribed_without_dictation_formatting():
-    engine = FakeEngine(" Ouvre le projet AIVoiceControl. ")
-    formatter = DictationFormatter("fr", "dictee", ["AIVoiceControl"])
+    engine = FakeEngine(" Ouvre le projet Orapheo. ")
+    formatter = DictationFormatter("fr", "dictee", ["Orapheo"])
     requests = []
     p, statuses = make(engine, formatter=formatter, on_command=requests.append)
     p.on_start(command=True)
     assert statuses[-1].stage is Stage.LISTENING and statuses[-1].command
     p.process(p.recorder.stop(), command=True)
-    assert [r.text for r in requests] == ["Ouvre le projet AIVoiceControl."]
-    assert requests[0].raw == " Ouvre le projet AIVoiceControl. "
+    assert [r.text for r in requests] == ["Ouvre le projet Orapheo."]
+    assert requests[0].raw == " Ouvre le projet Orapheo. "
     prompt = engine.calls[0][1]  # command example and vocabulary, no dictation style
-    assert prompt == "Ouvre le dossier workspace slash projets slash factures. AIVoiceControl."
+    assert prompt == "Ouvre le dossier workspace slash projets slash factures. Orapheo."
     assert p.injector.typed == []
     assert [s.stage for s in statuses] == [Stage.LISTENING, Stage.PROCESSING, Stage.REQUEST]
     assert all(s.command for s in statuses)
-    assert statuses[-1].text == "Ouvre le projet AIVoiceControl."
+    assert statuses[-1].text == "Ouvre le projet Orapheo."
 
 
 @pytest.mark.parametrize("text", ["Merci.", "  ", "Sous-titres réalisés par la communauté d'Amara.org"])
@@ -260,7 +260,7 @@ def test_capture_kind_follows_the_key_through_the_queue():
 
 
 def test_hands_free_request_taken_back_is_not_handed_over():
-    from aivoicecontrol.agent.ticket import Ticket
+    from orapheo.agent.ticket import Ticket
 
     requests = []
     p, statuses = make(FakeEngine("Jason, ouvre le dossier Images."), on_command=requests.append)

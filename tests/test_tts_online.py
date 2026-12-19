@@ -7,11 +7,11 @@ import httpx
 import numpy as np
 import pytest
 
-from aivoicecontrol.config import Config, resolve_tts_api_key, store_tts_api_key
-from aivoicecontrol.tts import create_engine, unavailable, voices
-from aivoicecontrol.tts.azure import AzureEngine, OnlineVoiceError, is_azure_voice, ssml
-from aivoicecontrol.tts.fallback import FallbackEngine
-from aivoicecontrol.tts.pocket import PocketEngine
+from orapheo.config import Config, resolve_tts_api_key, store_tts_api_key
+from orapheo.tts import create_engine, unavailable, voices
+from orapheo.tts.azure import AzureEngine, OnlineVoiceError, is_azure_voice, ssml
+from orapheo.tts.fallback import FallbackEngine
+from orapheo.tts.pocket import PocketEngine
 
 VOICE = "fr-FR-DeniseNeural"
 
@@ -199,18 +199,18 @@ def test_local_voice_resampled():
 
 
 def test_key_stored_and_read(tmp_path, monkeypatch):
-    monkeypatch.delenv("AIVC_TTS_API_KEY", raising=False)
+    monkeypatch.delenv("ORAPHEO_TTS_API_KEY", raising=False)
     config = Config()
     config.tts.api_key_file = str(tmp_path / "tts-api-key")
     store_tts_api_key(config.tts, " abc \n")
     assert resolve_tts_api_key(config.tts) == "abc"
     assert os.name == "nt" or (tmp_path / "tts-api-key").stat().st_mode & 0o777 == 0o600
-    monkeypatch.setenv("AIVC_TTS_API_KEY", "env")
+    monkeypatch.setenv("ORAPHEO_TTS_API_KEY", "env")
     assert resolve_tts_api_key(config.tts) == "env"
 
 
 def test_engine_chosen_by_the_voice(tmp_path, monkeypatch):
-    monkeypatch.setenv("AIVC_TTS_API_KEY", "k")
+    monkeypatch.setenv("ORAPHEO_TTS_API_KEY", "k")
     config = Config()
     assert isinstance(create_engine(config), PocketEngine)
     config.tts.voice = VOICE
@@ -221,24 +221,24 @@ def test_engine_chosen_by_the_voice(tmp_path, monkeypatch):
 
 
 def test_azure_voices_offered_once_set_up(monkeypatch):
-    monkeypatch.delenv("AIVC_TTS_API_KEY", raising=False)
+    monkeypatch.delenv("ORAPHEO_TTS_API_KEY", raising=False)
     config = Config()
     assert VOICE not in voices(config)
     assert VOICE in voices(None)  # the settings window: to set them up
     config.tts.azure_region = "francecentral"
-    monkeypatch.setenv("AIVC_TTS_API_KEY", "k")
+    monkeypatch.setenv("ORAPHEO_TTS_API_KEY", "k")
     assert voices(config)[VOICE].startswith("Denise")
 
 
 def test_unavailable(monkeypatch):
-    monkeypatch.delenv("AIVC_TTS_API_KEY", raising=False)
-    monkeypatch.setattr("aivoicecontrol.tts.pocket.available", lambda: False)
+    monkeypatch.delenv("ORAPHEO_TTS_API_KEY", raising=False)
+    monkeypatch.setattr("orapheo.tts.pocket.available", lambda: False)
     config = Config()
     assert "non installée" in unavailable(config)
     config.tts.voice = VOICE
     assert "non réglée" in unavailable(config)
     config.tts.azure_region = "francecentral"
-    monkeypatch.setenv("AIVC_TTS_API_KEY", "k")
+    monkeypatch.setenv("ORAPHEO_TTS_API_KEY", "k")
     assert unavailable(config) == ""
 
 
@@ -248,7 +248,7 @@ OR_URL = "https://openrouter.ai/api/v1"
 
 
 def openrouter(handler, voice: str = "openrouter/heygen-nadine", key: str | None = "or-key"):
-    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+    from orapheo.tts.openrouter import OpenRouterEngine
 
     return OpenRouterEngine(
         voice=voice, key=key, base_url=OR_URL + "/", transport=httpx.MockTransport(handler)
@@ -307,7 +307,7 @@ def test_openrouter_errors_tell_how_long_to_leave_the_voice_alone(status, pause)
 
 
 def test_openrouter_network_failure_and_settings():
-    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+    from orapheo.tts.openrouter import OpenRouterEngine
 
     def offline(request):
         raise httpx.ConnectError("pas de réseau")
@@ -337,30 +337,30 @@ def test_openrouter_load_looks_at_the_voice_model():
 
 
 def test_openrouter_voices_offered_with_the_language_models_key(monkeypatch):
-    from aivoicecontrol.tts import openrouter_ready
+    from orapheo.tts import openrouter_ready
 
-    monkeypatch.delenv("AIVC_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("ORAPHEO_LLM_API_KEY", raising=False)
     config = Config()
     config.llm.api_key_file = "/nonexistent/llm-api-key"
     assert "openrouter/heygen-nadine" not in voices(config) and not openrouter_ready(config)
     assert voices(None)["openrouter/heygen-nadine"].startswith("Nadine")
-    monkeypatch.setenv("AIVC_LLM_API_KEY", "k")
+    monkeypatch.setenv("ORAPHEO_LLM_API_KEY", "k")
     assert voices(config)["openrouter/fish-s3-pro"].startswith("Fish")
     config.llm.api_base_url = "https://api.groq.com/openai/v1"
     assert "openrouter/fish-s3-pro" not in voices(config)
 
 
 def test_openrouter_engine_chosen_by_the_voice(monkeypatch):
-    from aivoicecontrol.tts.openrouter import OpenRouterEngine
+    from orapheo.tts.openrouter import OpenRouterEngine
 
-    monkeypatch.setenv("AIVC_LLM_API_KEY", "llm-key")
-    monkeypatch.setattr("aivoicecontrol.tts.pocket.available", lambda: False)
+    monkeypatch.setenv("ORAPHEO_LLM_API_KEY", "llm-key")
+    monkeypatch.setattr("orapheo.tts.pocket.available", lambda: False)
     config = Config()
     config.tts.voice = "openrouter/heygen-bram"
     engine = create_engine(config)
     assert isinstance(engine, FallbackEngine) and isinstance(engine.primary, OpenRouterEngine)
     assert engine.primary.key == "llm-key" and engine.sample_rate == 44100
     assert unavailable(config) == ""
-    monkeypatch.delenv("AIVC_LLM_API_KEY")
+    monkeypatch.delenv("ORAPHEO_LLM_API_KEY")
     config.llm.api_key_file = "/nonexistent/llm-api-key"
     assert "OpenRouter" in unavailable(config)

@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol import mailstore
-from aivoicecontrol.mcp_servers import mail
-from aivoicecontrol.mork import Mork
+from orapheo import mailstore
+from orapheo.mcp_servers import mail
+from orapheo.mork import Mork
 
 
 def hexdate(text: str) -> str:

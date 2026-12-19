@@ -6,12 +6,12 @@ import zipfile
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol import documents
-from aivoicecontrol.desktop.atspi import AppWindow, Node
-from aivoicecontrol.desktop.wayland import ACTIVATED, Window
-from aivoicecontrol.documents import Correction, corrected_name, paragraphs_of, write_corrected_copy
-from aivoicecontrol.mcp_servers import documents as server
-from aivoicecontrol.userdirs import display_path
+from orapheo import documents
+from orapheo.desktop.atspi import AppWindow, Node
+from orapheo.desktop.wayland import ACTIVATED, Window
+from orapheo.documents import Correction, corrected_name, paragraphs_of, write_corrected_copy
+from orapheo.mcp_servers import documents as server
+from orapheo.userdirs import display_path
 
 ODT_XML = (
     '<?xml version="1.0" encoding="UTF-8"?>'
@@ -228,7 +228,7 @@ def test_save_corrected_copy_tool(odt, no_window):
 
 def test_unsaved_changes_are_seen_in_the_window(odt, monkeypatch):
     """The window shows a paragraph the file does not have: the work is not saved."""
-    from aivoicecontrol.mcp_servers import desktop
+    from orapheo.mcp_servers import desktop
 
     window = Window("w", "Compte rendu.odt — LibreOffice Writer", "libreoffice-writer", {ACTIVATED})
     shown = ["• La sortie a était bien", "Une phrase ajoutée sans enregistrer."]

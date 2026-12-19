@@ -1,4 +1,4 @@
-from aivoicecontrol.platform.ptt import KEY_DOWN, KEY_REPEAT, KEY_UP, PttEvent, PushToTalkFilter
+from orapheo.platform.ptt import KEY_DOWN, KEY_REPEAT, KEY_UP, PttEvent, PushToTalkFilter
 
 HOT, OTHER = 97, 46  # KEY_RIGHTCTRL, KEY_C
 

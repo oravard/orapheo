@@ -4,14 +4,14 @@ from pathlib import Path
 
 from test_agent import ScriptedLlm, reply, run_agent
 
-from aivoicecontrol.agent.agent import PLANNED
-from aivoicecontrol.agent.journal import action_request
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.plan import MadeHere, Plan, mark_step, new_plan
-from aivoicecontrol.config import PermissionsConfig
-from aivoicecontrol.dictation.service import confirm_sentence
-from aivoicecontrol.i18n import get_rules
+from orapheo.agent.agent import PLANNED
+from orapheo.agent.journal import action_request
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.permissions import Policy
+from orapheo.agent.plan import MadeHere, Plan, mark_step, new_plan
+from orapheo.config import PermissionsConfig
+from orapheo.dictation.service import confirm_sentence
+from orapheo.i18n import get_rules
 
 CONFIRMING = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
 STEPS = ["effacer a", "effacer b"]
@@ -233,7 +233,7 @@ def test_plan_helpers():
 
 
 def test_the_plan_question():
-    from aivoicecontrol.agent.agent import Action
+    from orapheo.agent.agent import Action
 
     rules = get_rules("fr")
     plan = Action(
@@ -256,7 +256,7 @@ def test_the_plan_question():
 
 
 def test_question_asked_by_a_fallback_model_says_so():
-    from aivoicecontrol.agent.agent import Action
+    from orapheo.agent.agent import Action
 
     rules = get_rules("fr")
     action = Action("wipe", {"target": "a"}, model="m", fallback="main")

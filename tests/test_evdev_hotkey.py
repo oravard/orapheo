@@ -10,9 +10,9 @@ if not sys.platform.startswith("linux"):
 
 from evdev import ecodes
 
-from aivoicecontrol.platform.base import PlatformError
-from aivoicecontrol.platform.linux import evdev_hotkey
-from aivoicecontrol.platform.linux.uinput import VIRTUAL_KEYBOARD_NAME
+from orapheo.platform.base import PlatformError
+from orapheo.platform.linux import evdev_hotkey
+from orapheo.platform.linux.uinput import VIRTUAL_KEYBOARD_NAME
 
 
 class FakeDevice:

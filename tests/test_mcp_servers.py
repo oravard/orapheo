@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.desktop import applications
-from aivoicecontrol.mcp_servers import apps, files
-from aivoicecontrol.userdirs import display_path, resolve_user_path, user_dirs
+from orapheo.desktop import applications
+from orapheo.mcp_servers import apps, files
+from orapheo.userdirs import display_path, resolve_user_path, user_dirs
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))  # Path.home() on Windows
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
-    monkeypatch.delenv("AIVC_PROJECT_DIRS", raising=False)
+    monkeypatch.delenv("ORAPHEO_PROJECT_DIRS", raising=False)
     return home
 
 
@@ -149,7 +149,7 @@ def test_open_path(home, monkeypatch):
 
 
 def test_opening_tells_the_window_and_libreoffice_recovery(monkeypatch):
-    from aivoicecontrol.desktop import wayland
+    from orapheo.desktop import wayland
 
     title = "Récupération de document LibreOffice 26.2"
     shown = [wayland.Window("1", "Firefox"), wayland.Window("2", title, "soffice", {wayland.ACTIVATED})]
@@ -197,7 +197,7 @@ class FakeKeyboard:
 
 
 def test_folder_opened_in_the_file_manager_in_front(home, monkeypatch):
-    from aivoicecontrol.desktop.wayland import ACTIVATED, Window
+    from orapheo.desktop.wayland import ACTIVATED, Window
 
     folder = home / "Documents" / "cours"
     folder.mkdir(parents=True)
@@ -277,7 +277,7 @@ def test_launch_app(desktop):
 
 
 def test_mail_opens_gmail_when_chosen(desktop, monkeypatch):
-    from aivoicecontrol.config import DesktopConfig
+    from orapheo.config import DesktopConfig
 
     settings = DesktopConfig(gmail="nom@gmail.com")
     monkeypatch.setattr(apps, "desktop_settings", lambda: settings)
@@ -308,17 +308,17 @@ def test_open_with_the_chosen_application(desktop, tmp_path, monkeypatch):
     write_desktop(system, "brave.desktop", Name="Brave", Exec="brave %U")
     folder = tmp_path / "dossier"
     folder.mkdir()
-    monkeypatch.delenv("AIVC_DESKTOP", raising=False)
+    monkeypatch.delenv("ORAPHEO_DESKTOP", raising=False)
     assert apps.open_chosen(str(folder))  # recommended Nautilus, not the system default
     assert desktop[-1][:2] == ["gio", "launch"] and desktop[-1][2].endswith("org.gnome.Nautilus.desktop")
     assert desktop[-1][3] == str(folder)
     choice = {"apps": {"file_manager": "com.system76.CosmicFiles.desktop", "browser": "brave.desktop"}}
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps(choice))
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps(choice))
     assert apps.open_chosen(str(folder))
     assert desktop[-1][2].endswith("com.system76.CosmicFiles.desktop")
     assert apps.open_chosen("https://duckduckgo.com/?q=x")  # a URL: from the launcher's command
     assert desktop[-1] == ["brave", "https://duckduckgo.com/?q=x"]
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"apps": {"file_manager": "system"}}))
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps({"apps": {"file_manager": "system"}}))
     assert not apps.open_chosen(str(folder))  # the system default: xdg-open
     assert not apps.open_chosen(str(tmp_path / "photo.png"))  # no role for images
 
@@ -332,7 +332,7 @@ def test_score():
 
 
 def test_open_project(home, desktop, monkeypatch):
-    monkeypatch.delenv("AIVC_EDITOR", raising=False)
+    monkeypatch.delenv("ORAPHEO_EDITOR", raising=False)
     out = apps.open_project("à ivoire voix contrôle", editor="vscodium")
     assert out == "Projet AIVoiceControl (~/workspace/AIVoiceControl) ouvert dans vscodium."
     assert desktop[-1] == ["/usr/bin/codium", str(home / "workspace" / "AIVoiceControl")]  # found in PATH
@@ -341,7 +341,7 @@ def test_open_project(home, desktop, monkeypatch):
     with pytest.raises(ToolError, match=r"Projets disponibles : .*eolienne") as err:
         apps.open_project("voxtype")
     assert "__pycache__" not in str(err.value)
-    monkeypatch.setenv("AIVC_PROJECT_DIRS", "dev")
+    monkeypatch.setenv("ORAPHEO_PROJECT_DIRS", "dev")
     assert [p.name for p in apps.list_projects(apps.project_dirs())] == ["eolienne"]
 
 
@@ -394,7 +394,7 @@ def test_write_text_file(home, monkeypatch):
         files.write_text_file("~/.bashrc.txt", "a")
     with pytest.raises(ToolError, match="hors du dossier personnel"):
         files.write_text_file("/tmp/x.txt", "a")
-    assert not list(path.parent.glob(".*aivc-tmp"))
+    assert not list(path.parent.glob(".*orapheo-tmp"))
 
 
 def test_create_folder(home):
@@ -496,9 +496,9 @@ def test_trash_uses_gio(home, monkeypatch):
 def test_builtin_tools_declare_their_risk():
     import asyncio
 
-    from aivoicecontrol.agent import availability
-    from aivoicecontrol.agent.tools import ToolHub, server_specs
-    from aivoicecontrol.config import McpConfig
+    from orapheo.agent import availability
+    from orapheo.agent.tools import ToolHub, server_specs
+    from orapheo.config import McpConfig
 
     async def main():
         async with ToolHub(server_specs(McpConfig())) as hub:
@@ -559,14 +559,13 @@ def test_builtin_tools_declare_their_risk():
 def test_paths_whose_separators_were_lost(home):
     target = home / "workspace" / "surveo" / "target"
     target.mkdir(parents=True)
-    touch(home / ".config" / "aivoicecontrol" / "config.toml")
+    touch(home / ".config" / "orapheo" / "config.toml")
     assert resolve_user_path("workspace.surveo.target", home) == target  # « slash » heard as a dot
     assert resolve_user_path("WorkspaceSurveoTarget", home) == target  # « slash » dropped
     assert resolve_user_path("~/workspace/Surveo.Target", home) == target
-    assert resolve_user_path(".config.aiVoiceControl", home) == home / ".config" / "aivoicecontrol"
+    assert resolve_user_path(".config.OraPheo", home) == home / ".config" / "orapheo"
     assert (
-        resolve_user_path(".config.aivoicecontrol.config.toml", home)
-        == home / ".config" / "aivoicecontrol" / "config.toml"
+        resolve_user_path(".config.orapheo.config.toml", home) == home / ".config" / "orapheo" / "config.toml"
     )
     assert resolve_user_path("Documents/rapport.final.pdf", home) == home / "Documents" / "rapport.final.pdf"
 
@@ -593,9 +592,9 @@ def test_an_application_driven_in_its_window_started_with_its_agents_variables(m
     what lets its agents in (connectors.py); any other program without it."""
     for name in ("CRAFT_MCP_DIR", "CRAFT_FLAGS"):  # the session may have them (window mode on)
         monkeypatch.delenv(name, raising=False)
-    from aivoicecontrol import connectors
-    from aivoicecontrol.config import DesktopConfig
-    from aivoicecontrol.mcp_servers import _common
+    from orapheo import connectors
+    from orapheo.config import DesktopConfig
+    from orapheo.mcp_servers import _common
 
     App = applications.App
     word = App("ai.storyteller.wordcraft.desktop", Path("/x/wordcraft.desktop"), "WordCraft")
@@ -622,8 +621,8 @@ def test_office_documents_opened_by_the_application_chosen_for_their_kind():
 
 
 def test_waits_until_the_window_driven_by_its_tools_can_be_reached(monkeypatch, tmp_path):
-    from aivoicecontrol import connectors
-    from aivoicecontrol.config import DesktopConfig
+    from orapheo import connectors
+    from orapheo.config import DesktopConfig
 
     word = applications.App("ai.storyteller.wordcraft.desktop", Path("/x/wordcraft.desktop"), "WordCraft")
     settings = DesktopConfig(apps={"word_processor": word.id}, app_windows=["wordcraft"])

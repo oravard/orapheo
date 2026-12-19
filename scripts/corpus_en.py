@@ -50,7 +50,7 @@ def load_items(ids: list[str]) -> list[dict]:
 
 
 def assistant_name() -> str:
-    from aivoicecontrol.config import load_config
+    from orapheo.config import load_config
 
     name = load_config().wake.name
     return name if name != name.lower() else name.title()  # « jarvis » in the settings
@@ -71,8 +71,8 @@ def write_wav(path: Path, audio: np.ndarray) -> None:
 
 
 def make(args: argparse.Namespace) -> int:
-    from aivoicecontrol.audio.wav import resample
-    from aivoicecontrol.tts.pocket import PocketEngine
+    from orapheo.audio.wav import resample
+    from orapheo.tts.pocket import PocketEngine
 
     name = args.name or assistant_name()
     items = load_items(args.ids)
@@ -95,11 +95,11 @@ def make(args: argparse.Namespace) -> int:
 
 def check(args: argparse.Namespace) -> int:
     """What Whisper hears in each clip, as the assistant would (English, its formatting)."""
-    from aivoicecontrol.audio import read_wav
-    from aivoicecontrol.config import Config
-    from aivoicecontrol.dictation.service import make_formatter
-    from aivoicecontrol.dictation.vad import trim_silence
-    from aivoicecontrol.stt import create_engine
+    from orapheo.audio import read_wav
+    from orapheo.config import Config
+    from orapheo.dictation.service import make_formatter
+    from orapheo.dictation.vad import trim_silence
+    from orapheo.stt import create_engine
 
     config = Config()
     config.language = "en"

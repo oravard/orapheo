@@ -1,4 +1,4 @@
-# AIVoiceControl — Spécifications
+# Orapheo — Spécifications
 
 > Document de référence : ce que fait l'assistant et les décisions qui le fondent. L'avancement est suivi dans [PLAN.md](PLAN.md), les mesures et essais techniques dans [spikes/REPORT.md](spikes/REPORT.md). Les points marqués **[à décider]** sont encore ouverts. Mis à jour le 9 décembre 2026, d'après les étapes 1 à 4 réalisées.
 
@@ -172,7 +172,7 @@ Autres moteurs locaux envisageables plus tard : `whisper.cpp`, Parakeet TDT v3.
 | Windows | API `SendInput` | |
 | Secours | Presse-papiers + simulation de Ctrl+V | Quand aucun mécanisme direct n'est disponible |
 
-L'application **détecte les mécanismes disponibles** et guide l'utilisateur s'il manque une dépendance ou une permission (`aivc setup`).
+L'application **détecte les mécanismes disponibles** et guide l'utilisateur s'il manque une dépendance ou une permission (`orapheo setup`).
 
 Idée notée, non décidée : « à la ligne » tape Entrée, qui envoie le message dans les messageries et Claude Code ; y taper Maj+Entrée.
 
@@ -244,9 +244,9 @@ Règles :
 
 ### 6.3 Journal des actions
 
-- **Chaque demande et chaque appel d'outil sont journalisés** (`~/.local/state/aivoicecontrol/actions.jsonl`) : date, modèles utilisés et replis (avec la raison : saturation, panne), demande d'origine (et ce que Whisper a entendu quand cela diffère), nombre d'échanges précédents transmis, outil et paramètres, décision d'autorisation (automatique, confirmée, pour la session, refusée, interdite, appel invalide, tâche programmée), résultat, durées.
-- Le journal est **consultable dans l'interface** (fenêtre « Journal des actions », mise à jour en direct) et par `aivc journal`. C'est le seul moyen fiable de savoir ce que le LLM a réellement fait, et c'est la base pour décider d'étendre ou non les autorisations d'un modèle.
-- Un journal des latences de la dictée (`latency.csv`, sans le texte) alimente `aivc stats`.
+- **Chaque demande et chaque appel d'outil sont journalisés** (`~/.local/state/orapheo/actions.jsonl`) : date, modèles utilisés et replis (avec la raison : saturation, panne), demande d'origine (et ce que Whisper a entendu quand cela diffère), nombre d'échanges précédents transmis, outil et paramètres, décision d'autorisation (automatique, confirmée, pour la session, refusée, interdite, appel invalide, tâche programmée), résultat, durées.
+- Le journal est **consultable dans l'interface** (fenêtre « Journal des actions », mise à jour en direct) et par `orapheo journal`. C'est le seul moyen fiable de savoir ce que le LLM a réellement fait, et c'est la base pour décider d'étendre ou non les autorisations d'un modèle.
+- Un journal des latences de la dictée (`latency.csv`, sans le texte) alimente `orapheo stats`.
 
 ### 6.4 Retour vocal
 
@@ -331,7 +331,7 @@ Le LLM met lui-même en place une tâche à partir d'une demande comme « rappel
 - Une répétition sans fin donnée s'arrête au bout de 8 heures (dit à la création) ; une vérification ne se répète pas plus d'une fois par minute ; une surveillance sans heure ni fréquence (« préviens-moi quand… ») vérifie chaque minute.
 - **Autorisations** : une tâche répétée n'appelle que des outils en lecture seule ; une action unique différée est confirmée à la création si son niveau le demande, la question disant quand elle aura lieu, pour cet appel seulement ; un outil devenu interdit arrête la tâche. Chaque exécution va dans le journal.
 - **Annonce** : notification tout de suite ; la voix attend la fin d'une dictée, d'une question ou d'une demande en cours. L'annonce entre aussi dans les échanges récents donnés au modèle (§6.6).
-- Les tâches tournent dans l'application et sont **gardées après un redémarrage** (`~/.local/state/aivoicecontrol/tasks.json`) ; un rappel manqué pendant l'arrêt est dit au démarrage avec son heure prévue.
+- Les tâches tournent dans l'application et sont **gardées après un redémarrage** (`~/.local/state/orapheo/tasks.json`) ; un rappel manqué pendant l'arrêt est dit au démarrage avec son heure prévue.
 - Listées et annulées à la voix, et dans la fenêtre « Tâches programmées… » du menu de l'icône : chaque tâche racontée en entier (ce qu'elle fait et dit, quand, prochaine fois, fin, rattrapage, date de création, exécutions et dernière fois, échecs, dernier résultat d'une vérification ou d'une surveillance) ; on n'y fait que les annuler (une à une ou toutes, après confirmation).
 - Le LLM s'en sert aussi pour lui-même : vérifier plus tard qu'une action lancée a donné le résultat prévu (téléchargement terminé, application démarrée), puis prévenir.
 
@@ -393,14 +393,14 @@ Décidé :
 - **Fenêtre de confirmation** pour les actions à valider (Autoriser, Pour la session, Refuser ; refus par défaut).
 - **Notifications** : réponse et compte rendu, « Je réfléchis… », annonces des tâches, erreurs.
 - Thème clair ou sombre du système suivi, y compris en cours d'exécution.
-- Ligne de commande : `aivc tray`, `aivc run` (terminal), `aivc ask "…"`, `aivc say "…"`, `aivc journal`, `aivc stats`, `aivc voice`, `aivc setup`, `aivc transcribe`.
+- Ligne de commande : `orapheo tray`, `orapheo run` (terminal), `orapheo ask "…"`, `orapheo say "…"`, `orapheo journal`, `orapheo stats`, `orapheo voice`, `orapheo setup`, `orapheo transcribe`.
 
 ## 8. Architecture logicielle
 
 **Un seul outil**, avec un cœur commun et des adaptateurs par plateforme (plutôt que deux outils séparés, ce qui doublerait la maintenance) :
 
 ```
-src/aivoicecontrol/
+src/orapheo/
   audio/          capture du micro (sounddevice / PortAudio), micro gardé ouvert, chien de garde, petits sons
   wake/           veille : Silero au fil de l'eau, prénom (voix de l'utilisateur, transcription), fin de phrase (Smart Turn)
   stt/            moteurs de transcription (faster-whisper local, API cloud), bibliothèques CUDA
@@ -429,7 +429,7 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 
 ## 10. Distribution
 
-- **Linux, aujourd'hui** : `uv tool install '.[cuda,tts]'` puis `aivc setup` (lanceur dans le menu, icône, démarrage avec la session, vérification du clavier, de `/dev/uinput`, du micro et du GPU, avec les instructions si nécessaire) ; une seule instance à la fois. Un kit d'installation pour un autre PC (archive, `install.sh` pour dnf ou apt) a été validé sur un second PC Fedora.
+- **Linux, aujourd'hui** : `uv tool install '.[cuda,tts]'` puis `orapheo setup` (lanceur dans le menu, icône, démarrage avec la session, vérification du clavier, de `/dev/uinput`, du micro et du GPU, avec les instructions si nécessaire) ; une seule instance à la fois. Un kit d'installation pour un autre PC (archive, `install.sh` pour dnf ou apt) a été validé sur un second PC Fedora.
 - **Linux, ensuite** : Flatpak ou AppImage (version processeur ou cloud, sans GPU).
 - **Windows** : `.exe` produit avec PyInstaller ou Nuitka.
 - **Modèles non inclus** dans le paquet : téléchargés au premier lancement, versions figées (Whisper, Smart Turn, encodeur de Whisper base, voix).

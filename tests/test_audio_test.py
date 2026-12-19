@@ -11,9 +11,9 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from aivoicecontrol.audio import level  # noqa: E402
-from aivoicecontrol.audio.level import LevelMeter  # noqa: E402
-from aivoicecontrol.config import Config  # noqa: E402
+from orapheo.audio import level  # noqa: E402
+from orapheo.audio.level import LevelMeter  # noqa: E402
+from orapheo.config import Config  # noqa: E402
 
 RATE = 16000
 BLOCK = 800  # 50 ms
@@ -102,7 +102,7 @@ class FakeRecorder:
 
     def open(self):
         if self.device == "broken":
-            from aivoicecontrol.audio.capture import CaptureError
+            from orapheo.audio.capture import CaptureError
 
             raise CaptureError("Cannot open microphone broken")
         self.opened = True
@@ -113,7 +113,7 @@ class FakeRecorder:
 
 @pytest.fixture
 def recorders(monkeypatch):
-    from aivoicecontrol.audio import capture
+    from orapheo.audio import capture
 
     FakeRecorder.made = []
     monkeypatch.setattr(capture, "Recorder", FakeRecorder)
@@ -121,7 +121,7 @@ def recorders(monkeypatch):
 
 
 def test_mic_tester(qapp, recorders):
-    from aivoicecontrol.ui.audio_test import MicTester
+    from orapheo.ui.audio_test import MicTester
 
     device, listening, heard = ["USB mic"], [], []
     done = threading.Event()
@@ -188,8 +188,8 @@ class FakeTestSpeaker:
 
 
 def test_voice_tester(qapp, monkeypatch):
-    from aivoicecontrol import tts
-    from aivoicecontrol.ui.audio_test import VoiceTester
+    from orapheo import tts
+    from orapheo.ui.audio_test import VoiceTester
 
     FakeTestSpeaker.made = []
     asked = []
@@ -229,8 +229,8 @@ def test_voice_tester(qapp, monkeypatch):
 
 
 def test_online_voice_tested_without_the_local_one():
-    from aivoicecontrol.tts import preview_speaker
-    from aivoicecontrol.tts.azure import AzureEngine
+    from orapheo.tts import preview_speaker
+    from orapheo.tts.azure import AzureEngine
 
     c = Config()
     c.tts.voice, c.tts.azure_region = "fr-FR-HenriNeural", "francecentral"
@@ -239,7 +239,7 @@ def test_online_voice_tested_without_the_local_one():
 
 
 def test_settings_window_tests(qapp, recorders):
-    from aivoicecontrol.ui.settings import SettingsDialog
+    from orapheo.ui.settings import SettingsDialog
 
     listening = []
     dialog = SettingsDialog(

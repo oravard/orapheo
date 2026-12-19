@@ -1,7 +1,7 @@
-AIVoiceControl {version} : version bêta pour Linux (bureau COSMIC)
+Orapheo {version} : version bêta pour Linux (bureau COSMIC)
 ==================================================================
 
-AIVoiceControl est un assistant vocal en français :
+Orapheo est un assistant vocal en français :
   - DICTÉE : tenir la touche Ctrl de droite enfoncée, parler, relâcher. Le texte est
     tapé dans la fenêtre où se trouve le curseur.
   - COMMANDES : tenir la touche Maj de droite, demander (« ouvre le dossier
@@ -14,8 +14,8 @@ transcription locale rapide ; sans elle, préférer un moteur de transcription e
 
 Installation
 ------------
-  tar xzf AIVoiceControl-*.tar.gz
-  cd AIVoiceControl-*/
+  tar xzf Orapheo-*.tar.gz
+  cd Orapheo-*/
   ./install.sh
 
 Le script demande le mot de passe (sudo) pour :
@@ -26,21 +26,23 @@ Le script demande le mot de passe (sudo) pour :
   - installer la règle udev de /dev/uinput.
 Il installe ensuite uv s'il manque (après confirmation), puis l'application avec
 « uv tool install » : avec le GPU si une carte NVIDIA est détectée, sinon sur le
-processeur. Il lance enfin « aivc setup » : lanceur dans le menu, démarrage avec la
+processeur. Il lance enfin « orapheo setup » : lanceur dans le menu, démarrage avec la
 session et vérification du système.
 Pour une nouvelle version : extraire la nouvelle archive et relancer son install.sh.
+Orapheo s'appelait avant AIVoiceControl : install.sh remplace cette version et garde
+ses réglages, ses clés et son journal (la commande « aivc » devient « orapheo »).
 
 
 Après l'installation
 --------------------
   1. Si le script le demande, fermer la session puis la rouvrir (groupe input).
-  2. Lancer AIVoiceControl depuis le menu des applications.
+  2. Lancer Orapheo depuis le menu des applications.
   3. Au premier lancement, les modèles se téléchargent (environ 2 Go en tout). Il faut
      Internet, et la première dictée met du temps à arriver.
   4. Icône dans la barre système > « Configuration… » :
        - onglet « Écoute » : choisir le micro, puis « Tester le micro » ;
        - onglet « Commandes vocales » : saisir la clé OpenRouter (voir ci-dessous).
-  5. Vérifier à tout moment : ~/.local/bin/aivc setup --check-only
+  5. Vérifier à tout moment : ~/.local/bin/orapheo setup --check-only
 
 Clé OpenRouter (pour les commandes vocales) : créer un compte sur https://openrouter.ai,
 menu du compte > « Keys » > « Create Key », coller la clé (« sk-or-… ») dans
@@ -66,12 +68,12 @@ Signaler un problème
 --------------------
 Noter ce que vous avez dit ou fait, l'heure, et ce qui s'est passé. Si le problème
 revient : quitter l'assistant (menu de l'icône > « Quitter »), le relancer depuis un
-terminal avec « ~/.local/bin/aivc tray », refaire l'essai et joindre ce qu'il affiche
+terminal avec « ~/.local/bin/orapheo tray », refaire l'essai et joindre ce qu'il affiche
 (avertissements, jamais le texte dicté).
 
 
 Désinstallation
 ---------------
-  aivc setup --remove
-  uv tool uninstall aivoicecontrol
-  (réglages : ~/.config/aivoicecontrol ; modèles : ~/.cache/huggingface)
+  orapheo setup --remove
+  uv tool uninstall orapheo
+  (réglages : ~/.config/orapheo ; modèles : ~/.cache/huggingface)

@@ -1,4 +1,4 @@
-"""Gather the texts to translate and bring the catalogs up to date (src/aivoicecontrol/translations).
+"""Gather the texts to translate and bring the catalogs up to date (src/orapheo/translations).
 
     uv run python scripts/i18n.py            # messages.pot and every <language>.po updated
     uv run python scripts/i18n.py --missing  # the texts still to translate, per language
@@ -18,11 +18,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "src" / "aivoicecontrol"
+SOURCE = ROOT / "src" / "orapheo"
 FOLDER = SOURCE / "translations"
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.translations import parse_po  # noqa: E402
+from orapheo.translations import parse_po  # noqa: E402
 
 FUNCTIONS = {"tr": 1, "N_": 1, "ntr": 2}
 PLURAL_FORMS = {"en": "nplurals=2; plural=(n != 1);", "nl": "nplurals=2; plural=(n != 1);"}
@@ -97,7 +97,7 @@ def _entry(message: Message, translation: str | tuple[str, ...], notes: list[str
 def _header(language: str) -> str:
     plural = PLURAL_FORMS.get(language, "nplurals=2; plural=(n != 1);")
     fields = [
-        "Project-Id-Version: AIVoiceControl",
+        "Project-Id-Version: Orapheo",
         "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=UTF-8",
         "Content-Transfer-Encoding: 8bit",

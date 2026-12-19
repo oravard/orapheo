@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.mcp_servers import files
-from aivoicecontrol.userdirs import is_hidden, user_dirs
+from orapheo.mcp_servers import files
+from orapheo.userdirs import is_hidden, user_dirs
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows shell")
 
@@ -65,15 +65,18 @@ def test_hidden_files_are_neither_changed_nor_copied(tmp_path, monkeypatch):
 def test_trash_on_windows(monkeypatch, tmp_path):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
-    target = tmp_path / "aivc-test-corbeille.txt"
+    target = tmp_path / "orapheo-test-corbeille.txt"
     target.write_text("à jeter", encoding="utf-8")
-    assert files.trash_path("~/aivc-test-corbeille.txt") == "Mis à la corbeille : ~/aivc-test-corbeille.txt"
+    assert (
+        files.trash_path("~/orapheo-test-corbeille.txt")
+        == "Mis à la corbeille : ~/orapheo-test-corbeille.txt"
+    )
     assert not target.exists()
 
 
 @windows_only
 def test_window_list_on_windows(monkeypatch):
-    from aivoicecontrol.desktop import wayland
+    from orapheo.desktop import wayland
 
     monkeypatch.delenv(wayland.NO_DESKTOP_ENV)
 

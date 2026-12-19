@@ -5,11 +5,11 @@ import sys
 
 import pytest
 
-from aivoicecontrol.platform.base import PlatformError
-from aivoicecontrol.platform.ptt import PttEvent
-from aivoicecontrol.platform.windows.hotkey import WindowsHotkey
-from aivoicecontrol.platform.windows.keys import key_name, vk_code
-from aivoicecontrol.platform.windows.sendinput import (
+from orapheo.platform.base import PlatformError
+from orapheo.platform.ptt import PttEvent
+from orapheo.platform.windows.hotkey import WindowsHotkey
+from orapheo.platform.windows.keys import key_name, vk_code
+from orapheo.platform.windows.sendinput import (
     KEYEVENTF_KEYUP,
     KEYEVENTF_UNICODE,
     UNICODE_GAP_S,
@@ -178,7 +178,7 @@ def test_caps_lock_is_turned_off_while_typing_and_a_refusal():
 def test_input_structure_has_the_windows_size():
     import ctypes
 
-    from aivoicecontrol.platform.windows.sendinput import _INPUT
+    from orapheo.platform.windows.sendinput import _INPUT
 
     assert ctypes.sizeof(_INPUT) == (40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
 
@@ -235,7 +235,7 @@ timers: list = []
 
 
 def paster(clipboard, sent):
-    from aivoicecontrol.platform.windows.clipboard import ClipboardInjector
+    from orapheo.platform.windows.clipboard import ClipboardInjector
 
     timers.clear()
     keys = injector(sent, Clock())
@@ -243,7 +243,7 @@ def paster(clipboard, sent):
 
 
 def test_text_is_pasted_ctrl_held_until_taken_then_the_clipboard_comes_back():
-    from aivoicecontrol.platform.windows.clipboard import VK_V
+    from orapheo.platform.windows.clipboard import VK_V
 
     sent, board = [], FakeClipboard([(1, b"mine")])
     p = paster(board, sent)
@@ -289,7 +289,7 @@ def test_a_copy_in_between_is_kept_and_ctrl_is_released_without_a_paste():
 def test_clipboard_taken_back_by_virtualbox():
     """VirtualBox's clipboard sharing takes the clipboard back right after us: Ctrl+V would
     paste its contents (an old sentence, every time). Offered again; else typed key by key."""
-    from aivoicecontrol.platform.windows.clipboard import OFFER_TRIES, VK_V
+    from orapheo.platform.windows.clipboard import OFFER_TRIES, VK_V
 
     sent, board = [], FakeClipboard([(1, b"x")], taken_back=1)
     paster(board, sent).type_text("bonjour")
@@ -311,7 +311,7 @@ def test_text_read_by_another_program_first_ctrl_released_soon():
 
 
 def test_ctrl_release_is_retried():
-    from aivoicecontrol.platform.windows.clipboard import ClipboardInjector
+    from orapheo.platform.windows.clipboard import ClipboardInjector
 
     class Keys:
         def __init__(self):
@@ -335,7 +335,7 @@ def test_windows_clipboard_hands_the_text_over_when_pasted():
     import ctypes
     import threading
 
-    from aivoicecontrol.platform.windows.clipboard import CF_UNICODETEXT, WindowsClipboard, _dlls
+    from orapheo.platform.windows.clipboard import CF_UNICODETEXT, WindowsClipboard, _dlls
 
     u, k = _dlls()
     board = WindowsClipboard()
@@ -368,8 +368,8 @@ def test_windows_clipboard_hands_the_text_over_when_pasted():
 def test_window_in_front_and_program_names():
     import os
 
-    from aivoicecontrol.desktop import wayland
-    from aivoicecontrol.platform.windows.desktop import program_of
+    from orapheo.desktop import wayland
+    from orapheo.platform.windows.desktop import program_of
 
     assert program_of(os.getpid()) in ("python", "python3", "pytest")
     window = wayland.front_window()  # none in an SSH session; the window in front at the desk
@@ -380,7 +380,7 @@ def test_window_in_front_and_program_names():
 def test_keyboard_hook_is_set_again_and_stops(monkeypatch):
     import time
 
-    from aivoicecontrol.platform.windows import hotkey
+    from orapheo.platform.windows import hotkey
 
     monkeypatch.setattr(hotkey, "REHOOK_S", 0.05)
     hook = hotkey.KeyboardHook(lambda *key: None)
@@ -394,13 +394,13 @@ def test_keyboard_hook_is_set_again_and_stops(monkeypatch):
 def test_without_a_console_warnings_go_to_a_file(tmp_path, monkeypatch):
     import logging
 
-    from aivoicecontrol import __main__ as cli
+    from orapheo import __main__ as cli
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     handler = cli._log_file()
     try:
         handler.emit(logging.LogRecord("x", logging.WARNING, "", 0, "presse-papiers repris", None, None))
         handler.flush()
-        assert "presse-papiers repris" in next(tmp_path.rglob("aivc.log")).read_text(encoding="utf-8")
+        assert "presse-papiers repris" in next(tmp_path.rglob("orapheo.log")).read_text(encoding="utf-8")
     finally:
         handler.close()

@@ -1,7 +1,7 @@
 """The name said in a low voice (tests/corpus/wake_soft.json): which step misses it?
 
 Each recording is fed to the real WakeListener 0.1 s at a time, with the user's saved voice
-model (~/.local/share/aivoicecontrol/voice/<name>.npz), real Silero, real encoder and Whisper
+model (~/.local/share/orapheo/voice/<name>.npz), real Silero, real encoder and Whisper
 turbo confirming the name, as in the application. For each take:
 
 - **level**: the speech's loudness (95th percentile of the 32 ms frames, dBFS) and Silero's
@@ -34,14 +34,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
-from aivoicecontrol.config import load_config  # noqa: E402
-from aivoicecontrol.i18n import get_rules  # noqa: E402
-from aivoicecontrol.stt.local import FasterWhisperEngine  # noqa: E402
-from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
-from aivoicecontrol.wake.names import name_starts_sentence  # noqa: E402
-from aivoicecontrol.wake.vad import FRAME, StreamingVad  # noqa: E402
-from aivoicecontrol.wake.voice import Encoder, VoiceMatcher, VoiceModel, sdtw  # noqa: E402
+from orapheo.audio.wav import SAMPLE_RATE, read_wav  # noqa: E402
+from orapheo.config import load_config  # noqa: E402
+from orapheo.i18n import get_rules  # noqa: E402
+from orapheo.stt.local import FasterWhisperEngine  # noqa: E402
+from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions  # noqa: E402
+from orapheo.wake.names import name_starts_sentence  # noqa: E402
+from orapheo.wake.vad import FRAME, StreamingVad  # noqa: E402
+from orapheo.wake.voice import Encoder, VoiceMatcher, VoiceModel, sdtw  # noqa: E402
 
 CORPUS = ROOT / "tests" / "corpus" / "wake_soft.json"
 AUDIO_DIR = ROOT / "tests" / "corpus" / "audio"

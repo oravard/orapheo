@@ -4,9 +4,9 @@ import asyncio
 
 from mcp.server.mcpserver import MCPServer
 
-from aivoicecontrol.agent import availability
-from aivoicecontrol.agent.agent import system_prompt
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
+from orapheo.agent import availability
+from orapheo.agent.agent import system_prompt
+from orapheo.agent.tools import ServerSpec, ToolHub
 
 server = MCPServer("test")
 

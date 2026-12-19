@@ -8,8 +8,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from aivoicecontrol.agent.tasks import Scheduler, Task  # noqa: E402
-from aivoicecontrol.ui.tasks import TasksWindow  # noqa: E402
+from orapheo.agent.tasks import Scheduler, Task  # noqa: E402
+from orapheo.ui.tasks import TasksWindow  # noqa: E402
 
 NOW = datetime(2026, 12, 8, 16, 0).timestamp()
 

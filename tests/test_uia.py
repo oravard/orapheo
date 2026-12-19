@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from aivoicecontrol.desktop import uia
+from orapheo.desktop import uia
 
 
 def test_line_breaks_and_offsets():

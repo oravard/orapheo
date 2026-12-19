@@ -2,7 +2,7 @@
 
 import pytest
 
-from aivoicecontrol.pasted_servers import PasteError, parse_servers
+from orapheo.pasted_servers import PasteError, parse_servers
 
 CLAUDE_DESKTOP = """{
   "mcpServers": {

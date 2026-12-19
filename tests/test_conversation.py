@@ -4,10 +4,10 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from aivoicecontrol.agent.agent import Action, Agent, AgentResult
-from aivoicecontrol.agent.conversation import FORGOTTEN, Conversation, is_forget_request
-from aivoicecontrol.agent.journal import ActionJournal
-from aivoicecontrol.agent.llm import LlmError, LlmReply, ToolCall
+from orapheo.agent.agent import Action, Agent, AgentResult
+from orapheo.agent.conversation import FORGOTTEN, Conversation, is_forget_request
+from orapheo.agent.journal import ActionJournal
+from orapheo.agent.llm import LlmError, LlmReply, ToolCall
 
 SEARCH = Action(
     "search_files",
@@ -149,8 +149,8 @@ def test_agent_without_conversation_treats_each_request_alone():
 
 
 def test_runner_forget():
-    from aivoicecontrol.agent.runner import AgentRunner
-    from aivoicecontrol.config import Config
+    from orapheo.agent.runner import AgentRunner
+    from orapheo.config import Config
 
     runner = AgentRunner(Config())
     runner.forget()  # no agent yet: nothing to do

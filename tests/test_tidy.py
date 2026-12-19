@@ -7,15 +7,15 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 from test_agent import ScriptedLlm, reply
 
-from aivoicecontrol.agent import tidy
-from aivoicecontrol.agent.agent import Agent, system_prompt
-from aivoicecontrol.agent.journal import to_record
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.macros import Macro, MacroBook
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.tidy import Seen, Tidy, macro_keeps
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.config import PermissionsConfig
+from orapheo.agent import tidy
+from orapheo.agent.agent import Agent, system_prompt
+from orapheo.agent.journal import to_record
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.macros import Macro, MacroBook
+from orapheo.agent.permissions import Policy
+from orapheo.agent.tidy import Seen, Tidy, macro_keeps
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.config import PermissionsConfig
 
 FREE = Policy(PermissionsConfig(models={"m": {"risky": "allow"}}))
 

@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol.dictation.postprocess import CONTEXT_TIMEOUT_S, DictationFormatter, PlainFormatter
+from orapheo.dictation.postprocess import CONTEXT_TIMEOUT_S, DictationFormatter, PlainFormatter
 
 CORPUS = Path(__file__).parent / "corpus"
 NBSP, NNBSP = "\u00a0", "\u202f"
-VOCABULARY = ["AIVoiceControl", "pytest", "VS Code", "Jean"]
+VOCABULARY = ["Orapheo", "pytest", "VS Code", "Jean"]
 
 
 def fmt(raw, **kw):
@@ -300,14 +300,9 @@ def test_mode_words_inside_the_text_are_kept():
 
 
 def test_command_prompt_and_request_cleaning():
-    f = DictationFormatter("fr", "dictee", ["AIVoiceControl", "pytest"])
-    assert (
-        f.command_prompt == "Ouvre le dossier workspace slash projets slash factures. AIVoiceControl, pytest."
-    )
-    assert (
-        f.clean_request("  Ouvre   le projet, euh, AIVoiceControl. ")
-        == "Ouvre le projet, euh, AIVoiceControl."
-    )
+    f = DictationFormatter("fr", "dictee", ["Orapheo", "pytest"])
+    assert f.command_prompt == "Ouvre le dossier workspace slash projets slash factures. Orapheo, pytest."
+    assert f.clean_request("  Ouvre   le projet, euh, Orapheo. ") == "Ouvre le projet, euh, Orapheo."
     assert f.clean_request("Merci.") == ""
     assert f.clean_request("Merci pour tout") == "Merci pour tout"
     assert (
@@ -323,12 +318,12 @@ def test_command_prompt_and_request_cleaning():
 
 def test_request_of_vocabulary_alone_is_the_prompt_copied_back():
     # Whisper hearing a noise writes back the end of the command prompt: the vocabulary.
-    f = DictationFormatter("fr", "dictee", ["AIVoiceControl", "DeepSeek", "Claude Code"])
-    assert f.clean_request("AIVoiceControl.") == ""
-    assert f.clean_request("AIVoiceControl, DeepSeek.") == ""
-    assert f.clean_request(" deepseek, AIVoiceControl ") == ""
+    f = DictationFormatter("fr", "dictee", ["Orapheo", "DeepSeek", "Claude Code"])
+    assert f.clean_request("Orapheo.") == ""
+    assert f.clean_request("Orapheo, DeepSeek.") == ""
+    assert f.clean_request(" deepseek, Orapheo ") == ""
     assert f.clean_request("Claude Code.") == ""
     assert f.clean_request("Claude.") == "Claude."  # part of a term only
-    assert f.clean_request("Ouvre le projet AIVoiceControl.") == "Ouvre le projet AIVoiceControl."
+    assert f.clean_request("Ouvre le projet Orapheo.") == "Ouvre le projet Orapheo."
     assert f.clean_request("DeepSeek ?") == ""
-    assert DictationFormatter("fr").clean_request("AIVoiceControl.") == "AIVoiceControl."
+    assert DictationFormatter("fr").clean_request("Orapheo.") == "Orapheo."

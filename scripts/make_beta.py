@@ -4,8 +4,8 @@
     uv run python scripts/make_beta.py --platform windows --commit d829c07
     uv run python scripts/make_beta.py --worktree         # uncommitted files, for a trial
 
-Each archive holds one folder ``AIVoiceControl-<version>-<commit>`` with the installer of its
-system (``packaging/<system>/``), its notice, ``VERSION.txt`` and ``aivoicecontrol/``: the
+Each archive holds one folder ``Orapheo-<version>-<commit>`` with the installer of its
+system (``packaging/<system>/``), its notice, ``VERSION.txt`` and ``orapheo/``: the
 sources and ``constraints.txt``, the versions of ``uv.lock`` (``uv tool install`` does not read
 the lock file, the installers pass it as constraints). No key and no settings: each tester
 enters their own key in the settings window.
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP_PATHS = ("pyproject.toml", "uv.lock", "README.md", "README.fr.md", "LICENSE", ".python-version", "src")
 PLATFORMS = ("windows", "linux")
-DEFAULT_OUT = Path.home() / "aivoicecontrol-export"
+DEFAULT_OUT = Path.home() / "orapheo-export"
 SKIPPED_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache"}
 
 
@@ -126,10 +126,10 @@ def build(platform: str, ref: str | None, out: Path) -> Path:
         version = tomllib.loads((staging / "repo/pyproject.toml").read_text(encoding="utf-8"))["project"][
             "version"
         ]
-        name = f"AIVoiceControl-{version}-{commit}"
+        name = f"Orapheo-{version}-{commit}"
         folder = staging / name
         (staging / "repo/packaging" / platform).rename(folder)
-        app = folder / "aivoicecontrol"
+        app = folder / "orapheo"
         app.mkdir()
         for relative in APP_PATHS:
             if (staging / "repo" / relative).exists():

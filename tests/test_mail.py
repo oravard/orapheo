@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol import contacts
-from aivoicecontrol.desktop import wayland
-from aivoicecontrol.mcp_servers import apps, mail
+from orapheo import contacts
+from orapheo.desktop import wayland
+from orapheo.mcp_servers import apps, mail
 
 
 def make_book(path, cards, *, keep_open=False):
@@ -204,7 +204,7 @@ def test_launch_with_a_uri(tmp_path, monkeypatch):
 
 from datetime import datetime  # noqa: E402
 
-from aivoicecontrol import mailstore  # noqa: E402
+from orapheo import mailstore  # noqa: E402
 
 
 def _mork(value: str) -> str:

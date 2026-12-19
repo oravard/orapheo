@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol.agent import remote
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub, spec_from_entry
-from aivoicecontrol.agent.trust import NEW, TrustStore
+from orapheo.agent import remote
+from orapheo.agent.tools import ServerSpec, ToolHub, spec_from_entry
+from orapheo.agent.trust import NEW, TrustStore
 
 SERVER = str(Path(__file__).with_name("mcp_test_server.py"))
 TOKEN = "jeton-d-essai"
@@ -282,7 +282,7 @@ def test_the_programs_it_starts_never_get_its_python_environment(monkeypatch):
     Nelson's server never listens."""
     import os
 
-    from aivoicecontrol.mcp_servers._common import without_own_python
+    from orapheo.mcp_servers._common import without_own_python
 
     scripts = os.path.dirname(sys.executable)
     env = {"PATH": os.pathsep.join([scripts, "/usr/bin"]), "VIRTUAL_ENV": sys.prefix, "LANG": "fr_FR.UTF-8"}

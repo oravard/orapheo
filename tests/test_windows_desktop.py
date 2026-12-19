@@ -9,7 +9,7 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows clipboard")
 
 
 def test_clipboard_copied_then_read_by_the_tools():
-    from aivoicecontrol.mcp_servers import desktop
+    from orapheo.mcp_servers import desktop
 
     assert (
         desktop.copy_to_clipboard("l’été « 2026 »") == "Texte copié dans le presse-papiers (14 caractères)."
@@ -19,8 +19,8 @@ def test_clipboard_copied_then_read_by_the_tools():
 
 
 def test_password_marked_by_its_manager_is_never_read():
-    from aivoicecontrol.desktop import clipboard
-    from aivoicecontrol.platform.windows.clipboard import CF_UNICODETEXT, WindowsClipboard, _dlls
+    from orapheo.desktop import clipboard
+    from orapheo.platform.windows.clipboard import CF_UNICODETEXT, WindowsClipboard, _dlls
 
     board = WindowsClipboard()
     board.restore([(CF_UNICODETEXT, "motdepasse".encode("utf-16-le") + b"\0\0")])
@@ -37,7 +37,7 @@ def test_password_marked_by_its_manager_is_never_read():
 def test_copied_files_are_given_by_their_paths(tmp_path):
     import subprocess
 
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     a, b = tmp_path / "a.txt", tmp_path / "b é.txt"
     a.write_text("a")

@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from aivoicecontrol.audio.wav import SAMPLE_RATE
-from aivoicecontrol.wake import voice as v
-from aivoicecontrol.wake.listener import WakeEvent, WakeListener, WakeOptions
-from aivoicecontrol.wake.names import from_name, name_starts_sentence
+from orapheo.audio.wav import SAMPLE_RATE
+from orapheo.wake import voice as v
+from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions
+from orapheo.wake.names import from_name, name_starts_sentence
 
 # --- comparison -------------------------------------------------------------------------------
 

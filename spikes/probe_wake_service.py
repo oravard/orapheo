@@ -1,8 +1,8 @@
 """The application's own standby, watched from inside: what it saw at each utterance.
 
 Starts the real application with the user's configuration, either the DictationService alone
-(as ``aivc run``: hotkeys, microphone, hands-free listening, speech, voice commands) or, with
-``--tray``, the whole tray application (``aivc -v tray``). Its WakeListener is watched: for each
+(as ``orapheo run``: hotkeys, microphone, hands-free listening, speech, voice commands) or, with
+``--tray``, the whole tray application (``orapheo -v tray``). Its WakeListener is watched: for each
 stretch of sound where Silero hears some voice (>= 0.1), once it ends:
 
 - Silero's highest probability, the best distance to the user's takes of the name (an alert
@@ -30,8 +30,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from aivoicecontrol.wake.listener import FRAME_S, WakeListener  # noqa: E402
-from aivoicecontrol.wake.voice import VoiceMatcher, sdtw  # noqa: E402
+from orapheo.wake.listener import FRAME_S, WakeListener  # noqa: E402
+from orapheo.wake.voice import VoiceMatcher, sdtw  # noqa: E402
 
 T0 = time.monotonic()
 _compare = VoiceMatcher._compare
@@ -89,8 +89,8 @@ WakeListener._frame = frame
 
 
 def run_service() -> int:
-    from aivoicecontrol.config import load_config
-    from aivoicecontrol.dictation.service import DictationService
+    from orapheo.config import load_config
+    from orapheo.dictation.service import DictationService
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     service = DictationService(load_config(), lambda s: print(f"    statut : {s}", flush=True))
@@ -116,9 +116,9 @@ def main() -> int:
     parser.add_argument("--tray", action="store_true", help="the whole tray application")
     args = parser.parse_args()
     if args.tray:
-        from aivoicecontrol.__main__ import main as aivc
+        from orapheo.__main__ import main as orapheo
 
-        return aivc(["-v", "tray"])
+        return orapheo(["-v", "tray"])
     return run_service()
 
 

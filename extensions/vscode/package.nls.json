@@ -1,5 +1,5 @@
 {
-  "aivc.apply": "Apply the assistant's proposal",
-  "aivc.discard": "Discard the assistant's proposal",
-  "aivc.port": "Local port the voice assistant joins (127.0.0.1 only)."
+  "orapheo.apply": "Apply the assistant's proposal",
+  "orapheo.discard": "Discard the assistant's proposal",
+  "orapheo.port": "Local port the voice assistant joins (127.0.0.1 only)."
 }

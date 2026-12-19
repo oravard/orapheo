@@ -15,8 +15,8 @@ from typing import ClassVar
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.desktop import wayland
-from aivoicecontrol.desktop.atspi import (
+from orapheo.desktop import wayland
+from orapheo.desktop.atspi import (
     CHECKED,
     EDITABLE,
     ENABLED,
@@ -28,9 +28,9 @@ from aivoicecontrol.desktop.atspi import (
     AppWindow,
     Node,
 )
-from aivoicecontrol.desktop.context import describe_front
-from aivoicecontrol.desktop.recommended import ROLES_BY_KEY, SYSTEM, chosen_app
-from aivoicecontrol.desktop.tree import Numbers, changes, render
+from orapheo.desktop.context import describe_front
+from orapheo.desktop.recommended import ROLES_BY_KEY, SYSTEM, chosen_app
+from orapheo.desktop.tree import Numbers, changes, render
 
 # --- fake compositor -----------------------------------------------------------------------------
 
@@ -428,8 +428,8 @@ def test_recommended_application_comes_first():
 
 @pytest.mark.skipif(os.name == "nt", reason="freedesktop launchers (Windows: test_windows_apps.py)")
 def test_generic_requests_use_the_chosen_applications(tmp_path, monkeypatch):
-    from aivoicecontrol.desktop import applications
-    from aivoicecontrol.mcp_servers import apps
+    from orapheo.desktop import applications
+    from orapheo.mcp_servers import apps
 
     folder = tmp_path / "applications"
     folder.mkdir()
@@ -446,7 +446,7 @@ def test_generic_requests_use_the_chosen_applications(tmp_path, monkeypatch):
 
 
 def test_launch_reports_the_window_that_opened(monkeypatch):
-    from aivoicecontrol.mcp_servers import apps
+    from orapheo.mcp_servers import apps
 
     app = apps.App("org.mozilla.firefox.desktop", None, "Firefox")
     opened = [
@@ -541,7 +541,7 @@ def _walk(node):
 
 @pytest.fixture
 def screen(monkeypatch):
-    from aivoicecontrol.mcp_servers import desktop
+    from orapheo.mcp_servers import desktop
 
     windows = [
         wayland.Window("w2", "guide.odt — LibreOffice Writer", "libreoffice-writer", {wayland.ACTIVATED}),
@@ -570,7 +570,7 @@ def screen(monkeypatch):
     monkeypatch.setattr(desktop, "last_read", None)
     monkeypatch.setattr(desktop, "_numbers", {})
     monkeypatch.setattr(desktop, "_compositor_windows", lambda: windows)
-    monkeypatch.delenv("AIVC_DESKTOP", raising=False)
+    monkeypatch.delenv("ORAPHEO_DESKTOP", raising=False)
     return desktop
 
 
@@ -671,7 +671,7 @@ def test_code_editor_without_screen_reader_mode_is_reported(screen, monkeypatch)
 
 
 def test_window_reading_switched_off(screen, monkeypatch):
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"read_windows": False}))
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps({"read_windows": False}))
     with pytest.raises(ToolError, match="désactivée"):
         asyncio.run(screen.read_window())
     assert "contenu non lisible" in asyncio.run(screen.list_windows())
@@ -691,7 +691,7 @@ def test_user_and_machine_names_are_hidden(screen, monkeypatch):
     import socket
     from pathlib import Path
 
-    from aivoicecontrol.userdirs import mask_private
+    from orapheo.userdirs import mask_private
 
     monkeypatch.setattr(getpass, "getuser", lambda: "jdupont")
     monkeypatch.setattr(socket, "gethostname", lambda: "bureau-jd.local")
@@ -709,20 +709,20 @@ def test_user_and_machine_names_are_hidden(screen, monkeypatch):
 
 
 def test_desktop_settings_reach_the_servers(monkeypatch):
-    from aivoicecontrol.mcp_servers._common import desktop_settings, launch_env
+    from orapheo.mcp_servers._common import desktop_settings, launch_env
 
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"read_windows": False, "apps": {"browser": SYSTEM},
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps({"read_windows": False, "apps": {"browser": SYSTEM},
                                                    "unknown": 1}))  # fmt: skip
     settings = desktop_settings()
     assert not settings.read_windows and settings.apps == {"browser": SYSTEM}
     assert "ACCESSIBILITY_ENABLED" not in launch_env()
-    monkeypatch.setenv("AIVC_DESKTOP", "{}")
+    monkeypatch.setenv("ORAPHEO_DESKTOP", "{}")
     assert launch_env()["ACCESSIBILITY_ENABLED"] == "1"  # Chromium and Electron publish their tree
 
 
 def test_reading_a_window_is_confirmed_by_default():
-    from aivoicecontrol.agent.permissions import Policy
-    from aivoicecontrol.config import PermissionsConfig
+    from orapheo.agent.permissions import Policy
+    from orapheo.config import PermissionsConfig
 
     policy = Policy(PermissionsConfig())
     model = "nvidia/nemotron-3.5-lightning:free"
@@ -734,7 +734,7 @@ def test_reading_a_window_is_confirmed_by_default():
 
 
 def test_actions_are_described_for_the_confirmation():
-    from aivoicecontrol.agent.journal import action_label
+    from orapheo.agent.journal import action_label
 
     act = {"tool": "act", "arguments": {"element": 3, "label": "Nom", "action": "saisir", "text": "Jean"}}
     assert action_label(act) == "saisir « Jean » dans « Nom »"
@@ -773,7 +773,7 @@ def test_actions_are_described_for_the_confirmation():
 )
 def test_actions_said_for_the_confirmation(tool, arguments, said):
     """What the action will do, not how (« fermer », not « appuyer sur alt+F4 »)."""
-    from aivoicecontrol.agent.journal import action_request
+    from orapheo.agent.journal import action_request
 
     assert action_request({"tool": tool, "arguments": arguments}) == said
 
@@ -782,7 +782,7 @@ def test_actions_said_for_the_confirmation(tool, arguments, said):
 
 
 def test_changes_between_two_readings():
-    from aivoicecontrol.desktop.tree import changes
+    from orapheo.desktop.tree import changes
 
     before = "\n".join(["[1] frame « F »", "  [2] entry « Nom » (focus, modifiable)",
                         "  [3] push button « OK »", "  [4] label « vieux »"])  # fmt: skip
@@ -914,7 +914,7 @@ def test_open_an_element_with_enter(screen, monkeypatch):
 
 def test_action_names_without_letters_are_asked_one_by_one():
     """Thunderbird translates its action names as « ;; »: the real name (« click ») is asked."""
-    from aivoicecontrol.desktop.atspi import Accessibility
+    from orapheo.desktop.atspi import Accessibility
 
     a11y = Accessibility.__new__(Accessibility)
 
@@ -959,7 +959,7 @@ def test_act_needs_a_reading_first(screen):
 
 
 def test_keys():
-    from aivoicecontrol.desktop.keys import KeyNameError, parse
+    from orapheo.desktop.keys import KeyNameError, parse
 
     assert parse("ctrl+s") == [(["ctrl"], "s")]
     assert parse("Ctrl + Maj + T") == [(["ctrl", "shift"], "t")]
@@ -972,7 +972,7 @@ def test_keys():
 
 
 def test_press_keys_in_the_window_named(screen, monkeypatch):
-    from aivoicecontrol.desktop import keys
+    from orapheo.desktop import keys
 
     class Board:
         pressed: ClassVar[list] = []
@@ -996,7 +996,7 @@ def test_press_keys_in_the_window_named(screen, monkeypatch):
 def test_keys_sent_elsewhere_say_nothing_of_the_window_read_last(screen, monkeypatch):
     """The page read last (another request's, closed since) is not observed when the keys go to
     another window: « … s'est fermée » was repeated after each key."""
-    from aivoicecontrol.desktop import keys
+    from orapheo.desktop import keys
 
     monkeypatch.setattr(keys, "_backend", type("Board", (), {"press": lambda self, combos: None}))
     monkeypatch.setattr(screen.asyncio, "sleep", _no_sleep)
@@ -1008,7 +1008,7 @@ def test_keys_sent_elsewhere_say_nothing_of_the_window_read_last(screen, monkeyp
 
 
 def test_wtype_fallback_arguments(monkeypatch):
-    from aivoicecontrol.desktop import keys
+    from orapheo.desktop import keys
 
     runs = []
     monkeypatch.setattr(keys, "_run", runs.append)
@@ -1075,7 +1075,7 @@ def test_an_action_far_down_a_long_page_is_seen(screen, monkeypatch):
 
 
 def test_results_page_read_once_loaded(monkeypatch):
-    from aivoicecontrol.desktop import page
+    from orapheo.desktop import page
 
     link = node("link", "Météo Brest - demain")
     forecast = node("paragraph", text="Demain : 11 °C, vent fort", actions=())
@@ -1111,7 +1111,7 @@ def test_results_page_read_once_loaded(monkeypatch):
 
 def test_role_named_from_its_number_without_get_role_name():
     """AccessKit gives no GetRoleName, only GetRole (asked once per application)."""
-    from aivoicecontrol.desktop.atspi import Accessibility
+    from orapheo.desktop.atspi import Accessibility
 
     calls = []
 
@@ -1136,7 +1136,7 @@ def test_role_named_from_its_number_without_get_role_name():
 def test_multi_line_field_written_line_by_line():
     """A text editor's body (GTK 4 « text box »): its lines, not 300 characters on one line;
     the editor's minimap, repeating the same text, is not written twice."""
-    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+    from orapheo.desktop.atspi import EDITABLE_TEXT
 
     body = node("text box", text="Première ligne.\n\nTroisième : 10 €.\n", actions=())
     body.interfaces = [EDITABLE_TEXT]
@@ -1163,7 +1163,7 @@ def test_changes_in_a_field_s_lines():
 
 
 def test_unnamed_editor_body_designated_by_its_given_name(screen):
-    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+    from orapheo.desktop.atspi import EDITABLE_TEXT
 
     body = node("text box", text="a\nb")
     assert not screen._matches_label("texte du document", body)  # not an editable field
@@ -1174,7 +1174,7 @@ def test_unnamed_editor_body_designated_by_its_given_name(screen):
 
 def editor(screen, monkeypatch, text):
     """A text editor in front, its body read."""
-    from aivoicecontrol.desktop.atspi import EDITABLE_TEXT
+    from orapheo.desktop.atspi import EDITABLE_TEXT
 
     body = node("text box", text=text, states=1 << EDITABLE | 1 << ENABLED, actions=())
     body.interfaces = [EDITABLE_TEXT]
@@ -1262,7 +1262,7 @@ def test_window_found_again_after_its_title_changed(screen, monkeypatch):
 def test_editor_under_a_static_is_not_flattened():
     """VSCodium: Monaco's field sits under a « static » of the tab; it must not be written as
     text inside the line above (its content was lost)."""
-    from aivoicecontrol.desktop.atspi import EDITABLE
+    from orapheo.desktop.atspi import EDITABLE
 
     body = node("entry", "app.py", text="import os\nprint(os.name)", states=1 << EDITABLE | 1 << ENABLED)
     holder = node("static", text="￼", children=[node("section", text="￼", children=[body])], actions=())
@@ -1379,7 +1379,7 @@ def test_long_selection_is_cut(screen):
 @pytest.fixture(autouse=True)
 def wayland_clipboard(monkeypatch):
     """The clipboard through wl-clipboard, faked here (Windows: test_windows_desktop.py)."""
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     monkeypatch.setattr(clipboard, "WINDOWS", False)
 
@@ -1429,7 +1429,7 @@ class FakePaste:
     ],
 )
 def test_clipboard_contents(monkeypatch, offers, kind, expected):
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     monkeypatch.setattr(clipboard.subprocess, "run", FakePaste(offers))
     content = clipboard.read()
@@ -1441,7 +1441,7 @@ def test_clipboard_contents(monkeypatch, offers, kind, expected):
 
 
 def test_clipboard_tool(screen, monkeypatch):
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     paste = FakePaste({"text/plain;charset=utf-8": b"Rendez-vous mardi"})
     monkeypatch.setattr(clipboard.subprocess, "run", paste)
@@ -1462,7 +1462,7 @@ def test_clipboard_tool(screen, monkeypatch):
 
 
 def test_copy_to_clipboard(screen, monkeypatch):
-    from aivoicecontrol.desktop import clipboard
+    from orapheo.desktop import clipboard
 
     runs = []
     monkeypatch.setattr(
@@ -1475,9 +1475,9 @@ def test_copy_to_clipboard(screen, monkeypatch):
 
 
 def test_clipboard_is_confirmed_by_default():
-    from aivoicecontrol.agent.journal import action_request
-    from aivoicecontrol.agent.permissions import Policy
-    from aivoicecontrol.config import PermissionsConfig
+    from orapheo.agent.journal import action_request
+    from orapheo.agent.permissions import Policy
+    from orapheo.config import PermissionsConfig
 
     policy = Policy(PermissionsConfig())
     model = "nvidia/nemotron-3.5-lightning:free"
@@ -1602,11 +1602,11 @@ def test_pages_read_only_for_their_buttons(screen, monkeypatch):
     for secret in ("Martin", "12,5", "14", "2nde"):
         assert secret not in out
     assert "sans ses textes" in out
-    from aivoicecontrol.desktop.page import page_text  # opened by open_url: the same
+    from orapheo.desktop.page import page_text  # opened by open_url: the same
 
     text = page_text(b.page, 5000, controls_only=True)
     assert "Pronote" in text and "Martin" not in text and "2nde" not in text
-    monkeypatch.setenv("AIVC_DESKTOP", json.dumps({"buttons_only": []}))
+    monkeypatch.setenv("ORAPHEO_DESKTOP", json.dumps({"buttons_only": []}))
     out = asyncio.run(screen.read_window())
     assert "Martin Dupont" in out and "2nde 4" in out
 

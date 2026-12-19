@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import catalog, gimp
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.config import Config
-from aivoicecontrol.desktop import applications
-from aivoicecontrol.desktop.applications import App
-from aivoicecontrol.mcp_servers import apps
+from orapheo import catalog, gimp
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.config import Config
+from orapheo.desktop import applications
+from orapheo.desktop.applications import App
+from orapheo.mcp_servers import apps
 
 GIMP_APP = App("gimp.desktop", Path("/usr/share/applications/gimp.desktop"), "Éditeur d’image GIMP")
 

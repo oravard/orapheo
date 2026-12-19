@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AIVoiceControl installer for Linux (Fedora or Debian/Ubuntu/Pop!_OS, COSMIC desktop).
+# Orapheo installer for Linux (Fedora or Debian/Ubuntu/Pop!_OS, COSMIC desktop).
 # Run from the extracted folder:  ./install.sh  (again with a newer archive to update).
 # Optional: settings (config.toml next to this script), the OpenRouter key and the Azure voice
 # key, taken from files named "openrouter-api-key" and "tts-api-key" placed next to this script
@@ -7,9 +7,13 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC="$HERE/aivoicecontrol"
-CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/aivoicecontrol"
-UDEV_RULE_FILE=/etc/udev/rules.d/70-aivoicecontrol-uinput.rules
+SRC="$HERE/orapheo"
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/orapheo"
+UDEV_RULE_FILE=/etc/udev/rules.d/70-orapheo-uinput.rules
+# The application was named AIVoiceControl until December 2026: an installation of that name is
+# replaced (its settings, keys, journal and voice model are kept, moved to the new folders).
+OLD_CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/aivoicecontrol"
+OLD_UDEV_RULE_FILE=/etc/udev/rules.d/70-aivoicecontrol-uinput.rules
 UDEV_RULE='KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"'
 RELOGIN=0
 # Messages in French on a French system, in English otherwise
@@ -84,6 +88,10 @@ else
     sudo usermod -aG input "$USER"
     RELOGIN=1
 fi
+if [[ -f "$OLD_UDEV_RULE_FILE" && ! -e "$UDEV_RULE_FILE" ]]; then
+    info "$(t "Règle udev renommée (ancien nom AIVoiceControl)" "udev rule renamed (old name AIVoiceControl)"): $UDEV_RULE_FILE"
+    sudo mv "$OLD_UDEV_RULE_FILE" "$UDEV_RULE_FILE"
+fi
 if grep -qs uinput /etc/udev/rules.d/*.rules /usr/lib/udev/rules.d/*.rules /lib/udev/rules.d/*.rules; then
     info "$(t "une règle udev donne déjà accès à /dev/uinput" "a udev rule already gives access to /dev/uinput")"
 else
@@ -95,7 +103,7 @@ else
 fi
 
 # --- 4. The application ----------------------------------------------------------------------
-step "$(t "Installation d'AIVoiceControl" "Installing AIVoiceControl")"
+step "$(t "Installation d'Orapheo" "Installing Orapheo")"
 # The loaded NVIDIA driver, not nvidia-smi: RPM Fusion ships it in a separate package
 # (xorg-x11-drv-nvidia-cuda), often not installed.
 if [[ -e /proc/driver/nvidia/version ]] || { command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; }; then
@@ -107,12 +115,22 @@ else
     warn "$(t "Pas de GPU NVIDIA utilisable : la transcription locale tournera sur le processeur (lente)." "No usable NVIDIA GPU: local transcription will run on the processor (slow).")"
     warn "$(t "Conseil : choisir le moteur cloud (Groq) dans la fenêtre de configuration." "Advice: choose the cloud engine (Groq) in the settings window.")"
 fi
+OLD_TOOL_DIR="$(uv tool dir)/aivoicecontrol"
+if [[ -d "$OLD_TOOL_DIR" ]]; then
+    info "$(t "Ancienne version trouvée (AIVoiceControl) : remplacée par Orapheo, réglages conservés" "Old version found (AIVoiceControl): replaced by Orapheo, settings kept")"
+    pkill -f -- "$OLD_TOOL_DIR/" 2>/dev/null || true  # running: stopped (its python is in that folder)
+    uv tool uninstall aivoicecontrol || true
+fi
+if [[ -d "$OLD_CONF_DIR" && ! -e "$CONF_DIR" ]]; then
+    mv "$OLD_CONF_DIR" "$CONF_DIR"
+    info "$(t "réglages déplacés dans" "settings moved to") $CONF_DIR"
+fi
 # Python managed by uv: it carries the headers needed to build evdev. The versions of the
 # lock file (constraints.txt, written by scripts/make_beta.py): « uv tool install » ignores uv.lock.
 # Installed from its folder: a path with spaces would not do as a requirement.
 (cd "$SRC" && uv tool install --force --managed-python --python 3.12 --constraints constraints.txt ".[$EXTRAS]")
-AIVC="$(uv tool dir --bin)/aivc"
-[[ -x "$AIVC" ]] || { t "aivc introuvable après l'installation" "aivc not found after the installation"; echo " ($AIVC)."; exit 1; }
+ORAPHEO="$(uv tool dir --bin)/orapheo"
+[[ -x "$ORAPHEO" ]] || { t "orapheo introuvable après l'installation" "orapheo not found after the installation"; echo " ($ORAPHEO)."; exit 1; }
 
 # --- 5. Settings and keys --------------------------------------------------------------------
 step "$(t "Réglages" "Settings")"
@@ -122,11 +140,12 @@ find_key() {  # find_key name -> path of the key file next to the script or the 
     for f in "$HERE/$1" "$HERE/../$1"; do
         [[ -f "$f" ]] && { echo "$f"; return; }
     done
+    return 0  # none: an empty answer (a failure would stop the script, set -e)
 }
 LLM_KEY="$(find_key openrouter-api-key)"
 TTS_KEY="$(find_key tts-api-key)"
 COPY_CONF=1
-if [[ -f "$CONF_DIR/config.toml" ]]; then
+if [[ -f "$CONF_DIR/config.toml" && -f "$HERE/config.toml" ]]; then  # only when the archive brings some
     info "$(t "Des réglages existent déjà sur ce PC (prénom, micro, voix…)." "Settings already exist on this PC (name, microphone, voice…).")"
     if ask "$(t "Les remplacer par ceux de l'archive (les actuels sont gardés en config.toml.bak) ?" "Replace them with the archive's (the current ones are kept as config.toml.bak)?")"; then
         cp "$CONF_DIR/config.toml" "$CONF_DIR/config.toml.bak"
@@ -159,13 +178,13 @@ fi
 
 # --- 6. Launcher, autostart and checks -------------------------------------------------------
 step "$(t "Lanceur, démarrage avec la session, vérification" "Launcher, start with the session, checks")"
-"$AIVC" setup || true
+"$ORAPHEO" setup || true
 
 step "$(t "Terminé" "Done")"
 if ((RELOGIN)); then
-    warn "$(t "Fermer la session puis la rouvrir (groupe input), puis lancer AIVoiceControl depuis le menu." "Log out then log in again (input group), then start AIVoiceControl from the menu.")"
+    warn "$(t "Fermer la session puis la rouvrir (groupe input), puis lancer Orapheo depuis le menu." "Log out then log in again (input group), then start Orapheo from the menu.")"
 else
-    info "$(t "Lancer AIVoiceControl depuis le menu des applications (ou : $AIVC tray)." "Start AIVoiceControl from the applications menu (or: $AIVC tray).")"
+    info "$(t "Lancer Orapheo depuis le menu des applications (ou : $ORAPHEO tray)." "Start Orapheo from the applications menu (or: $ORAPHEO tray).")"
 fi
 info "$(t "Au premier lancement, les modèles se téléchargent (environ 2 Go) : la première dictée est lente." "At the first start, the models are downloaded (about 2 GB): the first dictation is slow.")"
 info "$(t "Choisir le micro dans la fenêtre de configuration (icône de la barre système)." "Choose the microphone in the settings window (system tray icon).")"

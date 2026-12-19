@@ -7,11 +7,11 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from aivoicecontrol.config import Config, load_config  # noqa: E402
-from aivoicecontrol.dictation.pipeline import Stage, Status  # noqa: E402
-from aivoicecontrol.ui.icons import TrayState, make_icon  # noqa: E402
-from aivoicecontrol.ui.settings import SettingsDialog  # noqa: E402
-from aivoicecontrol.ui.tray import TrayApp  # noqa: E402
+from orapheo.config import Config, load_config  # noqa: E402
+from orapheo.dictation.pipeline import Stage, Status  # noqa: E402
+from orapheo.ui.icons import TrayState, make_icon  # noqa: E402
+from orapheo.ui.settings import SettingsDialog  # noqa: E402
+from orapheo.ui.tray import TrayApp  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,7 @@ def qapp():
 @pytest.fixture(autouse=True)
 def no_system_applications(monkeypatch):
     """The settings window lists the installed applications: none here, unless a test gives some."""
-    from aivoicecontrol.ui import settings
+    from orapheo.ui import settings
 
     monkeypatch.setattr(settings, "installed_apps", lambda: [])
     monkeypatch.setattr(settings, "default_app_id", lambda mime: None)
@@ -31,7 +31,7 @@ def no_system_applications(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_user_macros(monkeypatch, tmp_path):
     """The tray lists the macros: those of the test, never the user's file."""
-    from aivoicecontrol.agent import macros
+    from orapheo.agent import macros
 
     monkeypatch.setattr(macros, "default_macros_path", lambda: tmp_path / "macros.toml")
 
@@ -60,7 +60,7 @@ class FakeNotifier:
 @pytest.fixture(autouse=True)
 def no_desktop_notifications(monkeypatch):
     """The « je réfléchis » notices go over D-Bus: never to the real desktop from the tests."""
-    from aivoicecontrol.ui import tray
+    from orapheo.ui import tray
 
     monkeypatch.setattr(tray, "Notifier", FakeNotifier)
 
@@ -78,7 +78,7 @@ def test_settings_roundtrip_keeps_custom_values(qapp):
     c.stt.model = "my-custom-model"  # not in the list
     c.audio.input_device = "Razer"  # not among the detected microphones
     c.hotkey.dictation_key = "KEY_F13"
-    c.dictation.vocabulary = ["AIVoiceControl", "Jean"]
+    c.dictation.vocabulary = ["Orapheo", "Jean"]
     dialog = SettingsDialog(c, microphones=["Built-in"])
     assert dialog.result_config() == c
     assert dialog.new_api_key() is None
@@ -192,7 +192,7 @@ def test_pause_and_punctuation_menu(tray):
 
 
 def test_translation_menu_kept_in_the_configuration(tray):
-    from aivoicecontrol.config import load_config
+    from orapheo.config import load_config
 
     tray.config.language = "fr"
     tray.translate_actions["en"].trigger()
@@ -308,8 +308,8 @@ def test_failed_command_does_not_put_the_tray_in_error(qapp, tray, monkeypatch):
 
 
 def _ask_confirmation(qapp, tray):
-    from aivoicecontrol.agent.agent import Action
-    from aivoicecontrol.agent.tools import Tool
+    from orapheo.agent.agent import Action
+    from orapheo.agent.tools import Tool
 
     action = Action("trash_path", {"path": "~/Documents/a.txt"}, model="nvidia/x")
     future = tray.service.confirm("jette a.txt", action, Tool("trash_path", "", {}, "files"))
@@ -396,9 +396,9 @@ def test_settings_always_asked_and_stricter_fallbacks(qapp):
 
 
 def test_confirm_dialog_says_why_and_hides_the_session_button_when_it_holds_once(qapp):
-    from aivoicecontrol.agent.agent import Action
-    from aivoicecontrol.agent.tools import Tool
-    from aivoicecontrol.ui.confirm import ConfirmDialog
+    from orapheo.agent.agent import Action
+    from orapheo.agent.tools import Tool
+    from orapheo.ui.confirm import ConfirmDialog
 
     tool = Tool("power_action", "", {}, server="session")
     action = Action("power_action", {"action": "poweroff"}, model="m", why="Éteindre… est demandé.")
@@ -423,7 +423,7 @@ def test_builtin_profiles_cannot_be_removed(qapp):
 
 @pytest.mark.skipif(os.name == "nt", reason="recommended applications: Linux only for now")
 def test_settings_desktop(qapp):
-    from aivoicecontrol.desktop.applications import App
+    from orapheo.desktop.applications import App
 
     applications = [
         App("org.mozilla.firefox.desktop", None, "Firefox", categories=["Network", "WebBrowser"]),
@@ -468,8 +468,8 @@ def test_settings_desktop(qapp):
 def test_settings_mail_with_gmail(qapp, monkeypatch):
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from aivoicecontrol import gmailweb
-    from aivoicecontrol.desktop.applications import App
+    from orapheo import gmailweb
+    from orapheo.desktop.applications import App
 
     thunderbird = App("org.mozilla.Thunderbird.desktop", None, "Thunderbird", categories=["Email"])
     geary = App("org.gnome.Geary.desktop", None, "Geary", categories=["Email"])
@@ -531,9 +531,9 @@ def test_settings_desktop_links_to_the_catalog(qapp, monkeypatch):
 
     from PySide6.QtWidgets import QLabel
 
-    from aivoicecontrol import catalog
-    from aivoicecontrol.desktop.applications import App
-    from aivoicecontrol.ui import settings
+    from orapheo import catalog
+    from orapheo.desktop.applications import App
+    from orapheo.ui import settings
 
     plugins = {"gimp": (True, "greffon installé dans GIMP 3.0")}
     monkeypatch.setattr(settings, "plugin_state", lambda server, **_: plugins.get(server.key, (True, "")))
@@ -581,9 +581,9 @@ def test_settings_vs_code_chosen_without_its_extension(qapp, monkeypatch):
     chosen in « Bureau » is driven only once its own extension is installed."""
     from pathlib import Path
 
-    from aivoicecontrol import catalog
-    from aivoicecontrol.desktop.applications import App
-    from aivoicecontrol.ui import settings
+    from orapheo import catalog
+    from orapheo.desktop.applications import App
+    from orapheo.ui import settings
 
     def plugin_state(server, app=None, **_):
         if app is not None and "codium" not in app.name.lower():
@@ -614,8 +614,8 @@ def test_settings_vs_code_chosen_without_its_extension(qapp, monkeypatch):
 
 @pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
 def test_settings_word_processor_driven_by_its_tools(qapp, monkeypatch):
-    from aivoicecontrol import connectors
-    from aivoicecontrol.desktop.applications import App
+    from orapheo import connectors
+    from orapheo.desktop.applications import App
 
     monkeypatch.setattr(connectors, "server_command", lambda connector, app: ["/x/wordcraft-cli"])
     wordcraft = App("ai.storyteller.wordcraft.desktop", None, "WordCraft", categories=["WordProcessor"])
@@ -635,8 +635,8 @@ def test_settings_word_processor_driven_by_its_tools(qapp, monkeypatch):
 def test_settings_no_other_tools_suggested_once_the_chosen_ones_are_added(qapp, monkeypatch):
     from pathlib import Path
 
-    from aivoicecontrol import connectors
-    from aivoicecontrol.desktop.applications import App
+    from orapheo import connectors
+    from orapheo.desktop.applications import App
 
     monkeypatch.setattr(connectors, "server_command", lambda connector, app: ["/x/wordcraft-cli"])
     wordcraft = App("ai.storyteller.wordcraft.desktop", None, "WordCraft", categories=["WordProcessor"])
@@ -666,7 +666,7 @@ def test_settings_filler_delay(qapp):
 
 
 def test_theme_switches_between_dark_and_light(qapp):
-    from aivoicecontrol.ui.theme import SystemTheme
+    from orapheo.ui.theme import SystemTheme
 
     theme = SystemTheme(qapp)
     try:
@@ -681,7 +681,7 @@ def test_theme_switches_between_dark_and_light(qapp):
 
 
 def test_portal_value_unwrapping():
-    from aivoicecontrol.ui.theme import _unwrap
+    from orapheo.ui.theme import _unwrap
 
     class Variant:
         def __init__(self, value):
@@ -761,8 +761,8 @@ def test_stop_listening_by_voice_unchecks_the_menu(qapp, tray):
 def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
     import numpy as np
 
-    from aivoicecontrol.ui.voice import VoiceDialog
-    from aivoicecontrol.wake.voice import VoiceModel
+    from orapheo.ui.voice import VoiceDialog
+    from orapheo.wake.voice import VoiceModel
 
     calls = []
     dialog = VoiceDialog("Jason", on_recording=calls.append)
@@ -789,7 +789,7 @@ def test_voice_recording_pauses_the_listening_and_shows_in_settings(qapp):
 
 def test_the_macros_open_in_their_window(qapp, tmp_path):
     """One menu entry, however many macros: they are listed in their window."""
-    from aivoicecontrol.agent import macros
+    from orapheo.agent import macros
 
     macros.MacroBook(macros.default_macros_path()).put(macros.Macro("prépare le TP", ["créer {n}"], ["n"]))
     FakeService.instances = []
@@ -806,8 +806,8 @@ def test_the_macros_open_in_their_window(qapp, tmp_path):
 
 
 def test_settings_servers_the_user_added_approved_there(qapp, monkeypatch):
-    from aivoicecontrol.agent.tools import spec_from_entry
-    from aivoicecontrol.agent.trust import TrustStore
+    from orapheo.agent.tools import spec_from_entry
+    from orapheo.agent.trust import TrustStore
 
     c = Config()
     entry = {"name": "gimp", "command": "uvx", "args": ["gimp3-mcp"], "env": {"TOKEN": "secret"}}
@@ -832,8 +832,8 @@ def test_settings_servers_the_user_added_approved_there(qapp, monkeypatch):
 
 
 def test_settings_the_tools_of_a_server_the_user_added_chosen_there(qapp, monkeypatch):
-    from aivoicecontrol.agent.tools import spec_from_entry
-    from aivoicecontrol.agent.trust import TrustStore, listing_entry
+    from orapheo.agent.tools import spec_from_entry
+    from orapheo.agent.trust import TrustStore, listing_entry
 
     entry = {"name": "blender", "command": "uvx", "args": ["blender-mcp"], "tools": ["a", "b", "c"]}
     entry |= {"hidden_tools": ["d"], "safe_tools": ["a"]}
@@ -862,7 +862,7 @@ def test_settings_the_tools_of_a_server_the_user_added_chosen_there(qapp, monkey
     dialog.set_tools("blender", ["a", "b", "c", "d", "e"], [])  # all: « tools » left out
     (chosen,) = dialog.result_config().mcp.servers
     assert not {"tools", "safe_tools", "hidden_tools"} & set(chosen)
-    from aivoicecontrol.ui import settings
+    from orapheo.ui import settings
 
     monkeypatch.setattr(settings.QDialog, "exec", lambda self: 1)  # its table, accepted as it is
     dialog._choose_tools(spec)
@@ -875,10 +875,10 @@ def test_settings_the_tools_of_a_server_the_user_added_chosen_there(qapp, monkey
 def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypatch, tmp_path):
     from pathlib import Path
 
-    from aivoicecontrol import catalog
-    from aivoicecontrol.agent.trust import TrustStore
-    from aivoicecontrol.desktop.applications import App
-    from aivoicecontrol.ui import settings
+    from orapheo import catalog
+    from orapheo.agent.trust import TrustStore
+    from orapheo.desktop.applications import App
+    from orapheo.ui import settings
 
     monkeypatch.setattr(settings, "can_install", lambda server: True)  # GIMP 3 started once
     monkeypatch.setattr(
@@ -914,8 +914,8 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
 
     from PySide6.QtWidgets import QFrame, QLabel, QPushButton
 
-    from aivoicecontrol import catalog
-    from aivoicecontrol.desktop.applications import App
+    from orapheo import catalog
+    from orapheo.desktop.applications import App
 
     def rows(dialog):
         found = []
@@ -965,8 +965,8 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
 
 
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):
-    from aivoicecontrol.agent.trust import TrustStore
-    from aivoicecontrol.config import save_config
+    from orapheo.agent.trust import TrustStore
+    from orapheo.config import save_config
 
     dialog = SettingsDialog(Config(), microphones=[])
     asked = []
@@ -1001,9 +1001,9 @@ def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_pat
 def test_settings_libreoffice_offered_its_extension_installed(qapp, monkeypatch):
     from pathlib import Path
 
-    from aivoicecontrol import catalog
-    from aivoicecontrol.desktop.applications import App
-    from aivoicecontrol.ui import settings
+    from orapheo import catalog
+    from orapheo.desktop.applications import App
+    from orapheo.ui import settings
 
     ready = []
     monkeypatch.setattr(settings, "can_install", lambda server: True)
@@ -1028,7 +1028,7 @@ def test_settings_libreoffice_offered_its_extension_installed(qapp, monkeypatch)
 
 
 def test_settings_a_pasted_block_of_a_catalog_server_adds_its_card(qapp, monkeypatch):
-    from aivoicecontrol import catalog
+    from orapheo import catalog
 
     dialog = SettingsDialog(Config(), microphones=[])
     asked = []

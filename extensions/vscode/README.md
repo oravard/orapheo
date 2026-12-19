@@ -1,6 +1,6 @@
-# AIVoiceControl — editor extension
+# Orapheo — editor extension
 
-Lets the AIVoiceControl voice assistant work in VSCodium / VS Code better than by reading the
+Lets the Orapheo voice assistant work in VSCodium / VS Code better than by reading the
 screen: it reads the whole active file and the selection, and proposes edits shown in the
 editor's own diff view, applied to the buffer (undo with Ctrl+Z, not saved) only once you
 accept.

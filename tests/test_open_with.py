@@ -5,10 +5,10 @@ import shutil
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aivoicecontrol.agent.journal import action_label, action_request
-from aivoicecontrol.config import DesktopConfig
-from aivoicecontrol.desktop import applications
-from aivoicecontrol.mcp_servers import apps, files
+from orapheo.agent.journal import action_label, action_request
+from orapheo.config import DesktopConfig
+from orapheo.desktop import applications
+from orapheo.mcp_servers import apps, files
 
 LAUNCHERS = {
     "dk.pracedru.Symbolical.desktop": (
@@ -96,7 +96,7 @@ def test_a_name_only_close_to_an_application_taking_no_file_is_not_found(desktop
 
 def test_gimp_with_its_plugin_running_sends_to_open_image(desktop, monkeypatch, tmp_path):
     """Its plugin holds what GIMP is sent from outside: the file would wait until GIMP closes."""
-    from aivoicecontrol import gimp
+    from orapheo import gimp
 
     _, started, _ = desktop
     image = tmp_path / "photo.png"

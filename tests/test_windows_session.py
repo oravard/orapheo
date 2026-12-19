@@ -5,13 +5,13 @@ import time
 
 import pytest
 
-from aivoicecontrol.mcp_servers import session, system
+from orapheo.mcp_servers import session, system
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows session")
 
 
 def test_volume_read_and_set_to_what_it_is():
-    from aivoicecontrol.platform.windows import audio
+    from orapheo.platform.windows import audio
 
     level, muted, name = audio.get_volume()
     assert 0 <= level <= 100 and name
@@ -21,7 +21,7 @@ def test_volume_read_and_set_to_what_it_is():
 
 
 def test_power_actions_are_scheduled_and_cancelled(monkeypatch):
-    from aivoicecontrol.platform.windows import power
+    from orapheo.platform.windows import power
 
     started = {}
     monkeypatch.setattr(
@@ -35,7 +35,7 @@ def test_power_actions_are_scheduled_and_cancelled(monkeypatch):
 
 
 def test_kept_awake_by_a_waiting_process_then_released():
-    from aivoicecontrol.platform.windows import power
+    from orapheo.platform.windows import power
 
     out = session.keep_awake(30)
     assert out.startswith("Pas de mise en veille automatique jusqu'à ")

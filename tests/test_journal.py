@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from aivoicecontrol.agent.agent import Action, AgentResult
-from aivoicecontrol.agent.journal import (
+from orapheo.agent.agent import Action, AgentResult
+from orapheo.agent.journal import (
     MAX_RESULT_CHARS,
     ActionJournal,
     account,
@@ -106,8 +106,8 @@ def test_agent_records_every_request(tmp_path):
 
     from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
-    from aivoicecontrol.agent.agent import Agent
-    from aivoicecontrol.agent.tools import ToolHub
+    from orapheo.agent.agent import Agent
+    from orapheo.agent.tools import ToolHub
 
     journal = ActionJournal(tmp_path / "a.jsonl")
 
@@ -130,10 +130,10 @@ def test_tokens_recorded_shown_and_counted(tmp_path):
 
     from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
-    from aivoicecontrol.agent.agent import Agent
-    from aivoicecontrol.agent.journal import describe_tokens, token_stats
-    from aivoicecontrol.agent.llm import Usage
-    from aivoicecontrol.agent.tools import ToolHub
+    from orapheo.agent.agent import Agent
+    from orapheo.agent.journal import describe_tokens, token_stats
+    from orapheo.agent.llm import Usage
+    from orapheo.agent.tools import ToolHub
 
     journal = ActionJournal(tmp_path / "a.jsonl")
     first, second = reply("", ToolCall("1", "add", {"a": 1, "b": 2})), reply("3")
@@ -181,7 +181,7 @@ def qapp():
 
 
 def test_journal_window_shows_requests_and_actions(qapp, tmp_path):
-    from aivoicecontrol.ui.journal import JournalWindow
+    from orapheo.ui.journal import JournalWindow
 
     path = tmp_path / "actions.jsonl"
     window = JournalWindow(path)  # no file yet
@@ -223,7 +223,7 @@ def test_notification_without_action_or_with_error():
 
 
 def test_notification_without_markdown():
-    from aivoicecontrol.agent.journal import plain_text
+    from orapheo.agent.journal import plain_text
 
     answer = "## Bilan\nIl reste **320 Go** libres sur `/`.   \n\n\n- `~/.cache/` : 54 Go"
     assert plain_text(answer) == "Bilan\nIl reste 320 Go libres sur /.\n\n- ~/.cache/ : 54 Go"
@@ -231,7 +231,7 @@ def test_notification_without_markdown():
 
 
 def test_voice_details_are_recorded(tmp_path):
-    from aivoicecontrol.agent.journal import heard_differently
+    from orapheo.agent.journal import heard_differently
 
     voice = {"heard": " Ouvre workspace slash surveo.", "audio_s": 2.4, "speech_s": 1.9, "stt_s": 0.31}
     path = tmp_path / "actions.jsonl"
@@ -245,7 +245,7 @@ def test_voice_details_are_recorded(tmp_path):
 
 
 def test_process_and_power_actions_said_plainly():
-    from aivoicecontrol.agent.journal import action_request
+    from orapheo.agent.journal import action_request
 
     def said(tool, **args):
         return action_request({"tool": tool, "arguments": args})

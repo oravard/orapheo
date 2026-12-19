@@ -2,12 +2,12 @@
 
 import pytest
 
-from aivoicecontrol.agent.agent import system_prompt
-from aivoicecontrol.agent.conversation import is_forget_request
-from aivoicecontrol.config import Config
-from aivoicecontrol.help import HelpCatalog, catalog_for, commands_for_model
-from aivoicecontrol.i18n import get_rules
-from aivoicecontrol.wake.names import is_phrase
+from orapheo.agent.agent import system_prompt
+from orapheo.agent.conversation import is_forget_request
+from orapheo.config import Config
+from orapheo.help import HelpCatalog, catalog_for, commands_for_model
+from orapheo.i18n import get_rules
+from orapheo.wake.names import is_phrase
 
 RULES = get_rules("fr")
 
@@ -187,13 +187,13 @@ def test_without_macros_nor_quick_paths():
 
 
 def test_own_macros_as_said(monkeypatch, tmp_path):
-    from aivoicecontrol import help as help_module
-    from aivoicecontrol.agent.macros import Macro, MacroBook
+    from orapheo import help as help_module
+    from orapheo.agent.macros import Macro, MacroBook
 
     book = MacroBook(tmp_path / "macros.toml")
     book.put(Macro("prépare le TP", ["créer le dossier TP {numéro}"], ["numéro"]))
     book.put(Macro("demande à Paul {question}", ["écrire à Paul : {question}"], ["question"]))
-    monkeypatch.setattr("aivoicecontrol.agent.macros.MacroBook", lambda: book)
+    monkeypatch.setattr("orapheo.agent.macros.MacroBook", lambda: book)
     assert help_module._own_macros() == ["prépare le TP {numéro}", "demande à Paul {question}"]
 
 
@@ -202,11 +202,9 @@ def test_capabilities_name_real_tools():
     import re
     from pathlib import Path
 
-    import aivoicecontrol
+    import orapheo
 
-    source = "".join(
-        p.read_text(encoding="utf-8") for p in Path(aivoicecontrol.__file__).parent.rglob("*.py")
-    )
+    source = "".join(p.read_text(encoding="utf-8") for p in Path(orapheo.__file__).parent.rglob("*.py"))
     for capability in RULES.help_capabilities:
         for tool in capability.tools:
             assert re.search(rf"def {tool}\(", source), (capability.label, tool)

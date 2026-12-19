@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
 
-APP_ID = "aivc-test-banner"
+APP_ID = "orapheo-test-banner"
 
 
 def main() -> int:

@@ -1,5 +1,5 @@
 {
-  "description": "Transcriptions brutes (faster-whisper large-v3-turbo, prise 1 ; amorce de style en mode dictée, aucune en mode auto), entrées des tests de post-traitement. Régénérées par : aivc transcribe --raw.",
+  "description": "Transcriptions brutes (faster-whisper large-v3-turbo, prise 1 ; amorce de style en mode dictée, aucune en mode auto), entrées des tests de post-traitement. Régénérées par : orapheo transcribe --raw.",
   "transcripts": {
     "amb-01": "sur ce point virgule je suis d'accord avec toi point",
     "amb-02": "le point de départ de la course est à la ligne d'arrivée de l'an dernier point",
@@ -20,7 +20,7 @@
     "merci-01": "merci beaucoup pour ton aide point",
     "pause-01": "je voudrais que tu prépares le compte rendu de la réunion point",
     "sil-01": "",
-    "voc-01": "ouvre le projet AIVoiceControl dans VS Code puis lance les tests avec pytest point",
+    "voc-01": "ouvre le projet Orapheo dans VS Code puis lance les tests avec pytest point",
     "voc-02": "la facture du 3 mars 2026 s'élève à 1250 euros et 50 centimes virgule soit 12% de plus que l'an dernier point",
     "voc-03": "ces enfants ont posé leur verre vert dans la fenêtre virgule c'est ce qu'ils voulaient point",
     "voc-04": "rendez-vous à 14h30 au 12 rue Victor Hugo point"

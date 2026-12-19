@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from aivoicecontrol import catalog, mailcraft, session_env
-from aivoicecontrol.agent.tools import ServerSpec, ToolHub
-from aivoicecontrol.config import Config
-from aivoicecontrol.desktop.applications import App
+from orapheo import catalog, mailcraft, session_env
+from orapheo.agent.tools import ServerSpec, ToolHub
+from orapheo.config import Config
+from orapheo.desktop.applications import App
 
 SERVER = str(Path(__file__).with_name("mcp_test_server.py"))
 MAILCRAFT_APP = App(
@@ -74,13 +74,13 @@ def test_its_bridge_started_only_once_the_window_listens(tmp_path):
 
 
 def test_prepare_opens_mailcraft_with_its_channel(monkeypatch):
-    from aivoicecontrol.mcp_servers import apps
+    from orapheo.mcp_servers import apps
 
     state = {"listening": False, "running": False}
     launched = []
     monkeypatch.setattr(mailcraft, "listening", lambda port=mailcraft.PORT: state["listening"])
     monkeypatch.setattr(mailcraft, "running", lambda: state["running"])
-    monkeypatch.setattr("aivoicecontrol.desktop.applications.installed_apps", lambda: [MAILCRAFT_APP])
+    monkeypatch.setattr("orapheo.desktop.applications.installed_apps", lambda: [MAILCRAFT_APP])
     monkeypatch.setattr(mailcraft, "POLL_S", 0.01)
 
     def launch(app, given, env=None):
@@ -100,7 +100,7 @@ def test_prepare_opens_mailcraft_with_its_channel(monkeypatch):
     monkeypatch.setattr(mailcraft, "START_WAIT_S", 0.05)
     assert mailcraft.prepare("status") == mailcraft.NO_ANSWER  # started, never listening
 
-    monkeypatch.setattr("aivoicecontrol.desktop.applications.installed_apps", lambda: [THUNDERBIRD])
+    monkeypatch.setattr("orapheo.desktop.applications.installed_apps", lambda: [THUNDERBIRD])
     assert mailcraft.prepare("status") == mailcraft.NO_APP
 
 
@@ -112,7 +112,7 @@ def test_its_window_recognised_not_its_bridge():
 
 
 def test_its_bridge_command(monkeypatch):
-    monkeypatch.setattr("aivoicecontrol.desktop.applications.installed_apps", lambda: [MAILCRAFT_APP])
+    monkeypatch.setattr("orapheo.desktop.applications.installed_apps", lambda: [MAILCRAFT_APP])
     monkeypatch.setattr(mailcraft, "server_command", lambda program, app, stable=False: ["/c/mailcraft-cli"])
     command, args = mailcraft.relay_command()
     assert command == "/c/mailcraft-cli"
@@ -187,7 +187,7 @@ def test_windows_its_variables_removed_only_when_they_are_its_own(monkeypatch):
     registry = FakeRegistry({"Path": "C:\\x"})
     monkeypatch.setitem(sys.modules, "winreg", registry)
     monkeypatch.setattr(session_env, "_broadcast", lambda: None)
-    monkeypatch.setattr(session_env, "_own_dir", lambda: "C:\\cache\\agents")
+    monkeypatch.setattr(session_env, "_own_dirs", lambda: ("C:\\cache\\agents", "C:\\old\\agents"))
     session_env._apply_windows(dict(mailcraft.ENV))
     assert registry.values == {"Path": "C:\\x", **mailcraft.ENV}
     session_env._apply_windows(None)
@@ -202,7 +202,7 @@ def test_windows_its_variables_removed_only_when_they_are_its_own(monkeypatch):
 def test_its_program_taken_out_of_the_appimage_at_a_stable_path(monkeypatch, tmp_path):
     """The user's approval holds for the command: the same path whatever MailCraft's version,
     taken out again when the AppImage changes."""
-    from aivoicecontrol import connectors
+    from orapheo import connectors
 
     monkeypatch.setattr(connectors, "cache_dir", lambda: tmp_path / "cache")
     appimage = tmp_path / "mailcraft.AppImage"  # extracts « usr/bin/<program> » as an AppImage does
@@ -227,7 +227,7 @@ def test_offered_as_mail_application_in_the_desktop_tab(monkeypatch):
     line under it does not say that only Thunderbird or Gmail read mail."""
     from PySide6 import QtWidgets
 
-    from aivoicecontrol.ui.settings import SettingsDialog
+    from orapheo.ui.settings import SettingsDialog
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     monkeypatch.setattr(mailcraft, "relay_command", lambda: ("/c/mailcraft-cli", ["mcp"]))
@@ -280,10 +280,10 @@ def test_a_send_asked_once_in_mailcraft_not_by_the_assistant(monkeypatch):
     from mcp.server.mcpserver import MCPServer
     from test_agent import ScriptedLlm, reply
 
-    from aivoicecontrol.agent.agent import Agent
-    from aivoicecontrol.agent.llm import ToolCall
-    from aivoicecontrol.agent.permissions import Policy
-    from aivoicecontrol.config import PermissionsConfig
+    from orapheo.agent.agent import Agent
+    from orapheo.agent.llm import ToolCall
+    from orapheo.agent.permissions import Policy
+    from orapheo.config import PermissionsConfig
 
     monkeypatch.setattr(mailcraft, "app_asked_commands", lambda: frozenset({"compose.send"}))
     server = MCPServer("mailcraft")

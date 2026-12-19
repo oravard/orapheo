@@ -1,4 +1,4 @@
-# AIVoiceControl
+# Orapheo
 
 **English** · [Français](README.fr.md)
 
@@ -30,7 +30,7 @@ The whole vision: [VISION.md](VISION.md).
 | Hold **right Shift**, ask, release | Voice command (“open the Downloads folder”, “turn up the volume”, “read me my last mails”) |
 | “**Jason**, …” (hands-free, off by default) | Voice command without the keyboard; “Jason, dictation” … “Jason, I'm done” to dictate; “never mind” stops everything; “yes” / “no” answers a confirmation |
 
-The keys can be changed in the settings (“Listening” tab). The system tray icon (`aivc tray`) gives access to **Settings…**, the **Action journal…**, the **Cheat sheet…** (everything you can say), **Scheduled tasks…**, **Macros…**, **Hands-free** mode, **Answers read aloud**, **New conversation**, **Restart** and **Quit**.
+The keys can be changed in the settings (“Listening” tab). The system tray icon (`orapheo tray`) gives access to **Settings…**, the **Action journal…**, the **Cheat sheet…** (everything you can say), **Scheduled tasks…**, **Macros…**, **Hands-free** mode, **Answers read aloud**, **New conversation**, **Restart** and **Quit**.
 
 ## Installing from the beta archive
 
@@ -48,21 +48,21 @@ uv run python scripts/make_beta.py --worktree               # current files, eve
 uv run python scripts/make_beta.py --out ~/Desktop          # another output folder
 ```
 
-The archives are written to `~/aivoicecontrol-export/`: `AIVoiceControl-<version>-<commit>-linux.tar.gz` and `AIVoiceControl-<version>-<commit>-windows.zip`. The script warns when uncommitted changes are left out. Each one holds a folder `AIVoiceControl-<version>-<commit>/` with the installer, the notice (`LISEZMOI.txt` in French, plus `README.txt` in English for Linux), `VERSION.txt` and the folder `aivoicecontrol/` (sources and `constraints.txt`).
+The archives are written to `~/orapheo-export/`: `Orapheo-<version>-<commit>-linux.tar.gz` and `Orapheo-<version>-<commit>-windows.zip`. The script warns when uncommitted changes are left out. Each one holds a folder `Orapheo-<version>-<commit>/` with the installer, the notice (`LISEZMOI.txt` in French, plus `README.txt` in English for Linux), `VERSION.txt` and the folder `orapheo/` (sources and `constraints.txt`).
 
 ### Linux
 
 Requirements: a COSMIC desktop (Fedora, Pop!_OS, Ubuntu or Debian), Internet during the installation and the first start. An NVIDIA card makes local transcription fast.
 
 ```bash
-tar xzf AIVoiceControl-*-linux.tar.gz
-cd AIVoiceControl-*/
+tar xzf Orapheo-*-linux.tar.gz
+cd Orapheo-*/
 ./install.sh
 ```
 
-Run as a normal user, the script asks for the password (sudo) to install the system packages (C compiler, PortAudio, wl-clipboard, wtype; `dnf` or `apt`), add the user to the `input` group and install the udev rule of `/dev/uinput`. It then installs [uv](https://docs.astral.sh/uv/) if missing (after confirmation), then the application with `uv tool install` (with the GPU when an NVIDIA card is found, otherwise on the processor), and finally runs `aivc setup`: launcher in the menu, start with the session, system checks. Its messages are in French on a French system, in English otherwise.
+Run as a normal user, the script asks for the password (sudo) to install the system packages (C compiler, PortAudio, wl-clipboard, wtype; `dnf` or `apt`), add the user to the `input` group and install the udev rule of `/dev/uinput`. It then installs [uv](https://docs.astral.sh/uv/) if missing (after confirmation), then the application with `uv tool install` (with the GPU when an NVIDIA card is found, otherwise on the processor), and finally runs `orapheo setup`: launcher in the menu, start with the session, system checks. Its messages are in French on a French system, in English otherwise.
 
-Optional, to prepare an installation: put next to `install.sh` (or next to the archive) a file `openrouter-api-key` and a file `tts-api-key` (Azure voice) holding the keys, and next to `install.sh` a `config.toml` with settings. The script copies them to `~/.config/aivoicecontrol/` (existing settings are replaced only after agreement, and kept as `config.toml.bak`). Without them, the keys are entered in the settings window.
+Optional, to prepare an installation: put next to `install.sh` (or next to the archive) a file `openrouter-api-key` and a file `tts-api-key` (Azure voice) holding the keys, and next to `install.sh` a `config.toml` with settings. The script copies them to `~/.config/orapheo/` (existing settings are replaced only after agreement, and kept as `config.toml.bak`). Without them, the keys are entered in the settings window.
 
 ### Windows
 
@@ -72,17 +72,17 @@ Requirements: Windows 11, 64-bit (Windows 10 not tried), Internet during the ins
 2. Double-click `Installer.cmd` in the extracted folder (if Windows shows “Windows protected your PC”: “More info” › “Run anyway”).
 3. Answer the questions (Enter = yes). After agreement, the script installs the Visual C++ runtime if missing or too old, uv, then the application (in the user's folder, without administrator rights), with an entry in the Start menu and a start with Windows.
 
-The Windows installer and its notice are in French only. Uninstalling: `Desinstaller.cmd` in the same folder. Settings and keys in `%APPDATA%\aivoicecontrol`, log in `%LOCALAPPDATA%\aivoicecontrol\aivc.log`.
+The Windows installer and its notice are in French only. Uninstalling: `Desinstaller.cmd` in the same folder. Settings and keys in `%APPDATA%\orapheo`, log in `%LOCALAPPDATA%\orapheo\orapheo.log`.
 
 On Windows, starting GIMP and its plugin on demand and accepting Symbolical's proposals by voice are not available yet.
 
 ### After the installation
 
 1. Linux: if the script asks for it, log out and log in again (`input` group).
-2. Start AIVoiceControl from the applications menu.
+2. Start Orapheo from the applications menu.
 3. At the first start, the models are downloaded (about 2 GB, 4 GB with an NVIDIA card on Windows): the first dictation is slow.
 4. Icon › “Settings…”: “Listening” tab to choose the microphone (“Test the microphone”), “Voice commands” tab for the OpenRouter key.
-5. Check at any time (Linux): `~/.local/bin/aivc setup --check-only`.
+5. Check at any time (Linux): `~/.local/bin/orapheo setup --check-only`.
 
 **OpenRouter key** (voice commands only; dictation does not need it): create an account on <https://openrouter.ai>, account menu › “Keys” › “Create Key”, paste the key (`sk-or-…`) in “Settings…” › “Voice commands”. Free models cost nothing, but the number of requests per day is limited.
 
@@ -90,7 +90,7 @@ On Windows, starting GIMP and its plugin on demand and accepting Symbolical's pr
 
 **Updating**: extract the new archive and run its `install.sh` (or `Installer.cmd`) again; the settings are kept.
 
-**Uninstalling (Linux)**: `aivc setup --remove`, then `uv tool uninstall aivoicecontrol` (settings in `~/.config/aivoicecontrol`, models in `~/.cache/huggingface`).
+**Uninstalling (Linux)**: `orapheo setup --remove`, then `uv tool uninstall orapheo` (settings in `~/.config/orapheo`, models in `~/.cache/huggingface`).
 
 ## Installing from the sources
 
@@ -98,16 +98,16 @@ Linux requirements: [uv](https://docs.astral.sh/uv/) and membership of the `inpu
 
 ```bash
 uv tool install '.[cuda,tts]'  # without an NVIDIA GPU: uv tool install '.[tts]'
-aivc setup                     # applications menu, start with the session, system checks
+orapheo setup                     # applications menu, start with the session, system checks
 ```
 
 The `tts` extra reads the answers to voice commands aloud with Kyutai's [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (MIT code, CC BY 4.0 model, CC0 voices), on the processor. It adds PyTorch (processor build, about 1 GB); the model is downloaded at the first start. Without it, the answers are only shown as notifications. Other voices, online and free, can be chosen in the settings (OpenRouter voices with the same key as the model, Azure voices with their own key).
 
-`aivc setup` checks access to the keyboard, `/dev/uinput`, the microphone and the GPU, and gives the commands to run if something is missing (for example the udev rule for `/dev/uinput`). Options: `--no-autostart` (no start with the session), `--check-only` (checks only), `--remove` (remove the launcher and the autostart entry).
+`orapheo setup` checks access to the keyboard, `/dev/uinput`, the microphone and the GPU, and gives the commands to run if something is missing (for example the udev rule for `/dev/uinput`). Options: `--no-autostart` (no start with the session), `--check-only` (checks only), `--remove` (remove the launcher and the autostart entry).
 
-Updating after a change in the code: `uv tool install --reinstall '.[cuda,tts]'`. Uninstalling: `aivc setup --remove`, then `uv tool uninstall aivoicecontrol`.
+Updating after a change in the code: `uv tool install --reinstall '.[cuda,tts]'`. Uninstalling: `orapheo setup --remove`, then `uv tool uninstall orapheo`.
 
-Only one instance runs at a time (otherwise each dictation would be typed twice): stop the installed version before running `uv run aivc tray`.
+Only one instance runs at a time (otherwise each dictation would be typed twice): stop the installed version before running `uv run orapheo tray`.
 
 ## Development
 
@@ -118,20 +118,20 @@ uv sync --extra cuda --extra tts   # without an NVIDIA GPU: uv sync --extra tts
 Careful: `uv add` syncs the environment again without the extras. Run `uv sync --extra cuda --extra tts` afterwards, otherwise GPU transcription fails (`libcublas.so.12` not found).
 
 ```bash
-uv run aivc tray                            # the whole assistant: system tray icon, settings window
-uv run aivc run                             # command-line dictation: hold right Ctrl, speak, release
-uv run aivc ask "search the weather in Lyon"  # command interpreted by the LLM, which calls the tools (MCP)
-uv run aivc ask --service "…"               # handed to the running assistant, as if said
-uv run aivc journal                         # last commands and actions done (-n 50: more; --stats: tokens sent)
-uv run aivc say "You have 52 GB left."       # read a text aloud, as the answers (--voice …)
-uv run aivc voice                           # the name recorded in the user's voice (or made from WAV files)
-uv run aivc transcribe file.wav             # transcribe a 16 kHz mono WAV (--raw: no post-processing; --translate en)
-uv run aivc transcribe --engine openai f.wav  # through an OpenAI-compatible API (key: AIVC_API_KEY)
-uv run aivc stats                           # latencies of past dictations, by engine and by length
-uv run aivc devices                         # microphones and keyboards found
-uv run aivc hotkey                          # shortcut events (--key KEY_RIGHTSHIFT: another key)
-uv run aivc type "text" --delay 3           # type a text into the active window (\n: line break; --key-delay ms)
-uv run aivc setup --check-only              # check rights, microphone, GPU
+uv run orapheo tray                            # the whole assistant: system tray icon, settings window
+uv run orapheo run                             # command-line dictation: hold right Ctrl, speak, release
+uv run orapheo ask "search the weather in Lyon"  # command interpreted by the LLM, which calls the tools (MCP)
+uv run orapheo ask --service "…"               # handed to the running assistant, as if said
+uv run orapheo journal                         # last commands and actions done (-n 50: more; --stats: tokens sent)
+uv run orapheo say "You have 52 GB left."       # read a text aloud, as the answers (--voice …)
+uv run orapheo voice                           # the name recorded in the user's voice (or made from WAV files)
+uv run orapheo transcribe file.wav             # transcribe a 16 kHz mono WAV (--raw: no post-processing; --translate en)
+uv run orapheo transcribe --engine openai f.wav  # through an OpenAI-compatible API (key: ORAPHEO_API_KEY)
+uv run orapheo stats                           # latencies of past dictations, by engine and by length
+uv run orapheo devices                         # microphones and keyboards found
+uv run orapheo hotkey                          # shortcut events (--key KEY_RIGHTSHIFT: another key)
+uv run orapheo type "text" --delay 3           # type a text into the active window (\n: line break; --key-delay ms)
+uv run orapheo setup --check-only              # check rights, microphone, GPU
 
 uv run pytest                 # unit tests
 uv run pytest -m gpu          # tests with the local model (GPU)
@@ -145,7 +145,7 @@ Other scripts: `scripts/make_beta.py` (beta testers' archives, above), `scripts/
 
 All the usual settings are in the settings window (icon › “Settings…”), in seven tabs: **Dictation**, **Transcription**, **Listening** (microphone, keys, hands-free, voice recording), **Voice commands** (models, key, voice), **Permissions**, **Desktop** (what the assistant can read; the applications used for each kind of request, with under each one what the assistant does with it and a link to its own tools; mail with Thunderbird, Gmail or MailCraft), **Controlled applications**.
 
-It writes the file `~/.config/aivoicecontrol/config.toml` (Windows: `%APPDATA%\aivoicecontrol\config.toml`), keeping its comments. Only the values that differ from the defaults are written: improvements of the defaults thus reach existing installations. The file can also be edited by hand (every key is optional):
+It writes the file `~/.config/orapheo/config.toml` (Windows: `%APPDATA%\orapheo\config.toml`), keeping its comments. Only the values that differ from the defaults are written: improvements of the defaults thus reach existing installations. The file can also be edited by hand (every key is optional):
 
 ```toml
 language = "fr"                  # fr | en (otherwise: plain dictation); default: the system's language
@@ -177,7 +177,7 @@ key_delay_ms = 0.5               # pause between key events; at 0, characters ar
 
 [dictation]
 punctuation = "dictee"           # dictee (said) | auto
-vocabulary = ["AIVoiceControl", "pytest", "Jean"]  # terms and proper names, with their case
+vocabulary = ["Orapheo", "pytest", "Jean"]  # terms and proper names, with their case
 nonbreaking_spaces = true        # French typography: no-break spaces before ; : ! ? % and inside « »
 typographic_apostrophe = true    # ’ instead of '
 translate_to = ""                # dictation translated by the model before it is typed ("en"…)
@@ -211,11 +211,11 @@ builtin = ["web", "files", "documents", "apps", "system", "processes", "session"
 # args = ["-y", "@example/mcp-server"]
 ```
 
-The keys are in files next to the settings (`llm-api-key`, `tts-api-key`, `api-key` for online transcription), written by the settings window, or in the variables `AIVC_LLM_API_KEY`, `AIVC_TTS_API_KEY`, `AIVC_API_KEY`.
+The keys are in files next to the settings (`llm-api-key`, `tts-api-key`, `api-key` for online transcription), written by the settings window, or in the variables `ORAPHEO_LLM_API_KEY`, `ORAPHEO_TTS_API_KEY`, `ORAPHEO_API_KEY`.
 
 ## Voice commands
 
-A command (right Shift key, the name, or `aivc ask "…"`) goes to the language model (OpenRouter by default, free models tried in order), which calls tools exposed by MCP servers and answers briefly (“Done.”); an error or a refusal is explained. Recent exchanges are kept for a few minutes: “and go to the weather site” continues the previous request. A request in several steps is planned, then carried through to the end.
+A command (right Shift key, the name, or `orapheo ask "…"`) goes to the language model (OpenRouter by default, free models tried in order), which calls tools exposed by MCP servers and answers briefly (“Done.”); an error or a refusal is explained. Recent exchanges are kept for a few minutes: “and go to the weather site” continues the previous request. A request in several steps is planned, then carried through to the end.
 
 ### Tools provided
 
@@ -223,7 +223,7 @@ A command (right Shift key, the name, or `aivc ask "…"`) goes to the language 
 
 | Server | Tools | Effect |
 |---|---|---|
-| `web` | `web_search`, `open_url` | search opened in the browser (DuckDuckGo; another engine: `AIVC_SEARCH_URL="https://…?q={query}"`), one tab per request, page read once loaded; open an address |
+| `web` | `web_search`, `open_url` | search opened in the browser (DuckDuckGo; another engine: `ORAPHEO_SEARCH_URL="https://…?q={query}"`), one tab per request, page read once loaded; open an address |
 | `files` | `search_files`, `open_path` | files by name, type, date, size or content; open a file or folder, with the application chosen for its type or the one the request names |
 | `files` | `create_folder`, `copy_path` | create a folder, copy without overwriting |
 | `files` | `write_text_file` ⚠, `move_path` ⚠, `trash_path` ⚠ | write a text file, move or rename, move to the trash (recoverable) |
@@ -242,7 +242,7 @@ Mail goes through Thunderbird, or through Gmail in the browser (“Desktop” ta
 
 The assistant also has its own tools: change its settings by voice (voice, answers read aloud, punctuation, model, permissions, default application, translated dictation), schedule reminders and tasks, run macros, plan a long request.
 
-Projects are looked for in `~/workspace`, `~/projets`, `~/dev`… or in `AIVC_PROJECT_DIRS` (folders separated by `:`). The default editor is the first installed of VS Code then VSCodium, or `AIVC_EDITOR` (`vscode`, `vscodium` or a command).
+Projects are looked for in `~/workspace`, `~/projets`, `~/dev`… or in `ORAPHEO_PROJECT_DIRS` (folders separated by `:`). The default editor is the first installed of VS Code then VSCodium, or `ORAPHEO_EDITOR` (`vscode`, `vscodium` or a command).
 
 ### Quick commands, macros and scheduled tasks
 
@@ -298,7 +298,7 @@ A pattern is accepted as a model name (`"nvidia/*"`). Whatever the model, the to
 
 ### Action journal
 
-Each command is recorded in `~/.local/state/aivoicecontrol/actions.jsonl` (on the computer only): date, request, model, answer and, for each tool call, the parameters, the decision (allowed, confirmed, refused by the user, denied to the model), the result and the duration. Requests without a tool call are there too: a model that claims to have acted without doing anything shows. To read with `aivc journal` or from the icon (“Action journal…”), a window that updates itself.
+Each command is recorded in `~/.local/state/orapheo/actions.jsonl` (on the computer only): date, request, model, answer and, for each tool call, the parameters, the decision (allowed, confirmed, refused by the user, denied to the model), the result and the duration. Requests without a tool call are there too: a model that claims to have acted without doing anything shows. To read with `orapheo journal` or from the icon (“Action journal…”), a window that updates itself.
 
 ### Privacy
 
@@ -315,11 +315,11 @@ Main keywords (in English): “Jason” alone (waits for the request), “Jason,
 
 ## English and translations
 
-With `language = "en"` (chosen by default on a system that is neither in French nor in English), everything is in English: dictated punctuation (“comma”, “period”, “new line”, “question mark”, “open quotes”…), hands-free commands (“never mind”, “stop listening”, “dictation”, “I'm done”, “yes” / “no”), cheat sheet, quick commands, sentences said and windows. The language model still gets its instructions in French, with the instruction to answer in English. Not in English yet: the messages of `aivc run`, the Windows installer and the notices of the archives (except the Linux `README.txt`).
+With `language = "en"` (chosen by default on a system that is neither in French nor in English), everything is in English: dictated punctuation (“comma”, “period”, “new line”, “question mark”, “open quotes”…), hands-free commands (“never mind”, “stop listening”, “dictation”, “I'm done”, “yes” / “no”), cheat sheet, quick commands, sentences said and windows. The language model still gets its instructions in French, with the instruction to answer in English. Not in English yet: the messages of `orapheo run`, the Windows installer and the notices of the archives (except the Linux `README.txt`).
 
 **Translated dictation** (icon menu, or by voice) has the model translate the dictated text before it is typed.
 
-The texts of the windows, notifications and sentences said are translated through gettext catalogs (`src/aivoicecontrol/translations/`, read as they are, without compiling): `en.po` for English, `messages.pot` for a new language (each text carries its English translation as a note, for a translator who does not read French; copy it to `nl.po`, translate it with Poedit, restart the assistant). In the code: `tr("…")` where the text is shown or said, `N_("…")` in tables built at import. `uv run python scripts/i18n.py` updates the catalogs, `--missing` lists what is left to translate. The rules specific to a language (what is recognized by voice) are in `src/aivoicecontrol/i18n/<language>.py`.
+The texts of the windows, notifications and sentences said are translated through gettext catalogs (`src/orapheo/translations/`, read as they are, without compiling): `en.po` for English, `messages.pot` for a new language (each text carries its English translation as a note, for a translator who does not read French; copy it to `nl.po`, translate it with Poedit, restart the assistant). In the code: `tr("…")` where the text is shown or said, `N_("…")` in tables built at import. `uv run python scripts/i18n.py` updates the catalogs, `--missing` lists what is left to translate. The rules specific to a language (what is recognized by voice) are in `src/orapheo/i18n/<language>.py`.
 
 To try in English without speaking it: `uv run python scripts/corpus_en.py make` has the sentences of `tests/corpus/en/commands.json` said by English voices (Pocket TTS), `check` has them transcribed by Whisper, `play` plays them one by one, telling how (key held, hands-free…) and what should happen.
 
@@ -347,10 +347,10 @@ Editing commands:
 
 Caps Lock is neutralized while typing (then restored), so as not to invert the case of the dictated text.
 
-Each dictation typed adds a line to `~/.local/state/aivoicecontrol/latency.csv`: duration of each step (VAD, transcription, typing) and number of characters, never the text. `aivc stats` summarizes it.
+Each dictation typed adds a line to `~/.local/state/orapheo/latency.csv`: duration of each step (VAD, transcription, typing) and number of characters, never the text. `orapheo stats` summarizes it.
 
 Successive dictations follow on from each other: a capital only at the start of a sentence, and no space before punctuation. The program assumes the cursor has not moved between two dictations; it forgets this context after 5 minutes without dictation.
 
 ## License
 
-AIVoiceControl is free software, under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). The VS Code extension in `extensions/vscode` is under the MIT licence.
+Orapheo is free software, under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). The VS Code extension in `extensions/vscode` is under the MIT licence.

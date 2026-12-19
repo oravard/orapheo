@@ -2,10 +2,10 @@ import asyncio
 import os
 from pathlib import Path
 
-from aivoicecontrol.agent import file_guard
-from aivoicecontrol.agent.file_guard import FileGuard, paths_in
-from aivoicecontrol.agent.tools import ToolHub, server_specs
-from aivoicecontrol.config import McpConfig
+from orapheo.agent import file_guard
+from orapheo.agent.file_guard import FileGuard, paths_in
+from orapheo.agent.tools import ToolHub, server_specs
+from orapheo.config import McpConfig
 from test_agent import TEST_SERVER
 
 

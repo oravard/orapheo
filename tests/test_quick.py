@@ -10,22 +10,22 @@ from pathlib import Path
 import pytest
 from test_agent import TEST_SERVER, ScriptedLlm, reply
 
-from aivoicecontrol.agent.agent import CONFIRMED, REFUSED, Action, Agent
-from aivoicecontrol.agent.conversation import Conversation
-from aivoicecontrol.agent.journal import ActionJournal, action_request, read_journal
-from aivoicecontrol.agent.llm import ToolCall
-from aivoicecontrol.agent.macros import Macro, MacroBook
-from aivoicecontrol.agent.permissions import Policy
-from aivoicecontrol.agent.quick import QUICK_MODEL, QuickPaths, compile_pattern, core, first_line, last_folder
-from aivoicecontrol.agent.quick_book import QuickBook, QuickCommand, check_calls, frozen_calls
-from aivoicecontrol.agent.ticket import RequestWithdrawn
-from aivoicecontrol.agent.tools import ToolHub
-from aivoicecontrol.config import PermissionsConfig
-from aivoicecontrol.desktop.applications import App
-from aivoicecontrol.desktop.wayland import ACTIVATED, Window
-from aivoicecontrol.dictation.service import confirm_sentence
-from aivoicecontrol.help import HelpCatalog
-from aivoicecontrol.i18n import QuickPhrase, get_rules
+from orapheo.agent.agent import CONFIRMED, REFUSED, Action, Agent
+from orapheo.agent.conversation import Conversation
+from orapheo.agent.journal import ActionJournal, action_request, read_journal
+from orapheo.agent.llm import ToolCall
+from orapheo.agent.macros import Macro, MacroBook
+from orapheo.agent.permissions import Policy
+from orapheo.agent.quick import QUICK_MODEL, QuickPaths, compile_pattern, core, first_line, last_folder
+from orapheo.agent.quick_book import QuickBook, QuickCommand, check_calls, frozen_calls
+from orapheo.agent.ticket import RequestWithdrawn
+from orapheo.agent.tools import ToolHub
+from orapheo.config import PermissionsConfig
+from orapheo.desktop.applications import App
+from orapheo.desktop.wayland import ACTIVATED, Window
+from orapheo.dictation.service import confirm_sentence
+from orapheo.help import HelpCatalog
+from orapheo.i18n import QuickPhrase, get_rules
 
 RULES = get_rules("fr")
 NOW = datetime(2026, 12, 12, 22, 5)
@@ -318,9 +318,7 @@ def test_a_request_taken_back_does_nothing():
 def test_the_book_keeps_them_in_a_file(tmp_path):
     path = tmp_path / "quick.toml"
     book = QuickBook(path)
-    project = QuickCommand(
-        "mon projet", [("open_project", {"project": "AIVoiceControl", "editor": "vscodium"})]
-    )
+    project = QuickCommand("mon projet", [("open_project", {"project": "Orapheo", "editor": "vscodium"})])
     assert book.put(project) is False and book.get("Mon projet.") == project
     text = path.read_text(encoding="utf-8")
     assert "[[commande]]" in text and 'tool = "open_project"' in text and "# Commandes rapides" in text
@@ -464,7 +462,7 @@ def test_a_command_of_the_user_is_never_left_to_the_model(tmp_path):
 def test_the_window_renames_and_deletes_them(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     widgets = pytest.importorskip("PySide6.QtWidgets")
-    from aivoicecontrol.ui.macros import MacrosWindow
+    from orapheo.ui.macros import MacrosWindow
 
     app = widgets.QApplication.instance() or widgets.QApplication([])
     assert app is not None

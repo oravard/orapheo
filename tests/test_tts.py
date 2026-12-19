@@ -9,9 +9,9 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-from aivoicecontrol.tts import spoken_answer
-from aivoicecontrol.tts.fr import number_words, ordinal_words, speakable
-from aivoicecontrol.tts.speaker import Speaker
+from orapheo.tts import spoken_answer
+from orapheo.tts.fr import number_words, ordinal_words, speakable
+from orapheo.tts.speaker import Speaker
 
 # --- numbers ---------------------------------------------------------------------------------
 
@@ -190,7 +190,7 @@ def test_answer_is_played_after_a_short_silence(card):
 def test_output_woken_up_before_the_answer(card):
     """A request is being said: the output opens at once (silence), the answer then plays on
     it, awake, after a short lead; it stays open, then closes once quiet."""
-    from aivoicecontrol.tts import speaker as module
+    from orapheo.tts import speaker as module
 
     now = [100.0]
     engine = FakeEngine()
@@ -224,7 +224,7 @@ class FrozenOutput(FakeOutput):
 def test_output_frozen_after_a_suspend_is_opened_again(card, monkeypatch):
     """The reading went on over a suspend: the output, never pulled again, is opened again and
     the answer plays; the reading ends (hands-free listening no longer deaf)."""
-    from aivoicecontrol.tts import speaker as module
+    from orapheo.tts import speaker as module
 
     monkeypatch.setattr(module, "STALL_S", 0.2)
     streams = iter([FrozenOutput, FakeOutput])
@@ -241,7 +241,7 @@ def test_output_frozen_after_a_suspend_is_opened_again(card, monkeypatch):
 
 
 def test_output_still_frozen_abandons_the_reading(card, monkeypatch):
-    from aivoicecontrol.tts import speaker as module
+    from orapheo.tts import speaker as module
 
     monkeypatch.setattr(module, "STALL_S", 0.2)
     monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=FrozenOutput))
@@ -311,7 +311,7 @@ def test_nvblas_is_never_preloaded(tmp_path, monkeypatch):
     """NVBLAS loaded globally takes over PyTorch's BLAS: the voice then fails after Whisper."""
     import importlib.util
 
-    from aivoicecontrol.stt import cuda_libs
+    from orapheo.stt import cuda_libs
 
     lib = tmp_path / "nvidia" / "cublas" / "lib"
     lib.mkdir(parents=True)
@@ -343,7 +343,7 @@ def test_answer_follows_the_waiting_sentence(card):
 def test_waiting_sentences_change():
     import random
 
-    from aivoicecontrol.tts import FILLERS, filler
+    from orapheo.tts import FILLERS, filler
 
     rng = random.Random(1)
     previous = ""
@@ -355,7 +355,7 @@ def test_waiting_sentences_change():
 
 
 def test_speaker_busy_while_reading_and_its_echo():
-    from aivoicecontrol.tts.speaker import ECHO_WINDOW_S, Speaker
+    from orapheo.tts.speaker import ECHO_WINDOW_S, Speaker
 
     now = [100.0]
     speaker = Speaker(object(), clock=lambda: now[0])
@@ -371,7 +371,7 @@ def test_speaker_busy_while_reading_and_its_echo():
 
 
 def test_echo_window_counts_the_output_latency():
-    from aivoicecontrol.tts.speaker import ECHO_WINDOW_S, Speaker
+    from orapheo.tts.speaker import ECHO_WINDOW_S, Speaker
 
     now = [100.0]
     speaker = Speaker(object(), clock=lambda: now[0])
@@ -398,7 +398,7 @@ class SilentEndEngine(FakeEngine):
 def test_silence_at_the_end_is_not_played(card):
     """The microphone listens again as soon as the voice is over: a « oui » said right after a
     question is heard (the voice's final silence kept it deaf)."""
-    from aivoicecontrol.tts.speaker import TAIL_KEPT_S
+    from orapheo.tts.speaker import TAIL_KEPT_S
 
     speaker = Speaker(SilentEndEngine())
     speaker.start()
@@ -453,8 +453,8 @@ def test_wake_up_tone_stops_at_a_key_press_and_after_a_while(card):
 
 
 def test_no_tone_by_configuration():
-    from aivoicecontrol.config import Config
-    from aivoicecontrol.tts import wake_signal
+    from orapheo.config import Config
+    from orapheo.tts import wake_signal
 
     config = Config()
     assert wake_signal(config) == (40.0, -40.0)
@@ -464,7 +464,7 @@ def test_no_tone_by_configuration():
 
 def test_ellipsis_spoken_as_three_dots():
     """Pocket TTS knows « ... », not « … » (spike: random intonation of « Voyons voir… »)."""
-    from aivoicecontrol.tts.pocket import voice_text
+    from orapheo.tts.pocket import voice_text
 
     assert voice_text("Voyons voir…") == "Voyons voir..."
     assert voice_text("Un instant") == "Un instant"

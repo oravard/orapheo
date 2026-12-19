@@ -1,6 +1,6 @@
 import os
 
-from aivoicecontrol.config import Config, load_config, resolve_api_key
+from orapheo.config import Config, load_config, resolve_api_key
 
 
 def test_missing_file_gives_defaults(tmp_path):
@@ -20,7 +20,7 @@ def test_partial_file_overrides_only_given_values(tmp_path):
     path.write_text(
         'language = "en"\n'
         '[stt]\nengine = "openai"\napi_model = "whisper-large-v3"\n'
-        '[dictation]\nvocabulary = ["AIVoiceControl", "pytest"]\n',
+        '[dictation]\nvocabulary = ["Orapheo", "pytest"]\n',
         encoding="utf-8",
     )
     c = load_config(path)
@@ -28,7 +28,7 @@ def test_partial_file_overrides_only_given_values(tmp_path):
     assert c.stt.engine == "openai"
     assert c.stt.api_model == "whisper-large-v3"
     assert c.stt.model == "large-v3-turbo"  # untouched default
-    assert c.dictation.vocabulary == ["AIVoiceControl", "pytest"]
+    assert c.dictation.vocabulary == ["Orapheo", "pytest"]
     assert c.hotkey.dictation_key == "KEY_RIGHTCTRL"
 
 
@@ -45,26 +45,26 @@ def test_api_key_env_wins_over_file(tmp_path, monkeypatch):
     key_file.write_text("from-file\n", encoding="utf-8")
     stt = Config().stt
     stt.api_key_file = str(key_file)
-    monkeypatch.delenv("AIVC_API_KEY", raising=False)
+    monkeypatch.delenv("ORAPHEO_API_KEY", raising=False)
     assert resolve_api_key(stt) == "from-file"
-    monkeypatch.setenv("AIVC_API_KEY", "from-env")
+    monkeypatch.setenv("ORAPHEO_API_KEY", "from-env")
     assert resolve_api_key(stt) == "from-env"
 
 
 def test_save_then_load_roundtrip(tmp_path):
-    from aivoicecontrol.config import save_config
+    from orapheo.config import save_config
 
     c = Config()
     c.language = "en"
     c.stt.engine = "openai"
     c.audio.input_device = "Razer"
-    c.dictation.vocabulary = ["AIVoiceControl", "Jean"]
+    c.dictation.vocabulary = ["Orapheo", "Jean"]
     path = save_config(c, tmp_path / "sub" / "config.toml")
     assert load_config(path) == c
 
 
 def test_save_keeps_comments_and_removes_none(tmp_path):
-    from aivoicecontrol.config import save_config
+    from orapheo.config import save_config
 
     path = tmp_path / "config.toml"
     path.write_text(
@@ -82,7 +82,7 @@ def test_save_keeps_comments_and_removes_none(tmp_path):
 
 
 def test_save_writes_only_non_default_values(tmp_path):
-    from aivoicecontrol.config import save_config
+    from orapheo.config import save_config
 
     path = tmp_path / "config.toml"
     path.write_text('[injection]\nkey_delay_ms = 0.5\nmethod = "auto"\n', encoding="utf-8")
@@ -99,7 +99,7 @@ def test_save_writes_only_non_default_values(tmp_path):
 
 
 def test_permission_profiles_merge_with_defaults(tmp_path):
-    from aivoicecontrol.config import save_config
+    from orapheo.config import save_config
 
     path = tmp_path / "config.toml"
     c = Config()
@@ -114,7 +114,7 @@ def test_permission_profiles_merge_with_defaults(tmp_path):
 
 
 def test_store_api_key_is_private(tmp_path, monkeypatch):
-    from aivoicecontrol.config import API_KEY_ENV, SttConfig, store_api_key
+    from orapheo.config import API_KEY_ENV, SttConfig, store_api_key
 
     monkeypatch.delenv(API_KEY_ENV, raising=False)
     stt = SttConfig(api_key_file=str(tmp_path / "key"))
@@ -137,7 +137,7 @@ def test_a_file_held_a_moment_is_replaced_once_free(tmp_path, monkeypatch):
     indexer): tried again."""
     from pathlib import Path
 
-    from aivoicecontrol import appdirs
+    from orapheo import appdirs
 
     target, tmp = tmp_path / "macros.toml", tmp_path / "macros.tmp"
     target.write_text("old", encoding="utf-8")

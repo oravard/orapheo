@@ -52,7 +52,7 @@ def build() -> None:
 
 def start(editor: str, folder: Path, port: int, token_file: Path) -> subprocess.Popen:
     env = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
-    env.update(AIVC_VSCODE_TOKEN_FILE=str(token_file), AIVC_VSCODE_PORT=str(port))
+    env.update(ORAPHEO_VSCODE_TOKEN_FILE=str(token_file), ORAPHEO_VSCODE_PORT=str(port))
     command = [
         "xvfb-run", "-a", "-s", "-screen 0 1600x1000x24",
         editor, "--ozone-platform=x11", "--disable-gpu", "--wait",
@@ -98,7 +98,7 @@ async def check(port: int, token: str, folder: Path, shot) -> list[str]:
     from mcp.client.streamable_http import streamable_http_client
     from mcp.shared._httpx_utils import create_mcp_http_client
 
-    from aivoicecontrol.agent.remote import _as_record
+    from orapheo.agent.remote import _as_record
 
     url = f"http://127.0.0.1:{port}/mcp"
     failures: list[str] = []
@@ -250,7 +250,7 @@ def main() -> None:
         )
     if not args.no_build:
         build()
-    folder = Path(tempfile.mkdtemp(prefix="aivc-vscode-"))
+    folder = Path(tempfile.mkdtemp(prefix="orapheo-vscode-"))
     (folder / "ws" / "src").mkdir(parents=True)
     (folder / "ws" / "src" / "calc.py").write_text(SOURCE)
     token = secrets.token_urlsafe(32)
@@ -284,16 +284,16 @@ def main() -> None:
 
 
 def package() -> None:
-    """The .vsix next to src/aivoicecontrol/vscode_ext.py, where the installation takes it."""
+    """The .vsix next to src/orapheo/vscode_ext.py, where the installation takes it."""
     import json
 
-    from aivoicecontrol import vscode_ext
+    from orapheo import vscode_ext
 
     version = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))["version"]
     if version != vscode_ext.VERSION:
         sys.exit(f"version de l'extension {version} ≠ vscode_ext.VERSION {vscode_ext.VERSION}")
     subprocess.run(["npm", "run", "--silent", "package"], cwd=EXTENSION, check=True)
-    shutil.copy2(EXTENSION / "dist" / "aivoicecontrol-vscode.vsix", vscode_ext.VSIX)
+    shutil.copy2(EXTENSION / "dist" / "orapheo-vscode.vsix", vscode_ext.VSIX)
     vscode_ext.KNOWN_TOOLS.write_text(
         json.dumps({"version": version, **LISTED}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
