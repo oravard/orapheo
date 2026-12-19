@@ -49,9 +49,9 @@ EDITORS = {"vscode": "code", "vscodium": "codium"}  # tool value -> command
 MIN_SCORE = 0.75
 
 
-def _detached(cmd: list[str], app: App | None = None) -> None:
+def _detached(cmd: list[str], app: App | None = None, env: dict[str, str] | None = None) -> None:
     """Start ``cmd`` apart from the server; ``app``: the application it starts (its own
-    environment, launch_env)."""
+    environment, launch_env); ``env``: variables added to it."""
     if os.name == "nt":
         from aivoicecontrol.platform.windows.apps import detached_flags
 
@@ -60,7 +60,7 @@ def _detached(cmd: list[str], app: App | None = None) -> None:
         apart = {"start_new_session": True}
     subprocess.Popen(
         cmd,
-        env=launch_env(app),
+        env={**launch_env(app), **(env or {})},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -354,12 +354,13 @@ def launch_with(app: App, uri: str) -> None:
     launch_args(app, [uri])
 
 
-def launch_args(app: App, given: list[str]) -> None:
+def launch_args(app: App, given: list[str], env: dict[str, str] | None = None) -> None:
     """Start an application from its launcher's command, ``given`` in place of its file or URI
     (``%u``): « thunderbird -compose … ». On Windows: its program, else (a URI alone) the
-    application Windows opens it with."""
+    application Windows opens it with. ``env``: variables it is started with besides its own
+    (MailCraft's channel, mailcraft.py)."""
     if WINDOWS:
-        return _launch_args_windows(app, given)
+        return _launch_args_windows(app, given, env)
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         parser.read(app.path, encoding="utf-8")
@@ -381,15 +382,17 @@ def launch_args(app: App, given: list[str]) -> None:
             result.append(arg.replace("%%", "%"))
     if not placed:
         result += given
-    _detached(result, app)
+    _detached(result, app, env)
 
 
-def _launch_args_windows(app: App, given: list[str]) -> None:
-    from aivoicecontrol.platform.windows.apps import program_of
+def _launch_args_windows(app: App, given: list[str], env: dict[str, str] | None = None) -> None:
+    from aivoicecontrol.platform.windows.apps import launch_command, program_of
 
     program = program_of(app)
     if program is not None:
-        _detached([str(program), *given], app)
+        _detached([str(program), *given], app, env)
+    elif not given:  # its Start menu entry (its variables then from the session, session_env.py)
+        _detached(launch_command(app), app, env)
     elif len(given) == 1 and re.match(r"^[a-z][a-z0-9+.-]*:", given[0]):
         os.startfile(given[0])  # type: ignore[attr-defined]  # « mailto:… »: Windows' own choice
     else:

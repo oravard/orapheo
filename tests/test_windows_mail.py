@@ -53,7 +53,7 @@ def test_started_with_arguments_or_by_windows(monkeypatch):
     from aivoicecontrol.platform.windows import apps as windows_apps
 
     started, opened = [], []
-    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: started.append(cmd))
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None, env=None: started.append(cmd))
     monkeypatch.setattr(apps.os, "startfile", opened.append, raising=False)
     monkeypatch.setattr(apps, "WINDOWS", True)
     bird = App("D78BF5DD33499EC2", Path("."), "Thunderbird")

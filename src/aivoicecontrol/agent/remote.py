@@ -8,6 +8,10 @@ application was closed and opened again.
 The connection is held by a task of its own (``Link``): when the server goes away, the SDK
 cancels the task that opened the connection, which must never be the assistant's.
 
+A server run by a command can be joined the same way, at its first call, when it can start only
+once its application runs: MailCraft's bridge stops at once without a window listening
+(mailcraft.py), its tools are offered from what it listed as tried (``ServerSpec.known_tools``).
+
 What a server last listed (its tools, what it says of their use) is kept, merged with what it
 listed before (``remember``): its tools are offered even when the application is not open when
 the assistant starts, and a server that lists only the tools of the document in front (Nelson:
@@ -210,10 +214,14 @@ def nothing_sent(exc: BaseException) -> bool:
     return False
 
 
+def _where(spec: ServerSpec) -> str:
+    return spec.url or f"programme {Path(spec.command).name}"
+
+
 def describe(spec: ServerSpec, exc: BaseException) -> str:
     leaves = _leaves(exc)
     statuses = {_status(leaf) for leaf in leaves}
-    if statuses & {401, 403}:
+    if spec.url and statuses & {401, 403}:
         return f"{spec.name} refuse la connexion à {spec.url} : son jeton d'accès n'est pas le bon."
     if any(type(leaf).__name__ in ("ConnectError", "ConnectTimeout") for leaf in leaves):
         return (
@@ -221,7 +229,7 @@ def describe(spec: ServerSpec, exc: BaseException) -> str:
             "sans doute pas ouverte."
         )
     shown = next((leaf for leaf in leaves if not isinstance(leaf, asyncio.CancelledError)), exc)
-    return f"Connexion à {spec.name} ({spec.url}) impossible : {type(shown).__name__}: {shown}"
+    return f"Connexion à {spec.name} ({_where(spec)}) impossible : {type(shown).__name__}: {shown}"
 
 
 # --- the connection ------------------------------------------------------------------------
@@ -241,7 +249,8 @@ class Link:
         self.generation = 0
         self.error: BaseException | None = None  # of the last connection, when it broke
         self.stale = False  # the server said its tools changed
-        self.local = is_local(urlsplit(spec.url).hostname or "")  # listing again costs nothing
+        # listing again costs nothing: on this computer, or a program of its own
+        self.local = not spec.url or is_local(urlsplit(spec.url).hostname or "")
         self._wanted = asyncio.Event()
         self._release = asyncio.Event()
         self._waiters: list[asyncio.Future[Any]] = []
@@ -264,7 +273,7 @@ class Link:
             return await asyncio.wait_for(asyncio.shield(waiter), self.connect_timeout_s)
         except TimeoutError:
             raise LinkError(
-                f"{self.spec.name} ne répond pas à {self.spec.url} en {self.connect_timeout_s:.0f} s."
+                f"{self.spec.name} ne répond pas ({_where(self.spec)}) en {self.connect_timeout_s:.0f} s."
             ) from None
         finally:
             if waiter in self._waiters:
@@ -313,7 +322,7 @@ class Link:
         self._waiters.clear()
 
     async def _run(self) -> None:
-        from mcp import Client
+        from mcp import Client, StdioServerParameters
         from mcp.client.streamable_http import streamable_http_client
         from mcp.shared._httpx_utils import create_mcp_http_client
 
@@ -325,13 +334,19 @@ class Link:
             self._release = asyncio.Event()
             connected = False
             try:
-                http = create_mcp_http_client(headers=dict(self.spec.headers or {}) or None)
-                transport = streamable_http_client(self.spec.url, http_client=http)
+                if self.spec.url:
+                    http: Any = create_mcp_http_client(headers=dict(self.spec.headers or {}) or None)
+                    transport: Any = streamable_http_client(self.spec.url, http_client=http)
+                else:  # a program, started now (its application runs)
+                    http = contextlib.nullcontext()
+                    transport = StdioServerParameters(
+                        command=self.spec.command, args=self.spec.args, env=self.spec.env
+                    )
                 async with http, Client(transport, message_handler=self._on_message) as client:
                     self.client, connected = client, True
                     self.generation += 1
                     self.error = None
-                    log.info("MCP server %s joined at %s", self.spec.name, self.spec.url)
+                    log.info("MCP server %s joined (%s)", self.spec.name, _where(self.spec))
                     self._settle(client)
                     if not self._closing:
                         await self._release.wait()

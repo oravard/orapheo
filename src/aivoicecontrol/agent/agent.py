@@ -555,7 +555,22 @@ class Agent:
 
     def _level(self, model: str, tool: Tool, arguments: dict[str, Any] | None = None) -> Level:
         level = self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
-        return "allow" if level == "confirm" and self._listed(tool, "accept_tools") else level
+        if level == "confirm" and (self._listed(tool, "accept_tools") or self._app_asks(tool, arguments)):
+            return "allow"
+        return level
+
+    def _app_asks(self, tool: Tool, arguments: dict[str, Any] | None) -> bool:
+        """Its application asks the user itself before doing this call (``ServerSpec.asks_user``:
+        MailCraft's sending, asked in its window every time): the assistant does not ask too."""
+        spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
+        asks = getattr(spec, "asks_user", None)
+        if asks is None or arguments is None:
+            return False
+        try:
+            return bool(asks(self.hub.server_name(tool.name), arguments))
+        except Exception:  # asked by the assistant, as any risky call
+            log.exception("Whether %s asks the user itself not known", tool.server)
+            return False
 
     def _listed(self, tool: Tool, field: str) -> bool:
         """``tool`` is in that list of its server's settings (``ServerSpec.accept_tools``…)."""

@@ -930,32 +930,38 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         return found
 
     dialog = SettingsDialog(Config(), microphones=[], applications=[])
-    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL]
+    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL, catalog.MAILCRAFT]
     assert dialog.offered_servers() == [] and dialog.missing_servers() == missing
     shown = rows(dialog)
-    # GIMP, LibreOffice, VSCodium, Symbolical, WordCraft
-    assert [enabled for _, enabled, _ in shown] == [False] * 5
+    # GIMP, LibreOffice, VSCodium, Symbolical, MailCraft, WordCraft
+    assert [enabled for _, enabled, _ in shown] == [False] * 6
     assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
     assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[2][0]
     assert "gitlab.com/symbolical" in shown[3][0]
-    assert "WordCraft" in shown[4][0] and "ArtCraft Launcher" in shown[4][0]
+    assert "MailCraft" in shown[4][0] and "github.com/UCSLabs/mailcraft" in shown[4][0]
+    assert "WordCraft" in shown[5][0] and "ArtCraft Launcher" in shown[5][0]
 
     wordcraft = App(
         "ai.storyteller.wordcraft.desktop", Path("/x/w.desktop"), "WordCraft", categories=["WordProcessor"]
     )
     gimp = App("gimp.desktop", Path("/x/gimp.desktop"), "GIMP")
     dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, wordcraft])
-    assert dialog.missing_servers() == [catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL]
+    assert dialog.missing_servers() == [
+        catalog.LIBREOFFICE,
+        catalog.VSCODE,
+        catalog.SYMBOLICAL,
+        catalog.MAILCRAFT,
+    ]
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [True, False, False, False, True]
+    assert [enabled for _, enabled, _ in shown] == [True, False, False, False, False, True]
     assert "Ajouter…" in shown[0][2]
-    assert shown[4][2] == ["Le choisir comme traitement de texte"]
+    assert shown[5][2] == ["Le choisir comme traitement de texte"]
     button = next(
         b for b in dialog.findChildren(QPushButton) if b.text() == "Le choisir comme traitement de texte"
     )
     button.click()
     assert dialog.app_choices["word_processor"].currentData() == wordcraft.id
-    assert rows(dialog)[4][2] == []  # chosen: nothing more to do here
+    assert rows(dialog)[5][2] == []  # chosen: nothing more to do here
 
 
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):

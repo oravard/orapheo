@@ -248,7 +248,7 @@ def desktop(tmp_path, monkeypatch):
     monkeypatch.setattr(applications, "_application_dirs", lambda: [user, system])
     monkeypatch.setattr(apps, "default_app_id", lambda mime: "org.mozilla.firefox.desktop")
     launched = []
-    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: launched.append(cmd))
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None, env=None: launched.append(cmd))
     monkeypatch.setattr(apps.shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
     return launched
 

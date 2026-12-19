@@ -134,7 +134,7 @@ Other scripts: `scripts/make_beta.py` (beta testers' archives, above), `scripts/
 
 ## Settings
 
-All the usual settings are in the settings window (icon › “Settings…”), in seven tabs: **Dictation**, **Transcription**, **Listening** (microphone, keys, hands-free, voice recording), **Voice commands** (models, key, voice), **Permissions**, **Desktop** (what the assistant can read; the applications used for each kind of request, with under each one what the assistant does with it and a link to its own tools; mail with Thunderbird or Gmail), **Controlled applications**.
+All the usual settings are in the settings window (icon › “Settings…”), in seven tabs: **Dictation**, **Transcription**, **Listening** (microphone, keys, hands-free, voice recording), **Voice commands** (models, key, voice), **Permissions**, **Desktop** (what the assistant can read; the applications used for each kind of request, with under each one what the assistant does with it and a link to its own tools; mail with Thunderbird, Gmail or MailCraft), **Controlled applications**.
 
 It writes the file `~/.config/aivoicecontrol/config.toml` (Windows: `%APPDATA%\aivoicecontrol\config.toml`), keeping its comments. Only the values that differ from the defaults are written: improvements of the defaults thus reach existing installations. The file can also be edited by hand (every key is optional):
 
@@ -252,6 +252,7 @@ Some programs have their own MCP server, which drives them far more reliably tha
 | GIMP | gimp3-mcp | open the image to edit and change it; GIMP and its plugin started on demand (Linux) |
 | VS Code / VSCodium | the assistant's extension ([extensions/vscode/](extensions/vscode/)) | change the code in numbered modifications that are accepted or rejected (“valide” / “abandonne” in French) |
 | Symbolical | `symbolical mcp` | change a calculation sheet; the proposal is accepted or rejected by voice (Linux) |
+| MailCraft | `mailcraft-cli mcp`, shipped with the application | read, search, reply to and send mail, file messages, contacts, calendar and tasks, in its window; chosen as mail application (“Desktop” tab), it replaces the Thunderbird/Gmail mail tools. The assistant opens MailCraft with a control channel (local port 7991, key in its settings); each sending, permanent deletion or change of account/options is asked about in MailCraft's window (the assistant then does not ask too; filing, marking, the trash keep its own confirmation). A window opened without the channel (before the tools were added; on Linux, from the menu before a new session) has to be closed once |
 | WordCraft | server shipped with the application | chosen as word processor (“Desktop” tab) |
 
 A second list holds the servers added by the user (pasted JSON block). Each server waits for the user's approval before it is used; its tools are offered to the model only when the request is about the application. A controlled application opens the files of its type and saves only on request.

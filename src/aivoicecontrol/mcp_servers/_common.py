@@ -86,6 +86,10 @@ def launch_env(app: App | None = None) -> dict[str, str]:
         from aivoicecontrol.connectors import launch_env as connector_env
 
         env.update(connector_env(app, settings))
+    if app is not None:  # MailCraft with its channel, its card added (mailcraft.py)
+        from aivoicecontrol import mailcraft
+
+        env.update(mailcraft.launch_env(app))
     return env
 
 

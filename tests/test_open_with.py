@@ -42,7 +42,7 @@ def desktop(tmp_path, monkeypatch):
     which = shutil.which
     monkeypatch.setattr(apps.shutil, "which", lambda n: "/usr/bin/gio" if n == "gio" else which(n))
     started: list[list[str]] = []
-    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: started.append(cmd))
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None, env=None: started.append(cmd))
     sheet = tmp_path / "plan.sbl"
     sheet.write_text("region r1 : U = R·I\n", encoding="utf-8")
     return folder, started, sheet

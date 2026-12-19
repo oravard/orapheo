@@ -1,6 +1,7 @@
 """Variables of the user's session set by the assistant, so that the programs the user starts
 themselves get them too: the Craft applications' agents (connectors.py) reach a WordCraft
-window opened from the menu or by a double click, not only one the assistant started.
+window opened from the menu or by a double click, not only one the assistant started; a
+MailCraft window opened so has its control channel (mailcraft.py).
 
 Nothing of the applications is changed: only the session's environment, through files or
 entries of the assistant's own, removed when the option is turned off.
@@ -19,13 +20,20 @@ import logging
 import os
 from pathlib import Path
 
+from aivoicecontrol import mailcraft
+
 log = logging.getLogger(__name__)
 
 ENVIRONMENT_D = "60-aivoicecontrol-craft.conf"
 BASHRC_D = "aivoicecontrol-craft.sh"
 OWNER = "CRAFT_MCP_DIR"  # its value says the variables are the assistant's
 FLAGS = "CRAFT_FLAGS"
-HEADER = "# Set by AIVoiceControl (« Travailler dans la fenêtre » of a Craft application): removed with it."
+HEADER = (
+    "# Set by AIVoiceControl (« Travailler dans la fenêtre » of a Craft application, MailCraft's "
+    "tools added): removed with them."
+)
+# MailCraft's channel, removed on Windows only when the values are its own
+MAILCRAFT = mailcraft.ENV
 
 
 def apply(env: dict[str, str] | None, *, home: Path | None = None, config_home: Path | None = None) -> None:
@@ -107,13 +115,16 @@ def _apply_windows(env: dict[str, str] | None) -> None:
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
             changed = True
 
-        if env:
-            for name, value in env.items():
-                write(name, value)
-        elif read(OWNER) is not None and read(OWNER) == _own_dir():  # only what the assistant set
+        env = env or {}
+        for name, value in env.items():
+            write(name, value)
+        if OWNER not in env and read(OWNER) is not None and read(OWNER) == _own_dir():  # only ours
             write(OWNER, None)
             flags = [f for f in (read(FLAGS) or "").split(",") if f and f != "AI-MCP"]
             write(FLAGS, ",".join(flags) or None)
+        if not any(name in env for name in MAILCRAFT) and all(read(k) == v for k, v in MAILCRAFT.items()):
+            for name in MAILCRAFT:
+                write(name, None)
     if changed:
         _broadcast()
         log.info("Session variables %s", "set" if env else "removed")

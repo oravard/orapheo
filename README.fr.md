@@ -134,7 +134,7 @@ Autres scripts : `scripts/make_beta.py` (archives des bêta-testeurs, ci-dessus)
 
 ## Configuration
 
-Tous les réglages courants se font dans la fenêtre de configuration (icône › « Configuration… »), en sept onglets : **Dictée**, **Transcription**, **Écoute** (micro, touches, mains libres, enregistrement de la voix), **Commandes vocales** (modèles, clé, voix), **Autorisations**, **Bureau** (ce que l'assistant peut lire ; applications utilisées par usage, avec sous chacune ce que l'assistant en fait et un lien vers ses propres outils ; mail avec Thunderbird ou Gmail), **Applications pilotées**.
+Tous les réglages courants se font dans la fenêtre de configuration (icône › « Configuration… »), en sept onglets : **Dictée**, **Transcription**, **Écoute** (micro, touches, mains libres, enregistrement de la voix), **Commandes vocales** (modèles, clé, voix), **Autorisations**, **Bureau** (ce que l'assistant peut lire ; applications utilisées par usage, avec sous chacune ce que l'assistant en fait et un lien vers ses propres outils ; mail avec Thunderbird, Gmail ou MailCraft), **Applications pilotées**.
 
 Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` (Windows : `%APPDATA%\aivoicecontrol\config.toml`) en conservant ses commentaires. Seules les valeurs différentes des valeurs par défaut sont enregistrées : les améliorations des valeurs par défaut s'appliquent ainsi aux installations existantes. On peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
@@ -252,6 +252,7 @@ Certains logiciels ont leur propre serveur MCP, qui les pilote bien plus sûreme
 | GIMP | gimp3-mcp | ouvrir l'image à retoucher et la modifier ; GIMP et son greffon démarrés à la demande (Linux) |
 | VS Code / VSCodium | extension de l'assistant ([extensions/vscode/](extensions/vscode/)) | modifier le code en modifications numérotées que l'on accepte ou rejette (« valide » / « abandonne ») |
 | Symbolical | `symbolical mcp` | modifier une feuille de calcul ; la proposition s'accepte ou se rejette à la voix (Linux) |
+| MailCraft | `mailcraft-cli mcp`, livré avec l'application | lire, chercher, répondre et envoyer des mails, ranger, contacts, agenda et tâches, dans sa fenêtre ; choisi comme messagerie (onglet « Bureau »), il remplace les outils de mail de Thunderbird/Gmail. L'assistant ouvre MailCraft avec un canal de contrôle (port local 7991, clé dans ses réglages) ; chaque envoi, suppression définitive ou changement de compte/d'options est demandé dans la fenêtre de MailCraft (l'assistant ne le redemande pas ; classer, marquer, mettre à la corbeille gardent sa propre confirmation). Une fenêtre ouverte sans ce canal (avant l'ajout de ses outils ; sous Linux, depuis le menu avant une nouvelle session) est à fermer une fois |
 | WordCraft | serveur livré avec l'application | choisi comme traitement de texte (onglet « Bureau ») |
 
 Une seconde liste accueille les serveurs ajoutés par l'utilisateur (bloc JSON collé). Chaque serveur attend l'accord de l'utilisateur avant d'être utilisé ; ses outils ne sont proposés au modèle que lorsque la demande concerne l'application. Une application pilotée ouvre les fichiers de son type et n'enregistre que sur demande.

@@ -1656,8 +1656,11 @@ class SettingsDialog(QDialog):
             (
                 a
                 for a in self._applications
-                # Windows: no categories, every application of the Start menu
-                if (role.category in a.categories or os.name == "nt") and a.id != recommended
+                # Windows: no categories, every application of the Start menu; an application
+                # driven for this role by its own tools whatever its launcher says (MailCraft's:
+                # « Graphics »)
+                if (role.category in a.categories or os.name == "nt" or self._role_driven(role.key, a))
+                and a.id != recommended
             ),
             key=lambda a: a.name.casefold(),
         )
@@ -1668,7 +1671,9 @@ class SettingsDialog(QDialog):
             else:
                 combo.addItem(tr("Gmail (dans le navigateur)"), GMAIL)
         for app in others:
-            driven = any(c.role == role.key and is_connector_app(c, app) for c in CONNECTORS)
+            driven = any(
+                c.role == role.key and is_connector_app(c, app) for c in CONNECTORS
+            ) or self._role_driven(role.key, app)
             combo.addItem(
                 tr("{name} — piloté par ses propres outils").format(name=app.name) if driven else app.name,
                 app.id,
@@ -1739,7 +1744,9 @@ class SettingsDialog(QDialog):
             if found is not None and (found[0] or not added):  # « choisissez WordCraft… »: not then
                 driven = driven or found[0]
                 say(*found)
-        if role_key == "mail":
+        if role_key == "mail" and driven:
+            pass  # its own tools read and send (MailCraft): said above
+        elif role_key == "mail":
             if readable or "thunderbird" in normalize(app.name):
                 say(True, tr("Il lit, envoie et répond aux mails avec Thunderbird."))
             else:
@@ -1758,6 +1765,11 @@ class SettingsDialog(QDialog):
                 text += " " + tr("Recommandée : {name}, à installer.").format(name=tr(role.install))
             say(False, text)
         return "<br>".join(lines)
+
+    @staticmethod
+    def _role_driven(role_key: str, app: App) -> bool:
+        """``app`` has its own tools for this role in the catalog (MailCraft for mail)."""
+        return any(role_key in server.roles and is_catalog_app(server, app) for server in CATALOG)
 
     def _catalog_status(self, server: CatalogServer, app: App) -> tuple[bool, str, tuple[str, str]]:
         """(driven, what is said, its card's link) for an application of the catalog chosen."""

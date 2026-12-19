@@ -55,7 +55,7 @@ def menu(monkeypatch):
     }
     monkeypatch.setattr(apps, "default_app_id", defaults.get)
     launched = []
-    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None: launched.append(cmd))
+    monkeypatch.setattr(apps, "_detached", lambda cmd, app=None, env=None: launched.append(cmd))
     return launched
 
 

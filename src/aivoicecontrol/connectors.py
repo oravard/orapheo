@@ -131,6 +131,15 @@ WORDCRAFT = Connector(
 CONNECTORS = (WORDCRAFT,)
 
 
+@dataclass(frozen=True)
+class Program:
+    """A tool server's program coming with its application, found as a connector's is
+    (``server_command``): MailCraft's ``mailcraft-cli``, of a catalog server (mailcraft.py)."""
+
+    key: str  # its folder in the cache
+    program: str
+
+
 def is_connector_app(connector: Connector, app: App) -> bool:
     return app.id in connector.app_ids or normalize(app.name) == normalize(connector.name)
 
@@ -162,14 +171,19 @@ def _launcher_program(app: App) -> list[str]:
         return []
 
 
-def _extracted(connector: Connector, appimage: Path) -> Path | None:
+def _extracted(connector: Connector | Program, appimage: Path, *, stable: bool = False) -> Path | None:
     """The server's program taken out of the application's AppImage (it ships inside), kept in
     the cache and taken out again when the AppImage changes (an update: the same version as
-    the application, whose window and files it works with)."""
+    the application, whose window and files it works with). ``stable``: always at the same path
+    (the user's approval of a catalog server holds for its command: not asked again at each
+    update of an application updating itself, its tools still checked), the AppImage it came
+    from noted beside it."""
     stat = appimage.stat()
     folder = cache_dir() / "connectors" / connector.key
-    target = folder / f"{stat.st_size}-{int(stat.st_mtime)}" / connector.program
-    if target.is_file():
+    stamp = f"{stat.st_size}-{int(stat.st_mtime)}"
+    target = folder / connector.program if stable else folder / stamp / connector.program
+    origin = folder / f"{connector.program}.from"
+    if target.is_file() and (not stable or _read(origin) == f"{appimage}\n{stamp}"):
         return target
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as work:
@@ -190,19 +204,34 @@ def _extracted(connector: Connector, appimage: Path) -> Path | None:
         if not found.is_file():
             log.warning("%s not found in %s", connector.program, appimage)
             return None
-        for old in folder.iterdir():  # the previous version's
-            if old.is_dir() and old.name != target.parent.name and not old.name.startswith("tmp"):
-                shutil.rmtree(old, ignore_errors=True)
-        target.parent.mkdir(exist_ok=True)
-        shutil.move(found, target)
+        found.chmod(0o755)
+        if stable:  # replaced at once (a server still running keeps the former file)
+            os.replace(found, target)
+            origin.write_text(f"{appimage}\n{stamp}", encoding="utf-8")
+        else:
+            for old in folder.iterdir():  # the previous version's
+                if old.is_dir() and old.name != target.parent.name and not old.name.startswith("tmp"):
+                    shutil.rmtree(old, ignore_errors=True)
+            target.parent.mkdir(exist_ok=True)
+            shutil.move(found, target)
     target.chmod(0o755)
     log.info("%s taken out of %s", connector.program, appimage)
     return target
 
 
-def server_command(connector: Connector, app: App | None) -> list[str] | None:
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def server_command(
+    connector: Connector | Program, app: App | None, *, stable: bool = False
+) -> list[str] | None:
     """How to start the connector's server: in the PATH (a package), beside the application's
-    program, in a Flatpak, or taken out of its AppImage. None when not found."""
+    program, in a Flatpak, or taken out of its AppImage (``stable``: at the same path whatever
+    its version, ``_extracted``). None when not found."""
     if found := shutil.which(connector.program):
         return [found]
     if app is None:
@@ -221,7 +250,7 @@ def server_command(connector: Connector, app: App | None) -> list[str] | None:
         return ["flatpak", "run", f"--command={connector.program}", flatpak_id] if flatpak_id else None
     program = Path(command[0])
     if program.suffix.lower() == ".appimage" and program.is_file():
-        extracted = _extracted(connector, program)
+        extracted = _extracted(connector, program, stable=stable)
         return [str(extracted)] if extracted else None
     resolved = Path(shutil.which(command[0]) or command[0])
     beside = resolved.with_name(connector.program)
@@ -398,7 +427,7 @@ def connector_specs(config: Config, apps: list[App] | None = None) -> list[Serve
     configured = {str(entry.get("name", "")) for entry in config.mcp.servers}
     wanted = [c for c in CONNECTORS if config.desktop.apps.get(c.role) and c.key not in configured]
     if not wanted:
-        _session(None)
+        _session(None, config)
         return []
     if apps is None:
         from aivoicecontrol.desktop.applications import installed_apps
@@ -414,17 +443,19 @@ def connector_specs(config: Config, apps: list[App] | None = None) -> list[Serve
             )
             continue
         specs.append(connector_spec(connector, command, window=in_window(connector, config.desktop)))
-    _session(next((s.env for s in specs if s.env and "CRAFT_MCP_DIR" in s.env), None))
+    _session(next((s.env for s in specs if s.env and "CRAFT_MCP_DIR" in s.env), None), config)
     return specs
 
 
-def _session(env: dict[str, str] | None) -> None:
+def _session(env: dict[str, str] | None, config: Config) -> None:
     """The windows the user opens reachable too: the variables in the session (session_env.py),
-    or taken away when no application is driven in its window."""
-    from aivoicecontrol import session_env
+    or taken away when no application is driven in its window; MailCraft's channel with its
+    catalog card added (mailcraft.py)."""
+    from aivoicecontrol import mailcraft, session_env
 
     try:
-        session_env.apply(env)
+        merged = {**(env or {}), **mailcraft.session_vars(config)}
+        session_env.apply(merged or None)
     except Exception:
         log.exception("Session variables not set")
 

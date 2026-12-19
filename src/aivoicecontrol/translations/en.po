@@ -1622,6 +1622,12 @@ msgid ""
 msgstr ""
 "Symbolical's own server (command “symbolical mcp”), https://gitlab.com/symbolical/symbolical"
 
+#: aivoicecontrol/catalog.py:414
+msgid ""
+"serveur livré avec MailCraft (mailcraft-cli, licence MIT ou Apache-2.0), https://github.com/UCSLabs/mailcraft"
+msgstr ""
+"server shipped with MailCraft (mailcraft-cli, MIT or Apache-2.0 licence), https://github.com/UCSLabs/mailcraft"
+
 #: aivoicecontrol/catalog.py:104
 msgid ""
 "GIMP : retoucher une image dans GIMP (l'y ouvrir, taille, recadrage, rotation, couleurs, netteté, texte, export)"
@@ -1737,26 +1743,49 @@ msgstr "in Symbolical, check {symbolical_start}"
 msgid "https://gitlab.com/symbolical/symbolical"
 msgstr "https://gitlab.com/symbolical/symbolical"
 
-#: aivoicecontrol/catalog.py:589
+#: aivoicecontrol/catalog.py:419
+msgid ""
+"MailCraft : la messagerie de l'utilisateur, dans sa fenêtre : lire et chercher ses mails, y répondre, en écrire et les envoyer (chaque envoi confirmé dans MailCraft), ranger, contacts, agenda et tâches"
+msgstr ""
+"MailCraft: the user's mail, in its window: read and search their mail, reply, write and send messages (each sending confirmed in MailCraft), file them, contacts, calendar and tasks"
+
+#: aivoicecontrol/catalog.py:450
+#, python-brace-format
+msgid ""
+"L'assistant ouvre MailCraft avec un canal de contrôle sur cet ordinateur seulement (port local {mailcraft_port}, protégé par une clé que MailCraft écrit dans ses réglages) ; tout envoi, suppression définitive, changement de compte ou d'options vous est demandé dans la fenêtre de MailCraft. Une fenêtre de MailCraft déjà ouverte n'a pas ce canal : refermez-la."
+msgstr ""
+"The assistant opens MailCraft with a control channel on this computer only (local port {mailcraft_port}, protected by a key MailCraft writes in its settings); any sending, permanent deletion, change of account or options is asked about in MailCraft's window. A MailCraft window already open has no such channel: close it."
+
+#: aivoicecontrol/catalog.py:457
+msgid ""
+"l'assistant ouvre MailCraft avec son canal quand vous lui parlez de vos mails ; une fenêtre ouverte depuis le menu l'a aussi (sous Linux, après une nouvelle session)"
+msgstr ""
+"the assistant opens MailCraft with its channel when you talk to it about your mail; a window opened from the menu has it too (on Linux, after a new session)"
+
+#: aivoicecontrol/catalog.py:461
+msgid "ArtCraft Launcher, ou https://github.com/UCSLabs/mailcraft"
+msgstr "ArtCraft Launcher, or https://github.com/UCSLabs/mailcraft"
+
+#: aivoicecontrol/catalog.py:698
 msgid "greffon pas encore installé dans GIMP"
 msgstr "plug-in not installed in GIMP yet"
 
-#: aivoicecontrol/catalog.py:588
+#: aivoicecontrol/catalog.py:697
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr "GIMP 3 has never been started yet (GIMP 2 will not do): start it once"
 
-#: aivoicecontrol/catalog.py:586
+#: aivoicecontrol/catalog.py:695
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr "plug-in installed in GIMP {version}"
 
-#: aivoicecontrol/catalog.py:625
+#: aivoicecontrol/catalog.py:734
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr "plug-in installation refused: {said}"
 
-#: aivoicecontrol/catalog.py:622
+#: aivoicecontrol/catalog.py:731
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr "plug-in installation impossible: {error}"
@@ -1809,24 +1838,24 @@ msgid ""
 msgstr ""
 "tool server supplied with WordCraft (wordcraft-cli, Apache-2.0 licence)"
 
-#: aivoicecontrol/connectors.py:470
+#: aivoicecontrol/connectors.py:499
 #, python-brace-format
 msgid "{name} piloté par ses outils ; il enregistre dans {folder}"
 msgstr "{name} driven by its own tools; it saves in {folder}"
 
-#: aivoicecontrol/connectors.py:452
+#: aivoicecontrol/connectors.py:481
 #, python-brace-format
 msgid ""
 "{name} est installé : choisissez-le comme {role} pour que l'assistant utilise ses propres outils (plus sûrs que ses fenêtres)"
 msgstr ""
 "{name} is installed: choose it as {role} for the assistant to use its own tools (safer than its windows)"
 
-#: aivoicecontrol/connectors.py:459
+#: aivoicecontrol/connectors.py:488
 #, python-brace-format
 msgid "{name} choisi, mais son serveur d'outils ({program}) est introuvable"
 msgstr "{name} chosen, but its tool server ({program}) cannot be found"
 
-#: aivoicecontrol/connectors.py:464
+#: aivoicecontrol/connectors.py:493
 #, python-brace-format
 msgid ""
 "{name} piloté par ses outils dans sa fenêtre, aussi celles que vous ouvrez (sous Linux, après une nouvelle session) ; vous enregistrez vous-même, ses copies vont dans {folder}"
@@ -3003,13 +3032,13 @@ msgstr "Graphics card (CUDA)"
 msgid "Processeur"
 msgstr "Processor"
 
-#: aivoicecontrol/ui/settings.py:2074 aivoicecontrol/ui/settings.py:2118
+#: aivoicecontrol/ui/settings.py:2086 aivoicecontrol/ui/settings.py:2130
 #, python-brace-format
 msgid ""
 "La variable d'environnement {name} est définie : elle est prioritaire."
 msgstr "The environment variable {name} is set: it takes precedence."
 
-#: aivoicecontrol/ui/settings.py:2075 aivoicecontrol/ui/settings.py:2122
+#: aivoicecontrol/ui/settings.py:2087 aivoicecontrol/ui/settings.py:2134
 msgid "Une clé est déjà enregistrée ; laisser vide pour la conserver."
 msgstr "A key is already saved; leave empty to keep it."
 
@@ -3587,11 +3616,11 @@ msgstr ""
 msgid "aucune"
 msgstr "none"
 
-#: aivoicecontrol/ui/settings.py:1714
+#: aivoicecontrol/ui/settings.py:1719
 msgid "Aucune application pour cet usage."
 msgstr "No application for this use."
 
-#: aivoicecontrol/ui/settings.py:2188
+#: aivoicecontrol/ui/settings.py:2200
 msgid "Choix de la touche"
 msgstr "Choosing the key"
 
@@ -3733,33 +3762,33 @@ msgstr "Offer all"
 msgid "Ne rien proposer"
 msgstr "Offer none"
 
-#: aivoicecontrol/ui/settings.py:1724
+#: aivoicecontrol/ui/settings.py:1729
 msgid "L'assistant lit ses fenêtres et agit dedans."
 msgstr "The assistant reads its windows and acts in them."
 
-#: aivoicecontrol/ui/settings.py:1794
+#: aivoicecontrol/ui/settings.py:1806
 msgid "Les ajouter…"
 msgstr "Add them…"
 
-#: aivoicecontrol/ui/settings.py:2081
+#: aivoicecontrol/ui/settings.py:2093
 msgid "Aucune clé enregistrée."
 msgstr "No key saved."
 
-#: aivoicecontrol/ui/settings.py:2088
+#: aivoicecontrol/ui/settings.py:2100
 msgid "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
 msgstr "No key saved: voice commands will not work."
 
-#: aivoicecontrol/ui/settings.py:2102
+#: aivoicecontrol/ui/settings.py:2114
 msgid ""
 "Le modèle de langage ne passe pas par OpenRouter : cette voix lit avec sa clé, elle ne marchera pas (Pocket TTS lira les réponses)."
 msgstr ""
 "The language model does not go through OpenRouter: this voice reads with its key, so it will not work (Pocket TTS will read the answers)."
 
-#: aivoicecontrol/ui/settings.py:2124
+#: aivoicecontrol/ui/settings.py:2136
 msgid "Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure)."
 msgstr "No key saved: needed for the online voices (Azure)."
 
-#: aivoicecontrol/ui/settings.py:2127
+#: aivoicecontrol/ui/settings.py:2139
 msgid ""
 " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; le texte des réponses est envoyé à Microsoft."
 msgstr ""
@@ -3889,36 +3918,32 @@ msgstr "Tools of “{name}”"
 msgid "Application par défaut du système ({name})"
 msgstr "System's default application ({name})"
 
-#: aivoicecontrol/ui/settings.py:1666
+#: aivoicecontrol/ui/settings.py:1669
 msgid "Gmail (dans le navigateur) — pas encore sous Windows"
 msgstr "Gmail (in the browser) — not yet on Windows"
 
-#: aivoicecontrol/ui/settings.py:1669
+#: aivoicecontrol/ui/settings.py:1672
 msgid "Gmail (dans le navigateur)"
 msgstr "Gmail (in the browser)"
 
-#: aivoicecontrol/ui/settings.py:1744
-msgid "Il lit, envoie et répond aux mails avec Thunderbird."
-msgstr "It reads, sends and answers mail with Thunderbird."
-
-#: aivoicecontrol/ui/settings.py:1787 aivoicecontrol/ui/settings.py:1773 aivoicecontrol/ui/settings.py:1782
+#: aivoicecontrol/ui/settings.py:1799 aivoicecontrol/ui/settings.py:1785 aivoicecontrol/ui/settings.py:1794
 msgid "Voir"
 msgstr "Show"
 
-#: aivoicecontrol/ui/settings.py:1791
+#: aivoicecontrol/ui/settings.py:1803
 #, python-brace-format
 msgid ""
 "{name} a ses propres outils pour l'assistant, qui le piloterait plus sûrement."
 msgstr ""
 "{name} has its own tools for the assistant, which would drive it more reliably."
 
-#: aivoicecontrol/ui/settings.py:2110
+#: aivoicecontrol/ui/settings.py:2122
 msgid ""
 "Lue avec la clé OpenRouter du modèle de langage : rien à créer. Le texte des réponses est envoyé à OpenRouter et au fournisseur de la voix (Fish Audio ou HeyGen). Voix gratuite, quota non publié : si elle est refusée, Pocket TTS lit la réponse."
 msgstr ""
 "Read with the language model's OpenRouter key: nothing to create. The text of the answers is sent to OpenRouter and to the voice's provider (Fish Audio or HeyGen). Free voice, quota not published: if it is refused, Pocket TTS reads the answer."
 
-#: aivoicecontrol/ui/settings.py:2195
+#: aivoicecontrol/ui/settings.py:2207
 #, python-brace-format
 msgid ""
 "Appuyez sur la touche à utiliser…\n"
@@ -3927,7 +3952,7 @@ msgstr ""
 "Press the key to use…\n"
 "({seconds} s)"
 
-#: aivoicecontrol/ui/settings.py:2222
+#: aivoicecontrol/ui/settings.py:2234
 msgid "Aucune touche détectée."
 msgstr "No key detected."
 
@@ -4020,30 +4045,28 @@ msgstr ""
 msgid "{name} (recommandée)"
 msgstr "{name} (recommended)"
 
-#: aivoicecontrol/ui/settings.py:1705
+#: aivoicecontrol/ui/settings.py:1710
 #, python-brace-format
 msgid ""
 "L'assistant lit, envoie et répond aux mails dans Gmail, ouvert dans le navigateur ({browser}) ; « ouvre la messagerie » ouvre Gmail."
 msgstr ""
 "The assistant reads, sends and answers mail in Gmail, opened in the browser ({browser}); “open the mail” opens Gmail."
 
-#: aivoicecontrol/ui/settings.py:1754
-#, python-brace-format
-msgid ""
-"{name} : l'assistant la lance, mais ne lit peut-être pas ses fenêtres."
-msgstr "{name}: the assistant launches it, but may not read its windows."
+#: aivoicecontrol/ui/settings.py:1751
+msgid "Il lit, envoie et répond aux mails avec Thunderbird."
+msgstr "It reads, sends and answers mail with Thunderbird."
 
-#: aivoicecontrol/ui/settings.py:1786
+#: aivoicecontrol/ui/settings.py:1798
 #, python-brace-format
 msgid "{name} est piloté par ses propres outils."
 msgstr "{name} is driven through its own tools."
 
-#: aivoicecontrol/ui/settings.py:1827
+#: aivoicecontrol/ui/settings.py:1839
 #, python-brace-format
 msgid "Choisi dans l'onglet « Bureau » : {roles}."
 msgstr "Chosen in the “Desktop” tab: {roles}."
 
-#: aivoicecontrol/ui/settings.py:2220
+#: aivoicecontrol/ui/settings.py:2232
 #, python-brace-format
 msgid ""
 "Impossible de lire le clavier :\n"
@@ -4087,33 +4110,32 @@ msgstr "{name}, by default"
 msgid "{name}, par défaut — recommandée : {other}, non installée"
 msgstr "{name}, by default — recommended: {other}, not installed"
 
-#: aivoicecontrol/ui/settings.py:1673
+#: aivoicecontrol/ui/settings.py:1678
 #, python-brace-format
 msgid "{name} — piloté par ses propres outils"
 msgstr "{name} — driven by its own tools"
 
-#: aivoicecontrol/ui/settings.py:1708
+#: aivoicecontrol/ui/settings.py:1713
 msgid "aucun"
 msgstr "none"
 
-#: aivoicecontrol/ui/settings.py:1716 aivoicecontrol/ui/settings.py:1758
+#: aivoicecontrol/ui/settings.py:1721 aivoicecontrol/ui/settings.py:1765
 #, python-brace-format
 msgid "Recommandée : {name}, à installer."
 msgstr "Recommended: {name}, to install."
 
-#: aivoicecontrol/ui/settings.py:1748
+#: aivoicecontrol/ui/settings.py:1761
 #, python-brace-format
 msgid ""
-"L'assistant ne lit et n'envoie les mails qu'avec Thunderbird ou Gmail : {name} sera seulement lancée."
-msgstr ""
-"The assistant reads and sends mail only with Thunderbird or Gmail: {name} will only be launched."
+"{name} : l'assistant la lance, mais ne lit peut-être pas ses fenêtres."
+msgstr "{name}: the assistant launches it, but may not read its windows."
 
-#: aivoicecontrol/ui/settings.py:1770
+#: aivoicecontrol/ui/settings.py:1782
 #, python-brace-format
 msgid "Les outils de {name} sont ajoutés, en attente de votre accord."
 msgstr "{name}'s tools are added, awaiting your approval."
 
-#: aivoicecontrol/ui/settings.py:1779
+#: aivoicecontrol/ui/settings.py:1791
 #, python-brace-format
 msgid "Les outils de {name} sont ajoutés, mais : {plugin}."
 msgstr "The tools of {name} are added, but: {plugin}."
@@ -4122,6 +4144,13 @@ msgstr "The tools of {name} are added, but: {plugin}."
 #, python-brace-format
 msgid "À faire : {what}."
 msgstr "To do: {what}."
+
+#: aivoicecontrol/ui/settings.py:1755
+#, python-brace-format
+msgid ""
+"L'assistant ne lit et n'envoie les mails qu'avec Thunderbird ou Gmail : {name} sera seulement lancée."
+msgstr ""
+"The assistant reads and sends mail only with Thunderbird or Gmail: {name} will only be launched."
 
 #: aivoicecontrol/ui/tasks.py:54
 msgid "AIVoiceControl — Tâches programmées"

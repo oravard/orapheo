@@ -107,11 +107,17 @@ class ServerSpec:
     # where the proposal waits for the user, told to the model when an accepting tool is not
     # called (agent/connectors.py unaccepted_text)
     proposal_place: str = ""
+    # whether its application asks the user itself, in its window, before doing this call
+    # (server-side name, arguments): no confirmation of the assistant's then, one is enough
+    # (MailCraft's sending, mailcraft.py asks_user)
+    asks_user: Callable[[str, dict[str, Any]], bool] | None = None
     # the assistant's own tools for its application, offered with the server's (``LocalTool``)
     local_tools: list[LocalTool] = field(default_factory=list)
     # reached at an address: its application runs (just started?), its server soon listens
     starting: Callable[[], bool] | None = None
-    known_tools: Path | None = None  # what it lists, as tried (agent/remote.py): before ever joined
+    # what it lists, as tried (agent/remote.py): offered before ever joined; a program with it is
+    # started at its first call (after ``prepare``), not with the others (MailCraft's bridge)
+    known_tools: Path | None = None
     # the version its server says it is (ours, shipped with the assistant), and what is said when
     # another answers ({found}, {wanted}): neither offered nor approved again (``ToolHub._outdated``)
     server_version: str = ""
@@ -249,6 +255,10 @@ LONG_TOOLS = {
     "list_emails": 60.0,
     "find_contact": 45.0,
     "save_attachment": 150.0,
+    # MailCraft's: what needs the owner is asked in its window, 50 s at most (mailcraft.py)
+    "send_message": 90.0,
+    "execute": 90.0,
+    "batch": 120.0,
 }
 
 
@@ -293,7 +303,7 @@ class ToolHub:
                 if trusting and (why := self.trust.blocked(spec)):  # type: ignore[union-attr]
                     self._wait_for_user(spec, why)
                     continue
-                if spec.url:
+                if spec.url or spec.known_tools is not None:  # joined at its first call if need be
                     await self._join(spec, trusting)
                     continue
                 target = spec.instance or StdioServerParameters(
@@ -320,9 +330,10 @@ class ToolHub:
         return self
 
     async def _join(self, spec: ServerSpec, trusting: bool) -> None:
-        """A server at an address: joined now if its application runs, else offered with the
-        tools it listed before (joined at the first call); not at all if it never answered."""
-        if problem := url_problem(spec.url):
+        """A server at an address, or a program that can start only once its application runs
+        (``known_tools``): joined now if its application runs, else offered with the tools it
+        listed before (joined at the first call); not at all if it never answered."""
+        if spec.url and (problem := url_problem(spec.url)):
             log.warning("MCP server %s ignored: %s", spec.name, problem)
             return
         link = Link(spec)

@@ -32,7 +32,7 @@ from aivoicecontrol.agent.settings_tools import Controls, build_server, write_de
 from aivoicecontrol.agent.tidy import Desktop, Tidy
 from aivoicecontrol.agent.tools import ServerSpec, ToolHub, server_specs
 from aivoicecontrol.agent.trust import NOT_ADDED, TrustStore
-from aivoicecontrol.catalog import catalog_specs
+from aivoicecontrol.catalog import catalog_specs, replaced_builtins
 from aivoicecontrol.config import Config, resolve_llm_api_key
 from aivoicecontrol.connectors import connector_specs
 from aivoicecontrol.help import commands_for_model
@@ -106,6 +106,7 @@ async def open_agent(
             "AIVC_DESKTOP": json.dumps(dataclasses.asdict(config.desktop)),
             "AIVC_DESKTOP_FILE": str(desktop_file),
             "AIVC_LANGUAGE": config.language,  # the user's
+            "AIVC_CATALOG": ",".join(config.mcp.catalog),  # MailCraft opened with its channel
         }
         specs = server_specs(config.mcp, env)
         try:  # applications driven through their own tools, chosen in the settings
@@ -114,6 +115,9 @@ async def open_agent(
             log.exception("Connectors not set up")
         try:  # servers of other programs we tried (catalog.py), added or that could be
             specs += catalog_specs(config)
+            if replaced := replaced_builtins(config):  # the mail application's own tools
+                specs = [s for s in specs if s.name not in replaced or s.on_demand]
+                log.info("Assistant's servers left out for an application's own tools: %s", replaced)
         except Exception:
             log.exception("Catalog servers not set up")
         scheduler = None
