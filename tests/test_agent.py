@@ -122,7 +122,7 @@ def test_every_model_set_aside_they_are_all_tried_anyway():
 def test_llm_reply_counts_its_tokens():
     usage = {
         "prompt_tokens": 9800, "completion_tokens": 192, "cost": 0, "is_byok": False,
-        "prompt_tokens_details": {"cached_tokens": 4000},
+        "prompt_tokens_details": {"cached_tokens": 4000, "cache_write_tokens": 300},
         "completion_tokens_details": {"reasoning_tokens": 182},
     }  # fmt: skip
     tools = [{"type": "function", "function": {"name": n}} for n in ("a", "b", "c")]
@@ -135,12 +135,52 @@ def test_llm_reply_counts_its_tokens():
         "in": 9800,
         "out": 192,
         "cached": 4000,
+        "written": 300,
         "reasoning": 182,
         "cost": 0.0,
         "tools": 3,
     }
     plain = asyncio.run(llm_with(lambda r: completion({"content": "OK"})).chat([], []))
     assert plain.usage is None  # an API that does not count (Ollama)
+
+
+def test_cache_marks_for_anthropic_models():
+    from orapheo.agent.llm import CACHE_MARK, with_cache_marks
+
+    def marked(message):
+        content = message["content"]
+        return isinstance(content, list) and any(p.get("cache_control") == CACHE_MARK for p in content)
+
+    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}}
+    messages = [
+        {"role": "system", "content": "consignes"},
+        {"role": "user", "content": "demande"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}, {"id": "2"}]},
+        {"role": "tool", "tool_call_id": "1", "content": "résultat 1"},
+        {"role": "tool", "tool_call_id": "2", "content": ""},
+        {"role": "user", "content": [{"type": "text", "text": "Image rendue :"}, image]},
+    ]
+    sent = with_cache_marks(messages)
+    # the last message (written for the next turn), the end of the previous turn (read back)
+    assert [marked(m) for m in sent] == [False, True, False, False, False, True]
+    assert sent[1]["content"] == [{"type": "text", "text": "demande", "cache_control": CACHE_MARK}]
+    assert sent[5]["content"][1] == image  # on the text, not the image
+    assert messages[1]["content"] == "demande" and not marked(messages[5])  # left as they were
+    first = with_cache_marks(messages[:2])  # first turn: the request alone
+    assert [marked(m) for m in first] == [False, True]
+    empty = with_cache_marks(messages[:5])  # an empty answer is skipped
+    assert [marked(m) for m in empty] == [False, True, False, True, False]
+
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return completion({"content": "OK"})
+
+    for model in ("anthropic/claude-haiku-5.5", "nvidia/nemotron:free"):
+        asyncio.run(llm_with(handler, [model]).chat(messages[:2], []))
+    assert marked(bodies[0]["messages"][1])
+    assert bodies[1]["messages"][1]["content"] == "demande"  # the others cache by themselves
 
 
 def test_llm_error_when_every_model_fails():

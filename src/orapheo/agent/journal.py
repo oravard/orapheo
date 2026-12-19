@@ -179,7 +179,7 @@ def token_totals(turns: list[dict[str, Any]]) -> dict[str, Any]:
     """A request's tokens: its totals, then each turn (``Usage.as_record``) under « turns »."""
     totals: dict[str, Any] = {"in": 0, "out": 0}
     for turn in turns:
-        for key in ("in", "out", "cached", "reasoning"):
+        for key in ("in", "out", "cached", "written", "reasoning"):
             if turn.get(key):
                 totals[key] = totals.get(key, 0) + turn[key]
         if turn.get("cost") is not None:
@@ -233,6 +233,70 @@ def token_stats(records: list[dict[str, Any]]) -> list[str]:
             f"  {short_model(model)} : {len(model_turns)} échanges, {thousands(sent)} envoyés "
             f"({thousands(sent / len(model_turns))} par échange), {thousands(received)} reçus"
             + (f", coût {sum(model_costs):.4f} $" if model_costs else "")
+        )
+    return lines + family_stats(counted)
+
+
+# Kinds of action for the statistics: by the server of the tool (the agent's own tools by name)
+FAMILY_BY_SERVER = {
+    "vscode": "Éditeur VS Code", "libreoffice": "LibreOffice", "wordcraft": "WordCraft",
+    "blender": "Blender", "gimp": "GIMP", "symbolical": "Symbolical",
+    "mail": "Courrier", "mailcraft": "Courrier",
+    "desktop": "Fenêtres, presse-papiers", "files": "Fichiers, documents",
+    "documents": "Fichiers, documents", "web": "Web", "apps": "Lancement d'applications",
+    "assistant": "Réglages de l'assistant", "tasks": "Tâches programmées",
+    "processes": "Système", "system": "Système", "session": "Système",
+}  # fmt: skip
+MACRO_TOOLS = {"run_macro", "save_macro", "list_macros", "delete_macro", "save_quick_command"}
+UNCOUNTED_TOOLS = {"plan_steps", "step_done", "use_app"}  # around the actions, not one of them
+NO_TOOL_FAMILY = "Sans outil"
+
+
+def action_family(action: dict[str, Any]) -> str:
+    tool, server = action.get("tool", ""), action.get("server", "")
+    if tool in MACRO_TOOLS:
+        return "Macros, commandes rapides"
+    if tool.startswith("editor_"):
+        return FAMILY_BY_SERVER["vscode"]
+    return FAMILY_BY_SERVER.get(server, server or "Autre")
+
+
+def request_family(record: dict[str, Any]) -> str:
+    """The kind of action a request mostly did: the family of most of its tool calls (the first
+    one on a tie), « Sans outil » for an answer alone."""
+    families = [action_family(a) for a in record.get("actions") or [] if a.get("tool") not in UNCOUNTED_TOOLS]
+    if not families:
+        return NO_TOOL_FAMILY
+    best = max(families.count(f) for f in families)
+    return next(f for f in families if families.count(f) == best)
+
+
+def family_stats(counted: list[dict[str, Any]]) -> list[str]:
+    """One line per kind of action (request_family), the heaviest first: requests, tokens sent
+    (median, maximum), turns, the first turn (instructions and tools offered: sent again at
+    every turn), share read from the provider's cache, cost."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for record in counted:
+        groups.setdefault(request_family(record), []).append(record)
+    width = max(len(f) for f in groups)
+    lines = [
+        "Par famille d'action (envoyés : médiane / plus forte ; 1er échange : consignes et outils) :",
+        f"  {'':{width}}  demandes  envoyés            échanges  1er échange  cache  coût",
+    ]
+    for family, records in sorted(
+        groups.items(), key=lambda kv: -sum(r["tokens"].get("in", 0) for r in kv[1])
+    ):
+        ins = sorted(r["tokens"].get("in", 0) for r in records)
+        turns = [r["tokens"].get("turns") or [] for r in records]
+        firsts = sorted(t[0].get("in", 0) for t in turns if t)
+        cached = sum(r["tokens"].get("cached", 0) for r in records)
+        costs = [r["tokens"]["cost"] for r in records if r["tokens"].get("cost") is not None]
+        sent = f"{thousands(ins[len(ins) // 2])} / {thousands(ins[-1])}"
+        first = thousands(firsts[len(firsts) // 2]) if firsts else "-"
+        lines.append(
+            f"  {family:{width}}  {len(records):>8}  {sent:<17}  "
+            f"{sum(len(t) for t in turns) / len(records):>8.1f}  {first:>11}  "
+            f"{100 * cached / max(sum(ins), 1):>4.0f} %  " + (f"{sum(costs):.3f} $" if costs else "-")
         )
     return lines
 

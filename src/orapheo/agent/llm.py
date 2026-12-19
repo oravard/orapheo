@@ -39,6 +39,7 @@ class Usage:
     prompt: int = 0  # tokens sent: instructions, history, tool definitions
     completion: int = 0  # tokens produced, reasoning included
     cached: int = 0  # of the prompt, read from the provider's cache
+    written: int = 0  # of the prompt, written to the provider's cache (Anthropic: billed 1.25×)
     reasoning: int = 0  # of the completion, the model's hidden reasoning
     cost: float | None = None  # in the account's currency (OpenRouter: US dollars); None: not given
     tools: int = 0  # tool definitions sent with the turn
@@ -47,6 +48,8 @@ class Usage:
         record = {"in": self.prompt, "out": self.completion}
         if self.cached:
             record["cached"] = self.cached
+        if self.written:
+            record["written"] = self.written
         if self.reasoning:
             record["reasoning"] = self.reasoning
         if self.cost is not None:
@@ -138,6 +141,8 @@ class LlmClient:
             sent = messages
             if images and not await self.accepts_images(model):
                 sent = without_images(messages)
+            if caches_on_request(model):
+                sent = with_cache_marks(sent)
             body: dict[str, Any] = {"model": model, "messages": sent, "temperature": 0, **(extra or {})}
             offered = tools(model) if callable(tools) else tools
             if offered:
@@ -225,6 +230,54 @@ def without_images(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+# Anthropic's models cache a prompt only up to blocks marked so (OpenRouter passes the mark on):
+# written at 1.25× the price, read back at 0.1× for 5 minutes. The other providers cache by
+# themselves. Within a request, each turn sends the previous one again, plus the answers of
+# the tools: on 17–19 December 2026, Haiku's cost was cut by 44 % (estimate from the journal).
+CACHE_MARK = {"type": "ephemeral"}
+
+
+def caches_on_request(model: str) -> bool:
+    return model.startswith("anthropic/")
+
+
+def with_cache_marks(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The messages with two cache marks: on the last one (written, for the next turn), and
+    on the last one before the model's latest answer, where the previous turn ended (read
+    back; the provider looks only 20 blocks behind a mark, fewer than several tools'
+    answers and images may take). The messages given are left as they are."""
+    marks = []
+    if (last := _markable_before(messages, len(messages))) is not None:
+        marks.append(last)
+    answers = [i for i, m in enumerate(messages) if m.get("role") == "assistant"]
+    if answers and (previous := _markable_before(messages, answers[-1])) is not None:
+        marks.append(previous)
+    return [_marked(m) if i in marks else m for i, m in enumerate(messages)]
+
+
+def _markable_before(messages: list[dict[str, Any]], end: int) -> int | None:
+    """The last message before ``end`` that can carry a mark: not the model's, with text."""
+    for i in range(end - 1, -1, -1):
+        message = messages[i]
+        if message.get("role") == "assistant":
+            continue
+        content = message.get("content")
+        if (isinstance(content, str) and content) or (
+            isinstance(content, list) and any(p.get("type") == "text" and p.get("text") for p in content)
+        ):
+            return i
+    return None
+
+
+def _marked(message: dict[str, Any]) -> dict[str, Any]:
+    content = message["content"]
+    if isinstance(content, str):
+        return {**message, "content": [{"type": "text", "text": content, "cache_control": CACHE_MARK}]}
+    last = max(i for i, p in enumerate(content) if p.get("type") == "text" and p.get("text"))
+    parts = [{**p, "cache_control": CACHE_MARK} if i == last else p for i, p in enumerate(content)]
+    return {**message, "content": parts}
+
+
 def _json(resp: httpx.Response) -> Any:
     try:
         return resp.json()
@@ -257,6 +310,7 @@ def _usage(data: dict[str, Any]) -> Usage | None:
         prompt=_number(usage.get("prompt_tokens")),
         completion=_number(usage.get("completion_tokens")),
         cached=_number(prompt_details.get("cached_tokens")) if isinstance(prompt_details, dict) else 0,
+        written=_number(prompt_details.get("cache_write_tokens")) if isinstance(prompt_details, dict) else 0,
         reasoning=_number(completion_details.get("reasoning_tokens"))
         if isinstance(completion_details, dict)
         else 0,

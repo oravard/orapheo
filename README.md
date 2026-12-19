@@ -122,7 +122,7 @@ uv run orapheo tray                            # the whole assistant: system tra
 uv run orapheo run                             # command-line dictation: hold right Ctrl, speak, release
 uv run orapheo ask "search the weather in Lyon"  # command interpreted by the LLM, which calls the tools (MCP)
 uv run orapheo ask --service "…"               # handed to the running assistant, as if said
-uv run orapheo journal                         # last commands and actions done (-n 50: more; --stats: tokens sent)
+uv run orapheo journal                         # last commands and actions done (-n 50: more; --stats: tokens sent, per model and kind of action; --days 3: last 3 days)
 uv run orapheo say "You have 52 GB left."       # read a text aloud, as the answers (--voice …)
 uv run orapheo voice                           # the name recorded in the user's voice (or made from WAV files)
 uv run orapheo transcribe file.wav             # transcribe a 16 kHz mono WAV (--raw: no post-processing; --translate en)

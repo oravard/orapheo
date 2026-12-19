@@ -170,6 +170,33 @@ def test_tokens_recorded_shown_and_counted(tmp_path):
     assert token_stats([plain]) == ["Aucune demande avec un décompte de jetons dans le journal."]
 
 
+def test_requests_grouped_by_kind_of_action():
+    from orapheo.agent.journal import request_family, token_stats
+
+    def record(*tools, cost=0.01):
+        actions = [{"tool": tool, "server": server} for server, tool in tools]
+        turns = [
+            {"in": 20000 + 1000 * i, "out": 50, "tools": 70, "model": "m"} for i in range(len(tools) + 1)
+        ]
+        return {
+            "time": "2026-12-19T10:00:00",
+            "request": "r",
+            "actions": actions,
+            "tokens": {"in": sum(t["in"] for t in turns), "out": 50, "cost": cost, "turns": turns},
+        }
+
+    editor = record(("vscode", "editor_state"), ("desktop", "read_window"), ("vscode", "editor_read"))
+    assert request_family(editor) == "Éditeur VS Code"  # most of its calls
+    assert request_family(record(("", "step_done"), ("", "run_macro"))) == "Macros, commandes rapides"
+    assert request_family(record(("", "plan_steps"))) == "Sans outil"  # around actions, none done
+    assert request_family(record(("desktop", "act"), ("files", "open_path"))) == "Fenêtres, presse-papiers"
+    assert request_family(record(("newapp", "do"))) == "newapp"
+    stats = "\n".join(token_stats([editor, record(cost=0.02)]))
+    assert "Par famille d'action" in stats
+    line = next(line for line in stats.splitlines() if line.strip().startswith("Éditeur VS Code"))
+    assert "  1  86\u202f000 / 86\u202f000" in line and line.endswith("0.010 $")
+
+
 # --- window ------------------------------------------------------------------------------------
 
 

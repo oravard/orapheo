@@ -122,7 +122,7 @@ uv run orapheo tray                            # l'assistant complet : icône da
 uv run orapheo run                             # dictée en ligne de commande : maintenir Ctrl droite, parler, relâcher
 uv run orapheo ask "cherche la météo à Lyon"    # commande interprétée par le LLM, qui appelle les outils (MCP)
 uv run orapheo ask --service "…"               # confiée à l'assistant qui tourne, comme si elle était dite
-uv run orapheo journal                         # dernières commandes et actions effectuées (-n 50 : davantage ; --stats : jetons envoyés)
+uv run orapheo journal                         # dernières commandes et actions effectuées (-n 50 : davantage ; --stats : jetons envoyés, par modèle et par famille d'action ; --days 3 : les 3 derniers jours)
 uv run orapheo say "Il te reste 52 Go libres."  # lire un texte à voix haute, comme les réponses (--voice …)
 uv run orapheo voice                           # le prénom enregistré dans la voix de l'utilisateur (ou le fabriquer depuis des WAV)
 uv run orapheo transcribe fichier.wav          # transcrire un WAV 16 kHz mono (--raw : sans post-traitement ; --translate en)

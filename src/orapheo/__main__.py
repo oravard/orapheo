@@ -334,7 +334,13 @@ def cmd_journal(args: argparse.Namespace) -> int:
     )
 
     if args.stats:
-        print("\n".join(token_stats(read_journal())))
+        records = read_journal()
+        if args.days:  # the tools offered change over time: the last days compare better
+            from datetime import datetime, timedelta
+
+            since = (datetime.now().date() - timedelta(days=args.days - 1)).isoformat()
+            records = [r for r in records if r.get("time", "") >= since]
+        print("\n".join(token_stats(records)))
         print(f"\n({default_journal_path()})")
         return 0
     records = read_journal(limit=args.n)
@@ -540,6 +546,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-n", type=int, default=20, help="number of requests (default: 20)")
     p.add_argument(
         "--stats", action="store_true", help="statistics of the tokens sent to the models (whole journal)"
+    )
+    p.add_argument(
+        "--days", type=int, default=0, help="with --stats: only the last DAYS days, today included"
     )
     p.set_defaults(func=cmd_journal)
 
