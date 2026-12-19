@@ -1,19 +1,96 @@
 # AIVoiceControl
 
-Assistant vocal pour l'ordinateur : dictée dans n'importe quelle application et, à terme, commandes vocales interprétées par un LLM. Linux d'abord, Windows ensuite.
+Assistant vocal pour l'ordinateur, en français (et en anglais) :
 
-**État : en développement (étape 2, dictée en push-to-talk).** Voir [SPEC.md](SPEC.md) pour les spécifications et [spikes/REPORT.md](spikes/REPORT.md) pour les choix techniques.
+- **dictée** dans n'importe quelle application, transcrite sur l'ordinateur (Whisper) ;
+- **commandes vocales** interprétées par un modèle de langage, qui agit sur le bureau par des outils (MCP) : fichiers, applications, fenêtres, mails, système, documents… et répond à voix haute ;
+- **mode mains libres** : l'assistant se réveille à son prénom (« Jason » par défaut).
 
-## Installation
+Linux d'abord (bureau COSMIC, essayé sur Fedora et Pop!_OS), Windows 11 ensuite.
 
-Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input` (raccourci clavier et clavier virtuel `/dev/uinput`, qui sert à taper le texte). Depuis le dossier du projet :
+**État : version bêta (0.1.0).** La dictée, les commandes vocales, le mode mains libres et la version anglaise sont utilisables au quotidien ; la version Windows est en cours d'essai chez des bêta-testeurs. Voir [SPEC.md](SPEC.md) pour les spécifications, [PLAN.md](PLAN.md) pour l'avancement et [spikes/REPORT.md](spikes/REPORT.md) pour les choix techniques.
+
+## En bref
+
+| Geste | Effet |
+|---|---|
+| Tenir **Ctrl droite**, parler, relâcher | Dictée : le texte est tapé là où se trouve le curseur |
+| Deux appuis brefs sur **Ctrl droite** | Dictée en flux (le texte est tapé pendant qu'on parle) ; un appui l'arrête |
+| Tenir **Maj droite**, demander, relâcher | Commande vocale (« ouvre le dossier Téléchargements », « monte le son », « lis-moi mes derniers mails ») |
+| « **Jason**, … » (mains libres, désactivé par défaut) | Commande vocale sans clavier ; « Jason, dictée » … « Jason, c'est fini » pour dicter ; « laisse tomber » arrête tout ; « oui » / « non » répond à une confirmation |
+
+Les touches se changent dans la configuration (onglet « Écoute »). L'icône de la barre système (`aivc tray`) donne accès à la **Configuration…**, au **Journal des actions…**, à l'**Aide-mémoire…** (tout ce que l'on peut dire), aux **Tâches programmées…**, aux **Macros…**, au mode **Mains libres**, aux **Réponses à voix haute**, à **Nouvelle conversation**, **Relancer** et **Quitter**.
+
+## Installation depuis l'archive bêta
+
+C'est la façon d'installer l'assistant sur un autre ordinateur, sans le dépôt ni les outils de développement. L'archive contient les sources, les versions exactes des bibliothèques (celles de `uv.lock`), l'installateur du système et sa notice ; aucune clé ni aucun réglage.
+
+### Fabriquer l'archive
+
+Depuis le dépôt :
+
+```bash
+uv run python scripts/make_beta.py                          # dernier commit, archives Linux et Windows
+uv run python scripts/make_beta.py --platform linux         # un seul système (linux | windows)
+uv run python scripts/make_beta.py --commit d829c07         # un autre commit
+uv run python scripts/make_beta.py --worktree               # fichiers actuels, même non commités (pour un essai)
+uv run python scripts/make_beta.py --out ~/Bureau           # autre dossier de sortie
+```
+
+Les archives sont écrites dans `~/aivoicecontrol-export/` : `AIVoiceControl-<version>-<commit>-linux.tar.gz` et `AIVoiceControl-<version>-<commit>-windows.zip`. Le script prévient si des modifications non commitées n'y figurent pas. Chacune contient un dossier `AIVoiceControl-<version>-<commit>/` avec l'installateur, la notice (`LISEZMOI.txt`, plus `README.txt` en anglais pour Linux), `VERSION.txt` et le dossier `aivoicecontrol/` (sources et `constraints.txt`).
+
+### Linux
+
+Prérequis : un bureau COSMIC (Fedora, Pop!_OS, Ubuntu ou Debian), Internet pendant l'installation et le premier lancement. Une carte NVIDIA rend la transcription locale rapide.
+
+```bash
+tar xzf AIVoiceControl-*-linux.tar.gz
+cd AIVoiceControl-*/
+./install.sh
+```
+
+Le script, lancé en utilisateur normal, demande le mot de passe (sudo) pour installer les paquets système (compilateur C, PortAudio, wl-clipboard, wtype ; `dnf` ou `apt`), ajouter l'utilisateur au groupe `input` et installer la règle udev de `/dev/uinput`. Il installe ensuite [uv](https://docs.astral.sh/uv/) s'il manque (après confirmation), puis l'application avec `uv tool install` (avec le GPU si une carte NVIDIA est détectée, sinon sur le processeur), et lance enfin `aivc setup` : lanceur dans le menu, démarrage avec la session, vérification du système.
+
+Facultatif, pour préparer une installation : placer à côté de `install.sh` (ou de l'archive) un fichier `openrouter-api-key` et un fichier `tts-api-key` (voix Azure) contenant les clés, et à côté de `install.sh` un `config.toml` de réglages. Le script les copie dans `~/.config/aivoicecontrol/` (des réglages déjà présents ne sont remplacés qu'après accord, et gardés en `config.toml.bak`). Sans eux, les clés se saisissent dans la fenêtre de configuration.
+
+### Windows
+
+Prérequis : Windows 11 64 bits (Windows 10 non essayé), Internet pendant l'installation et le premier lancement.
+
+1. Extraire toute l'archive (clic droit sur le `.zip` › « Extraire tout… »).
+2. Double-cliquer sur `Installer.cmd` dans le dossier extrait (si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » › « Exécuter quand même »).
+3. Répondre aux questions (Entrée = oui). Le script installe, après accord, le runtime Visual C++ s'il est absent ou trop ancien, uv puis l'application (dans le dossier de l'utilisateur, sans droits d'administrateur), avec une entrée dans le menu Démarrer et le démarrage avec Windows.
+
+Désinstallation : `Desinstaller.cmd` dans le même dossier. Réglages et clés dans `%APPDATA%\aivoicecontrol`, journal dans `%LOCALAPPDATA%\aivoicecontrol\aivc.log`.
+
+Sous Windows, le démarrage de GIMP et de son greffon à la demande et l'acceptation des propositions de Symbolical à la voix ne sont pas encore disponibles.
+
+### Après l'installation
+
+1. Linux : si le script le demande, fermer la session puis la rouvrir (groupe `input`).
+2. Lancer AIVoiceControl depuis le menu des applications.
+3. Au premier lancement, les modèles se téléchargent (environ 2 Go, 4 Go avec une carte NVIDIA sous Windows) : la première dictée est lente.
+4. Icône › « Configuration… » : onglet « Écoute » pour choisir le micro (« Tester le micro »), onglet « Commandes vocales » pour la clé OpenRouter.
+5. Vérifier à tout moment (Linux) : `~/.local/bin/aivc setup --check-only`.
+
+**Clé OpenRouter** (commandes vocales seulement ; la dictée n'en a pas besoin) : créer un compte sur <https://openrouter.ai>, menu du compte › « Keys » › « Create Key », coller la clé (`sk-or-…`) dans « Configuration… » › « Commandes vocales » › « Clé API ». Les modèles gratuits ne coûtent rien, mais le nombre de demandes par jour est limité.
+
+**Sans carte NVIDIA**, la transcription locale est lente : choisir le modèle `small` (onglet « Transcription »), ou le moteur « Cloud (API compatible OpenAI) », par exemple Groq (clé gratuite sur <https://console.groq.com> ; le son des dictées lui est alors envoyé).
+
+**Mise à jour** : extraire la nouvelle archive et relancer son `install.sh` (ou `Installer.cmd`) ; les réglages sont conservés.
+
+**Désinstallation (Linux)** : `aivc setup --remove`, puis `uv tool uninstall aivoicecontrol` (réglages dans `~/.config/aivoicecontrol`, modèles dans `~/.cache/huggingface`).
+
+## Installation depuis les sources
+
+Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input` (raccourci clavier et clavier virtuel `/dev/uinput`, qui sert à taper le texte ; `wtype` sert de secours). Depuis le dossier du projet :
 
 ```bash
 uv tool install '.[cuda,tts]'  # sans GPU NVIDIA : uv tool install '.[tts]'
 aivc setup                     # menu des applications, démarrage avec la session, vérification du système
 ```
 
-L'option `tts` lit à voix haute les réponses aux commandes vocales : [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) de Kyutai (code MIT, modèle CC BY 4.0, voix « estelle » CC0), sur le processeur. Elle ajoute PyTorch (version processeur, environ 1 Go) ; le modèle se télécharge au premier lancement. Sans elle, les réponses restent affichées en notification.
+L'option `tts` lit à voix haute les réponses aux commandes vocales avec [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) de Kyutai (code MIT, modèle CC BY 4.0, voix « estelle » CC0), sur le processeur. Elle ajoute PyTorch (version processeur, environ 1 Go) ; le modèle se télécharge au premier lancement. Sans elle, les réponses restent affichées en notification. D'autres voix, en ligne et gratuites, se choisissent dans la configuration (voix d'OpenRouter avec la même clé que le modèle, voix Azure avec leur propre clé).
 
 `aivc setup` vérifie l'accès au clavier, à `/dev/uinput`, au micro et au GPU, et indique les commandes à lancer s'il manque quelque chose (par exemple la règle udev pour `/dev/uinput`). Options : `--no-autostart` (pas de démarrage avec la session), `--check-only` (vérification seule), `--remove` (retirer le lanceur et le démarrage automatique).
 
@@ -21,9 +98,7 @@ Mise à jour après une modification du code : `uv tool install --reinstall '.[c
 
 Une seule instance tourne à la fois (sinon chaque dictée serait tapée deux fois) : arrêter la version installée avant de lancer `uv run aivc tray`.
 
-## Installation (développement)
-
-Prérequis Linux : [uv](https://docs.astral.sh/uv/) et l'appartenance au groupe `input`. Ce groupe donne accès au raccourci clavier et au clavier virtuel `/dev/uinput`, qui sert à taper le texte. `wtype` est facultatif : il sert de secours.
+## Développement
 
 ```bash
 uv sync --extra cuda --extra tts   # sans GPU NVIDIA : uv sync --extra tts
@@ -31,33 +106,35 @@ uv sync --extra cuda --extra tts   # sans GPU NVIDIA : uv sync --extra tts
 
 Attention : `uv add` resynchronise l'environnement sans les options. Relancer ensuite `uv sync --extra cuda --extra tts`, sinon la transcription sur GPU échoue (`libcublas.so.12` introuvable).
 
-## Commandes de développement
-
 ```bash
-uv run aivc tray                            # dictée avec icône dans la barre système et fenêtre de configuration
+uv run aivc tray                            # l'assistant complet : icône dans la barre système, fenêtre de configuration
 uv run aivc run                             # dictée en ligne de commande : maintenir Ctrl droite, parler, relâcher
-uv run aivc devices                         # micros et claviers détectés
-uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono (avec post-traitement ; --raw : sans)
-uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (clé : AIVC_API_KEY)
-uv run aivc hotkey                          # afficher les événements du raccourci push-to-talk
-uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active (\n : saut de ligne ; --key-delay ms)
-uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
 uv run aivc ask "cherche la météo à Lyon"    # commande interprétée par le LLM, qui appelle les outils (MCP)
-uv run aivc journal                         # dernières commandes et actions effectuées (-n 50 : davantage)
-uv run aivc say "Il te reste 52 Go libres."  # lire un texte à voix haute, comme les réponses (--voice javert)
+uv run aivc ask --service "…"               # confiée à l'assistant qui tourne, comme si elle était dite
+uv run aivc journal                         # dernières commandes et actions effectuées (-n 50 : davantage ; --stats : jetons envoyés)
+uv run aivc say "Il te reste 52 Go libres."  # lire un texte à voix haute, comme les réponses (--voice …)
+uv run aivc voice                           # le prénom enregistré dans la voix de l'utilisateur (ou le fabriquer depuis des WAV)
+uv run aivc transcribe fichier.wav          # transcrire un WAV 16 kHz mono (--raw : sans post-traitement ; --translate en)
+uv run aivc transcribe --engine openai f.wav  # via une API compatible OpenAI (clé : AIVC_API_KEY)
+uv run aivc stats                           # latences des dictées passées, par moteur et par longueur
+uv run aivc devices                         # micros et claviers détectés
+uv run aivc hotkey                          # événements du raccourci (--key KEY_RIGHTSHIFT : une autre touche)
+uv run aivc type "texte" --delay 3          # taper un texte dans la fenêtre active (\n : saut de ligne ; --key-delay ms)
 uv run aivc setup --check-only              # vérifier droits, micro, GPU
 
 uv run pytest                 # tests unitaires
 uv run pytest -m gpu          # tests avec le modèle local (GPU)
-uv run pytest -m cloud        # tests avec l'API cloud
+uv run pytest -m cloud        # tests avec les API en ligne
 uv run ruff check . && uv run ruff format --check .
 ```
 
+Autres scripts : `scripts/make_beta.py` (archives des bêta-testeurs, ci-dessus), `scripts/i18n.py` (catalogues de traduction), `scripts/corpus_en.py` et `scripts/record_corpus.py` (corpus audio d'essai), `scripts/check_vscode.py` (extension VS Code). L'extension VS Code / VSCodium de l'assistant est dans [extensions/vscode/](extensions/vscode/).
+
 ## Configuration
 
-Seules les valeurs différentes des valeurs par défaut sont enregistrées : les améliorations des valeurs par défaut s'appliquent ainsi aux installations existantes.
+Tous les réglages courants se font dans la fenêtre de configuration (icône › « Configuration… »), en sept onglets : **Dictée**, **Transcription**, **Écoute** (micro, touches, mains libres, enregistrement de la voix), **Commandes vocales** (modèles, clé, voix), **Autorisations**, **Bureau** (lecture des fenêtres, applications recommandées, mail), **Applications pilotées**.
 
-Tous les réglages courants se font dans la fenêtre de configuration (`aivc tray`, menu « Configuration… »). Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` en conservant ses commentaires ; on peut aussi l'éditer à la main (toutes les clés sont facultatives) :
+Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` (Windows : `%APPDATA%\aivoicecontrol\config.toml`) en conservant ses commentaires. Seules les valeurs différentes des valeurs par défaut sont enregistrées : les améliorations des valeurs par défaut s'appliquent ainsi aux installations existantes. On peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
 ```toml
 language = "fr"                  # fr | en (sinon : dictée simple) ; par défaut, la langue du système
@@ -67,14 +144,19 @@ engine = "local"                 # local | openai
 model = "large-v3-turbo"
 api_base_url = "https://api.groq.com/openai/v1"
 api_model = "whisper-large-v3-turbo"
-api_key_file = "~/.config/aivoicecontrol/api-key"
 
 [audio]
 input_device = "Razer"           # nom (ou partie du nom) du micro ; absent = micro par défaut
 
 [hotkey]
 dictation_key = "KEY_RIGHTCTRL"
+command_key = "KEY_RIGHTSHIFT"   # "" : pas de touche des commandes
 min_hold_s = 0.3
+
+[wake]                           # mains libres
+enabled = false
+name = "Jason"
+follow_up_s = 6.0                # après une réponse, une suite sans redire le prénom
 
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows : clipboard | sendinput)
@@ -82,75 +164,110 @@ key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des 
 # xkb_layout = "fr"              # disposition du clavier ; absente = détectée (COSMIC, localectl)
 # xkb_variant = "oss"
 
-[llm]                            # commandes vocales (étape 3, en cours)
-api_base_url = "https://openrouter.ai/api/v1"
-models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
-api_key_file = "~/.config/aivoicecontrol/openrouter-api-key"  # ou variable AIVC_LLM_API_KEY
-
-[mcp]
-builtin = ["web", "files", "apps", "system", "desktop", "mail"]  # serveurs d'outils fournis
-
-[desktop]
-read_windows = true              # l'assistant lit le contenu des fenêtres (accessibilité)
-hide_background_tabs = true      # titres des onglets non affichés non transmis
-never_read = ["keepassxc", "bitwarden"]  # programmes jamais lus
-window_context = true            # chaque demande accompagnée du programme et du titre de la fenêtre au premier plan
-# apps = { browser = "system" }  # demandes génériques : application choisie, ou celle du système
-# [[mcp.servers]]                # autres serveurs MCP (stdio)
-# name = "exemple"
-# command = "npx"
-# args = ["-y", "@exemple/serveur-mcp"]
-
 [dictation]
 punctuation = "dictee"           # dictee | auto
 vocabulary = ["AIVoiceControl", "pytest", "Jean"]  # termes et noms propres, avec leur casse
 nonbreaking_spaces = true        # espaces insécables avant ; : ! ? % et dans « »
 typographic_apostrophe = true    # ’ au lieu de '
-record_streams = false           # diagnostic : son et transcription des dictées en flux gardés sur l'ordinateur
-                                 # (~/.local/state/aivoicecontrol/streams/, effacés après 14 jours)
+translate_to = ""                # dictée traduite par le modèle avant d'être tapée (« en »…)
+
+[llm]
+api_base_url = "https://openrouter.ai/api/v1"
+models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
+quick_paths = true               # commandes fréquentes faites sans le modèle
+context_exchanges = 5            # échanges récents donnés au modèle
+
+[tts]
+enabled = true
+voice = "estelle"                # Pocket TTS, « openrouter/heygen-nadine »…, ou voix Azure (« fr-FR-DeniseNeural »)
+filler_delay_s = 3.0             # phrase d'attente si la réponse tarde ; 0 : jamais
+
+[desktop]
+read_windows = true              # l'assistant lit le contenu des fenêtres (accessibilité)
+hide_background_tabs = true      # titres des onglets non affichés non transmis
+window_context = true            # chaque demande accompagnée du programme et du titre de la fenêtre au premier plan
+tidy_up = true                   # ce qu'une demande ouvre comme moyen (onglet de recherche…) refermé à la fin
+gmail = ""                       # adresse d'un compte Gmail lu dans le navigateur ; vide : Thunderbird
+# never_read = ["keepass", "bitwarden", …]  # programmes jamais lus
+# apps = { browser = "system" }  # demandes génériques : application choisie, ou celle du système
+
+[mcp]
+builtin = ["web", "files", "documents", "apps", "system", "processes", "session", "desktop", "mail"]
+# [[mcp.servers]]                # autres serveurs MCP (stdio), ou collés en JSON dans l'onglet « Applications pilotées »
+# name = "exemple"
+# command = "npx"
+# args = ["-y", "@exemple/serveur-mcp"]
 ```
 
-## Commandes (étape 3, en cours)
+Les clés sont dans des fichiers à côté de la configuration (`llm-api-key`, `tts-api-key`, `api-key` pour la transcription en ligne), écrits par la fenêtre de configuration, ou dans les variables `AIVC_LLM_API_KEY`, `AIVC_TTS_API_KEY`, `AIVC_API_KEY`.
 
-`aivc ask "…"` envoie une demande au LLM (OpenRouter par défaut), qui appelle des outils exposés par des serveurs MCP. Outils fournis :
+## Commandes vocales
 
-| Serveur | Outil | Effet |
+Une commande (touche Maj droite, prénom, ou `aivc ask "…"`) part au modèle de langage (OpenRouter par défaut, modèles gratuits essayés dans l'ordre), qui appelle des outils exposés par des serveurs MCP et répond brièvement (« C'est fait. ») ; une erreur ou un refus est expliqué. Les échanges récents sont gardés quelques minutes : « et va sur le site de la météo » prolonge la demande précédente. Une demande en plusieurs étapes est planifiée puis menée jusqu'au bout.
+
+### Outils fournis
+
+⚠ : outil à risque (confirmé ou interdit selon le modèle, voir « Autorisations »).
+
+| Serveur | Outils | Effet |
 |---|---|---|
-| `web` | `web_search` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`), dont la page de résultats est lue une fois chargée |
-| `files` | `search_files` | fichiers par nom, type, date, taille ou contenu (dossiers cachés exclus) |
-| `files` | `open_path` | ouvrir un fichier ou un dossier avec l'application par défaut |
-| `files` | `move_path` ⚠ | déplacer ou renommer, sans jamais écraser |
-| `files` | `trash_path` ⚠ | mettre à la corbeille (récupérable) |
-| `apps` | `launch_app` | lancer une application et dire quelle fenêtre s'est ouverte ; « navigateur », « tableur », « terminal »… lancent l'application choisie pour cet usage (ci-dessous) |
-| `apps` | `open_project` | ouvrir un projet dans VS Code ou VSCodium (nom approximatif accepté) |
+| `web` | `web_search`, `open_url` | recherche ouverte dans le navigateur (DuckDuckGo ; autre moteur : `AIVC_SEARCH_URL="https://…?q={query}"`), un onglet par demande, page lue une fois chargée ; ouvrir une adresse |
+| `files` | `search_files`, `open_path` | fichiers par nom, type, date, taille ou contenu ; ouvrir un fichier ou un dossier, avec l'application choisie pour son type ou celle que nomme la demande |
+| `files` | `create_folder`, `copy_path` | créer un dossier, copier sans écraser |
+| `files` | `write_text_file` ⚠, `move_path` ⚠, `trash_path` ⚠ | écrire un fichier texte, déplacer ou renommer, mettre à la corbeille (récupérable) |
+| `documents` | `read_document`, `save_corrected_copy`, `export_pdf` | lire un document (Writer, Word, PDF…), en enregistrer une copie corrigée, l'exporter en PDF (LibreOffice) |
+| `apps` | `launch_app`, `open_project` | lancer une application (« navigateur », « tableur »… : l'application choisie pour cet usage) et dire quelle fenêtre s'est ouverte ; ouvrir un projet dans VS Code ou VSCodium |
 | `system` | `system_status`, `disk_usage`, `service_status`, `network_status` | état de l'ordinateur, des disques, des services et du réseau |
-| `mail` | `find_contact` | adresse e-mail d'une personne d'après son nom (carnets d'adresses de Thunderbird, nom approximatif accepté) |
-| `mail` | `compose_email` | nouveau message rempli (destinataires donnés par leur nom ou leur adresse, objet, texte) dans l'application de messagerie choisie ; jamais envoyé par cet outil |
-| `desktop` | `list_windows` | fenêtres ouvertes, celle au premier plan, et si leur contenu est lisible |
-| `desktop` | `read_window` | contenu d'une fenêtre (boutons, champs, liens, menus, textes), numéroté ; une page web en entier (par parties si elle est longue) ; confirmé par défaut |
-| `desktop` | `focus_window` | mettre une fenêtre au premier plan |
-| `desktop` | `act` ⚠ | cliquer, saisir dans un champ, cocher ou décocher un élément de la dernière fenêtre lue (désigné par son numéro et son nom, vérifié) ; dans un document, remplacer, supprimer ou insérer un passage sans renvoyer tout le texte ; le résultat dit ce qui a changé ou quelle fenêtre s'est ouverte |
-| `desktop` | `press_keys` ⚠ | touches dans la fenêtre au premier plan (« Entrée », « ctrl+s »…, par le clavier virtuel de la dictée, sinon `wtype`), après avoir vérifié que c'est la bonne |
+| `processes` | `list_processes`, `signal_process` ⚠ | programmes qui tournent ; en arrêter un |
+| `session` | `session_info`, `lock_screen`, `volume`, `keep_awake`, `power_action` ⚠, `cancel_power_action` | session, verrouillage, volume, empêcher la mise en veille, éteindre ou mettre en veille (et l'annuler) |
+| `desktop` | `list_windows`, `focus_window`, `read_window` | fenêtres ouvertes ; mettre une fenêtre au premier plan ; lire son contenu (boutons, champs, liens, textes, numérotés ; une page web entière) |
+| `desktop` | `act` ⚠, `press_keys` ⚠, `type_text` ⚠ | cliquer, saisir, cocher un élément de la dernière fenêtre lue ; remplacer, supprimer ou insérer un passage d'un document ; touches ou texte dans la bonne fenêtre |
+| `desktop` | `get_selection`, `replace_selection` ⚠, `get_clipboard`, `copy_to_clipboard` | texte sélectionné (« corrige ça », « traduis ça ») et presse-papiers |
+| `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (carnets de Thunderbird), messages reçus, pièces jointes |
+| `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | nouveau message ou réponse remplis dans la messagerie ; l'envoyer |
+
+Le mail passe par Thunderbird, ou par Gmail dans le navigateur (`[desktop] gmail`, onglet « Bureau » : le navigateur garde le compte connecté, l'assistant ne reçoit jamais de mot de passe).
+
+L'assistant a aussi ses propres outils : changer ses réglages à la voix (voix, réponses à voix haute, ponctuation, modèle, autorisations, application par défaut, dictée traduite), programmer des rappels et des tâches, lancer des macros, planifier une demande longue.
 
 Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `AIVC_PROJECT_DIRS` (dossiers séparés par `:`). L'éditeur par défaut est le premier installé de VS Code puis VSCodium, ou `AIVC_EDITOR` (`vscode`, `vscodium` ou une commande).
 
+### Commandes rapides, macros et tâches programmées
+
+- **Commandes rapides** : les demandes fréquentes et sans ambiguïté (l'heure, la date, verrouiller l'écran, le son, la mise en veille, ouvrir un dossier, lancer ou fermer une application) sont reconnues sur l'ordinateur et faites sans le modèle : réponse immédiate, aucune requête consommée, fonctionnement hors ligne. Dans le doute, la demande va au modèle. On peut en ajouter : « retiens ça comme commande rapide ».
+- **Macros** : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est traduite une fois en une suite d'étapes, montrée pour validation, puis rejouée à sa phrase. Listées, modifiées et supprimées à la voix ou dans la fenêtre « Macros… ».
+- **Tâches programmées** : « rappelle-moi dans 10 minutes de sortir le linge », « dans 20 minutes, ferme Firefox », « préviens-moi à chaque nouveau mail », « tous les jours à 8 h 30, vérifie… ». Gardées après un redémarrage (un rappel manqué est dit au démarrage), listées et annulées à la voix ou dans la fenêtre « Tâches programmées… ». Une tâche répétée n'appelle que des outils en lecture seule.
+- **Bureau rangé** : ce qu'une demande a ouvert seulement pour y arriver (l'onglet d'une recherche, une page lue) est refermé à la fin ; ce que l'utilisateur voulait voir reste ouvert.
+
+### Applications pilotées
+
+Certains logiciels ont leur propre serveur MCP, qui les pilote bien plus sûrement que leurs fenêtres. L'onglet « Applications pilotées » présente le **catalogue** des logiciels essayés avec l'assistant (installés ou non : un logiciel absent est grisé, avec ce qu'il apporte), avec une installation guidée de leur serveur :
+
+| Application | Serveur | Ce qu'il permet |
+|---|---|---|
+| LibreOffice Writer | extension Nelson MCP | lire tout un document, le corriger en suivi des modifications, l'exporter |
+| GIMP | gimp3-mcp | ouvrir l'image à retoucher et la modifier ; GIMP et son greffon démarrés à la demande (Linux) |
+| VS Code / VSCodium | extension de l'assistant ([extensions/vscode/](extensions/vscode/)) | modifier le code en modifications numérotées que l'on accepte ou rejette (« valide » / « abandonne ») |
+| Symbolical | `symbolical mcp` | modifier une feuille de calcul ; la proposition s'accepte ou se rejette à la voix (Linux) |
+| WordCraft | serveur livré avec l'application | choisi comme traitement de texte (onglet « Bureau ») |
+
+Une seconde liste accueille les serveurs ajoutés par l'utilisateur (bloc JSON collé). Chaque serveur attend l'accord de l'utilisateur avant d'être utilisé ; ses outils ne sont proposés au modèle que lorsque la demande concerne l'application. Une application pilotée ouvre les fichiers de son type et n'enregistre que sur demande.
+
 ### Lecture des fenêtres et applications recommandées
 
-Pour voir le résultat de ses actions et répondre aux questions sur ce qui est affiché (« dans Firefox, quel est… »), l'assistant lit les fenêtres par l'**accessibilité** (AT-SPI2, ce qu'utilisent les lecteurs d'écran) : il active l'accessibilité de la session (réglage persistant, comme un lecteur d'écran), et les programmes démarrés ensuite décrivent leurs fenêtres. La liste des fenêtres et la fenêtre au premier plan viennent du compositeur (COSMIC).
+Pour voir le résultat de ses actions et répondre aux questions sur ce qui est affiché (« dans Firefox, quel est… »), l'assistant lit les fenêtres par l'**accessibilité** (AT-SPI2 sous Linux, UI Automation sous Windows, ce qu'utilisent les lecteurs d'écran) : il active l'accessibilité de la session (réglage persistant), et les programmes démarrés ensuite décrivent leurs fenêtres. La liste des fenêtres et la fenêtre au premier plan viennent du compositeur (COSMIC).
 
-Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore (Éditeur de texte COSMIC compris) ; OnlyOffice non plus, et WordCraft seulement pour ses boutons (pas le texte du document). Le texte d'un éditeur (Éditeur de texte de GNOME, KWrite, VSCodium par pages de 500 lignes autour du curseur, dans son mode « lecteur d'écran » : Maj+Alt+F4 s'il n'y est pas passé seul, l'assistant le propose) est lu ligne par ligne ; l'assistant y remplace, supprime ou insère un passage (le modèle n'envoie que le passage, et ne reçoit que les lignes changées). Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte de GNOME ou KWrite, Fichiers de GNOME), sinon celle du système ; le choix se règle dans la configuration (onglet « Bureau »). Cet onglet dit, en tête, quelles applications recommandées sont installées et lesquelles installer (ce sont des logiciels libres) : la vision du bureau fonctionne avec elles.
+Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore ; OnlyOffice non plus. Le texte d'un éditeur (Éditeur de texte de GNOME, KWrite…) est lu ligne par ligne ; l'assistant y remplace, supprime ou insère un passage (le modèle n'envoie que le passage, et ne reçoit que les lignes changées). Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte de GNOME ou KWrite, Fichiers de GNOME), sinon celle du système ; le choix se règle dans l'onglet « Bureau », qui dit aussi quelles applications recommandées installer (ce sont des logiciels libres).
 
-Le contenu lu part chez le fournisseur du modèle : chaque lecture est confirmée (« Autoriser pour la session » évite de répondre à chaque fois ; réglable dans l'onglet « Bureau »), les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe ne sont jamais lus, ni les programmes de `never_read`. Les noms de l'utilisateur et de l'ordinateur sont masqués dans les titres (« utilisateur@ordinateur » pour un terminal).
-
-Chaque demande part avec le **programme et le titre de la fenêtre au premier plan** au moment où elle a été dite (relevés par le compositeur, suivis en continu : aucun délai) : « ferme ça », « enregistre », « résume cette page » ou « réponds-lui » sont compris sans chercher la fenêtre. Le titre passe par les mêmes masques ; pour un programme de `never_read`, seul son nom est donné ; le contenu de la fenêtre n'est jamais joint d'office. Case « Joindre à chaque demande la fenêtre au premier plan » de l'onglet « Bureau ».
+Chaque demande part avec le **programme et le titre de la fenêtre au premier plan** au moment où elle a été dite : « ferme ça », « enregistre », « résume cette page » ou « réponds-lui » sont compris sans chercher la fenêtre. Le contenu de la fenêtre n'est jamais joint d'office.
 
 ### Pendant que l'assistant réfléchit
 
-Depuis l'icône (`aivc tray`), une commande vocale comprise affiche aussitôt une notification « Je réfléchis… » avec la demande transcrite, retirée à l'arrivée de la réponse ; les points de l'icône s'animent. Si la réponse tarde (3 s par défaut), une courte phrase d'attente est dite à voix haute (« Voyons voir… », « Un instant… ») ; la réponse la suit sans la couper. Réglage : « Phrase d'attente après » (onglet Commandes vocales), `[tts] filler_delay_s` (0 : jamais).
+Une commande vocale comprise affiche aussitôt une notification « Je réfléchis… » avec la demande transcrite ; les points de l'icône s'animent. Si la réponse tarde (3 s par défaut), une courte phrase d'attente est dite (« Voyons voir… », « Un instant… ») ; la réponse la suit sans la couper. « Laisse tomber » abandonne la demande en cours.
 
 ### Autorisations par modèle
 
-Chaque outil se déclare sans risque ou à risque (⚠ ci-dessus ; un outil tiers qui ne se déclare pas sans risque est traité comme à risque). Pour chaque modèle, chaque outil est **interdit** (`deny` : il n'est même pas proposé au modèle), **avec confirmation** (`confirm` : `aivc ask` pose la question ; « session » évite de la reposer) ou **autorisé** (`allow`). L'application vérifie au moment de chaque appel, avec le modèle qui a réellement fait la demande.
+Chaque outil se déclare sans risque ou à risque (⚠ ci-dessus ; un outil tiers qui ne se déclare pas sans risque est traité comme à risque). Pour chaque modèle, chaque outil est **interdit** (`deny` : il n'est même pas proposé au modèle), **avec confirmation** (`confirm` : une fenêtre pose la question, avec sa raison, et l'on peut répondre à la voix ; « Autoriser pour la session » évite de la reposer) ou **autorisé** (`allow`). L'application vérifie au moment de chaque appel, avec le modèle qui a réellement fait la demande. Onglet « Autorisations », ou :
 
 ```toml
 [permissions]                    # modèles sans profil (valeurs par défaut)
@@ -160,11 +277,11 @@ tools = { read_window = "confirm" }  # pour tous les modèles, après leurs prof
 
 [permissions.models."nvidia/nemotron-3.5-lightning:free"]   # profil fourni : risky = "confirm"
 risky = "confirm"
-categories = { web = "allow" }   # par serveur d'outils : files, apps, web, system, desktop
+categories = { web = "allow" }   # par serveur d'outils : web, files, documents, apps, system, processes, session, desktop, mail
 tools = { trash_path = "deny" }  # par outil : le plus précis l'emporte
 ```
 
-Un motif est accepté comme nom de modèle (`"nvidia/*"`). Quel que soit le modèle, les outils qui modifient des fichiers restent dans le dossier personnel, ne touchent pas aux fichiers et dossiers cachés et n'écrasent rien.
+Un motif est accepté comme nom de modèle (`"nvidia/*"`). Quel que soit le modèle, les outils qui modifient des fichiers restent dans le dossier personnel, ne touchent pas aux fichiers et dossiers cachés et n'écrasent rien (l'ancien contenu d'un fichier modifié est gardé).
 
 ### Journal des actions
 
@@ -172,11 +289,22 @@ Chaque commande est enregistrée dans `~/.local/state/aivoicecontrol/actions.jso
 
 ### Confidentialité
 
-Le modèle ne reçoit ni le nom de l'utilisateur ni les noms de ses dossiers personnels (le dossier personnel s'écrit `~`). En revanche, **les résultats des outils lui sont envoyés** : une recherche de fichiers transmet les chemins trouvés, une lecture de fenêtre son contenu visible.
+- **Dictée** : rien ne sort de l'ordinateur, sauf avec un moteur de transcription en ligne.
+- **Mains libres** : le prénom est reconnu sur l'ordinateur ; ce qui est entendu en veille est aussitôt oublié, rien n'est conservé ni envoyé.
+- **Commandes vocales** : le texte de la demande, le titre de la fenêtre au premier plan et **les résultats des outils** (chemins trouvés, contenu d'une fenêtre lue, d'un mail…) sont envoyés au fournisseur du modèle. Le modèle ne reçoit ni le nom de l'utilisateur ni celui de l'ordinateur (le dossier personnel s'écrit `~`, les titres sont masqués) ; les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe jamais lus, ni les programmes de `never_read` (gestionnaires de mots de passe) ; certaines pages (Pronote) ne sont lues que pour leurs boutons.
+- **Voix en ligne** (OpenRouter, Azure) : le texte des réponses est envoyé au service choisi ; la voix locale (Pocket TTS) n'envoie rien.
+
+## Mode mains libres
+
+Désactivé par défaut (onglet « Écoute »). En veille, l'assistant n'attend que son prénom : enregistré une fois dans la voix de l'utilisateur (« Enregistrer ma voix… » : le prénom dit près du micro, à sa place habituelle et de loin), il est reconnu même au milieu d'une phrase et de loin, puis confirmé par Whisper. Une demande part quand la phrase est finie, jugée par l'intonation (Smart Turn) et le texte, pas par le seul silence ; reprendre la parole dans la seconde la complète. Après une réponse, quelques secondes permettent d'enchaîner sans redire le prénom.
+
+Principaux mots-clés : « Jason » seul (attend la demande), « Jason, dictée » / « Jason, c'est fini » (dictée en flux), « laisse tomber » (arrête tout), « oui » / « non » (confirmation), « Jason, arrête d'écouter » (coupe la veille ; elle ne se rouvre que par le menu ou la touche des commandes et « reprends l'écoute »), « nouvelle conversation ». La touche l'emporte toujours. L'aide-mémoire (« Jason, aide ») les liste tous.
 
 ## Anglais et traductions
 
 Avec `language = "en"` (choisi d'office sur un système qui n'est ni en français ni en anglais), tout passe en anglais : ponctuation dictée (« comma », « period », « new line », « question mark », « open quotes »…), commandes mains libres (« never mind », « stop listening », « dictation », « I'm done », « yes » / « no »), aide-mémoire, commandes rapides, phrases dites et fenêtres. Le modèle de langage reçoit toujours ses consignes en français, avec celle de répondre en anglais. Pas encore en anglais : Gmail dans le navigateur (lu par ses libellés français), les messages de `aivc run` et l'installateur Windows.
+
+La **dictée traduite** (menu de l'icône, ou à la voix) fait traduire le texte dicté par le modèle avant de le taper.
 
 Les textes des fenêtres, notifications et phrases dites sont traduits par des catalogues gettext (`src/aivoicecontrol/translations/`, lus tels quels, sans compilation) : `en.po` pour l'anglais, `messages.pot` pour une nouvelle langue (chaque texte y porte sa traduction anglaise en note, pour un traducteur qui ne lit pas le français ; copier en `nl.po`, traduire avec Poedit, relancer l'assistant). Dans le code : `tr("…")` là où le texte est montré ou dit, `N_("…")` dans les tables faites à l'import. `uv run python scripts/i18n.py` met les catalogues à jour, `--missing` liste ce qui reste à traduire. Les règles propres à une langue (ce qui est reconnu à la voix) sont dans `src/aivoicecontrol/i18n/<langue>.py`.
 
