@@ -16,6 +16,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Annotated, Literal
@@ -189,6 +190,12 @@ def launch_app(name: Annotated[str, Field(description="Nom de l'application, ex.
     """Lancer une application installée. Une demande générique (navigateur, traitement de texte, \
 tableur, présentation, messagerie, éditeur de texte, gestionnaire de fichiers, terminal) lance \
 l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."""
+    if (role := generic_role(name)) is not None and role.key == "mail" and (url := gmail_url()):
+        if not open_chosen(url):
+            from aivoicecontrol.mcp_servers._common import open_with_desktop
+
+            open_with_desktop(url)
+        return "Ouvert : Gmail dans le navigateur (la messagerie choisie dans les réglages)."
     apps = installed_apps()
     app, close, _ = choose_app(name, apps, desktop_settings().apps)
     if app is None:
@@ -207,6 +214,17 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
     return f"Lancé : {app.name}.{_observe_launch(app, before)}{wait_for_agents(app, since)}"
+
+
+def gmail_url() -> str | None:
+    """Gmail's address in the browser when the settings choose it for the mail (its account
+    named: DesktopConfig.gmail); None otherwise, and outside Linux (not ported yet)."""
+    account = desktop_settings().gmail.strip().lower()
+    if not account or not sys.platform.startswith("linux"):
+        return None
+    from aivoicecontrol.gmailweb import GMAIL
+
+    return GMAIL.format(account=account)
 
 
 def _several(name: str, app: App, close: list[str]) -> str:

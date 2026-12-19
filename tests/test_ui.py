@@ -1,4 +1,5 @@
 import os
+import time
 from typing import ClassVar
 
 import pytest
@@ -454,9 +455,114 @@ def test_settings_desktop(qapp):
     assert not r.desktop.window_context
     assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
     assert r.permissions.tools["read_window"] == "allow"
-    box = dialog.recommended_label.text()
-    assert "fonctionne avec les applications recommandées" in box
-    assert "Navigateur web : Firefox" in box and "<b>LibreOffice Calc</b>, à installer" in box
+    assert "L'assistant lit ses fenêtres et agit dedans" not in dialog.app_status["browser"].text()
+    assert "Wavebox : l'assistant la lance, mais ne lit peut-être pas" in dialog.app_status["browser"].text()
+    browser.setCurrentIndex(0)
+    assert "L'assistant lit ses fenêtres et agit dedans" in dialog.app_status["browser"].text()
+    spreadsheet_line = dialog.app_status["spreadsheet"].text()
+    assert "Aucune application pour cet usage" in spreadsheet_line
+    assert "Recommandée : LibreOffice Calc, à installer" in spreadsheet_line
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Gmail in the browser: Linux only for now")
+def test_settings_mail_with_gmail(qapp, monkeypatch):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from aivoicecontrol import gmailweb
+    from aivoicecontrol.desktop.applications import App
+
+    thunderbird = App("org.mozilla.Thunderbird.desktop", None, "Thunderbird", categories=["Email"])
+    geary = App("org.gnome.Geary.desktop", None, "Geary", categories=["Email"])
+    firefox = App("org.mozilla.firefox.desktop", None, "Firefox", categories=["WebBrowser"])
+    c = Config()
+    dialog = SettingsDialog(c, microphones=[], applications=[thunderbird, geary, firefox])
+    mail = dialog.app_choices["mail"]
+    assert mail.itemText(mail.findData("gmail")) == "Gmail (dans le navigateur)"
+    assert dialog._gmail_box_widget.isHidden()  # no account asked for Thunderbird
+    assert "avec Thunderbird" in dialog.app_status["mail"].text()
+    mail.setCurrentIndex(mail.findData(geary.id))
+    assert "qu'avec Thunderbird ou Gmail : Geary sera seulement lancée" in dialog.app_status["mail"].text()
+    mail.setCurrentIndex(mail.findData("gmail"))
+    assert not dialog._gmail_box_widget.isHidden()
+    assert "dans Gmail, ouvert dans le navigateur (Firefox)" in dialog.app_status["mail"].text()
+    assert dialog.desktop_problem()  # no address yet: not saved
+    dialog.accept()
+    assert dialog.result() == 0 and "donnez l'adresse du compte" in dialog.gmail_result.text()
+    dialog.gmail.setText(" Nom@Gmail.com ")
+    assert not dialog.desktop_problem()
+    r = dialog.result_config()
+    assert r.desktop.gmail == "nom@gmail.com" and "mail" not in r.desktop.apps
+
+    async def signed_in(account):
+        assert account == "nom@gmail.com"
+        return "Nom Prénom"
+
+    monkeypatch.setattr(gmailweb, "signed_in", signed_in)
+    dialog.check_gmail()
+    for _ in range(200):
+        qapp.processEvents()
+        if dialog.gmail_check.isEnabled():
+            break
+        time.sleep(0.01)
+    assert "Compte connecté dans le navigateur : Nom Prénom" in dialog.gmail_result.text()
+
+    async def login(account):
+        raise ToolError(gmailweb.LOGIN)
+
+    monkeypatch.setattr(gmailweb, "signed_in", login)
+    dialog.check_gmail()
+    for _ in range(200):
+        qapp.processEvents()
+        if dialog.gmail_check.isEnabled():
+            break
+        time.sleep(0.01)
+    assert "pas connecté à ce compte" in dialog.gmail_result.text()
+
+    # saved with Gmail: shown chosen again; Thunderbird chosen again: the address goes
+    dialog = SettingsDialog(r, microphones=[], applications=[thunderbird, geary, firefox])
+    assert dialog.app_choices["mail"].currentData() == "gmail" and dialog.result_config() == r
+    dialog.app_choices["mail"].setCurrentIndex(0)
+    assert dialog.result_config().desktop.gmail == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
+def test_settings_desktop_links_to_the_catalog(qapp):
+    from pathlib import Path
+
+    from PySide6.QtWidgets import QLabel
+
+    from aivoicecontrol import catalog
+    from aivoicecontrol.desktop.applications import App
+
+    gimp = App("org.gimp.GIMP.desktop", Path("/x/gimp.desktop"), "GIMP", categories=["RasterGraphics"])
+    writer = App(
+        "libreoffice-writer.desktop", Path("/x/w.desktop"), "LibreOffice Writer", categories=["WordProcessor"]
+    )
+    dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, writer])
+    line = dialog.app_status["image_editor"].text()
+    assert "L'assistant lit ses fenêtres" in line
+    assert "GIMP a ses propres outils pour l'assistant" in line and "href='catalog:gimp'" in line
+    assert "LibreOffice a ses propres outils" in dialog.app_status["word_processor"].text()
+    calc = App(
+        "libreoffice-calc.desktop", Path("/x/c.desktop"), "LibreOffice Calc", categories=["Spreadsheet"]
+    )
+    dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, writer, calc])
+    assert "LibreOffice" not in dialog.app_status["spreadsheet"].text()  # its tools: Writer only
+    assert "traitement de texte." in dialog._catalog_frames["libreoffice"].findChild(QLabel).text()
+    assert (
+        "Choisi dans l'onglet « Bureau » : retouche d'images."
+        in dialog._catalog_frames["gimp"].findChild(QLabel).text()
+    )
+    dialog.show_catalog_card("catalog:gimp")
+    assert dialog._tabs.currentWidget() is dialog._servers_page
+    dialog._catalog.append("gimp")  # added, not yet approved
+    dialog._fill_servers()
+    assert (
+        "Les outils de GIMP sont ajoutés, en attente de votre accord"
+        in dialog.app_status["image_editor"].text()
+    )
+    dialog._decide("gimp", ("add", catalog.spec_of(catalog.GIMP)))
+    assert "GIMP est piloté par ses propres outils" in dialog.app_status["image_editor"].text()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
@@ -469,10 +575,34 @@ def test_settings_word_processor_driven_by_its_tools(qapp, monkeypatch):
     dialog = SettingsDialog(Config(), microphones=[], applications=[wordcraft])
     combo = dialog.app_choices["word_processor"]
     assert combo.itemText(combo.findData(wordcraft.id)) == "WordCraft — piloté par ses propres outils"
-    assert "choisissez-le comme traitement de texte" in dialog.connectors_label.text()
+    combo.setCurrentIndex(combo.findData("system"))
+    assert "choisissez-le comme traitement de texte" in dialog.app_status["word_processor"].text()
     combo.setCurrentIndex(combo.findData(wordcraft.id))
-    assert "WordCraft piloté par ses outils ; il enregistre dans ~/" in dialog.connectors_label.text()
+    status = dialog.app_status["word_processor"].text()
+    assert "WordCraft piloté par ses outils ; il enregistre dans ~/" in status
+    assert "ne lit peut-être pas" not in status  # driven by its tools
     assert dialog.result_config().desktop.apps == {"word_processor": wordcraft.id}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux launchers")
+def test_settings_no_other_tools_suggested_once_the_chosen_ones_are_added(qapp, monkeypatch):
+    from pathlib import Path
+
+    from aivoicecontrol import connectors
+    from aivoicecontrol.desktop.applications import App
+
+    monkeypatch.setattr(connectors, "server_command", lambda connector, app: ["/x/wordcraft-cli"])
+    wordcraft = App("ai.storyteller.wordcraft.desktop", None, "WordCraft", categories=["WordProcessor"])
+    writer = App(
+        "libreoffice-writer.desktop", Path("/x/w.desktop"), "LibreOffice Writer", categories=["WordProcessor"]
+    )
+    dialog = SettingsDialog(Config(), microphones=[], applications=[wordcraft, writer])
+    assert "choisissez-le comme traitement de texte" in dialog.app_status["word_processor"].text()
+    config = Config()
+    config.mcp.catalog = ["libreoffice"]  # LibreOffice's tools added: WordCraft no longer suggested
+    dialog = SettingsDialog(config, microphones=[], applications=[wordcraft, writer])
+    status = dialog.app_status["word_processor"].text()
+    assert "WordCraft" not in status and "LibreOffice" in status
 
 
 def test_settings_filler_delay(qapp):

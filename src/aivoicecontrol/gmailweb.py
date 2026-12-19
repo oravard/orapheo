@@ -825,6 +825,22 @@ async def list_rows(gmail: Gmail, folder: str | None, unread_only: bool) -> tupl
         return chosen, rows(shown.tree), shown.tree
 
 
+async def signed_in(account: str) -> str:
+    """For the settings' « Vérifier »: the account's name as Gmail shows it ("" when not read),
+    its tab opened when there is none. ToolError when the browser is not signed in to it (LOGIN),
+    or Gmail shows another account."""
+    gmail = Gmail(account)
+    async with Accessibility() as a11y:
+        place = await gmail.opened(a11y)
+        identity = own_identity(await gmail.read(a11y, place))
+    if identity is None:
+        return ""
+    name, address = identity
+    if address != gmail.account:
+        raise ToolError(f"Gmail montre un autre compte : {address}")
+    return name
+
+
 async def watch_rows(gmail: Gmail) -> tuple[int | None, list[Row] | None, Node]:
     """For a watch: what Gmail's tab says without touching it (the tab opened when there is
     none): the unread count, and the inbox's lines when it shows the inbox (a tab of Gmail

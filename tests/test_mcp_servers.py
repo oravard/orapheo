@@ -273,7 +273,22 @@ def test_launch_app(desktop):
     with pytest.raises(ToolError, match="Calc, LibreOffice Writer"):
         apps.launch_app("libre office")
     with pytest.raises(ToolError, match="aucune application"):
-        apps.launch_app("photoshop")
+        apps.launch_app("blender")
+
+
+def test_mail_opens_gmail_when_chosen(desktop, monkeypatch):
+    from aivoicecontrol.config import DesktopConfig
+
+    settings = DesktopConfig(gmail="nom@gmail.com")
+    monkeypatch.setattr(apps, "desktop_settings", lambda: settings)
+    monkeypatch.setattr(apps.sys, "platform", "linux")
+    opened = []
+    monkeypatch.setattr(apps, "open_chosen", lambda target: opened.append(target) or True)
+    assert "Gmail dans le navigateur" in apps.launch_app("la messagerie")
+    assert opened == ["https://mail.google.com/mail/?authuser=nom@gmail.com"] and not desktop
+    assert apps.launch_app("firefox") == "Lancé : Firefox."  # an application named: launched
+    settings.gmail = ""
+    assert apps.gmail_url() is None
 
 
 def test_launch_app_prefers_the_usual_application(desktop, tmp_path, monkeypatch):

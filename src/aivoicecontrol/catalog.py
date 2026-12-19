@@ -75,6 +75,9 @@ class CatalogServer:
     run: Callable[[], tuple[str, list[str]]] | None = None
     # the assistant's own tools for it (agent/tools.py LocalTool), offered with its server's
     local_tools: Callable[[], list[Any]] | None = None
+    # the roles of « Bureau » (desktop/recommended.py) its tools drive: LibreOffice's only Writer,
+    # not Calc nor Impress, although they are the same application
+    roles: tuple[str, ...] = ()
 
     @property
     def command(self) -> tuple[str, list[str]]:
@@ -148,6 +151,7 @@ GIMP = CatalogServer(
     ready=N_("l'assistant ouvre GIMP et démarre son greffon quand vous demandez une retouche"),
     get_it=N_("la logithèque de votre système, ou https://www.gimp.org"),
     prepare=gimp.prepare,
+    roles=("image_editor",),
 )
 
 LIBREOFFICE_TOOLS = (
@@ -232,6 +236,7 @@ LIBREOFFICE = CatalogServer(
     starting=nelson.running,
     known_tools=Path(__file__).with_name("nelson_tools.json"),
     get_it=N_("la logithèque de votre système, ou https://www.libreoffice.org"),
+    roles=("word_processor",),
 )
 VSCODE_TOOLS = (
     "editor_state", "editor_read", "editor_propose_edit", "editor_apply_edit", "editor_discard_edit",
@@ -316,6 +321,7 @@ VSCODE = CatalogServer(
         "(Ctrl+Maj+P › « Recharger la fenêtre »), puis réessayer."
     ),
     get_it=N_("la logithèque de votre système, ou https://vscodium.com"),
+    roles=("text_editor",),
 )
 SYMBOLICAL_TOOLS = (
     "read_primer", "read_sheet", "evaluate", "function_help", "search_functions", "read_example",

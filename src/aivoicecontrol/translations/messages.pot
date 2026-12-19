@@ -190,7 +190,7 @@ msgid "C'est oublié : nouvelle conversation."
 msgstr ""
 
 #. en: allowed
-#: aivoicecontrol/agent/journal.py:45 aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:94
+#: aivoicecontrol/agent/journal.py:45 aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:106
 msgid "autorisé"
 msgstr ""
 
@@ -1003,6 +1003,7 @@ msgstr ""
 msgid "{label} : toutes"
 msgstr ""
 
+#. en: {label} “{target}” with {app}
 #: aivoicecontrol/agent/journal.py:363
 #, python-brace-format
 msgid "{label} « {target} » avec {app}"
@@ -1244,12 +1245,12 @@ msgid ""
 msgstr ""
 
 #. en: forbidden
-#: aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:96
+#: aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:108
 msgid "interdit"
 msgstr ""
 
 #. en: with confirmation
-#: aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:95
+#: aivoicecontrol/agent/permissions.py:37 aivoicecontrol/ui/settings.py:107
 msgid "avec confirmation"
 msgstr ""
 
@@ -2185,47 +2186,52 @@ msgid ""
 msgstr ""
 
 #. en: Web browser
-#: aivoicecontrol/desktop/recommended.py:35
+#: aivoicecontrol/desktop/recommended.py:38
 msgid "Navigateur web"
 msgstr ""
 
 #. en: Word processor
-#: aivoicecontrol/desktop/recommended.py:42
+#: aivoicecontrol/desktop/recommended.py:45
 msgid "Traitement de texte"
 msgstr ""
 
 #. en: Spreadsheet
-#: aivoicecontrol/desktop/recommended.py:49
+#: aivoicecontrol/desktop/recommended.py:52
 msgid "Tableur"
 msgstr ""
 
 #. en: Presentations
-#: aivoicecontrol/desktop/recommended.py:56
+#: aivoicecontrol/desktop/recommended.py:59
 msgid "Présentations"
 msgstr ""
 
 #. en: Mail
-#: aivoicecontrol/desktop/recommended.py:63
+#: aivoicecontrol/desktop/recommended.py:66
 msgid "Messagerie"
 msgstr ""
 
 #. en: Text editor
-#: aivoicecontrol/desktop/recommended.py:71
+#: aivoicecontrol/desktop/recommended.py:74
 msgid "Éditeur de texte"
 msgstr ""
 
 #. en: GNOME Text Editor
-#: aivoicecontrol/desktop/recommended.py:75
+#: aivoicecontrol/desktop/recommended.py:78
 msgid "Éditeur de texte de GNOME"
 msgstr ""
 
+#. en: Image editing
+#: aivoicecontrol/desktop/recommended.py:81
+msgid "Retouche d'images"
+msgstr ""
+
 #. en: File manager
-#: aivoicecontrol/desktop/recommended.py:78
+#: aivoicecontrol/desktop/recommended.py:90
 msgid "Gestionnaire de fichiers"
 msgstr ""
 
 #. en: GNOME Files (Nautilus)
-#: aivoicecontrol/desktop/recommended.py:82
+#: aivoicecontrol/desktop/recommended.py:94
 msgid "Fichiers de GNOME (Nautilus)"
 msgstr ""
 
@@ -2485,9 +2491,9 @@ msgid ""
 "Installer avec l'option cuda (uv tool install '.[cuda]'), ou choisir le moteur cloud"
 msgstr ""
 
-#. en: Settings › Desktop › Applications for generic requests
+#. en: Settings › Desktop › Applications used
 #: aivoicecontrol/install.py:238
-msgid "Réglages › Bureau › Applications pour les demandes génériques"
+msgid "Réglages › Bureau › Applications utilisées"
 msgstr ""
 
 #. en: Enter the key in the settings window (“Voice commands” tab), or give its file in [llm] api_key_file, or the variable {name}
@@ -2590,7 +2596,7 @@ msgid "Vérifier PipeWire / PulseAudio et le branchement du micro"
 msgstr ""
 
 #. en: waiting for your approval: {why}
-#: aivoicecontrol/install.py:268 aivoicecontrol/ui/settings.py:1108
+#: aivoicecontrol/install.py:268 aivoicecontrol/ui/settings.py:1250
 #, python-brace-format
 msgid "en attente de votre accord : {why}"
 msgstr ""
@@ -2651,7 +2657,7 @@ msgid "aucun micro ne correspond à {name}"
 msgstr ""
 
 #. en: Add…
-#: aivoicecontrol/install.py:264 aivoicecontrol/ui/settings.py:1231
+#: aivoicecontrol/install.py:264 aivoicecontrol/ui/settings.py:1375
 msgid "Ajouter…"
 msgstr ""
 
@@ -3046,7 +3052,7 @@ msgid "Demandé par le modèle {model} (outil {tool})."
 msgstr ""
 
 #. en: Refuse
-#: aivoicecontrol/ui/confirm.py:74 aivoicecontrol/ui/settings.py:1195
+#: aivoicecontrol/ui/confirm.py:74 aivoicecontrol/ui/settings.py:1338
 msgid "Refuser"
 msgstr ""
 
@@ -3105,7 +3111,7 @@ msgid "Prêt"
 msgstr ""
 
 #. en: Listening
-#: aivoicecontrol/ui/icons.py:32 aivoicecontrol/ui/settings.py:183
+#: aivoicecontrol/ui/icons.py:32 aivoicecontrol/ui/settings.py:195
 msgid "Écoute"
 msgstr ""
 
@@ -3266,7 +3272,7 @@ msgid "Dupliquer"
 msgstr ""
 
 #. en: Delete
-#: aivoicecontrol/ui/macros.py:185 aivoicecontrol/ui/macros.py:656 aivoicecontrol/ui/settings.py:623
+#: aivoicecontrol/ui/macros.py:185 aivoicecontrol/ui/macros.py:656 aivoicecontrol/ui/settings.py:635
 msgid "Supprimer"
 msgstr ""
 
@@ -3319,7 +3325,7 @@ msgid "Annuler les modifications"
 msgstr ""
 
 #. en: Save
-#: aivoicecontrol/ui/macros.py:272 aivoicecontrol/ui/macros.py:699 aivoicecontrol/ui/settings.py:192
+#: aivoicecontrol/ui/macros.py:272 aivoicecontrol/ui/macros.py:699 aivoicecontrol/ui/settings.py:204
 msgid "Enregistrer"
 msgstr ""
 
@@ -3370,7 +3376,7 @@ msgid "Descendre"
 msgstr ""
 
 #. en: Remove
-#: aivoicecontrol/ui/macros.py:219 aivoicecontrol/ui/settings.py:1187
+#: aivoicecontrol/ui/macros.py:219 aivoicecontrol/ui/settings.py:1330
 msgid "Retirer"
 msgstr ""
 
@@ -3559,969 +3565,1014 @@ msgid "Commande rapide non supprimée : {error}"
 msgstr ""
 
 #. en: large-v3-turbo — very good, fast on a GPU (recommended)
-#: aivoicecontrol/ui/settings.py:85
+#: aivoicecontrol/ui/settings.py:97
 msgid "large-v3-turbo — très bon, rapide sur GPU (recommandé)"
 msgstr ""
 
 #. en: large-v3 — the most accurate, slower
-#: aivoicecontrol/ui/settings.py:86
+#: aivoicecontrol/ui/settings.py:98
 msgid "large-v3 — le plus précis, plus lent"
 msgstr ""
 
 #. en: medium — a good compromise
-#: aivoicecontrol/ui/settings.py:87
+#: aivoicecontrol/ui/settings.py:99
 msgid "medium — bon compromis"
 msgstr ""
 
 #. en: small — fair, usable without a GPU
-#: aivoicecontrol/ui/settings.py:88
+#: aivoicecontrol/ui/settings.py:100
 msgid "small — correct, utilisable sans GPU"
 msgstr ""
 
 #. en: base — fast, less accurate
-#: aivoicecontrol/ui/settings.py:89
+#: aivoicecontrol/ui/settings.py:101
 msgid "base — rapide, moins précis"
 msgstr ""
 
 #. en: Automatic
-#: aivoicecontrol/ui/settings.py:91 aivoicecontrol/ui/tray.py:146
+#: aivoicecontrol/ui/settings.py:103 aivoicecontrol/ui/tray.py:146
 msgid "Automatique"
 msgstr ""
 
 #. en: Graphics card (CUDA)
-#: aivoicecontrol/ui/settings.py:91
+#: aivoicecontrol/ui/settings.py:103
 msgid "Carte graphique (CUDA)"
 msgstr ""
 
 #. en: Processor
-#: aivoicecontrol/ui/settings.py:91
+#: aivoicecontrol/ui/settings.py:103
 msgid "Processeur"
 msgstr ""
 
 #. en: The environment variable {name} is set: it takes precedence.
-#: aivoicecontrol/ui/settings.py:1809 aivoicecontrol/ui/settings.py:1853
+#: aivoicecontrol/ui/settings.py:2055 aivoicecontrol/ui/settings.py:2099
 #, python-brace-format
 msgid ""
 "La variable d'environnement {name} est définie : elle est prioritaire."
 msgstr ""
 
 #. en: A key is already saved; leave empty to keep it.
-#: aivoicecontrol/ui/settings.py:1810 aivoicecontrol/ui/settings.py:1857
+#: aivoicecontrol/ui/settings.py:2056 aivoicecontrol/ui/settings.py:2103
 msgid "Une clé est déjà enregistrée ; laisser vide pour la conserver."
 msgstr ""
 
 #. en: AIVoiceControl — Settings
-#: aivoicecontrol/ui/settings.py:173
+#: aivoicecontrol/ui/settings.py:185
 msgid "AIVoiceControl — Configuration"
 msgstr ""
 
 #. en: Dictation
-#: aivoicecontrol/ui/settings.py:181
+#: aivoicecontrol/ui/settings.py:193
 msgid "Dictée"
 msgstr ""
 
 #. en: Transcription
-#: aivoicecontrol/ui/settings.py:182
+#: aivoicecontrol/ui/settings.py:194
 msgid "Transcription"
 msgstr ""
 
 #. en: Voice commands
-#: aivoicecontrol/ui/settings.py:184
+#: aivoicecontrol/ui/settings.py:196
 msgid "Commandes vocales"
 msgstr ""
 
 #. en: Permissions
-#: aivoicecontrol/ui/settings.py:185
+#: aivoicecontrol/ui/settings.py:197
 msgid "Autorisations"
 msgstr ""
 
 #. en: Desktop
-#: aivoicecontrol/ui/settings.py:186
+#: aivoicecontrol/ui/settings.py:198
 msgid "Bureau"
 msgstr ""
 
 #. en: Controlled applications
-#: aivoicecontrol/ui/settings.py:187
+#: aivoicecontrol/ui/settings.py:199
 msgid "Applications pilotées"
 msgstr ""
 
 #. en: Cancel
-#: aivoicecontrol/ui/settings.py:193 aivoicecontrol/ui/settings.py:958 aivoicecontrol/ui/settings.py:1332
+#: aivoicecontrol/ui/settings.py:205 aivoicecontrol/ui/settings.py:1093 aivoicecontrol/ui/settings.py:1476
 msgid "Annuler"
 msgstr ""
 
 #. en: Language:
-#: aivoicecontrol/ui/settings.py:217
+#: aivoicecontrol/ui/settings.py:229
 msgid "Langue :"
 msgstr ""
 
 #. en: Spoken punctuation and voice commands exist only in French and English for now.
-#: aivoicecontrol/ui/settings.py:219
+#: aivoicecontrol/ui/settings.py:231
 msgid ""
 "La ponctuation dictée et les commandes vocales n'existent pour l'instant qu'en français et en anglais."
 msgstr ""
 
 #. en: Spoken: say “comma”, “period”, “new line”…
-#: aivoicecontrol/ui/settings.py:227
+#: aivoicecontrol/ui/settings.py:239
 msgid "Dictée : dire « virgule », « point », « à la ligne »…"
 msgstr ""
 
 #. en: Automatic: punctuation inferred from the intonation
-#: aivoicecontrol/ui/settings.py:228
+#: aivoicecontrol/ui/settings.py:240
 msgid "Automatique : ponctuation déduite de l'intonation"
 msgstr ""
 
 #. en: Punctuation:
-#: aivoicecontrol/ui/settings.py:235
+#: aivoicecontrol/ui/settings.py:247
 msgid "Ponctuation :"
 msgstr ""
 
 #. en: No-break spaces before ; : ! ? % and inside « »
-#: aivoicecontrol/ui/settings.py:237
+#: aivoicecontrol/ui/settings.py:249
 #, python-format
 msgid "Espaces insécables avant ; : ! ? % et dans « »"
 msgstr ""
 
 #. en: Typographic apostrophe ( ’ instead of ' )
-#: aivoicecontrol/ui/settings.py:238
+#: aivoicecontrol/ui/settings.py:250
 msgid "Apostrophe typographique ( ’ au lieu de ' )"
 msgstr ""
 
 #. en: Typography:
-#: aivoicecontrol/ui/settings.py:242
+#: aivoicecontrol/ui/settings.py:254
 msgid "Typographie :"
 msgstr ""
 
 #. en: Translation:
-#: aivoicecontrol/ui/settings.py:247
+#: aivoicecontrol/ui/settings.py:259
 msgid "Traduction :"
 msgstr ""
 
 #. en: Translated dictation is typed in the chosen language: the dictated text then goes to the language model's provider (Voice commands tab), which translates it. Otherwise, dictation stays on this computer.
-#: aivoicecontrol/ui/settings.py:249
+#: aivoicecontrol/ui/settings.py:261
 msgid ""
 "La dictée traduite est tapée dans la langue choisie : le texte dicté part alors chez le fournisseur du modèle de langage (onglet Commandes vocales), qui le traduit. Sinon, la dictée reste sur cet ordinateur."
 msgstr ""
 
 #. en: One term per line, with its case: AIVoiceControl, pytest, John…
-#: aivoicecontrol/ui/settings.py:260
+#: aivoicecontrol/ui/settings.py:272
 msgid "Un terme par ligne, avec sa casse : AIVoiceControl, pytest, Jean…"
 msgstr ""
 
 #. en: Vocabulary:
-#: aivoicecontrol/ui/settings.py:263
+#: aivoicecontrol/ui/settings.py:275
 msgid "Vocabulaire :"
 msgstr ""
 
 #. en: Proper names and technical terms: the transcription recognises them better and writes them this way.
-#: aivoicecontrol/ui/settings.py:265
+#: aivoicecontrol/ui/settings.py:277
 msgid ""
 "Noms propres et termes techniques : la transcription les reconnaît mieux et les écrit ainsi."
 msgstr ""
 
 #. en: Engine:
-#: aivoicecontrol/ui/settings.py:279
+#: aivoicecontrol/ui/settings.py:291
 msgid "Moteur :"
 msgstr ""
 
 #. en: Model:
-#: aivoicecontrol/ui/settings.py:285 aivoicecontrol/ui/settings.py:297
+#: aivoicecontrol/ui/settings.py:297 aivoicecontrol/ui/settings.py:309
 msgid "Modèle :"
 msgstr ""
 
 #. en: Computing:
-#: aivoicecontrol/ui/settings.py:287
+#: aivoicecontrol/ui/settings.py:299
 msgid "Calcul :"
 msgstr ""
 
 #. en: Offline and private. The model is downloaded the first time it is used.
-#: aivoicecontrol/ui/settings.py:288
+#: aivoicecontrol/ui/settings.py:300
 msgid ""
 "Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation."
 msgstr ""
 
 #. en: API address:
-#: aivoicecontrol/ui/settings.py:295 aivoicecontrol/ui/settings.py:494
+#: aivoicecontrol/ui/settings.py:307 aivoicecontrol/ui/settings.py:506
 msgid "Adresse de l'API :"
 msgstr ""
 
 #. en: API key:
-#: aivoicecontrol/ui/settings.py:300 aivoicecontrol/ui/settings.py:506
+#: aivoicecontrol/ui/settings.py:312 aivoicecontrol/ui/settings.py:518
 msgid "Clé API :"
 msgstr ""
 
 #. en: Example: Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). The audio is sent to the service; silences are removed before sending.
-#: aivoicecontrol/ui/settings.py:305
+#: aivoicecontrol/ui/settings.py:317
 msgid ""
 "Exemple : Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). L'audio est envoyé au service ; les silences sont retirés avant l'envoi."
 msgstr ""
 
 #. en: System's default microphone
-#: aivoicecontrol/ui/settings.py:324
+#: aivoicecontrol/ui/settings.py:336
 msgid "Micro par défaut du système"
 msgstr ""
 
 #. en: Microphone:
-#: aivoicecontrol/ui/settings.py:327
+#: aivoicecontrol/ui/settings.py:339
 msgid "Micro :"
 msgstr ""
 
 #. en: Keep the microphone open while dictation is active
-#: aivoicecontrol/ui/settings.py:337
+#: aivoicecontrol/ui/settings.py:349
 msgid "Garder le micro ouvert tant que la dictée est active"
 msgstr ""
 
 #. en: Avoids losing the start of sentences while the microphone wakes up, and catches the half second before the key is pressed. This sound stays in memory, overwritten continuously; nothing is recorded outside dictation. When paused, the microphone is closed.
-#: aivoicecontrol/ui/settings.py:339
+#: aivoicecontrol/ui/settings.py:351
 msgid ""
 "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-seconde précédant l'appui sur la touche. Ce son reste en mémoire, écrasé en continu ; rien n'est enregistré hors dictée. En pause, le micro est fermé."
 msgstr ""
 
 #. en: Detect…
-#: aivoicecontrol/ui/settings.py:348 aivoicecontrol/ui/settings.py:360
+#: aivoicecontrol/ui/settings.py:360 aivoicecontrol/ui/settings.py:372
 msgid "Détecter…"
 msgstr ""
 
 #. en: Dictation key:
-#: aivoicecontrol/ui/settings.py:354
+#: aivoicecontrol/ui/settings.py:366
 msgid "Touche de dictée :"
 msgstr ""
 
 #. en: Hold the key while you speak, release it to type the text.
-#: aivoicecontrol/ui/settings.py:355
+#: aivoicecontrol/ui/settings.py:367
 msgid ""
 "Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte."
 msgstr ""
 
 #. en: Command key:
-#: aivoicecontrol/ui/settings.py:366
+#: aivoicecontrol/ui/settings.py:378
 msgid "Touche des commandes :"
 msgstr ""
 
 #. en: Hold the key and say a command (“open the project…”, “search for…”): it is handed to the language model, the answer shows as a notification.
-#: aivoicecontrol/ui/settings.py:368
+#: aivoicecontrol/ui/settings.py:380
 msgid ""
 "Maintenir la touche et dire une commande (« ouvre le projet… », « cherche… ») : elle est confiée au modèle de langage, la réponse s'affiche en notification."
 msgstr ""
 
 #. en:  s
-#: aivoicecontrol/ui/settings.py:380
+#: aivoicecontrol/ui/settings.py:392
 msgid " s"
 msgstr ""
 
 #. en: Minimal press:
-#: aivoicecontrol/ui/settings.py:381
+#: aivoicecontrol/ui/settings.py:393
 msgid "Appui minimal :"
 msgstr ""
 
 #. en: <b>Hands-free</b>
-#: aivoicecontrol/ui/settings.py:383
+#: aivoicecontrol/ui/settings.py:395
 msgid "<b>Mains libres</b>"
 msgstr ""
 
 #. en: Wake the assistant by saying its name
-#: aivoicecontrol/ui/settings.py:385
+#: aivoicecontrol/ui/settings.py:397
 msgid "Réveiller l'assistant en disant son prénom"
 msgstr ""
 
 #. en: The microphone stays open. In standby, the sound is compared with your voice saying the name (once recorded); otherwise, the start of each sentence heard is transcribed on this computer to look for the name. Nothing is kept or sent until the name has been said.
-#: aivoicecontrol/ui/settings.py:387
+#: aivoicecontrol/ui/settings.py:399
 msgid ""
 "Le micro reste ouvert. En veille, le son est comparé à votre voix disant le prénom (une fois enregistrée) ; sinon, le début de chaque phrase entendue est transcrit sur cet ordinateur pour y chercher le prénom. Rien n'est conservé ni envoyé tant que le prénom n'a pas été dit."
 msgstr ""
 
 #. en: Two or three well-marked syllables, not a common word. Examples: Jason, Poseidon, Jarvis.
-#: aivoicecontrol/ui/settings.py:398
+#: aivoicecontrol/ui/settings.py:410
 msgid ""
 "Deux ou trois syllabes bien marquées, qui ne soient pas un mot courant. Exemples : Jason, Poséidon, Orphéus."
 msgstr ""
 
 #. en: Assistant's name:
-#: aivoicecontrol/ui/settings.py:403
+#: aivoicecontrol/ui/settings.py:415
 msgid "Prénom de l'assistant :"
 msgstr ""
 
 #. en: Record my voice…
-#: aivoicecontrol/ui/settings.py:406
+#: aivoicecontrol/ui/settings.py:418
 msgid "Enregistrer ma voix…"
 msgstr ""
 
 #. en: Say the name five times close to the microphone, from your usual place and from afar, then read a sentence: the name is then recognised in your voice, even in the middle of a sentence or from afar, without transcribing conversations.
-#: aivoicecontrol/ui/settings.py:408
+#: aivoicecontrol/ui/settings.py:420
 msgid ""
 "Dire le prénom cinq fois près du micro, à votre place habituelle et de loin, puis lire une phrase : le prénom est ensuite reconnu à votre voix, même au milieu d'une phrase ou de loin, sans transcrire les conversations."
 msgstr ""
 
 #. en: My voice:
-#: aivoicecontrol/ui/settings.py:418
+#: aivoicecontrol/ui/settings.py:430
 msgid "Ma voix :"
 msgstr ""
 
 #. en: A short sound when the name is heard
-#: aivoicecontrol/ui/settings.py:420
+#: aivoicecontrol/ui/settings.py:432
 msgid "Petit son quand le prénom est entendu"
 msgstr ""
 
 #. en: With recognition in your voice, about a second after the name.
-#: aivoicecontrol/ui/settings.py:422
+#: aivoicecontrol/ui/settings.py:434
 msgid ""
 "Avec la reconnaissance à votre voix, environ une seconde après le prénom."
 msgstr ""
 
 #. en: “Jason, open the browser”: the request leaves when the sentence is finished (the voice falling, the last word); a pause in the middle (“um…”, “to tell him that…”) leaves time to think, and speaking again right after it is sent completes the request. “Jason, stop listening” closes the microphone; the command key and “start listening”, or this menu, open it again. A dictation or command key always comes first.
-#: aivoicecontrol/ui/settings.py:426
+#: aivoicecontrol/ui/settings.py:438
 msgid ""
 "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») laisse le temps de réfléchir, et reprendre la parole juste après l'envoi complète la demande. « Jason, arrête d'écouter » ferme le micro ; la touche des commandes et « reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande l'emporte toujours."
 msgstr ""
 
 #. en:  s of silence
-#: aivoicecontrol/ui/settings.py:442 aivoicecontrol/ui/settings.py:449
+#: aivoicecontrol/ui/settings.py:454 aivoicecontrol/ui/settings.py:461
 msgid " s de silence"
 msgstr ""
 
 #. en: When the intonation and the last word say the sentence is finished.
-#: aivoicecontrol/ui/settings.py:443
+#: aivoicecontrol/ui/settings.py:455
 msgid "Quand l'intonation et le dernier mot disent la phrase finie."
 msgstr ""
 
 #. en: Sentence finished, sent after:
-#: aivoicecontrol/ui/settings.py:444
+#: aivoicecontrol/ui/settings.py:456
 msgid "Phrase finie, envoi après :"
 msgstr ""
 
 #. en: When the voice stays suspended and the sentence stops on “um”, “of”, “to”…
-#: aivoicecontrol/ui/settings.py:451
+#: aivoicecontrol/ui/settings.py:463
 msgid ""
 "Quand la voix reste suspendue et que la phrase s'arrête sur « euh », « de », « pour »…"
 msgstr ""
 
 #. en: Sentence left hanging, up to:
-#: aivoicecontrol/ui/settings.py:453
+#: aivoicecontrol/ui/settings.py:465
 msgid "Phrase en suspens, jusqu'à :"
 msgstr ""
 
 #. en:  s after the answer
-#: aivoicecontrol/ui/settings.py:456
+#: aivoicecontrol/ui/settings.py:468
 msgid " s après la réponse"
 msgstr ""
 
 #. en: never
-#: aivoicecontrol/ui/settings.py:457 aivoicecontrol/ui/settings.py:566
+#: aivoicecontrol/ui/settings.py:469 aivoicecontrol/ui/settings.py:578
 msgid "jamais"
 msgstr ""
 
 #. en: During this time, a new request may follow without saying the name again.
-#: aivoicecontrol/ui/settings.py:459
+#: aivoicecontrol/ui/settings.py:471
 msgid ""
 "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
 msgstr ""
 
 #. en: Follow-up without the name:
-#: aivoicecontrol/ui/settings.py:461
+#: aivoicecontrol/ui/settings.py:473
 msgid "Suite sans le prénom :"
 msgstr ""
 
 #. en: One model per line: vendor/model
-#: aivoicecontrol/ui/settings.py:496
+#: aivoicecontrol/ui/settings.py:508
 msgid "Un modèle par ligne : vendor/model"
 msgstr ""
 
 #. en: Models:
-#: aivoicecontrol/ui/settings.py:498
+#: aivoicecontrol/ui/settings.py:510
 msgid "Modèles :"
 msgstr ""
 
 #. en: Tried in order: the next one answers when a model is saturated or unavailable.
-#: aivoicecontrol/ui/settings.py:500
+#: aivoicecontrol/ui/settings.py:512
 msgid ""
 "Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible."
 msgstr ""
 
 #. en: Exchanges at most:
-#: aivoicecontrol/ui/settings.py:512
+#: aivoicecontrol/ui/settings.py:524
 msgid "Échanges au plus :"
 msgstr ""
 
 #. en: none (each request on its own)
-#: aivoicecontrol/ui/settings.py:515
+#: aivoicecontrol/ui/settings.py:527
 msgid "aucune (chaque demande seule)"
 msgstr ""
 
 #. en: The last requests, their answers and a summary of the actions are given to the model so that it understands the next one (“yes”, “open it”…).
-#: aivoicecontrol/ui/settings.py:517
+#: aivoicecontrol/ui/settings.py:529
 msgid ""
 "Les dernières demandes, leurs réponses et un résumé des actions sont transmis au modèle pour qu'il comprenne la suivante (« oui », « ouvre-le »…)."
 msgstr ""
 
 #. en: Previous requests given:
-#: aivoicecontrol/ui/settings.py:522
+#: aivoicecontrol/ui/settings.py:534
 msgid "Demandes précédentes transmises :"
 msgstr ""
 
 #. en:  min without a request
-#: aivoicecontrol/ui/settings.py:525
+#: aivoicecontrol/ui/settings.py:537
 msgid " min sans demande"
 msgstr ""
 
 #. en: Forget the conversation after:
-#: aivoicecontrol/ui/settings.py:526
+#: aivoicecontrol/ui/settings.py:538
 msgid "Oublier la conversation après :"
 msgstr ""
 
 #. en: Read the answers aloud
-#: aivoicecontrol/ui/settings.py:527
+#: aivoicecontrol/ui/settings.py:539
 msgid "Lire les réponses à voix haute"
 msgstr ""
 
 #. en: Pocket TTS speech synthesis (Kyutai), on this computer's processor. The reading stops as soon as a dictation or command key is pressed.
-#: aivoicecontrol/ui/settings.py:529
+#: aivoicecontrol/ui/settings.py:541
 msgid ""
 "Synthèse vocale Pocket TTS (Kyutai), sur le processeur de cet ordinateur. La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
 msgstr ""
 
 #. en: “Online” voices: speech synthesis by OpenRouter (with the language model's key) or by Azure Speech (Microsoft), more natural; the text of the answers is sent to the service. Pocket TTS reads the answer if the online voice does not respond.
-#: aivoicecontrol/ui/settings.py:537
+#: aivoicecontrol/ui/settings.py:549
 msgid ""
 "Voix « en ligne » : synthèse par OpenRouter (avec la clé du modèle de langage) ou par Azure Speech (Microsoft), plus naturelle ; le texte des réponses est envoyé au service. Pocket TTS lit la réponse si la voix en ligne ne répond pas."
 msgstr ""
 
 #. en: Voice:
-#: aivoicecontrol/ui/settings.py:543
+#: aivoicecontrol/ui/settings.py:555
 msgid "Voix :"
 msgstr ""
 
 #. en: e.g. westeurope
-#: aivoicecontrol/ui/settings.py:552
+#: aivoicecontrol/ui/settings.py:564
 msgid "ex. francecentral"
 msgstr ""
 
 #. en: Azure Speech region:
-#: aivoicecontrol/ui/settings.py:553
+#: aivoicecontrol/ui/settings.py:565
 msgid "Région Azure Speech :"
 msgstr ""
 
 #. en: Azure Speech key:
-#: aivoicecontrol/ui/settings.py:556
+#: aivoicecontrol/ui/settings.py:568
 msgid "Clé Azure Speech :"
 msgstr ""
 
 #. en:  s without an answer
-#: aivoicecontrol/ui/settings.py:565
+#: aivoicecontrol/ui/settings.py:577
 msgid " s sans réponse"
 msgstr ""
 
 #. en: A short sentence (“Let me see…”, “One moment…”) said when the answer is late, so you know the request is under way. Meanwhile, a “Thinking…” notification recalls the request understood.
-#: aivoicecontrol/ui/settings.py:568
+#: aivoicecontrol/ui/settings.py:580
 msgid ""
 "Une courte phrase (« Voyons voir… », « Un instant… ») dite quand la réponse tarde, pour savoir que la demande est en cours. Pendant ce temps, une notification « Je réfléchis… » rappelle la demande comprise."
 msgstr ""
 
 #. en: Waiting sentence after:
-#: aivoicecontrol/ui/settings.py:574
+#: aivoicecontrol/ui/settings.py:586
 msgid "Phrase d'attente après :"
 msgstr ""
 
 #. en: By default: OpenRouter and its free models (https://openrouter.ai/api/v1). The transcribed command and the tools' results (file names…) are sent to the model's provider; the action journal stays on this computer.
-#: aivoicecontrol/ui/settings.py:577
+#: aivoicecontrol/ui/settings.py:589
 msgid ""
 "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés au fournisseur du modèle ; le journal des actions reste sur cet ordinateur."
 msgstr ""
 
 #. en: Safe tools: search, opening, starting applications. Risky tools: moving, moving to the trash… Permissions are checked at each call, for the model asking.
-#: aivoicecontrol/ui/settings.py:591
+#: aivoicecontrol/ui/settings.py:603
 msgid ""
 "Outils sans risque : recherche, ouverture, lancement d'applications. Outils à risque : déplacement, mise à la corbeille… Les autorisations sont vérifiées à chaque appel, pour le modèle qui le demande."
 msgstr ""
 
 #. en: Models not listed, safe tools:
-#: aivoicecontrol/ui/settings.py:603
+#: aivoicecontrol/ui/settings.py:615
 msgid "Modèles non listés, outils sans risque :"
 msgstr ""
 
 #. en: Models not listed, risky tools:
-#: aivoicecontrol/ui/settings.py:604
+#: aivoicecontrol/ui/settings.py:616
 msgid "Modèles non listés, outils à risque :"
 msgstr ""
 
 #. en: Add a model
-#: aivoicecontrol/ui/settings.py:620
+#: aivoicecontrol/ui/settings.py:632
 msgid "Ajouter un modèle"
 msgstr ""
 
 #. en: The supplied profiles cannot be removed (choose “forbidden” instead). Settings per category or per tool: section [permissions] of the configuration file.
-#: aivoicecontrol/ui/settings.py:632
+#: aivoicecontrol/ui/settings.py:644
 msgid ""
 "Les profils fournis ne se suppriment pas (choisir « interdit » à la place). Réglages par catégorie ou par outil : section [permissions] du fichier de configuration."
 msgstr ""
 
 #. en: <b>Always asked, for every model</b> (even those allowed risky actions):
-#: aivoicecontrol/ui/settings.py:649
+#: aivoicecontrol/ui/settings.py:661
 msgid ""
 "<b>Toujours demandé, pour tous les modèles</b> (même ceux dont les actions à risque sont autorisées) :"
 msgstr ""
 
 #. en: Ask before shutting down, restarting or logging out
-#: aivoicecontrol/ui/settings.py:656
+#: aivoicecontrol/ui/settings.py:668
 msgid "Demander avant d'éteindre, de redémarrer ou de fermer la session"
 msgstr ""
 
 #. en: Open programs are closed: unsaved work may be lost. Sleep, which closes nothing, follows the model's setting.
-#: aivoicecontrol/ui/settings.py:658
+#: aivoicecontrol/ui/settings.py:670
 msgid ""
 "Les programmes ouverts sont fermés : du travail non enregistré peut être perdu. La mise en veille, qui ne ferme rien, suit le réglage du modèle."
 msgstr ""
 
 #. en: Ask before stopping a program
-#: aivoicecontrol/ui/settings.py:664
+#: aivoicecontrol/ui/settings.py:676
 msgid "Demander avant d'arrêter un programme"
 msgstr ""
 
 #. en: Unsaved work may be lost.
-#: aivoicecontrol/ui/settings.py:665
+#: aivoicecontrol/ui/settings.py:677
 msgid "Du travail non enregistré peut être perdu."
 msgstr ""
 
+#. en: What the assistant can read
+#: aivoicecontrol/ui/settings.py:709
+msgid "Ce que l'assistant peut lire"
+msgstr ""
+
 #. en: Let the assistant read the content of windows
-#: aivoicecontrol/ui/settings.py:699
+#: aivoicecontrol/ui/settings.py:712
 msgid "Permettre à l'assistant de lire le contenu des fenêtres"
 msgstr ""
 
 #. en: Turns on the session's accessibility (like a screen reader): programs started afterwards describe their windows (buttons, fields, texts). The assistant thus sees the result of its actions.
-#: aivoicecontrol/ui/settings.py:701
+#: aivoicecontrol/ui/settings.py:714
 msgid ""
 "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes démarrés ensuite décrivent leurs fenêtres (boutons, champs, textes). L'assistant voit ainsi le résultat de ses actions."
 msgstr ""
 
 #. en: Ask before reading a window
-#: aivoicecontrol/ui/settings.py:709
+#: aivoicecontrol/ui/settings.py:722
 msgid "Demander avant de lire une fenêtre"
 msgstr ""
 
 #. en: The content read is sent to the model's provider. “Allow for the session” avoids answering for each reading.
-#: aivoicecontrol/ui/settings.py:711
+#: aivoicecontrol/ui/settings.py:724
 msgid ""
 "Le contenu lu est envoyé au fournisseur du modèle. « Autoriser pour la session » évite de répondre à chaque lecture."
 msgstr ""
 
 #. en: Ask before reading the clipboard
-#: aivoicecontrol/ui/settings.py:717
+#: aivoicecontrol/ui/settings.py:730
 msgid "Demander avant de lire le presse-papiers"
 msgstr ""
 
 #. en: It may hold a copied password: those the password manager marks as secret (KeePassXC) are never read.
-#: aivoicecontrol/ui/settings.py:719
+#: aivoicecontrol/ui/settings.py:732
 msgid ""
 "Il peut contenir un mot de passe copié : ceux que le gestionnaire de mots de passe marque comme secrets (KeePassXC) ne sont jamais lus."
 msgstr ""
 
 #. en: Do not send the titles of hidden tabs
-#: aivoicecontrol/ui/settings.py:724
+#: aivoicecontrol/ui/settings.py:737
 msgid "Ne pas transmettre les titres des onglets non affichés"
 msgstr ""
 
 #. en: Program names, separated by commas (password managers…)
-#: aivoicecontrol/ui/settings.py:728
+#: aivoicecontrol/ui/settings.py:741
 msgid ""
 "Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)"
 msgstr ""
 
 #. en: Programs never read:
-#: aivoicecontrol/ui/settings.py:730
+#: aivoicecontrol/ui/settings.py:743
 msgid "Programmes jamais lus :"
 msgstr ""
 
 #. en: Words of the page's or window's title, separated by commas (e.g. pronote). The assistant reads only their buttons, links and fields to click on them: no texts, tables or values (pupils' data…). A link's name is still read.
-#: aivoicecontrol/ui/settings.py:733
+#: aivoicecontrol/ui/settings.py:746
 msgid ""
 "Mots du titre de la page ou de la fenêtre, séparés par des virgules (ex. : pronote). L'assistant n'en lit que les boutons, liens et champs pour y cliquer : ni textes, ni tableaux, ni valeurs (données d'élèves…). Le nom d'un lien reste lu."
 msgstr ""
 
 #. en: Pages read without their text:
-#: aivoicecontrol/ui/settings.py:739
+#: aivoicecontrol/ui/settings.py:752
 msgid "Pages lues sans leur texte :"
 msgstr ""
 
 #. en: Attach the window in front to each request
-#: aivoicecontrol/ui/settings.py:741
+#: aivoicecontrol/ui/settings.py:754
 msgid "Joindre à chaque demande la fenêtre au premier plan"
 msgstr ""
 
 #. en: The program and the title of the active window go with the request: “close this”, “save” or “summarize this page” are understood without looking for the window. The title is sent to the model's provider (user and computer names masked; only the program's name for programs never read); the window's content, never.
-#: aivoicecontrol/ui/settings.py:743
+#: aivoicecontrol/ui/settings.py:756
 msgid ""
 "Le programme et le titre de la fenêtre active accompagnent la demande : « ferme ça », « enregistre » ou « résume cette page » sont compris sans chercher la fenêtre. Le titre est envoyé au fournisseur du modèle (noms de l'utilisateur et de l'ordinateur masqués ; seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
 msgstr ""
 
+#. en: Applications used
+#: aivoicecontrol/ui/settings.py:768
+msgid "Applications utilisées"
+msgstr ""
+
+#. en: For generic requests (“open the browser”, “a spreadsheet”…) and the documents of each kind. The recommended free software describes its windows: the assistant reads them and acts in them. With others it can often only launch them (COSMIC's applications, and often those based on Chromium or Electron). Some also have their own tools for the assistant (“Driven applications” tab): it then drives them more reliably than through their windows. Under each choice: what the assistant does with it.
+#: aivoicecontrol/ui/settings.py:772
+msgid ""
+"Pour les demandes génériques (« ouvre le navigateur », « un tableur »…) et les documents de chaque sorte. Les logiciels libres recommandés décrivent leurs fenêtres : l'assistant les lit et agit dedans. Avec les autres, il peut souvent seulement les lancer (applications de COSMIC, et souvent celles basées sur Chromium ou Electron). Certains ont aussi leurs propres outils pour l'assistant (onglet « Applications pilotées ») : il les pilote alors plus sûrement que par leurs fenêtres. Sous chaque choix : ce que l'assistant en fait."
+msgstr ""
+
 #. en: At the end of a request, close what only served to do it
-#: aivoicecontrol/ui/settings.py:751
+#: aivoicecontrol/ui/settings.py:823
 msgid "Refermer à la fin d'une demande ce qui n'a servi qu'à la faire"
 msgstr ""
 
 #. en: A search's tab, a page read by a macro, a file opened to write in it: closed when the request is finished. What you want to see (“open…”) stays open, as does everything open before the request, what you changed meanwhile and what asks to be saved.
-#: aivoicecontrol/ui/settings.py:753
+#: aivoicecontrol/ui/settings.py:825
 msgid ""
 "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et ce qui demande d'enregistrer."
 msgstr ""
 
-#. en: <b>Applications for generic requests</b> (“open the browser”…)
-#: aivoicecontrol/ui/settings.py:765
-msgid ""
-"<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)"
-msgstr ""
-
-#. en: account address; empty: the mail application above
-#: aivoicecontrol/ui/settings.py:775
-msgid "adresse du compte ; vide : l'application de messagerie ci-dessus"
+#. en: account address, e.g. name@gmail.com
+#: aivoicecontrol/ui/settings.py:849
+msgid "adresse du compte, ex. : nom@gmail.com"
 msgstr ""
 
 #. en: To read, send and answer mails with Gmail in the browser rather than with a mail application. The browser must keep this account signed in: the assistant never knows or types your password. It reads the Gmail page (senders, subjects, texts sent to the model as with Thunderbird); a Gmail tab is opened if there is none. For now only with Gmail in French and the assistant in French.
-#: aivoicecontrol/ui/settings.py:777
+#: aivoicecontrol/ui/settings.py:851
 msgid ""
 "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il n'y en a pas."
 msgstr ""
 
-#. en: Mail with Gmail (browser):
-#: aivoicecontrol/ui/settings.py:785
-msgid "Mail avec Gmail (navigateur) :"
+#. en: Check
+#: aivoicecontrol/ui/settings.py:861
+msgid "Vérifier"
 msgstr ""
 
-#. en: Some applications have their own tools for the assistant: it then drives them directly (open, change, format, save), without going through their windows.
-#: aivoicecontrol/ui/settings.py:791
+#. en: Opens Gmail in the browser (unless it is already open) and checks that this account is signed in, as the assistant will do for your mail.
+#: aivoicecontrol/ui/settings.py:864
 msgid ""
-"Certaines applications ont leurs propres outils pour l'assistant : il les pilote alors directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs fenêtres."
+"Ouvre Gmail dans le navigateur (s'il n'y est pas déjà) et vérifie que ce compte y est connecté, comme l'assistant le fera pour vos mails."
+msgstr ""
+
+#. en: Gmail as mail: give the account's address (e.g. name@gmail.com).
+#: aivoicecontrol/ui/settings.py:888
+msgid "Messagerie Gmail : donnez l'adresse du compte (ex. : nom@gmail.com)."
 msgstr ""
 
 #. en: Software the assistant drives through its own tools (its tool server, MCP), more reliably than through its windows. Each server is a program from another publisher, acting with your rights: the assistant starts it or connects to it only with your approval, asked again if its command or tools change.
-#: aivoicecontrol/ui/settings.py:829
+#: aivoicecontrol/ui/settings.py:963
 msgid ""
 "Logiciels que l'assistant pilote par leurs propres outils (leur serveur d'outils, MCP), plus sûrement que par leurs fenêtres. Chaque serveur est un programme d'un autre éditeur, qui agit avec vos droits : l'assistant ne le lance ou ne s'y connecte qu'avec votre accord, redemandé si sa commande ou ses outils changent."
 msgstr ""
 
 #. en: Add a server (JSON block)…
-#: aivoicecontrol/ui/settings.py:862
+#: aivoicecontrol/ui/settings.py:997
 msgid "Ajouter un serveur (bloc JSON)…"
 msgstr ""
 
 #. en: For a server the catalog does not know: paste the JSON block given by its documentation (“mcpServers”…).
-#: aivoicecontrol/ui/settings.py:865
+#: aivoicecontrol/ui/settings.py:1000
 msgid ""
 "Pour un serveur que le catalogue ne connaît pas : collez le bloc JSON que donne sa documentation (« mcpServers »…)."
 msgstr ""
 
 #. en: Add a tool server
-#: aivoicecontrol/ui/settings.py:918
+#: aivoicecontrol/ui/settings.py:1053
 msgid "Ajouter un serveur d'outils"
 msgstr ""
 
 #. en: Paste the JSON block given by the server's documentation (“mcpServers”…): a server started by a command, or reached at an address (“url”: http:// on this computer only, otherwise https://). Its variables and headers (API keys, token) are kept in your configuration file, readable by you only. Your approval will be asked before any start or connection.
-#: aivoicecontrol/ui/settings.py:922
+#: aivoicecontrol/ui/settings.py:1057
 msgid ""
 "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…) : un serveur lancé par une commande, ou joint à une adresse (« url » : http:// sur cet ordinateur seulement, sinon https://). Ses variables et en-têtes (clés d'API, jeton) sont gardés dans votre fichier de configuration, lisible par vous seul. Votre accord sera demandé avant tout lancement ou toute connexion."
 msgstr ""
 
 #. en: e.g.: Calc spreadsheet: read and change the spreadsheets
-#: aivoicecontrol/ui/settings.py:940
+#: aivoicecontrol/ui/settings.py:1075
 msgid "ex. : tableur Calc : lire et modifier les feuilles de calcul"
 msgstr ""
 
 #. en: A line told to the assistant so that it knows when to use it (otherwise: “tools of the application <name>”).
-#: aivoicecontrol/ui/settings.py:942
+#: aivoicecontrol/ui/settings.py:1077
 msgid ""
 "Une ligne dite à l'assistant pour qu'il sache quand s'en servir (sinon : « outils de l'application <nom> »)."
 msgstr ""
 
 #. en: What is it for?
-#: aivoicecontrol/ui/settings.py:947
+#: aivoicecontrol/ui/settings.py:1082
 msgid "À quoi sert-il ?"
 msgstr ""
 
 #. en: Add
-#: aivoicecontrol/ui/settings.py:957
+#: aivoicecontrol/ui/settings.py:1092
 msgid "Ajouter"
 msgstr ""
 
 #. en: I trust it
-#: aivoicecontrol/ui/settings.py:1331
+#: aivoicecontrol/ui/settings.py:1475
 msgid "J'ai confiance"
 msgstr ""
 
 #. en: “Offered”: the assistant may use it. “Read only”: called without asking you for confirmation; tick it only for a tool that changes nothing (read, list, look). What the server says of its tools is shown, but the assistant does not take its word for it: a tool not ticked “read only” stays confirmed according to your permissions, and the files it replaces are kept.
-#: aivoicecontrol/ui/settings.py:1425
+#: aivoicecontrol/ui/settings.py:1569
 msgid ""
 "« Proposé » : l'assistant peut s'en servir. « Lecture seule » : appelé sans vous demander confirmation ; ne le cochez que pour un outil qui ne modifie rien (lire, lister, regarder). Ce que le serveur dit de ses outils est indiqué, mais l'assistant ne le croit pas sur parole : un outil non coché « lecture seule » reste confirmé selon vos autorisations, et les fichiers qu'il remplace sont gardés."
 msgstr ""
 
-#. en: Install the missing ones from the software centre or the package manager, then choose them below if another application is selected.
-#: aivoicecontrol/ui/settings.py:1503
-msgid ""
-"Installez celles qui manquent depuis la logithèque ou le gestionnaire de paquets, puis choisissez-les ci-dessous si une autre application est sélectionnée."
-msgstr ""
-
-#. en: All are installed.
-#: aivoicecontrol/ui/settings.py:1508
-msgid "Toutes sont installées."
-msgstr ""
-
 #. en: none
-#: aivoicecontrol/ui/settings.py:1532
+#: aivoicecontrol/ui/settings.py:1636
 msgid "aucune"
 msgstr ""
 
+#. en: No application for this use.
+#: aivoicecontrol/ui/settings.py:1709
+msgid "Aucune application pour cet usage."
+msgstr ""
+
 #. en: Choosing the key
-#: aivoicecontrol/ui/settings.py:1920
+#: aivoicecontrol/ui/settings.py:2169
 msgid "Choix de la touche"
 msgstr ""
 
 #. en: Model (pattern possible: vendor/*)
-#: aivoicecontrol/ui/settings.py:609
+#: aivoicecontrol/ui/settings.py:621
 msgid "Modèle (motif possible : vendor/*)"
 msgstr ""
 
 #. en: Safe
-#: aivoicecontrol/ui/settings.py:609
+#: aivoicecontrol/ui/settings.py:621
 msgid "Sans risque"
 msgstr ""
 
 #. en: Risky
-#: aivoicecontrol/ui/settings.py:609
+#: aivoicecontrol/ui/settings.py:621
 msgid "À risque"
 msgstr ""
 
+#. en: Invalid address.
+#: aivoicecontrol/ui/settings.py:903
+msgid "Adresse invalide."
+msgstr ""
+
+#. en: The check reads Gmail's page: first tick “Allow the assistant to read the content of windows” (at the top of this tab).
+#: aivoicecontrol/ui/settings.py:908
+msgid ""
+"La vérification lit la page de Gmail : cochez d'abord « Permettre à l'assistant de lire le contenu des fenêtres » (en haut de cet onglet)."
+msgstr ""
+
+#. en: Checking… Gmail opens in the browser unless it is already open.
+#: aivoicecontrol/ui/settings.py:916
+msgid "Vérification… Gmail s'ouvre dans le navigateur s'il n'y est pas déjà."
+msgstr ""
+
+#. en: Gmail opens on this account in the browser.
+#: aivoicecontrol/ui/settings.py:946
+msgid "Gmail s'ouvre sur ce compte dans le navigateur."
+msgstr ""
+
 #. en: The assistant's catalog
-#: aivoicecontrol/ui/settings.py:845
+#: aivoicecontrol/ui/settings.py:979
 msgid "Catalogue de l'assistant"
 msgstr ""
 
 #. en: Free software the assistant knows how to drive. Those not installed on this computer are greyed out: install them for it to use them.
-#: aivoicecontrol/ui/settings.py:846
+#: aivoicecontrol/ui/settings.py:980
 msgid ""
 "Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur cet ordinateur sont grisés : installez-les pour qu'il s'en serve."
 msgstr ""
 
 #. en: Servers you added
-#: aivoicecontrol/ui/settings.py:854
+#: aivoicecontrol/ui/settings.py:989
 msgid "Serveurs que vous avez ajoutés"
 msgstr ""
 
 #. en: For software the catalog does not know: paste the JSON block given by its server's documentation (button below), or write it in the [[mcp.servers]] section of the configuration file.
-#: aivoicecontrol/ui/settings.py:855
+#: aivoicecontrol/ui/settings.py:990
 msgid ""
 "Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section [[mcp.servers]] du fichier de configuration."
 msgstr ""
 
 #. en: Not installed on this computer.
-#: aivoicecontrol/ui/settings.py:1045
+#: aivoicecontrol/ui/settings.py:1187
 msgid "Pas installé sur cet ordinateur."
 msgstr ""
 
 #. en: ✔ approved (when saved)
-#: aivoicecontrol/ui/settings.py:1093
+#: aivoicecontrol/ui/settings.py:1235
 msgid "✔ approuvé (à l'enregistrement)"
 msgstr ""
 
 #. en: refused (when saved): neither started nor offered
-#: aivoicecontrol/ui/settings.py:1095
+#: aivoicecontrol/ui/settings.py:1237
 msgid "refusé (à l'enregistrement) : ni lancé, ni proposé"
 msgstr ""
 
 #. en: approval withdrawn (when saved)
-#: aivoicecontrol/ui/settings.py:1097
+#: aivoicecontrol/ui/settings.py:1239
 msgid "accord retiré (à l'enregistrement)"
 msgstr ""
 
 #. en: deleted (when saved)
-#: aivoicecontrol/ui/settings.py:1099
+#: aivoicecontrol/ui/settings.py:1241
 msgid "supprimé (à l'enregistrement)"
 msgstr ""
 
 #. en: refused: neither started nor offered
-#: aivoicecontrol/ui/settings.py:1105
+#: aivoicecontrol/ui/settings.py:1247
 msgid "refusé : ni lancé, ni proposé"
 msgstr ""
 
 #. en: waiting for your approval: not started
-#: aivoicecontrol/ui/settings.py:1107
+#: aivoicecontrol/ui/settings.py:1249
 msgid "en attente de votre accord : pas lancé"
 msgstr ""
 
 #. en:  (when saved)
-#: aivoicecontrol/ui/settings.py:1159
+#: aivoicecontrol/ui/settings.py:1301
 msgid " (à l'enregistrement)"
 msgstr ""
 
 #. en: Choose its tools…
-#: aivoicecontrol/ui/settings.py:1176
+#: aivoicecontrol/ui/settings.py:1319
 msgid "Choisir ses outils…"
 msgstr ""
 
 #. en: Those the assistant may use, and those that only read (without confirmation).
-#: aivoicecontrol/ui/settings.py:1178
+#: aivoicecontrol/ui/settings.py:1321
 msgid ""
 "Ceux que l'assistant peut utiliser, et ceux qui ne font que lire (sans confirmation)."
 msgstr ""
 
 #. en: Undo this choice
-#: aivoicecontrol/ui/settings.py:1181 aivoicecontrol/ui/settings.py:1229
+#: aivoicecontrol/ui/settings.py:1324 aivoicecontrol/ui/settings.py:1373
 msgid "Annuler ce choix"
 msgstr ""
 
 #. en: Removed from the configuration file (when saved), your approval forgotten.
-#: aivoicecontrol/ui/settings.py:1204
+#: aivoicecontrol/ui/settings.py:1347
 msgid ""
 "Retiré du fichier de configuration (à l'enregistrement), votre accord oublié."
 msgstr ""
 
 #. en: Its address changed
-#: aivoicecontrol/ui/settings.py:1298
+#: aivoicecontrol/ui/settings.py:1442
 msgid "Son adresse a changé"
 msgstr ""
 
 #. en: Its command changed
-#: aivoicecontrol/ui/settings.py:1298
+#: aivoicecontrol/ui/settings.py:1442
 msgid "Sa commande a changé"
 msgstr ""
 
 #. en: Offered
-#: aivoicecontrol/ui/settings.py:1437
+#: aivoicecontrol/ui/settings.py:1581
 msgid "Proposé"
 msgstr ""
 
 #. en: Read only
-#: aivoicecontrol/ui/settings.py:1437
+#: aivoicecontrol/ui/settings.py:1581
 msgid "Lecture seule"
 msgstr ""
 
 #. en: Tool
-#: aivoicecontrol/ui/settings.py:1437
+#: aivoicecontrol/ui/settings.py:1581
 msgid "Outil"
 msgstr ""
 
 #. en: It says
-#: aivoicecontrol/ui/settings.py:1437
+#: aivoicecontrol/ui/settings.py:1581
 msgid "Selon lui"
 msgstr ""
 
 #. en: What it does
-#: aivoicecontrol/ui/settings.py:1437
+#: aivoicecontrol/ui/settings.py:1581
 msgid "Ce qu'il fait"
 msgstr ""
 
 #. en: Offer all
-#: aivoicecontrol/ui/settings.py:1460
+#: aivoicecontrol/ui/settings.py:1604
 msgid "Tout proposer"
 msgstr ""
 
 #. en: Offer none
-#: aivoicecontrol/ui/settings.py:1461
+#: aivoicecontrol/ui/settings.py:1605
 msgid "Ne rien proposer"
 msgstr ""
 
-#. en: <b>Desktop vision works with the recommended applications.</b><br>This free software describes its windows (buttons, fields, texts): the assistant reads them and acts in them at your request. With the others, it can only start them (COSMIC's applications, and often those based on Chromium or Electron).
-#: aivoicecontrol/ui/settings.py:1511
-msgid ""
-"<b>La vision du bureau fonctionne avec les applications recommandées.</b><br>Ces logiciels libres décrivent leurs fenêtres (boutons, champs, textes) : l'assistant les lit et agit dedans à votre demande. Avec les autres, il peut seulement les lancer (applications de COSMIC, et souvent celles basées sur Chromium ou Electron)."
+#. en: The assistant reads its windows and acts in them.
+#: aivoicecontrol/ui/settings.py:1719
+msgid "L'assistant lit ses fenêtres et agit dedans."
+msgstr ""
+
+#. en: Add them…
+#: aivoicecontrol/ui/settings.py:1776
+msgid "Les ajouter…"
 msgstr ""
 
 #. en: No key saved.
-#: aivoicecontrol/ui/settings.py:1816
+#: aivoicecontrol/ui/settings.py:2062
 msgid "Aucune clé enregistrée."
 msgstr ""
 
 #. en: No key saved: voice commands will not work.
-#: aivoicecontrol/ui/settings.py:1823
+#: aivoicecontrol/ui/settings.py:2069
 msgid "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
 msgstr ""
 
 #. en: The language model does not go through OpenRouter: this voice reads with its key, so it will not work (Pocket TTS will read the answers).
-#: aivoicecontrol/ui/settings.py:1837
+#: aivoicecontrol/ui/settings.py:2083
 msgid ""
 "Le modèle de langage ne passe pas par OpenRouter : cette voix lit avec sa clé, elle ne marchera pas (Pocket TTS lira les réponses)."
 msgstr ""
 
 #. en: No key saved: needed for the online voices (Azure).
-#: aivoicecontrol/ui/settings.py:1859
+#: aivoicecontrol/ui/settings.py:2105
 msgid "Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure)."
 msgstr ""
 
 #. en:  Free Speech resource (F0 tier, 500,000 characters a month); the text of the answers is sent to Microsoft.
-#: aivoicecontrol/ui/settings.py:1862
+#: aivoicecontrol/ui/settings.py:2108
 msgid ""
 " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; le texte des réponses est envoyé à Microsoft."
 msgstr ""
 
 #. en: Local, on this computer
-#: aivoicecontrol/ui/settings.py:276
+#: aivoicecontrol/ui/settings.py:288
 msgid "Local, sur cet ordinateur"
 msgstr ""
 
 #. en: Cloud (OpenAI-compatible API)
-#: aivoicecontrol/ui/settings.py:276
+#: aivoicecontrol/ui/settings.py:288
 msgid "Cloud (API compatible OpenAI)"
 msgstr ""
 
 #. en: None (commands off)
-#: aivoicecontrol/ui/settings.py:359
+#: aivoicecontrol/ui/settings.py:371
 msgid "Aucune (commandes désactivées)"
 msgstr ""
 
+#. en: Gmail account:
+#: aivoicecontrol/ui/settings.py:792
+msgid "Compte Gmail :"
+msgstr ""
+
+#. en: The browser is not signed in to this account: sign in to Gmail in the browser, then check again.
+#: aivoicecontrol/ui/settings.py:931
+msgid ""
+"Le navigateur n'est pas connecté à ce compte : connectez-vous à Gmail dans le navigateur, puis vérifiez de nouveau."
+msgstr ""
+
 #. en: None for now.
-#: aivoicecontrol/ui/settings.py:1032
+#: aivoicecontrol/ui/settings.py:1172
 msgid "Aucun pour l'instant."
 msgstr ""
 
 #. en: ✔ approved
-#: aivoicecontrol/ui/settings.py:1103
+#: aivoicecontrol/ui/settings.py:1245
 msgid "✔ approuvé"
 msgstr ""
 
 #. en: Variables: 
-#: aivoicecontrol/ui/settings.py:1145
+#: aivoicecontrol/ui/settings.py:1287
 msgid "Variables : "
 msgstr ""
 
 #. en: Headers: 
-#: aivoicecontrol/ui/settings.py:1147
+#: aivoicecontrol/ui/settings.py:1289
 msgid "En-têtes : "
 msgstr ""
 
 #. en: Tools: {offered} offered out of {count}
-#: aivoicecontrol/ui/settings.py:1155
+#: aivoicecontrol/ui/settings.py:1297
 #, python-brace-format
 msgid "Outils : {offered} proposés sur {count}"
 msgstr ""
 
 #. en: <b>{name}</b> is installed: the assistant can drive it through its own tools ({what}).
-#: aivoicecontrol/ui/settings.py:1215
+#: aivoicecontrol/ui/settings.py:1358
 #, python-brace-format
 msgid ""
 "<b>{name}</b> est installé : l'assistant peut le piloter par ses propres outils ({what})."
 msgstr ""
 
 #. en: Tool server: {origin}; a separate program, not supplied with the assistant.
-#: aivoicecontrol/ui/settings.py:1218
+#: aivoicecontrol/ui/settings.py:1361
 #, python-brace-format
 msgid ""
 "Serveur d'outils : {origin} ; un programme à part, pas fourni avec l'assistant."
 msgstr ""
 
 #. en: Not offered to the assistant.
-#: aivoicecontrol/ui/settings.py:1226
+#: aivoicecontrol/ui/settings.py:1370
 msgid "Pas proposé à l'assistant."
 msgstr ""
 
 #. en: Do not offer
-#: aivoicecontrol/ui/settings.py:1235
+#: aivoicecontrol/ui/settings.py:1379
 msgid "Ne pas proposer"
 msgstr ""
 
 #. en: The assistant will no longer say it can be added; adding it is still possible here.
-#: aivoicecontrol/ui/settings.py:1237
+#: aivoicecontrol/ui/settings.py:1381
 msgid ""
 "L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici."
 msgstr ""
 
 #. en: The assistant will connect to the server at this address:\n\n    {url}\n\nIt is a program already running (often started by an application, like an extension), which receives what the assistant asks of it and can act with the rights of whoever started it. Accept only if you know where it comes from and you trust it.\n\nYour approval holds for all its tools. Those that can change something stay confirmed according to your permissions, and the files it replaces are kept. If its address or its tools change, your approval will be asked again.
-#: aivoicecontrol/ui/settings.py:1262
+#: aivoicecontrol/ui/settings.py:1406
 #, python-brace-format
 msgid ""
 "L'assistant se connectera au serveur de cette adresse :\n"
@@ -4534,7 +4585,7 @@ msgid ""
 msgstr ""
 
 #. en: The assistant will start this program with your rights:\n\n    {command}\n\nA program started this way can read and change your files and use the network, even before the assistant uses its tools. Accept only if you know where it comes from and you trust it.\n\nYour approval holds for all its tools. Those that can change something stay confirmed according to your permissions, and the files it replaces are kept. If its command or its tools change, your approval will be asked again.
-#: aivoicecontrol/ui/settings.py:1273
+#: aivoicecontrol/ui/settings.py:1417
 #, python-brace-format
 msgid ""
 "L'assistant lancera ce programme avec vos droits :\n"
@@ -4547,31 +4598,58 @@ msgid ""
 msgstr ""
 
 #. en: Trust “{name}”?
-#: aivoicecontrol/ui/settings.py:1327
+#: aivoicecontrol/ui/settings.py:1471
 #, python-brace-format
 msgid "Faire confiance à « {name} » ?"
 msgstr ""
 
 #. en: Tools of “{name}”
-#: aivoicecontrol/ui/settings.py:1421
+#: aivoicecontrol/ui/settings.py:1565
 #, python-brace-format
 msgid "Outils de « {name} »"
 msgstr ""
 
 #. en: System's default application ({name})
-#: aivoicecontrol/ui/settings.py:1545
+#: aivoicecontrol/ui/settings.py:1649
 #, python-brace-format
 msgid "Application par défaut du système ({name})"
 msgstr ""
 
+#. en: Gmail (in the browser) — not yet on Windows
+#: aivoicecontrol/ui/settings.py:1661
+msgid "Gmail (dans le navigateur) — pas encore sous Windows"
+msgstr ""
+
+#. en: Gmail (in the browser)
+#: aivoicecontrol/ui/settings.py:1664
+msgid "Gmail (dans le navigateur)"
+msgstr ""
+
+#. en: It reads, sends and answers mail with Thunderbird.
+#: aivoicecontrol/ui/settings.py:1737
+msgid "Il lit, envoie et répond aux mails avec Thunderbird."
+msgstr ""
+
+#. en: Show
+#: aivoicecontrol/ui/settings.py:1769 aivoicecontrol/ui/settings.py:1764
+msgid "Voir"
+msgstr ""
+
+#. en: {name} has its own tools for the assistant, which would drive it more reliably.
+#: aivoicecontrol/ui/settings.py:1773
+#, python-brace-format
+msgid ""
+"{name} a ses propres outils pour l'assistant, qui le piloterait plus sûrement."
+msgstr ""
+
 #. en: Read with the language model's OpenRouter key: nothing to create. The text of the answers is sent to OpenRouter and to the voice's provider (Fish Audio or HeyGen). Free voice, quota not published: if it is refused, Pocket TTS reads the answer.
-#: aivoicecontrol/ui/settings.py:1845
+#: aivoicecontrol/ui/settings.py:2091
 msgid ""
 "Lue avec la clé OpenRouter du modèle de langage : rien à créer. Le texte des réponses est envoyé à OpenRouter et au fournisseur de la voix (Fish Audio ou HeyGen). Voix gratuite, quota non publié : si elle est refusée, Pocket TTS lit la réponse."
 msgstr ""
 
 #. en: Press the key to use…\n({seconds} s)
-#: aivoicecontrol/ui/settings.py:1927
+#: aivoicecontrol/ui/settings.py:2176
 #, python-brace-format
 msgid ""
 "Appuyez sur la touche à utiliser…\n"
@@ -4579,78 +4657,84 @@ msgid ""
 msgstr ""
 
 #. en: No key detected.
-#: aivoicecontrol/ui/settings.py:1954
+#: aivoicecontrol/ui/settings.py:2203
 msgid "Aucune touche détectée."
 msgstr ""
 
 #. en: Fallback models more restricted than the main model {model}: {listed}. When one of them answers in its place, it asks for confirmation more often, and the question says so.
-#: aivoicecontrol/ui/settings.py:687
+#: aivoicecontrol/ui/settings.py:699
 #, python-brace-format
 msgid ""
 "Modèles de secours plus restreints que le modèle principal {model} : {listed}. Quand l'un d'eux répond à sa place, il demande plus souvent confirmation, et la question le dit."
 msgstr ""
 
 #. en: {label}:
-#: aivoicecontrol/ui/settings.py:772 aivoicecontrol/ui/tasks.py:201
+#: aivoicecontrol/ui/settings.py:790 aivoicecontrol/ui/tasks.py:201
 #, python-brace-format
 msgid "{label} :"
 msgstr ""
 
 #. en: Work in the window of {name} (experimental)
-#: aivoicecontrol/ui/settings.py:803
+#: aivoicecontrol/ui/settings.py:806
 #, python-brace-format
 msgid "Travailler dans la fenêtre de {name} (expérimental)"
 msgstr ""
 
 #. en: The assistant opens the document in a window of {name} and changes it before your eyes; you save it yourself (Ctrl+S). Hands-free, or if you ask, it saves a copy of it in {folder}. The windows of {name} you open yourself can be driven too: the assistant adds two variables to your session (CRAFT_FLAGS, CRAFT_MCP_DIR; on Linux, from the next session), removed if you untick this. Experimental: relies on the “AI agents” feature of the Craft apps, still hidden in ArtCraft Launcher. Unticked, the assistant works without a window.
-#: aivoicecontrol/ui/settings.py:806
+#: aivoicecontrol/ui/settings.py:809
 #, python-brace-format
 msgid ""
 "L'assistant ouvre le document dans une fenêtre de {name} et le modifie sous vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le demandez, il en enregistre une copie dans {folder}. Les fenêtres de {name} que vous ouvrez vous-même deviennent pilotables aussi : l'assistant ajoute deux variables à votre session (CRAFT_FLAGS, CRAFT_MCP_DIR ; sous Linux, à partir de la prochaine session), retirées si vous décochez. Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
 msgstr ""
 
+#. en: Account signed in in the browser: {name}.
+#: aivoicecontrol/ui/settings.py:944
+#, python-brace-format
+msgid "Compte connecté dans le navigateur : {name}."
+msgstr ""
+
 #. en: Choose it as {role}
-#: aivoicecontrol/ui/settings.py:1080
+#: aivoicecontrol/ui/settings.py:1222
 #, python-brace-format
 msgid "Le choisir comme {role}"
 msgstr ""
 
 #. en: The {role} requests and its documents will go to {name}.
-#: aivoicecontrol/ui/settings.py:1082
+#: aivoicecontrol/ui/settings.py:1224
 #, python-brace-format
 msgid "Les demandes de {role} et ses documents iront à {name}."
 msgstr ""
 
 #. en: From the assistant's catalog: {origin}
-#: aivoicecontrol/ui/settings.py:1141
+#: aivoicecontrol/ui/settings.py:1283
 #, python-brace-format
 msgid "Du catalogue de l'assistant : {origin}"
 msgstr ""
 
 #. en: , including {safe} read only (called without confirmation)
-#: aivoicecontrol/ui/settings.py:1157
+#: aivoicecontrol/ui/settings.py:1299
 #, python-brace-format
 msgid ", dont {safe} en lecture seule (appelés sans confirmation)"
 msgstr ""
 
 #. en: Its tools will be listed here after its first start, to choose them.
-#: aivoicecontrol/ui/settings.py:1163
+#: aivoicecontrol/ui/settings.py:1305
 msgid ""
 "Ses outils seront listés ici après son premier lancement, pour les choisir."
 msgstr ""
 
 #. en: I trust it…
-#: aivoicecontrol/ui/settings.py:1184 aivoicecontrol/ui/settings.py:1191
+#: aivoicecontrol/ui/settings.py:1327 aivoicecontrol/ui/settings.py:1334
 msgid "J'ai confiance…"
 msgstr ""
 
 #. en: Withdraw my approval
-#: aivoicecontrol/ui/settings.py:1189
+#: aivoicecontrol/ui/settings.py:1332
 msgid "Retirer mon accord"
 msgstr ""
 
 #. en: Add the tools of {name}, from the assistant's catalog: {origin}. Tried with the assistant in this version, this program is not supplied with it.\n\n
-#: aivoicecontrol/ui/settings.py:1285
+#: aivoicecontrol/ui/settings.py:1429
 #, python-brace-format
 msgid ""
 "Ajouter les outils de {name}, du catalogue de l'assistant : {origin}. Essayé avec l'assistant dans cette version, ce programme n'est pas fourni avec lui.\n"
@@ -4658,12 +4742,12 @@ msgid ""
 msgstr ""
 
 #. en:  since your approval.
-#: aivoicecontrol/ui/settings.py:1299
+#: aivoicecontrol/ui/settings.py:1443
 msgid " depuis votre accord."
 msgstr ""
 
 #. en: Its tools changed since your approval ({changes}): an update, or a program changing what it tells the assistant. What these tools say is in the details.\n\n
-#: aivoicecontrol/ui/settings.py:1303
+#: aivoicecontrol/ui/settings.py:1447
 #, python-brace-format
 msgid ""
 "Ses outils ont changé depuis votre accord ({changes}) : une mise à jour, ou un programme qui change ce qu'il dit à l'assistant. Ce que disent ces outils est dans les détails.\n"
@@ -4671,13 +4755,39 @@ msgid ""
 msgstr ""
 
 #. en: {name} (recommended)
-#: aivoicecontrol/ui/settings.py:1535
+#: aivoicecontrol/ui/settings.py:1639
 #, python-brace-format
 msgid "{name} (recommandée)"
 msgstr ""
 
+#. en: The assistant reads, sends and answers mail in Gmail, opened in the browser ({browser}); “open the mail” opens Gmail.
+#: aivoicecontrol/ui/settings.py:1700
+#, python-brace-format
+msgid ""
+"L'assistant lit, envoie et répond aux mails dans Gmail, ouvert dans le navigateur ({browser}) ; « ouvre la messagerie » ouvre Gmail."
+msgstr ""
+
+#. en: {name}: the assistant launches it, but may not read its windows.
+#: aivoicecontrol/ui/settings.py:1747
+#, python-brace-format
+msgid ""
+"{name} : l'assistant la lance, mais ne lit peut-être pas ses fenêtres."
+msgstr ""
+
+#. en: {name}'s tools are added, awaiting your approval.
+#: aivoicecontrol/ui/settings.py:1768
+#, python-brace-format
+msgid "Les outils de {name} sont ajoutés, en attente de votre accord."
+msgstr ""
+
+#. en: Chosen in the “Desktop” tab: {roles}.
+#: aivoicecontrol/ui/settings.py:1808
+#, python-brace-format
+msgid "Choisi dans l'onglet « Bureau » : {roles}."
+msgstr ""
+
 #. en: Cannot read the keyboard:\n{error}
-#: aivoicecontrol/ui/settings.py:1952
+#: aivoicecontrol/ui/settings.py:2201
 #, python-brace-format
 msgid ""
 "Impossible de lire le clavier :\n"
@@ -4685,62 +4795,80 @@ msgid ""
 msgstr ""
 
 #. en: Free software, to install from {where}.
-#: aivoicecontrol/ui/settings.py:1047
+#: aivoicecontrol/ui/settings.py:1189
 #, python-brace-format
 msgid "Logiciel libre, à installer depuis {where}."
 msgstr ""
 
 #. en: Tool server: {origin}.
-#: aivoicecontrol/ui/settings.py:1069
+#: aivoicecontrol/ui/settings.py:1211
 #, python-brace-format
 msgid "Serveur d'outils : {origin}."
 msgstr ""
 
 #. en: To change it: “Desktop” tab, {role}.
-#: aivoicecontrol/ui/settings.py:1075
+#: aivoicecontrol/ui/settings.py:1217
 #, python-brace-format
 msgid "Pour en changer : onglet « Bureau », {role}."
 msgstr ""
 
 #. en: ✔ approved on {date}
-#: aivoicecontrol/ui/settings.py:1103
+#: aivoicecontrol/ui/settings.py:1245
 #, python-brace-format
 msgid "✔ approuvé le {date}"
 msgstr ""
 
 #. en: Neither started nor offered, and no longer reported; approval is still possible here.
-#: aivoicecontrol/ui/settings.py:1197
+#: aivoicecontrol/ui/settings.py:1340
 msgid "Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici."
 msgstr ""
 
 #. en: {name}, by default
-#: aivoicecontrol/ui/settings.py:1537
+#: aivoicecontrol/ui/settings.py:1641
 #, python-brace-format
 msgid "{name}, par défaut"
 msgstr ""
 
 #. en: {name}, by default — recommended: {other}, not installed
-#: aivoicecontrol/ui/settings.py:1540
+#: aivoicecontrol/ui/settings.py:1644
 #, python-brace-format
 msgid "{name}, par défaut — recommandée : {other}, non installée"
 msgstr ""
 
 #. en: {name} — driven by its own tools
-#: aivoicecontrol/ui/settings.py:1558
+#: aivoicecontrol/ui/settings.py:1668
 #, python-brace-format
 msgid "{name} — piloté par ses propres outils"
 msgstr ""
 
-#. en: To do: {what}.
-#: aivoicecontrol/ui/settings.py:1171
-#, python-brace-format
-msgid "À faire : {what}."
+#. en: none
+#: aivoicecontrol/ui/settings.py:1703
+msgid "aucun"
 msgstr ""
 
-#. en: <b>{name}</b>, to install
-#: aivoicecontrol/ui/settings.py:1500
+#. en: Recommended: {name}, to install.
+#: aivoicecontrol/ui/settings.py:1711 aivoicecontrol/ui/settings.py:1751
 #, python-brace-format
-msgid "<b>{name}</b>, à installer"
+msgid "Recommandée : {name}, à installer."
+msgstr ""
+
+#. en: The assistant reads and sends mail only with Thunderbird or Gmail: {name} will only be launched.
+#: aivoicecontrol/ui/settings.py:1741
+#, python-brace-format
+msgid ""
+"L'assistant ne lit et n'envoie les mails qu'avec Thunderbird ou Gmail : {name} sera seulement lancée."
+msgstr ""
+
+#. en: {name} is driven through its own tools.
+#: aivoicecontrol/ui/settings.py:1763
+#, python-brace-format
+msgid "{name} est piloté par ses propres outils."
+msgstr ""
+
+#. en: To do: {what}.
+#: aivoicecontrol/ui/settings.py:1314
+#, python-brace-format
+msgid "À faire : {what}."
 msgstr ""
 
 #. en: AIVoiceControl — Scheduled tasks

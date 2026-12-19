@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import os
 import threading
@@ -9,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
+    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -51,6 +53,7 @@ from aivoicecontrol.agent.trust import (
 from aivoicecontrol.catalog import BY_KEY as CATALOG_BY_KEY
 from aivoicecontrol.catalog import CATALOG, CatalogServer, can_install, install_plugin, plugin_state
 from aivoicecontrol.catalog import card_of as catalog_card_of
+from aivoicecontrol.catalog import is_app as is_catalog_app
 from aivoicecontrol.catalog import missing as catalog_missing
 from aivoicecontrol.catalog import offered as catalog_offered
 from aivoicecontrol.catalog import shown as catalog_text
@@ -68,11 +71,20 @@ from aivoicecontrol.config import (
     resolve_tts_api_key,
 )
 from aivoicecontrol.connectors import CONNECTORS, agent_folder, is_connector_app, shown_path, status_for
+from aivoicecontrol.contacts import EMAIL
 from aivoicecontrol.desktop.applications import App, default_app_id, installed_apps
-from aivoicecontrol.desktop.recommended import ROLES, ROLES_BY_KEY, SYSTEM, recommended_installed
+from aivoicecontrol.desktop.recommended import (
+    GMAIL,
+    ROLES,
+    ROLES_BY_KEY,
+    SYSTEM,
+    chosen_app,
+    recommended_installed,
+)
 from aivoicecontrol.pasted_servers import PasteError, parse_servers
 from aivoicecontrol.translations import N_, tr
 from aivoicecontrol.tts import azure, openrouter, pocket
+from aivoicecontrol.userdirs import normalize
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -177,7 +189,7 @@ class SettingsDialog(QDialog):
         self._applications = installed_apps() if applications is None else applications
         self._system_defaults = system_defaults
 
-        tabs = QTabWidget()
+        self._tabs = tabs = QTabWidget()
         tabs.addTab(self._dictation_tab(), tr("Dictée"))
         tabs.addTab(self._engine_tab(), tr("Transcription"))
         tabs.addTab(self._input_tab(), tr("Écoute"))
@@ -694,8 +706,9 @@ class SettingsDialog(QDialog):
     def _desktop_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        if os.name != "nt":  # Windows: no recommendation until its window reading is ported
-            layout.addWidget(self._recommended_box())
+        reading = QGroupBox(tr("Ce que l'assistant peut lire"))
+        layout.addWidget(reading)
+        reading_layout = QVBoxLayout(reading)
         self.read_windows = QCheckBox(tr("Permettre à l'assistant de lire le contenu des fenêtres"))
         self.read_windows.setToolTip(
             tr(
@@ -704,7 +717,7 @@ class SettingsDialog(QDialog):
                 "voit ainsi le résultat de ses actions."
             )
         )
-        layout.addWidget(self.read_windows)
+        reading_layout.addWidget(self.read_windows)
         form = QFormLayout()
         self.confirm_reading = QCheckBox(tr("Demander avant de lire une fenêtre"))
         self.confirm_reading.setToolTip(
@@ -737,7 +750,7 @@ class SettingsDialog(QDialog):
             )
         )
         form.addRow(tr("Pages lues sans leur texte :"), self.buttons_only)
-        layout.addLayout(form)
+        reading_layout.addLayout(form)
         self.window_context = QCheckBox(tr("Joindre à chaque demande la fenêtre au premier plan"))
         self.window_context.setToolTip(
             tr(
@@ -747,54 +760,49 @@ class SettingsDialog(QDialog):
                 "seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
             )
         )
-        layout.addWidget(self.window_context)
-        self.tidy_up = QCheckBox(tr("Refermer à la fin d'une demande ce qui n'a servi qu'à la faire"))
-        self.tidy_up.setToolTip(
-            tr(
-                "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : "
-                "refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, "
-                "comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et "
-                "ce qui demande d'enregistrer."
-            )
-        )
-        layout.addWidget(self.tidy_up)
-        layout.addWidget(self.confirm_clipboard)
+        reading_layout.addWidget(self.window_context)
+        reading_layout.addWidget(self.confirm_clipboard)
         self.read_windows.toggled.connect(self._update_desktop_widgets)
         self.window_context.toggled.connect(self._update_desktop_widgets)
 
-        title = QLabel(tr("<b>Applications pour les demandes génériques</b> (« ouvre le navigateur »…)"))
-        layout.addWidget(title)
-        apps_form = QFormLayout()
+        used = QGroupBox(tr("Applications utilisées"))
+        layout.addWidget(used)
+        used_layout = QVBoxLayout(used)
+        intro = QLabel(
+            tr(
+                "Pour les demandes génériques (« ouvre le navigateur », « un tableur »…) et les documents "
+                "de chaque sorte. Les logiciels libres recommandés décrivent leurs fenêtres : l'assistant "
+                "les lit et agit dedans. Avec les autres, il peut souvent seulement les lancer "
+                "(applications de COSMIC, et souvent celles basées sur Chromium ou Electron). Certains "
+                "ont aussi leurs propres outils pour l'assistant (onglet « Applications pilotées ») : il "
+                "les pilote alors plus sûrement que par leurs fenêtres. Sous chaque choix : ce que "
+                "l'assistant en fait."
+            )
+        )
+        intro.setWordWrap(True)
+        used_layout.addWidget(intro)
+        self._apps_form = apps_form = QFormLayout()
         self.app_choices: dict[str, QComboBox] = {}
+        self.app_status: dict[str, QLabel] = {}  # role key -> what the assistant does with the choice
         for role in ROLES:
             combo = self._role_combo(role)
             self.app_choices[role.key] = combo
-            apps_form.addRow(tr("{label} :").format(label=tr(role.label)), combo)
+            status = QLabel()
+            status.setWordWrap(True)
+            status.setTextFormat(Qt.TextFormat.RichText)
+            status.linkActivated.connect(self.show_catalog_card)
+            self.app_status[role.key] = status
+            field = QWidget()  # the choice and, just under it, what the assistant does with it
+            column = QVBoxLayout(field)
+            column.setContentsMargins(0, 0, 0, 6)
+            column.setSpacing(2)
+            column.addWidget(combo)
+            column.addWidget(status)
+            apps_form.addRow(tr("{label} :").format(label=tr(role.label)), field)
+            if role.key == "mail":
+                apps_form.addRow(tr("Compte Gmail :"), self._gmail_box())
             combo.currentIndexChanged.connect(self._update_connectors)
-        self.gmail = QLineEdit()
-        self.gmail.setPlaceholderText(tr("adresse du compte ; vide : l'application de messagerie ci-dessus"))
-        self.gmail.setToolTip(
-            tr(
-                "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec "
-                "une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant "
-                "ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, "
-                "objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il "
-                "n'y en a pas."
-            )
-        )
-        apps_form.addRow(tr("Mail avec Gmail (navigateur) :"), self.gmail)
-        layout.addLayout(apps_form)
-        self.connectors_label = QLabel()
-        self.connectors_label.setWordWrap(True)
-        self.connectors_label.setTextFormat(Qt.TextFormat.RichText)
-        self.connectors_label.setToolTip(
-            tr(
-                "Certaines applications ont leurs propres outils pour l'assistant : il les pilote alors "
-                "directement (ouvrir, modifier, mettre en forme, enregistrer), sans passer par leurs "
-                "fenêtres."
-            )
-        )
-        layout.addWidget(self.connectors_label)
+        used_layout.addLayout(apps_form)
         self.app_windows: dict[str, QCheckBox] = {}
         for connector in CONNECTORS:
             if not connector.window_advice:
@@ -816,14 +824,145 @@ class SettingsDialog(QDialog):
             )
             box.toggled.connect(self._update_connectors)
             self.app_windows[connector.key] = box
-            layout.addWidget(box)
+            used_layout.addWidget(box)
+        self.tidy_up = QCheckBox(tr("Refermer à la fin d'une demande ce qui n'a servi qu'à la faire"))
+        self.tidy_up.setToolTip(
+            tr(
+                "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : "
+                "refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, "
+                "comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et "
+                "ce qui demande d'enregistrer."
+            )
+        )
+        used_layout.addWidget(self.tidy_up)
         layout.addStretch()
-        return page
+        scroll = QScrollArea()  # taller than the window with a line under each choice
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        self._desktop_page = scroll
+        return scroll
+
+    def _gmail_box(self) -> QWidget:
+        """The Gmail account's address, shown when Gmail is chosen for the mail, and its check."""
+        box = QWidget()
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self.gmail = QLineEdit()
+        self.gmail.setPlaceholderText(tr("adresse du compte, ex. : nom@gmail.com"))
+        self.gmail.setToolTip(
+            tr(
+                "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec "
+                "une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant "
+                "ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, "
+                "objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il "
+                "n'y en a pas."
+            )
+        )
+        self.gmail.textChanged.connect(lambda _: self.gmail_result.hide())
+        row.addWidget(self.gmail, 1)
+        self.gmail_check = QPushButton(tr("Vérifier"))
+        self.gmail_check.setAutoDefault(False)
+        self.gmail_check.setToolTip(
+            tr(
+                "Ouvre Gmail dans le navigateur (s'il n'y est pas déjà) et vérifie que ce compte y est "
+                "connecté, comme l'assistant le fera pour vos mails."
+            )
+        )
+        self.gmail_check.clicked.connect(self.check_gmail)
+        row.addWidget(self.gmail_check)
+        column.addLayout(row)
+        self.gmail_result = QLabel()
+        self.gmail_result.setWordWrap(True)
+        self.gmail_result.setTextFormat(Qt.TextFormat.RichText)
+        self.gmail_result.hide()
+        column.addWidget(self.gmail_result)
+        self._gmail_box_widget = box
+        self._gmail_signals = _GmailSignals()
+        self._gmail_signals.done.connect(self._gmail_checked)
+        return box
+
+    def gmail_chosen(self) -> bool:
+        return self.app_choices["mail"].currentData() == GMAIL
+
+    def desktop_problem(self) -> str:
+        """What keeps the « Bureau » settings from being saved, or ""."""
+        if self.gmail_chosen() and not EMAIL.fullmatch(self.gmail.text().strip()):
+            return tr("Messagerie Gmail : donnez l'adresse du compte (ex. : nom@gmail.com).")
+        return ""
+
+    def accept(self) -> None:
+        if problem := self.desktop_problem():
+            self._tabs.setCurrentWidget(self._desktop_page)
+            self._show_gmail_result(False, problem)
+            self.gmail.setFocus()
+            return
+        super().accept()
+
+    def check_gmail(self) -> None:
+        """« Vérifier »: Gmail opened in the browser on this account (in a thread: up to 20 s)."""
+        address = self.gmail.text().strip().lower()
+        if not EMAIL.fullmatch(address):
+            self._show_gmail_result(False, tr("Adresse invalide."))
+            return
+        if not self.read_windows.isChecked():
+            self._show_gmail_result(
+                False,
+                tr(
+                    "La vérification lit la page de Gmail : cochez d'abord « Permettre à l'assistant de "
+                    "lire le contenu des fenêtres » (en haut de cet onglet)."
+                ),
+            )
+            return
+        self.gmail_check.setEnabled(False)
+        self.gmail_result.setText(
+            _html(tr("Vérification… Gmail s'ouvre dans le navigateur s'il n'y est pas déjà."))
+        )
+        self.gmail_result.show()
+        threading.Thread(target=self._gmail_worker, args=(address,), name="gmail-check", daemon=True).start()
+
+    def _gmail_worker(self, address: str) -> None:
+        import asyncio
+
+        from aivoicecontrol import gmailweb
+
+        try:
+            result: tuple[bool, str] = (True, asyncio.run(gmailweb.signed_in(address)))
+        except Exception as exc:
+            text = str(exc) or type(exc).__name__
+            if text == gmailweb.LOGIN:
+                text = tr(
+                    "Le navigateur n'est pas connecté à ce compte : connectez-vous à Gmail dans le "
+                    "navigateur, puis vérifiez de nouveau."
+                )
+            result = (False, text)
+        with contextlib.suppress(RuntimeError):  # the window closed meanwhile
+            self._gmail_signals.done.emit(result)
+
+    def _gmail_checked(self, result: tuple[bool, str]) -> None:
+        self.gmail_check.setEnabled(True)
+        ok, text = result
+        if ok:
+            text = (
+                tr("Compte connecté dans le navigateur : {name}.").format(name=text)
+                if text
+                else tr("Gmail s'ouvre sur ce compte dans le navigateur.")
+            )
+        self._show_gmail_result(ok, text)
+
+    def _show_gmail_result(self, ok: bool, text: str) -> None:
+        mark = "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>✘</span>"
+        self.gmail_result.setText(f"{mark} {_html(text)}")
+        self.gmail_result.show()
 
     # --- servers the user added, ours of the catalog (agent/trust.py, catalog.py) -----------
 
     def _servers_tab(self) -> QWidget:
         page = QWidget()
+        self._servers_page = page
+        self._catalog_frames: dict[str, QFrame] = {}  # catalog key -> its card (« Bureau »'s links)
         layout = QVBoxLayout(page)
         intro = QLabel(
             tr(
@@ -847,6 +986,7 @@ class SettingsDialog(QDialog):
                "cet ordinateur sont grisés : installez-les pour qu'il s'en serve."),
         ))  # fmt: skip
         catalog_list = _ListScroll(360)
+        self._catalog_scroll = catalog_list
         self._catalog_layout = catalog_list.rows
         layout.addWidget(catalog_list, 1)  # the room the window gives goes to the catalog
         layout.addSpacing(6)
@@ -1013,17 +1153,22 @@ class SettingsDialog(QDialog):
         from_catalog = {server.key: (spec, server) for spec, server in added if server is not None}
         offers = {server.key for server in self.offered_servers()}
         missing = {server.key for server in self.missing_servers()}
+        self._catalog_frames = {}
         for server in CATALOG:
             if server.key in from_catalog:
-                self._catalog_layout.addWidget(self._server_row(*from_catalog[server.key]))
+                frame = self._server_row(*from_catalog[server.key])
             elif server.key in offers:
-                self._catalog_layout.addWidget(self._offer_row(server))
+                frame = self._offer_row(server)
             elif server.key in missing:
-                self._catalog_layout.addWidget(
-                    self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
-                )
+                frame = self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
+            else:
+                continue
+            self._catalog_frames[server.key] = frame
+            self._catalog_layout.addWidget(frame)
         for connector in CONNECTORS:
-            self._catalog_layout.addWidget(self._connector_row(connector))
+            frame = self._connector_row(connector)
+            self._catalog_frames[connector.key] = frame
+            self._catalog_layout.addWidget(frame)
         self._catalog_layout.addStretch()
         own = [(spec, server) for spec, server in added if server is None]
         for spec, server in own:
@@ -1031,6 +1176,8 @@ class SettingsDialog(QDialog):
         if not own:
             self._own_layout.addWidget(QLabel(tr("Aucun pour l'instant.")))
         self._own_layout.addStretch()
+        for key, label in getattr(self, "app_status", {}).items():  # a server added: said in « Bureau »
+            label.setText(self.role_status(key))
 
     @staticmethod
     def _section(title: str, text: str) -> QLabel:
@@ -1164,6 +1311,7 @@ class SettingsDialog(QDialog):
             )
         plugin_ready = True
         if server is not None:
+            lines += self._chosen_line(server)
             plugin_ready, plugin = plugin_state(server)
             if plugin:
                 lines.append(self._colored(plugin, plugin_ready))
@@ -1219,6 +1367,7 @@ class SettingsDialog(QDialog):
                 origin=_html(catalog_text(server.origin))
             ),
         ]
+        lines += self._chosen_line(server)
         ready, plugin = plugin_state(server)
         if plugin:
             lines.append(self._colored(plugin, ready))
@@ -1485,46 +1634,6 @@ class SettingsDialog(QDialog):
 
         self.set_tools(spec.name, checked(0), checked(1))
 
-    def _recommended_box(self) -> QFrame:
-        """Says plainly which applications the desktop vision works with, and which are missing."""
-        installed = {a.id: a.name for a in self._applications}
-        lines = []
-        missing = 0
-        for role in ROLES:
-            if app_id := recommended_installed(role, set(installed)):
-                lines.append(f"<span style='color:#2f9e44'>✔</span> {tr(role.label)} : {installed[app_id]}")
-            else:
-                missing += 1
-                lines.append(
-                    f"<span style='color:#e8590c'>✘</span> {tr(role.label)} : "
-                    + tr("<b>{name}</b>, à installer").format(name=tr(role.install))
-                )
-        advice = (
-            tr(
-                "Installez celles qui manquent depuis la logithèque ou le gestionnaire de paquets, "
-                "puis choisissez-les ci-dessous si une autre application est sélectionnée."
-            )
-            if missing
-            else tr("Toutes sont installées.")
-        )
-        label = QLabel(
-            tr(
-                "<b>La vision du bureau fonctionne avec les applications recommandées.</b><br>"
-                "Ces logiciels libres décrivent leurs fenêtres (boutons, champs, textes) : l'assistant "
-                "les lit et agit dedans à votre demande. Avec les autres, il peut seulement les lancer "
-                "(applications de COSMIC, et souvent celles basées sur Chromium ou Electron)."
-            )
-            + f"<p style='margin-top:6px'>{'<br>'.join(lines)}</p>{advice}"
-        )
-        label.setWordWrap(True)
-        label.setTextFormat(Qt.TextFormat.RichText)
-        self.recommended_label = label
-        box = QFrame()
-        box.setFrameShape(QFrame.Shape.StyledPanel)
-        inner = QVBoxLayout(box)
-        inner.addWidget(label)
-        return box
-
     def _role_combo(self, role) -> QComboBox:
         installed = {a.id: a.name for a in self._applications}
         recommended = recommended_installed(role, set(installed))
@@ -1552,6 +1661,12 @@ class SettingsDialog(QDialog):
             ),
             key=lambda a: a.name.casefold(),
         )
+        if role.key == "mail":  # not an application: Gmail in the browser chosen above
+            if os.name == "nt":
+                combo.addItem(tr("Gmail (dans le navigateur) — pas encore sous Windows"), GMAIL)
+                combo.model().item(combo.count() - 1).setEnabled(False)
+            else:
+                combo.addItem(tr("Gmail (dans le navigateur)"), GMAIL)
         for app in others:
             driven = any(c.role == role.key and is_connector_app(c, app) for c in CONNECTORS)
             combo.addItem(
@@ -1560,27 +1675,158 @@ class SettingsDialog(QDialog):
             )
         return combo
 
-    def _update_connectors(self) -> None:
-        """Whether the applications chosen are driven through their own tools (connectors.py)."""
-        lines = []
-        for connector in CONNECTORS:
-            combo = self.app_choices.get(connector.role)
-            box = getattr(self, "app_windows", {}).get(connector.key)
-            window = box is not None and box.isChecked()
-            found = status_for(
-                connector, combo.currentData() if combo else "", self._applications, window=window
+    def chosen_app(self, role_key: str) -> App | None:
+        """The application answering this role with the choice shown (None: none, or Gmail)."""
+        role = ROLES_BY_KEY[role_key]
+        data = self.app_choices[role_key].currentData()
+        if data == GMAIL:
+            return None
+        installed = {a.id for a in self._applications}
+        app_id = chosen_app(
+            role, {role_key: data} if data else {}, installed, lambda: self._system_default(role.mime)
+        )
+        return next((a for a in self._applications if a.id == app_id), None)
+
+    def role_status(self, role_key: str) -> str:
+        """What the assistant does with the application chosen for this role (rich text): reads
+        its windows, drives it through its own tools (a link to its card), only launches it."""
+        role = ROLES_BY_KEY[role_key]
+        lines: list[str] = []
+
+        def say(ok: bool, text: str, link: tuple[str, str] | None = None) -> None:
+            mark = "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>•</span>"
+            more = f" <a href='{link[0]}'>{_html(link[1])}</a>" if link else ""
+            lines.append(f"{mark} {_html(text)}{more}")
+
+        if self.app_choices[role_key].currentData() == GMAIL:
+            browser = self.chosen_app("browser")
+            say(
+                os.name != "nt",
+                tr(
+                    "L'assistant lit, envoie et répond aux mails dans Gmail, ouvert dans le navigateur "
+                    "({browser}) ; « ouvre la messagerie » ouvre Gmail."
+                ).format(browser=browser.name if browser else tr("aucun")),
             )
-            if box is not None:
-                box.setVisible(found is not None and found[0])
-            if found is not None:
-                ok, text = found
-                mark = (
-                    "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>•</span>"
+            return "<br>".join(lines)
+        app = self.chosen_app(role_key)
+        linux = os.name != "nt"
+        if app is None:
+            text = tr("Aucune application pour cet usage.")
+            if linux:
+                text += " " + tr("Recommandée : {name}, à installer.").format(name=tr(role.install))
+            say(False, text)
+            for connector in CONNECTORS:  # « WordCraft est installé : choisissez-le… »
+                if connector.role == role_key and (found := status_for(connector, "", self._applications)):
+                    say(*found)
+            return "<br>".join(lines)
+        readable = app.id in role.recommended
+        if readable:
+            say(True, tr("L'assistant lit ses fenêtres et agit dedans."))
+        driven = False  # by its own tools, or offered them
+        added = False  # its own tools added: another application's are not suggested
+        for server in CATALOG:
+            if role_key in server.roles and is_catalog_app(server, app):
+                driven = True
+                added = added or server.key in {spec.name for spec, _ in self._added_servers()}
+                say(*self._catalog_status(server))
+        for connector in CONNECTORS:
+            if connector.role != role_key:
+                continue
+            box = self.app_windows.get(connector.key) if hasattr(self, "app_windows") else None
+            found = status_for(
+                connector, app.id, self._applications, window=box is not None and box.isChecked()
+            )
+            if found is not None and (found[0] or not added):  # « choisissez WordCraft… »: not then
+                driven = driven or found[0]
+                say(*found)
+        if role_key == "mail":
+            if readable or "thunderbird" in normalize(app.name):
+                say(True, tr("Il lit, envoie et répond aux mails avec Thunderbird."))
+            else:
+                say(
+                    False,
+                    tr(
+                        "L'assistant ne lit et n'envoie les mails qu'avec Thunderbird ou Gmail : "
+                        "{name} sera seulement lancée."
+                    ).format(name=app.name),
                 )
-                lines.append(f"{mark} {text}")
-        self.connectors_label.setText("<br>".join(lines))
-        self.connectors_label.setVisible(bool(lines))
-        self._fill_servers()  # their lines in « Applications pilotées »
+        elif linux and not readable and not driven:
+            text = tr("{name} : l'assistant la lance, mais ne lit peut-être pas ses fenêtres.").format(
+                name=app.name
+            )
+            if recommended_installed(role, {a.id for a in self._applications}) is None:
+                text += " " + tr("Recommandée : {name}, à installer.").format(name=tr(role.install))
+            say(False, text)
+        return "<br>".join(lines)
+
+    def _catalog_status(self, server: CatalogServer) -> tuple[bool, str, tuple[str, str]]:
+        """(driven, what is said, its card's link) for an application of the catalog chosen."""
+        link = f"catalog:{server.key}"
+        added = {spec.name for spec, _ in self._added_servers()}
+        if server.key in added:
+            if self.server_state(catalog_spec(server))[1]:
+                return (
+                    True,
+                    tr("{name} est piloté par ses propres outils.").format(name=server.name),
+                    (link, tr("Voir")),
+                )
+            return (
+                False,
+                tr("Les outils de {name} sont ajoutés, en attente de votre accord.").format(name=server.name),
+                (link, tr("Voir")),
+            )
+        return (
+            False,
+            tr("{name} a ses propres outils pour l'assistant, qui le piloterait plus sûrement.").format(
+                name=server.name
+            ),
+            (link, tr("Les ajouter…")),
+        )
+
+    def show_catalog_card(self, link: str) -> None:
+        """« Applications pilotées » shown on the card of a catalog's application (``catalog:<key>``)."""
+        key = link.removeprefix("catalog:")
+        self._tabs.setCurrentWidget(self._servers_page)
+        frame = self._catalog_frames.get(key)
+        if frame is None:
+            return
+        self._catalog_scroll.ensureWidgetVisible(frame)
+        frame.setObjectName("shown-card")  # the card only, not its labels (QFrames too)
+        frame.setStyleSheet("QFrame#shown-card { border: 2px solid #4dabf7; border-radius: 4px; }")
+
+        def unmark() -> None:
+            with contextlib.suppress(RuntimeError):  # rebuilt meanwhile
+                frame.setStyleSheet("")
+
+        QTimer.singleShot(2500, unmark)
+
+    def _chosen_roles(self, server: CatalogServer) -> list[str]:
+        """The roles of « Bureau » whose chosen application is this one of the catalog."""
+        roles = []
+        for role in ROLES:
+            app = self.chosen_app(role.key) if role.key in getattr(self, "app_choices", {}) else None
+            if app is not None and role.key in server.roles and is_catalog_app(server, app):
+                roles.append(tr(role.label).lower())
+        return roles
+
+    def _chosen_line(self, server: CatalogServer) -> list[str]:
+        roles = self._chosen_roles(server)
+        if not roles:
+            return []
+        return [_html(tr("Choisi dans l'onglet « Bureau » : {roles}.").format(roles=", ".join(roles)))]
+
+    def _update_connectors(self) -> None:
+        """Under each choice, what the assistant does with it; the Gmail account's line shown
+        when Gmail is chosen; the cards of « Applications pilotées » that say so too."""
+        for connector in CONNECTORS:
+            box = getattr(self, "app_windows", {}).get(connector.key)
+            if box is not None:
+                found = status_for(
+                    connector, self.app_choices[connector.role].currentData() or "", self._applications
+                )
+                box.setVisible(found is not None and found[0])
+        self._apps_form.setRowVisible(self._gmail_box_widget, self.gmail_chosen())
+        self._fill_servers()  # their lines in « Applications pilotées », then those under the choices
 
     def _system_default(self, mime: str) -> str | None:
         if self._system_defaults is not None:
@@ -1702,7 +1948,8 @@ class SettingsDialog(QDialog):
         self.never_read.setText(", ".join(c.desktop.never_read))
         self.buttons_only.setText(", ".join(c.desktop.buttons_only))
         for key, combo in self.app_choices.items():
-            _select(combo, c.desktop.apps.get(key, ""))
+            gmail = key == "mail" and bool(c.desktop.gmail.strip())  # the address chooses Gmail
+            _select(combo, GMAIL if gmail else c.desktop.apps.get(key, ""))
         for key, box in self.app_windows.items():
             box.setChecked(key in c.desktop.app_windows)
         self.gmail.setText(c.desktop.gmail)
@@ -1768,9 +2015,16 @@ class SettingsDialog(QDialog):
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
         c.desktop.buttons_only = [p.strip() for p in self.buttons_only.text().split(",") if p.strip()]
         c.desktop.apps = {
-            key: combo.currentData() for key, combo in self.app_choices.items() if combo.currentData()
+            key: combo.currentData()
+            for key, combo in self.app_choices.items()
+            if combo.currentData() and combo.currentData() != GMAIL
         }
-        c.desktop.gmail = self.gmail.text().strip().lower()
+        if self.gmail_chosen():  # the mail application chosen before stays for Gmail's undoing
+            if kept := self._config.desktop.apps.get("mail"):
+                c.desktop.apps["mail"] = kept
+            c.desktop.gmail = self.gmail.text().strip().lower()
+        else:
+            c.desktop.gmail = ""  # only Gmail uses its account
         shown = set(self.app_windows)
         c.desktop.app_windows = [
             *(k for k in c.desktop.app_windows if k not in shown),
@@ -1903,6 +2157,10 @@ class SettingsDialog(QDialog):
         dialog = KeyCaptureDialog(self)
         if dialog.exec() and dialog.key_name:
             _select(combo or self.hotkey, dialog.key_name, key_label(dialog.key_name))
+
+
+class _GmailSignals(QObject):
+    done = Signal(object)  # (ok, account's name or what went wrong)
 
 
 class _CaptureSignals(QObject):

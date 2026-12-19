@@ -134,7 +134,7 @@ Autres scripts : `scripts/make_beta.py` (archives des bêta-testeurs, ci-dessus)
 
 ## Configuration
 
-Tous les réglages courants se font dans la fenêtre de configuration (icône › « Configuration… »), en sept onglets : **Dictée**, **Transcription**, **Écoute** (micro, touches, mains libres, enregistrement de la voix), **Commandes vocales** (modèles, clé, voix), **Autorisations**, **Bureau** (lecture des fenêtres, applications recommandées, mail), **Applications pilotées**.
+Tous les réglages courants se font dans la fenêtre de configuration (icône › « Configuration… »), en sept onglets : **Dictée**, **Transcription**, **Écoute** (micro, touches, mains libres, enregistrement de la voix), **Commandes vocales** (modèles, clé, voix), **Autorisations**, **Bureau** (ce que l'assistant peut lire ; applications utilisées par usage, avec sous chacune ce que l'assistant en fait et un lien vers ses propres outils ; mail avec Thunderbird ou Gmail), **Applications pilotées**.
 
 Elle enregistre le fichier `~/.config/aivoicecontrol/config.toml` (Windows : `%APPDATA%\aivoicecontrol\config.toml`) en conservant ses commentaires. Seules les valeurs différentes des valeurs par défaut sont enregistrées : les améliorations des valeurs par défaut s'appliquent ainsi aux installations existantes. On peut aussi l'éditer à la main (toutes les clés sont facultatives) :
 
@@ -190,7 +190,7 @@ read_windows = true              # l'assistant lit le contenu des fenêtres (acc
 hide_background_tabs = true      # titres des onglets non affichés non transmis
 window_context = true            # chaque demande accompagnée du programme et du titre de la fenêtre au premier plan
 tidy_up = true                   # ce qu'une demande ouvre comme moyen (onglet de recherche…) refermé à la fin
-gmail = ""                       # adresse d'un compte Gmail lu dans le navigateur ; vide : Thunderbird
+gmail = ""                       # adresse du compte Gmail lu dans le navigateur (Messagerie : Gmail) ; vide : Thunderbird
 # never_read = ["keepass", "bitwarden", …]  # programmes jamais lus
 # apps = { browser = "system" }  # demandes génériques : application choisie, ou celle du système
 
@@ -229,7 +229,7 @@ Une commande (touche Maj droite, prénom, ou `aivc ask "…"`) part au modèle d
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (carnets de Thunderbird), messages reçus, pièces jointes |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | nouveau message ou réponse remplis dans la messagerie ; l'envoyer |
 
-Le mail passe par Thunderbird, ou par Gmail dans le navigateur (`[desktop] gmail`, onglet « Bureau » : le navigateur garde le compte connecté, l'assistant ne reçoit jamais de mot de passe ; Gmail en français ou en anglais, quelle que soit la langue de l'assistant).
+Le mail passe par Thunderbird, ou par Gmail dans le navigateur (onglet « Bureau », Messagerie : « Gmail (dans le navigateur) », puis l'adresse du compte et le bouton « Vérifier » ; `[desktop] gmail` ; « ouvre la messagerie » ouvre alors Gmail ; le navigateur garde le compte connecté, l'assistant ne reçoit jamais de mot de passe ; Gmail en français ou en anglais, quelle que soit la langue de l'assistant).
 
 L'assistant a aussi ses propres outils : changer ses réglages à la voix (voix, réponses à voix haute, ponctuation, modèle, autorisations, application par défaut, dictée traduite), programmer des rappels et des tâches, lancer des macros, planifier une demande longue.
 
@@ -260,7 +260,7 @@ Une seconde liste accueille les serveurs ajoutés par l'utilisateur (bloc JSON c
 
 Pour voir le résultat de ses actions et répondre aux questions sur ce qui est affiché (« dans Firefox, quel est… »), l'assistant lit les fenêtres par l'**accessibilité** (AT-SPI2 sous Linux, UI Automation sous Windows, ce qu'utilisent les lecteurs d'écran) : il active l'accessibilité de la session (réglage persistant), et les programmes démarrés ensuite décrivent leurs fenêtres. La liste des fenêtres et la fenêtre au premier plan viennent du compositeur (COSMIC).
 
-Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore ; OnlyOffice non plus. Le texte d'un éditeur (Éditeur de texte de GNOME, KWrite…) est lu ligne par ligne ; l'assistant y remplace, supprime ou insère un passage (le modèle n'envoie que le passage, et ne reçoit que les lignes changées). Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte de GNOME ou KWrite, Fichiers de GNOME), sinon celle du système ; le choix se règle dans l'onglet « Bureau », qui dit aussi quelles applications recommandées installer (ce sont des logiciels libres).
+Toutes les applications ne se lisent pas : Firefox, LibreOffice, Thunderbird, les applications GTK et Qt oui ; les programmes Chromium et Electron (Chrome, VS Code, Obsidian…) seulement quand l'assistant les lance (ou avec `--force-renderer-accessibility`) ; les applications de COSMIC pas encore ; OnlyOffice non plus. Le texte d'un éditeur (Éditeur de texte de GNOME, KWrite…) est lu ligne par ligne ; l'assistant y remplace, supprime ou insère un passage (le modèle n'envoie que le passage, et ne reçoit que les lignes changées). Pour les demandes génériques (« ouvre le navigateur », « un tableur »…), l'assistant lance donc l'**application recommandée** quand elle est installée (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, Éditeur de texte de GNOME ou KWrite, GIMP pour la retouche d'images, Fichiers de GNOME), sinon celle du système ; le choix se règle dans l'onglet « Bureau », qui dit sous chaque choix ce que l'assistant en fait (il lit ses fenêtres, il la pilote par ses propres outils, ou il ne fait que la lancer), quelle application recommandée installer (ce sont des logiciels libres), et propose d'ajouter les outils d'une application du catalogue (lien vers l'onglet « Applications pilotées »).
 
 Chaque demande part avec le **programme et le titre de la fenêtre au premier plan** au moment où elle a été dite : « ferme ça », « enregistre », « résume cette page » ou « réponds-lui » sont compris sans chercher la fenêtre. Le contenu de la fenêtre n'est jamais joint d'office.
 

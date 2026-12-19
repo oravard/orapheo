@@ -134,7 +134,7 @@ Other scripts: `scripts/make_beta.py` (beta testers' archives, above), `scripts/
 
 ## Settings
 
-All the usual settings are in the settings window (icon › “Settings…”), in seven tabs: **Dictation**, **Transcription**, **Listening** (microphone, keys, hands-free, voice recording), **Voice commands** (models, key, voice), **Permissions**, **Desktop** (window reading, recommended applications, mail), **Controlled applications**.
+All the usual settings are in the settings window (icon › “Settings…”), in seven tabs: **Dictation**, **Transcription**, **Listening** (microphone, keys, hands-free, voice recording), **Voice commands** (models, key, voice), **Permissions**, **Desktop** (what the assistant can read; the applications used for each kind of request, with under each one what the assistant does with it and a link to its own tools; mail with Thunderbird or Gmail), **Controlled applications**.
 
 It writes the file `~/.config/aivoicecontrol/config.toml` (Windows: `%APPDATA%\aivoicecontrol\config.toml`), keeping its comments. Only the values that differ from the defaults are written: improvements of the defaults thus reach existing installations. The file can also be edited by hand (every key is optional):
 
@@ -190,7 +190,7 @@ read_windows = true              # the assistant reads the content of windows (a
 hide_background_tabs = true      # titles of the tabs not shown are not sent
 window_context = true            # each request goes with the program and title of the window in front
 tidy_up = true                   # what a request opens as a means (a search tab…) is closed at its end
-gmail = ""                       # address of a Gmail account read in the browser; empty: Thunderbird
+gmail = ""                       # address of the Gmail account read in the browser (Mail: Gmail); empty: Thunderbird
 # never_read = ["keepass", "bitwarden", …]  # programs never read
 # apps = { browser = "system" }  # generic requests: the chosen application, or the system's
 
@@ -229,7 +229,7 @@ A command (right Shift key, the name, or `aivc ask "…"`) goes to the language 
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (Thunderbird address books), received messages, attachments |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | new message or reply filled in in the mail application; send it |
 
-Mail goes through Thunderbird, or through Gmail in the browser (`[desktop] gmail`, “Desktop” tab: the browser keeps the account signed in, the assistant never gets a password; Gmail in French or in English, whatever the assistant's language).
+Mail goes through Thunderbird, or through Gmail in the browser (“Desktop” tab, Mail: “Gmail (in the browser)”, then the account's address and the “Check” button; `[desktop] gmail`; “open the mail” then opens Gmail; the browser keeps the account signed in, the assistant never gets a password; Gmail in French or in English, whatever the assistant's language).
 
 The assistant also has its own tools: change its settings by voice (voice, answers read aloud, punctuation, model, permissions, default application, translated dictation), schedule reminders and tasks, run macros, plan a long request.
 
@@ -260,7 +260,7 @@ A second list holds the servers added by the user (pasted JSON block). Each serv
 
 To see the result of its actions and answer questions about what is shown (“in Firefox, what is…”), the assistant reads windows through **accessibility** (AT-SPI2 on Linux, UI Automation on Windows, what screen readers use): it turns on the session's accessibility (a lasting setting), and programs started afterwards describe their windows. The list of windows and the window in front come from the compositor (COSMIC).
 
-Not every application can be read: Firefox, LibreOffice, Thunderbird, GTK and Qt applications can; Chromium and Electron programs (Chrome, VS Code, Obsidian…) only when the assistant starts them (or with `--force-renderer-accessibility`); COSMIC's own applications not yet; OnlyOffice neither. The text of an editor (GNOME Text Editor, KWrite…) is read line by line; the assistant replaces, deletes or inserts a passage there (the model sends only the passage, and gets back only the lines changed). For generic requests (“open the browser”, “a spreadsheet”…), the assistant therefore starts the **recommended application** when it is installed (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, GNOME Text Editor or KWrite, GNOME Files), otherwise the system's; the choice is made in the “Desktop” tab, which also tells which recommended applications to install (they are free software).
+Not every application can be read: Firefox, LibreOffice, Thunderbird, GTK and Qt applications can; Chromium and Electron programs (Chrome, VS Code, Obsidian…) only when the assistant starts them (or with `--force-renderer-accessibility`); COSMIC's own applications not yet; OnlyOffice neither. The text of an editor (GNOME Text Editor, KWrite…) is read line by line; the assistant replaces, deletes or inserts a passage there (the model sends only the passage, and gets back only the lines changed). For generic requests (“open the browser”, “a spreadsheet”…), the assistant therefore starts the **recommended application** when it is installed (Firefox, LibreOffice Writer, Calc, Impress, Thunderbird, GNOME Text Editor or KWrite, GIMP for image editing, GNOME Files), otherwise the system's; the choice is made in the “Desktop” tab, which tells under each choice what the assistant does with it (reads its windows, drives it through its own tools, or only launches it), which recommended application to install (they are free software), and offers to add the tools of an application of the catalog (a link to the “Controlled applications” tab).
 
 Each request goes with the **program and title of the window in front** at the moment it was said: “close this”, “save”, “summarize this page” or “reply to him” are understood without looking for the window. The window's content is never attached by default.
 

@@ -235,7 +235,7 @@ def _connector_checks(config: Config) -> list[Check]:
         if (found := status(connector, config, apps)) is None:
             continue
         ok, text = found
-        fix = "" if ok else tr("Réglages › Bureau › Applications pour les demandes génériques")
+        fix = "" if ok else tr("Réglages › Bureau › Applications utilisées")
         checks.append(
             Check(tr("Outils de {name}").format(name=connector.name), ok, text, fix, required=False)
         )

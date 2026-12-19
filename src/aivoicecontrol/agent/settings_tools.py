@@ -89,6 +89,8 @@ def _chosen_name(config: Config, role_key: str) -> str:
     from aivoicecontrol.desktop.applications import default_app_id, installed_apps
     from aivoicecontrol.desktop.recommended import ROLES_BY_KEY, chosen_app
 
+    if role_key == "mail" and config.desktop.gmail.strip():
+        return "Gmail (dans le navigateur)"
     role = ROLES_BY_KEY[role_key]
     installed = installed_apps()
     app_id = chosen_app(
@@ -244,15 +246,20 @@ confirmées (extinction, arrêt de programmes) le restent."""
                 "presentation",
                 "mail",
                 "text_editor",
+                "image_editor",
                 "file_manager",
             ],
             Field(
                 description="Usage : navigateur, traitement de texte, tableur, présentation, messagerie, "
-                "éditeur de texte, gestionnaire de fichiers"
+                "éditeur de texte, retouche d'images, gestionnaire de fichiers"
             ),
         ],
         app: Annotated[
-            str, Field(description="Application installée (ex. Chromium), « système » ou « recommandée »")
+            str,
+            Field(
+                description="Application installée (ex. Chromium), « système » ou « recommandée » ; "
+                "pour la messagerie, aussi « Gmail » (dans le navigateur)"
+            ),
         ],
     ) -> str:
         """Choisir l'application qui répond aux demandes génériques d'un usage (« ouvre le \
@@ -264,6 +271,13 @@ la recommandée (lisible par l'assistant)."""
 
         role = ROLES_BY_KEY[kind]
         wanted = normalize(app)
+        if kind == "mail" and wanted in ("gmail", "gmail.com", "gmail dans le navigateur"):
+            if not config.desktop.gmail.strip():
+                raise ToolError(
+                    "adresse du compte Gmail inconnue : l'utilisateur la donne dans les réglages "
+                    "(onglet Bureau, Messagerie : Gmail)"
+                )
+            return f"{role.label} : Gmail (dans le navigateur), déjà choisie."
         if wanted in ("systeme", "system", "par defaut", "celle du systeme"):
             config.desktop.apps[kind] = SYSTEM
             done = "l'application du système"
@@ -281,6 +295,8 @@ la recommandée (lisible par l'assistant)."""
                 )
             config.desktop.apps[kind] = best[0].id
             done = best[0].name
+        if kind == "mail":
+            config.desktop.gmail = ""  # another choice than Gmail: the mail goes to the application
         if desktop_file is not None:
             write_desktop_settings(config, desktop_file)
         changed()

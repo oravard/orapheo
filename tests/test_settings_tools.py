@@ -167,3 +167,23 @@ def test_translated_dictation_set_by_voice(tmp_path):
     assert "sans traduction" in same.text and "sans traduction" in off.text
     assert controls.translation == "" and controls.config.dictation.translate_to == ""
     assert controls.saved == 3
+
+
+def test_mail_chosen_by_voice_with_gmail(tmp_path, monkeypatch):
+    thunderbird = applications.App("org.mozilla.Thunderbird.desktop", Path("t"), "Thunderbird")
+    monkeypatch.setattr(applications, "installed_apps", lambda: [thunderbird])
+    controls, llm, desktop_file = FakeControls(), FakeLlm(), tmp_path / "desktop.json"
+    _, (no_address,) = call_tools(controls, llm, desktop_file, [
+        ("set_default_app", {"kind": "mail", "app": "Gmail"}),
+    ])  # fmt: skip
+    assert no_address.is_error and "onglet Bureau" in no_address.text
+    controls.config.desktop.gmail = "nom@gmail.com"
+    _, (settings, gmail, thunderbird_chosen, after) = call_tools(controls, llm, desktop_file, [
+        ("assistant_settings", {}),
+        ("set_default_app", {"kind": "mail", "app": "gmail"}),
+        ("set_default_app", {"kind": "mail", "app": "thunderbird"}),
+        ("assistant_settings", {}),
+    ])  # fmt: skip
+    assert "messagerie : Gmail (dans le navigateur)" in settings.text and not gmail.is_error
+    assert not thunderbird_chosen.is_error and controls.config.desktop.gmail == ""  # Gmail no longer used
+    assert "messagerie : Thunderbird" in after.text

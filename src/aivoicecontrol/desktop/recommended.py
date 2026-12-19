@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from aivoicecontrol.translations import N_
 
 SYSTEM = "system"  # choice: the system's default application for this kind of content
+# choice shown for the mail (« Messagerie »), never stored in ``apps``: Gmail in the browser, used
+# when the settings name its account (DesktopConfig.gmail)
+GMAIL = "gmail"
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,15 @@ ROLES = (
                    "notepad"}),
         "text/plain", "TextEditor",
         ("org.gnome.TextEditor.desktop", "org.kde.kwrite.desktop"), N_("Éditeur de texte de GNOME"),
+    ),
+    Role(
+        "image_editor", N_("Retouche d'images"),
+        frozenset({"retouche", "retouche photo", "retouche photos", "retouche d'images", "retouche d'image",
+                   "retouche des images", "editeur d'images", "editeur d'image", "editeur photo",
+                   "editeur de photos", "photoshop", "image editor", "photo editor", "image editing"}),
+        "image/x-xcf", "RasterGraphics",
+        ("org.gimp.GIMP.desktop", "gimp.desktop", "gimp_gimp.desktop"), "GIMP",
+        (".xcf",),  # its own documents only: a photo still opens in the image viewer
     ),
     Role(
         "file_manager", N_("Gestionnaire de fichiers"),
