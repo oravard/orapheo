@@ -28,7 +28,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_PATHS = ("pyproject.toml", "uv.lock", "README.md", ".python-version", "src")
+APP_PATHS = ("pyproject.toml", "uv.lock", "README.md", "README.fr.md", ".python-version", "src")
 PLATFORMS = ("windows", "linux")
 DEFAULT_OUT = Path.home() / "aivoicecontrol-export"
 SKIPPED_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache"}

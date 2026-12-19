@@ -1,5 +1,7 @@
 # AIVoiceControl
 
+[English](README.md) · **Français**
+
 Assistant vocal pour l'ordinateur, en français (et en anglais) :
 
 - **dictée** dans n'importe quelle application, transcrite sur l'ordinateur (Whisper) ;
