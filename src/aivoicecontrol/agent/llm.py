@@ -7,6 +7,7 @@ Free models come and go, hence the list.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -66,6 +67,10 @@ class LlmReply:
 
 
 GONE_S = 3600.0  # a model answering 404 is set aside this long
+# A whole answer, reasoning included. httpx's timeout only counts the silence between two
+# pieces received, and OpenRouter keeps a slow request alive with blank lines: a model
+# reasoning in a loop up to its token limit was waited for 1 202 s (18 December 2026).
+ANSWER_TIMEOUT_S = 90.0
 
 
 class LlmClient:
@@ -76,11 +81,13 @@ class LlmClient:
         api_key: str | None,
         models: list[str],
         timeout_s: float = 30.0,
+        answer_timeout_s: float = ANSWER_TIMEOUT_S,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         if not models:
             raise LlmError("No language model configured ([llm] models)")
         self.models = list(models)
+        self.answer_timeout_s = answer_timeout_s
         headers = {"X-Title": "AIVoiceControl"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -138,7 +145,17 @@ class LlmClient:
                 body["tool_choice"] = tool_choice
             t = time.perf_counter()
             try:
-                resp = await self._client.post("/chat/completions", json=body)
+                resp = await asyncio.wait_for(
+                    self._client.post("/chat/completions", json=body), self.answer_timeout_s
+                )
+            except TimeoutError:
+                failures.append(f"{model}: no answer within {self.answer_timeout_s:.0f} s")
+                log.warning(
+                    "LLM %s gave no answer within %.0f s, trying the next model",
+                    model,
+                    self.answer_timeout_s,
+                )
+                continue
             except httpx.HTTPError as exc:
                 failures.append(f"{model}: {type(exc).__name__}")
                 log.warning("LLM %s unreachable (%s), trying the next model", model, exc)
@@ -164,6 +181,15 @@ class LlmClient:
                 continue
             self._gone.pop(model, None)
             reply = _parse_reply(data, model, latency)
+            if not reply.content and not reply.tool_calls and _cut_short(data):
+                # reasoned up to its token limit without saying or doing anything
+                failures.append(f"{model}: cut short at its length limit, empty answer")
+                log.warning(
+                    "LLM %s stopped at its length limit with an empty answer (%.0f s), trying the next model",
+                    model,
+                    latency,
+                )
+                continue
             reply.failures = failures
             if reply.usage is not None:
                 reply.usage.tools = len(offered or [])
@@ -204,6 +230,16 @@ def _json(resp: httpx.Response) -> Any:
         return resp.json()
     except ValueError:
         return {}
+
+
+def _cut_short(data: dict[str, Any]) -> bool:
+    """Whether the answer stopped at the token limit rather than ending on its own."""
+    choice = data["choices"][0]
+    return choice.get("finish_reason") == "length" or choice.get("native_finish_reason") in (
+        "length",
+        "max_tokens",
+        "MAX_TOKENS",
+    )
 
 
 def _number(value: Any) -> int:

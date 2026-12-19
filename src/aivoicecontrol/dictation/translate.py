@@ -166,7 +166,13 @@ def _create_llm(config: Config) -> LlmClient:
         key = resolve_llm_api_key(llm)
     except OSError as exc:
         raise LlmError(f"Cannot read the LLM API key file: {exc}") from exc
-    return LlmClient(base_url=llm.api_base_url, api_key=key, models=llm.models, timeout_s=TIMEOUT_S)
+    return LlmClient(
+        base_url=llm.api_base_url,
+        api_key=key,
+        models=llm.models,
+        timeout_s=TIMEOUT_S,
+        answer_timeout_s=TIMEOUT_S,
+    )
 
 
 _TAGS = re.compile(r"</?(?:text|before|translation)>", re.IGNORECASE)

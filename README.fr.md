@@ -178,6 +178,7 @@ api_base_url = "https://openrouter.ai/api/v1"
 models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
 quick_paths = true               # commandes fréquentes faites sans le modèle
 context_exchanges = 5            # échanges récents donnés au modèle
+answer_timeout_s = 90.0          # au-delà (réflexion comprise), le modèle suivant prend la main
 
 [tts]
 enabled = true
@@ -228,7 +229,7 @@ Une commande (touche Maj droite, prénom, ou `aivc ask "…"`) part au modèle d
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (carnets de Thunderbird), messages reçus, pièces jointes |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | nouveau message ou réponse remplis dans la messagerie ; l'envoyer |
 
-Le mail passe par Thunderbird, ou par Gmail dans le navigateur (`[desktop] gmail`, onglet « Bureau » : le navigateur garde le compte connecté, l'assistant ne reçoit jamais de mot de passe).
+Le mail passe par Thunderbird, ou par Gmail dans le navigateur (`[desktop] gmail`, onglet « Bureau » : le navigateur garde le compte connecté, l'assistant ne reçoit jamais de mot de passe ; Gmail en français ou en anglais, quelle que soit la langue de l'assistant).
 
 L'assistant a aussi ses propres outils : changer ses réglages à la voix (voix, réponses à voix haute, ponctuation, modèle, autorisations, application par défaut, dictée traduite), programmer des rappels et des tâches, lancer des macros, planifier une demande longue.
 
@@ -304,7 +305,7 @@ Principaux mots-clés : « Jason » seul (attend la demande), « Jason, dictée 
 
 ## Anglais et traductions
 
-Avec `language = "en"` (choisi d'office sur un système qui n'est ni en français ni en anglais), tout passe en anglais : ponctuation dictée (« comma », « period », « new line », « question mark », « open quotes »…), commandes mains libres (« never mind », « stop listening », « dictation », « I'm done », « yes » / « no »), aide-mémoire, commandes rapides, phrases dites et fenêtres. Le modèle de langage reçoit toujours ses consignes en français, avec celle de répondre en anglais. Pas encore en anglais : Gmail dans le navigateur (lu par ses libellés français), les messages de `aivc run` et l'installateur Windows.
+Avec `language = "en"` (choisi d'office sur un système qui n'est ni en français ni en anglais), tout passe en anglais : ponctuation dictée (« comma », « period », « new line », « question mark », « open quotes »…), commandes mains libres (« never mind », « stop listening », « dictation », « I'm done », « yes » / « no »), aide-mémoire, commandes rapides, phrases dites et fenêtres. Le modèle de langage reçoit toujours ses consignes en français, avec celle de répondre en anglais. Pas encore en anglais : les messages de `aivc run` et l'installateur Windows.
 
 La **dictée traduite** (menu de l'icône, ou à la voix) fait traduire le texte dicté par le modèle avant de le taper.
 

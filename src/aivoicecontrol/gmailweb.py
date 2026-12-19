@@ -16,8 +16,9 @@ page through accessibility and acts in it as the user would. Seen with Firefox (
   « Joindre » button opens the desktop's file dialog, unreadable under COSMIC;
 - recipients given by name are looked up in Google Contacts (its search page).
 
-The page is read in French (Gmail's labels and messages): another language of the interface is
-not understood. Linux only for now (AT-SPI).
+The page is read by Gmail's labels and messages, in French or in English (December 2026): the
+language of Gmail is the Google account's, not the assistant's, so both are always understood.
+Another language of the interface is not. Linux only for now (AT-SPI).
 """
 
 from __future__ import annotations
@@ -104,21 +105,31 @@ def leaf_texts(node: Node, skip: Callable[[Node], bool] = lambda n: False) -> li
 MONTHS = {
     "janv": 1, "fevr": 2, "mars": 3, "avr": 4, "mai": 5, "juin": 6, "juil": 7, "aout": 8,
     "sept": 9, "oct": 10, "nov": 11, "dec": 12,
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9,
 }  # fmt: skip
-DATE = re.compile(r"(\d{1,2}) ([a-z]+)\.? (\d{4}),? (\d{1,2}):(\d{2})")
+_CLOCK = r",? (?:at )?(\d{1,2}):(\d{2})(?: ?([ap])\.?m\b\.?)?"
+DATE = re.compile(r"(\d{1,2}) ([a-z]+)\.? (\d{4})" + _CLOCK)  # « 14 déc. 2026 20:09 », « 14 Dec 2026, 20:09 »
+DATE_US = re.compile(r"([a-z]+)\.? (\d{1,2}), (\d{4})" + _CLOCK)  # « Dec 14, 2026, 8:09 PM »
 
 
 def parse_date(text: str) -> datetime | None:
-    """« lun. 14 déc. 2026 20:09 » (the date Gmail gives every line of a list) → its datetime."""
-    found = DATE.search(normalize(clean(text)))
-    if not found:
+    """« lun. 14 déc. 2026 20:09 », « Mon, Dec 14, 2026, 8:09 PM » (the date Gmail gives every
+    line of a list) → its datetime."""
+    plain = normalize(clean(text)).replace("\u202f", " ")
+    if found := DATE.search(plain):
+        day, month, year, hour, minute, half = found.groups()
+    elif found := DATE_US.search(plain):
+        month, day, year, hour, minute, half = found.groups()
+    else:
         return None
-    day, month, year, hour, minute = found.groups()
     number = MONTHS.get(month[:4]) or MONTHS.get(month[:3])
     if number is None:
         return None
+    hours = int(hour)
+    if half:  # 12-hour clock: 12:05 AM is 00:05, 12:05 PM 12:05
+        hours = hours % 12 + (12 if half == "p" else 0)
     try:
-        return datetime(int(year), number, int(day), int(hour), int(minute))
+        return datetime(int(year), number, int(day), hours, int(minute))
     except ValueError:
         return None
 
@@ -187,7 +198,7 @@ def rows(document: Node) -> list[Row]:
         date = next((d for c in cells if (d := parse_date(c.name))), None)
         found.append(
             Row(
-                unread=normalize(box.name).startswith("non lu"),
+                unread=normalize(box.name).startswith(("non lu", "unread")),
                 senders=senders or "?",
                 subject=subject or "(aucun objet)",
                 snippet=snippet,
@@ -199,11 +210,16 @@ def rows(document: Node) -> list[Row]:
     return found
 
 
-EMPTY = ("aucune conversation", "aucun message", "aucun resultat", "aucun brouillon", "aucun message n'a")
+EMPTY = (
+    "aucune conversation", "aucun message", "aucun resultat", "aucun brouillon",
+    "no conversations", "no messages", "no matches", "no sent messages", "no starred messages", "no results",
+    "you don't have any", "you don’t have any", "nothing in", "no snoozed", "no important",
+)  # fmt: skip
 
 
 def is_empty_list(document: Node) -> bool:
-    """« Aucune conversation avec ce libellé n'a été trouvée. », « Aucun message ne correspond… »"""
+    """« Aucune conversation avec ce libellé n'a été trouvée. », « Aucun message ne correspond… »,
+    « No conversations with this label », « No messages matched your search »…"""
     return any(
         normalize(_name(n) or _text(n)).startswith(EMPTY)
         for n in walk(document)
@@ -211,23 +227,27 @@ def is_empty_list(document: Node) -> bool:
     )
 
 
-INBOX_LINK = re.compile(r"^boite de reception(?: (\d+) messages? non lus?)?$")
+INBOX_LINK = re.compile(
+    r"^(?:boite de reception(?: (\d+) messages? non lus?)?|inbox(?:,? (\d+) unread(?: messages?)?)?)$"
+)
 
 
 def unread_count(document: Node) -> int | None:
     """Unread messages of the inbox, from the link of the side menu (on every page of Gmail):
-    « Boîte de réception 3 messages non lus », or just « Boîte de réception »: none."""
+    « Boîte de réception 3 messages non lus » (« Inbox 3 unread »), or just « Boîte de
+    réception » (« Inbox »): none."""
     for node in walk(document):
         if node.role == "link" and (found := INBOX_LINK.match(normalize(_name(node)))):
-            return int(found.group(1) or 0)
+            return int(found.group(1) or found.group(2) or 0)
     return None
 
 
-ACCOUNT = re.compile(r"^compte google (.*?)\s*\(([^)]+@[^)]+)\)$", re.IGNORECASE)
+ACCOUNT = re.compile(r"^(?:compte google|google account):? (.*?)\s*\(([^)]+@[^)]+)\)$", re.IGNORECASE)
 
 
 def own_identity(document: Node) -> tuple[str, str] | None:
-    """(name, address) of the account, from Google's button « Compte Google Name (address) »."""
+    """(name, address) of the account, from Google's button « Compte Google Name (address) »
+    (« Google Account: Name (address) »)."""
     for node in walk(document):
         if node.role == "button" and (found := ACCOUNT.match(_name(node))):
             return found.group(1).strip(), found.group(2).strip().lower()
@@ -238,11 +258,11 @@ def folder_labels(document: Node) -> list[str]:
     """The folders (labels) of the side menu: « Boîte de réception », « Achats »…"""
     names = []
     for node in walk(document):
-        if node.role == "section" and _name(node) == "Libellés":
+        if node.role == "section" and _name(node) in ("Libellés", "Labels"):
             for link in walk(node):
                 if link.role == "link":
                     text = " ".join(leaf_texts(link)) or _name(link)
-                    text = re.sub(r"\s+contient un menu$", "", text).strip()
+                    text = re.sub(r"\s+(?:contient un menu|has menu)$", "", text).strip()
                     if text and text not in names:
                         names.append(text)
     return names
@@ -252,16 +272,21 @@ def folder_labels(document: Node) -> list[str]:
 class Message:
     sender: str  # name, as Gmail shows it
     address: str  # when Gmail shows it (someone not in the contacts, or the message open)
-    when: str  # « 20:06 », « 14 déc. 2026, 18:54 »
+    when: str  # « 20:06 », « 14 déc. 2026, 18:54 », « 8:06 PM », « Dec 14, 2026, 6:54 PM »
     text: str
     shown: bool  # its whole text (a message Gmail folds shows only its beginning)
 
 
 TIME = re.compile(r"\d{1,2}:\d{2}")
-NOISE = ("ce message semble etre en", "traduire en", "afficher le contenu abrege")
+NOISE = (
+    "ce message semble etre en", "traduire en", "afficher le contenu abrege",
+    "this message seems to be in", "translate to", "show trimmed content",
+)  # fmt: skip
 
 
-ATTACHED = re.compile(r"(une|\d+) pieces? jointes?|•? *analyse par gmail")
+ATTACHED = re.compile(
+    r"(une|\d+) pieces? jointes?|•? *analyse par gmail|(one|\d+) attachments?|•? *scanned by gmail"
+)
 
 
 def _noise(text: str) -> bool:
@@ -274,13 +299,20 @@ def _not_text(node: Node) -> bool:
     """The parts of a message shown that aren't its text: its header (a table), Gmail's buttons,
     the attachments' previews (their names are listed apart)."""
     return node.role in ("table", "button", "heading", "image") or (
-        node.role == "link" and normalize(_name(node)).startswith("previsualiser la piece jointe")
+        node.role == "link"
+        and normalize(_name(node)).startswith(("previsualiser la piece jointe", "preview attachment"))
     )
+
+
+STARRED = ("non suivi", "suivi", "not starred", "starred")  # the star of each message
+REPLY = ("Répondre", "Reply")
+REPLY_ALL = ("Répondre à tous", "Reply all", "Reply to all")
+AGO = re.compile(r"\s*\((?:il y a [^)]*|[^)]* ago)\)")
 
 
 def _is_message(node: Node) -> bool:
     return node.role == "list item" and any(
-        c.role == "check box" and normalize(_name(c)) in ("non suivi", "suivi") for c in walk(node)
+        c.role == "check box" and normalize(_name(c)) in STARRED for c in walk(node)
     )
 
 
@@ -301,8 +333,11 @@ def messages(document: Node) -> list[Message]:
         when = next(  # the innermost (the one around it also holds « Pièces jointes », « Non suivi »)
             (_name(c) for c in dated if not any(d is not c and id(d) in ids for d in walk(c))), ""
         )
-        when = re.sub(r"\s*\(il y a [^)]*\)", "", when).replace("Non suivi", "").replace("Suivi", "").strip()
-        shown = any(n.role == "button" and _name(n) == "Répondre" for n in walk(item))
+        when = AGO.sub("", when)
+        for star in ("Non suivi", "Suivi", "Not starred", "Starred"):
+            when = when.replace(star, "")
+        when = when.strip()
+        shown = any(n.role == "button" and _name(n) in REPLY for n in walk(item))
         if shown:  # the text: what follows the header (a table: sender, date, buttons, « À moi »)
             texts = leaf_texts(item, skip=_not_text)
         else:  # folded: its first words only, in the last cell
@@ -317,15 +352,13 @@ def messages(document: Node) -> list[Message]:
 
 def reply_button(document: Node, everyone: bool) -> Node | None:
     """« Répondre à tous » (at the bottom, only with several people), else the last message's
-    « Répondre »."""
-    buttons = [
-        n for n in walk(document) if n.role == "button" and _name(n) in ("Répondre", "Répondre à tous")
-    ]
-    if everyone and (all_ := [b for b in buttons if _name(b) == "Répondre à tous"]):
+    « Répondre » (« Reply all », « Reply »)."""
+    buttons = [n for n in walk(document) if n.role == "button" and _name(n) in REPLY + REPLY_ALL]
+    if everyone and (all_ := [b for b in buttons if _name(b) in REPLY_ALL]):
         return all_[-1]
     if everyone:
         return None
-    replies = [b for b in buttons if _name(b) == "Répondre"]
+    replies = [b for b in buttons if _name(b) in REPLY]
     return replies[-1] if replies else None
 
 
@@ -345,7 +378,8 @@ def contacts(document: Node) -> list[Contact]:
     return list(dict.fromkeys(found))
 
 
-BODY = "Corps du message"
+BODY = ("Corps du message", "Message Body", "Message body")
+SEND = ("Envoyer", "Send")
 
 
 @dataclass
@@ -359,13 +393,14 @@ NAMING_ROLES = ("landmark", "dialog", "region", "form", "section")
 
 def composes(document: Node) -> list[Compose]:
     """The messages being written on the page (a new one, an answer under its conversation):
-    the smallest parts holding both a « Corps du message » field and an « Envoyer » button."""
+    the smallest parts holding both a « Corps du message » field and an « Envoyer » button
+    (« Message Body », « Send »)."""
     found: list[Compose] = []
 
     def holds(node: Node) -> bool:
         names = [(n.role, _name(n)) for n in walk(node)]
-        return any(r in ("entry", "text") and n == BODY for r, n in names) and any(
-            r == "button" and n.startswith("Envoyer") for r, n in names
+        return any(r in ("entry", "text") and n in BODY for r, n in names) and any(
+            r == "button" and n.startswith(SEND) for r, n in names
         )
 
     def visit(node: Node, named: str) -> None:
@@ -383,7 +418,7 @@ def composes(document: Node) -> list[Compose]:
 
 
 def body_field(compose: Compose) -> Node | None:
-    return next((n for n in walk(compose.node) if n.role in ("entry", "text") and _name(n) == BODY), None)
+    return next((n for n in walk(compose.node) if n.role in ("entry", "text") and _name(n) in BODY), None)
 
 
 def has_text(document: Node, *wanted: str) -> bool:
@@ -403,23 +438,27 @@ class Folder:
     label: str  # as said to the user
     fragment: str  # of the address: « inbox », « label/Achats »
     search: str  # Gmail's search operator: « in:inbox », « label:achats »
-    title: str  # the page's title starts so
+    titles: tuple[str, ...]  # the page's title starts so (French, English)
 
 
 SYSTEM_FOLDERS = (
-    (("boite de reception", "reception", "inbox", "boite", "courrier entrant"),
-     Folder("boîte de réception", "inbox", "in:inbox", "Boîte de réception")),
-    (("messages envoyes", "envoyes", "sent", "envoi", "elements envoyes"),
-     Folder("messages envoyés", "sent", "in:sent", "Messages envoyés")),
-    (("brouillons", "brouillon", "drafts"), Folder("brouillons", "drafts", "in:drafts", "Brouillons")),
-    (("messages suivis", "suivis", "favoris", "etoiles", "starred"),
-     Folder("messages suivis", "starred", "is:starred", "Messages suivis")),
-    (("en attente", "snoozed"), Folder("en attente", "snoozed", "in:snoozed", "En attente")),
-    (("importants", "important"), Folder("importants", "imp", "is:important", "Important")),
-    (("tous les messages", "tous", "all mail", "archives"),
-     Folder("tous les messages", "all", "", "Tous les messages")),
-    (("spam", "spams", "indesirables", "courrier indesirable"), Folder("spam", "spam", "in:spam", "Spam")),
-    (("corbeille", "trash", "supprimes"), Folder("corbeille", "trash", "in:trash", "Corbeille")),
+    (("boite de reception", "reception", "inbox", "boite", "courrier entrant", "in box"),
+     Folder("boîte de réception", "inbox", "in:inbox", ("Boîte de réception", "Inbox"))),
+    (("messages envoyes", "envoyes", "sent", "envoi", "elements envoyes", "sent mail", "sent messages",
+      "sent items", "outbox"),
+     Folder("messages envoyés", "sent", "in:sent", ("Messages envoyés", "Sent Mail", "Sent"))),
+    (("brouillons", "brouillon", "drafts", "draft"),
+     Folder("brouillons", "drafts", "in:drafts", ("Brouillons", "Drafts"))),
+    (("messages suivis", "suivis", "favoris", "etoiles", "starred", "starred messages", "favorites"),
+     Folder("messages suivis", "starred", "is:starred", ("Messages suivis", "Starred"))),
+    (("en attente", "snoozed"), Folder("en attente", "snoozed", "in:snoozed", ("En attente", "Snoozed"))),
+    (("importants", "important"), Folder("importants", "imp", "is:important", ("Important",))),
+    (("tous les messages", "tous", "all mail", "archives", "all messages", "archive", "all"),
+     Folder("tous les messages", "all", "", ("Tous les messages", "All Mail"))),
+    (("spam", "spams", "indesirables", "courrier indesirable", "junk", "junk mail"),
+     Folder("spam", "spam", "in:spam", ("Spam",))),
+    (("corbeille", "trash", "supprimes", "bin", "deleted", "deleted items"),
+     Folder("corbeille", "trash", "in:trash", ("Corbeille", "Trash", "Bin"))),
 )  # fmt: skip
 INBOX = SYSTEM_FOLDERS[0][1]
 
@@ -429,7 +468,8 @@ def find_folder(wanted: str | None, labels: list[str]) -> Folder | None:
     if not wanted or not wanted.strip():
         return INBOX
     key = normalize(clean(wanted)).strip(" «»\"'")
-    key = re.sub(r"^(le |la |les |dossier |libelle |l')+", "", key).strip()
+    key = re.sub(r"^(le |la |les |dossier |libelle |l'|the |my |folder |label )+", "", key).strip()
+    key = re.sub(r" (folder|label)$", "", key).strip()
     for words, folder in SYSTEM_FOLDERS:
         if key in words:
             return folder
@@ -442,7 +482,7 @@ def find_folder(wanted: str | None, labels: list[str]) -> Folder | None:
 
 def label_folder(label: str) -> Folder:
     return Folder(
-        f"libellé « {label} »", "label/" + quote_plus(label), "label:" + _label_word(label), f'"{label}"'
+        f"libellé « {label} »", "label/" + quote_plus(label), "label:" + _label_word(label), (f'"{label}"',)
     )
 
 
@@ -483,7 +523,7 @@ def page_title(title: str, account: str) -> str:
 
 
 def is_compose_title(title: str) -> bool:
-    return normalize(clean(title)).startswith("nouveau message")
+    return normalize(clean(title)).startswith(("nouveau message", "new message", "compose mail"))
 
 
 LOGIN_TITLES = (
@@ -744,21 +784,22 @@ def press_in(window: wayland.Window | None, keys: str) -> None:
 # --- what the mail tools do -------------------------------------------------------------------
 
 
+SEARCH_TITLES = ("Résultats de recherche", "Search results")
+SEARCH_FIELDS = ("Rechercher dans les messages", "Search mail", "Search in mail")
+
+
 def _accept_list(folder: Folder | None, query: str | None) -> Callable[[Place, Node], bool]:
     """The page of a folder or a search, loaded: its lines, or the words « aucune conversation »."""
 
     def accept(place: Place, tree: Node) -> bool:
         title = place.title
         if query is not None:
-            if not title.startswith("Résultats de recherche"):
+            if not title.startswith(SEARCH_TITLES):
                 return False
-            field_ = next(
-                (n for n in walk(tree) if n.role == "entry" and _name(n) == "Rechercher dans les messages"),
-                None,
-            )
+            field_ = next((n for n in walk(tree) if n.role == "entry" and _name(n) in SEARCH_FIELDS), None)
             if field_ is None or " ".join(field_.text.split()) != " ".join(query.split()):
                 return False
-        elif folder is not None and not title.startswith(folder.title):
+        elif folder is not None and not title.startswith(folder.titles):
             return False
         return bool(rows(tree)) or is_empty_list(tree)
 
@@ -786,11 +827,14 @@ async def list_rows(gmail: Gmail, folder: str | None, unread_only: bool) -> tupl
 
 async def watch_rows(gmail: Gmail) -> tuple[int | None, list[Row] | None, Node]:
     """For a watch: what Gmail's tab says without touching it (the tab opened when there is
-    none): the unread count, and the inbox's lines when it shows the inbox."""
+    none): the unread count, and the inbox's lines when it shows the inbox (a tab of Gmail
+    showing the inbox preferred, when there are several)."""
     async with Accessibility() as a11y:
         place = await gmail.opened(a11y)
+        tabs = gmail_places(await places(a11y), gmail.account)
+        place = next((p for p in tabs if p.title.startswith(INBOX.titles)), place)
         tree = await gmail.read(a11y, place)
-        listed = rows(tree) if place.title.startswith(INBOX.title) else None
+        listed = rows(tree) if place.title.startswith(INBOX.titles) else None
         return unread_count(tree), listed, tree
 
 
@@ -837,12 +881,12 @@ async def open_conversation(
 
 # -- attachments ------------------------------------------------------------------------------
 
-DOWNLOAD = re.compile(r"t[ée]l[ée]charger la pi[èe]ce jointe (.+)", re.IGNORECASE)
+DOWNLOAD = re.compile(r"(?:t[ée]l[ée]charger la pi[èe]ce jointe|download attachment) (.+)", re.IGNORECASE)
 
 
 def attachment_buttons(tree: Node) -> dict[str, Node]:
-    """The conversation's « Télécharger la pièce jointe <name> » buttons by file name (the
-    latest message's, when a file comes again)."""
+    """The conversation's « Télécharger la pièce jointe <name> » (« Download attachment
+    <name> ») buttons by file name (the latest message's, when a file comes again)."""
     found: dict[str, Node] = {}
     for node in walk(tree):
         if node.role == "button" and (named := DOWNLOAD.fullmatch(_name(node).strip())):
@@ -850,11 +894,11 @@ def attachment_buttons(tree: Node) -> dict[str, Node]:
     return found
 
 
-EXPAND_ALL = "tout developper"
+EXPAND_ALL = ("tout developper", "expand all")
 
 
 def _expand_button(tree: Node) -> Node | None:
-    return next((n for n in walk(tree) if n.role == "button" and normalize(_name(n)) == EXPAND_ALL), None)
+    return next((n for n in walk(tree) if n.role == "button" and normalize(_name(n)) in EXPAND_ALL), None)
 
 
 async def expand_all(gmail: Gmail, shown: Shown) -> Shown:
@@ -971,7 +1015,7 @@ def _name_in(window: wayland.Window, name: str) -> None:
     time.sleep(0.2)
 
 
-UNREAD_BUTTON = "marquer comme non lu"
+UNREAD_BUTTON = ("marquer comme non lu", "mark as unread")
 
 
 async def keep_unread(gmail: Gmail, shown: Shown) -> bool:
@@ -1012,7 +1056,7 @@ async def back_home(gmail: Gmail) -> None:
 async def _back_home(gmail: Gmail) -> None:
     async with Accessibility() as a11y:
         place = next(iter(gmail.shown(await places(a11y))), None)
-        if place is None or place.title.startswith(INBOX.title):
+        if place is None or place.title.startswith(INBOX.titles):
             return
         window = await asyncio.to_thread(_compositor_window, place)
         if window is None or not window.active or composes(await gmail.read(a11y, place)):
@@ -1067,7 +1111,7 @@ async def find_contacts_page(gmail: Gmail, name: str) -> list[Contact]:
             if own_identity(tree) is None:
                 return False
             listed = any(n.role == "heading" and _name(n) == "Contacts" for n in walk(tree))
-            return listed or has_text(tree, "aucun resultat", "aucun contact")
+            return listed or has_text(tree, "aucun resultat", "aucun contact", "no results", "no contacts")
 
         place, tree = await gmail.wait(a11y, loaded, among=results, what="la recherche dans Google Contacts")
         identity = own_identity(tree)
@@ -1080,7 +1124,7 @@ async def find_contacts_page(gmail: Gmail, name: str) -> list[Contact]:
 
 
 async def _close_tab(a11y: Accessibility, place: Place) -> None:
-    """The tab closed by its own button (« Fermer l'onglet »)."""
+    """The tab closed by its own button (« Fermer l'onglet », « Close tab »)."""
     if place.tab is None:
         return
     try:
@@ -1088,7 +1132,8 @@ async def _close_tab(a11y: Accessibility, place: Place) -> None:
     except Exception:
         return
     button = next(
-        (n for n in walk(tab) if n.role == "button" and normalize(_name(n)).startswith("fermer")), None
+        (n for n in walk(tab) if n.role == "button" and normalize(_name(n)).startswith(("fermer", "close"))),
+        None,
     )
     if button is not None:
         await click(a11y, button.ref)
@@ -1131,7 +1176,7 @@ async def new_message(
 
         def ready(place: Place, tree: Node) -> bool:
             compose = composes(tree)
-            return bool(compose) and not has_text(tree, "chargement en cours")
+            return bool(compose) and not has_text(tree, "chargement en cours", "loading")
 
         place, tree = await gmail.wait(a11y, ready, among=mine, what="le nouveau message")
         window = _compositor_window(place)
@@ -1171,7 +1216,7 @@ async def attach(
         if p.document.ref != place.document.ref:
             return False
         added = " ".join(_name(n) + " " + _text(n) for n in walk(t))
-        return all(f.name in added for f in files) and not has_text(t, "importation en cours")
+        return all(f.name in added for f in files) and not has_text(t, "importation en cours", "uploading")
 
     _place, tree = await gmail.wait(
         a11y, attached, among=lambda found: [p for p in found if p.document.ref == place.document.ref],
@@ -1211,19 +1256,24 @@ async def send(gmail: Gmail, place: Place, compose_name: str | None) -> str:
             if _sent_marks(after) > sent_before:
                 return ""
             alert = next((a for a in _alerts(after) if a not in alerts_before), None)
-            if alert is not None and not has_text(after, "envoi en cours"):
+            if alert is not None and not has_text(after, "envoi en cours", "sending"):
                 return f"Gmail répond : « {alert} » (message non envoyé)"
         return "Gmail n'a pas confirmé l'envoi à temps : vérifier le message (read_window)"
 
 
 def _sent_marks(tree: Node) -> int:
-    """Gmail's « Message envoyé » notices on the page (an earlier one may still be shown)."""
+    """Gmail's « Message envoyé » (« Message sent ») notices on the page (an earlier one may still
+    be shown)."""
     return sum(
-        1 for n in walk(tree) if n.role == "section" and normalize(_text(n) or _name(n)) == "message envoye"
+        1
+        for n in walk(tree)
+        if n.role == "section"
+        and normalize(_text(n) or _name(n)).rstrip(".") in ("message envoye", "message sent")
     )
 
 
-SENDING = re.compile(r"annuler|envoi\s*(…|\.\.\.|en cours)")  # (« Envoi… Annuler »: not an answer)
+# (« Envoi… Annuler », « Sending… Undo »: not an answer)
+SENDING = re.compile(r"annuler|envoi\s*(…|\.\.\.|en cours)|undo|sending")
 
 
 def _alerts(tree: Node) -> list[str]:

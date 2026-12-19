@@ -61,7 +61,13 @@ def create_llm(config: Config) -> LlmClient:
         key = resolve_llm_api_key(llm)
     except OSError as exc:
         raise LlmError(f"Cannot read the LLM API key file: {exc}") from exc
-    return LlmClient(base_url=llm.api_base_url, api_key=key, models=llm.models, timeout_s=llm.timeout_s)
+    return LlmClient(
+        base_url=llm.api_base_url,
+        api_key=key,
+        models=llm.models,
+        timeout_s=llm.timeout_s,
+        answer_timeout_s=llm.answer_timeout_s,
+    )
 
 
 def quick_paths(config: Config, desktop_file: Path) -> QuickPaths | None:
@@ -99,7 +105,7 @@ async def open_agent(
         env = {
             "AIVC_DESKTOP": json.dumps(dataclasses.asdict(config.desktop)),
             "AIVC_DESKTOP_FILE": str(desktop_file),
-            "AIVC_LANGUAGE": config.language,  # the user's (Gmail in the browser: French only)
+            "AIVC_LANGUAGE": config.language,  # the user's
         }
         specs = server_specs(config.mcp, env)
         try:  # applications driven through their own tools, chosen in the settings

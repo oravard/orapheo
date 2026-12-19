@@ -1889,7 +1889,6 @@ class SettingsDialog(QDialog):
         language = self.language.currentData()
         self.language_note.setVisible(language not in SUPPORTED_LANGUAGES)
         self.nonbreaking.setVisible(language == "fr")  # French typography
-        self.gmail.setEnabled(language == "fr")  # Gmail's page is read by its French labels
 
     def _follow_language_voice(self) -> None:
         """The voice of the language chosen, when the voice is another language's own

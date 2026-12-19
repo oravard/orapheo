@@ -59,11 +59,6 @@ def _gmail() -> gmailweb.Gmail | None:
         raise ToolError(f"adresse du compte Gmail invalide dans les réglages : « {account} »")
     if not sys.platform.startswith("linux"):
         raise ToolError("le mail avec Gmail dans le navigateur n'est pas encore possible sous Windows")
-    if os.environ.get("AIVC_LANGUAGE", "fr") != "fr":  # its page is read by its French labels
-        raise ToolError(
-            "le mail avec Gmail dans le navigateur n'est pas encore possible dans cette langue : seulement "
-            "en français pour l'instant (l'application de messagerie, Thunderbird, marche)"
-        )
     return gmailweb.Gmail(account)
 
 

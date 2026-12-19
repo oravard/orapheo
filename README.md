@@ -178,6 +178,7 @@ api_base_url = "https://openrouter.ai/api/v1"
 models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # tried in order
 quick_paths = true               # frequent commands done without the model
 context_exchanges = 5            # recent exchanges given to the model
+answer_timeout_s = 90.0          # a model silent longer (reasoning included) gives way to the next
 
 [tts]
 enabled = true
@@ -228,7 +229,7 @@ A command (right Shift key, the name, or `aivc ask "…"`) goes to the language 
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (Thunderbird address books), received messages, attachments |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | new message or reply filled in in the mail application; send it |
 
-Mail goes through Thunderbird, or through Gmail in the browser (`[desktop] gmail`, “Desktop” tab: the browser keeps the account signed in, the assistant never gets a password; French Gmail labels only for now).
+Mail goes through Thunderbird, or through Gmail in the browser (`[desktop] gmail`, “Desktop” tab: the browser keeps the account signed in, the assistant never gets a password; Gmail in French or in English, whatever the assistant's language).
 
 The assistant also has its own tools: change its settings by voice (voice, answers read aloud, punctuation, model, permissions, default application, translated dictation), schedule reminders and tasks, run macros, plan a long request.
 
@@ -304,7 +305,7 @@ Main keywords (in English): “Jason” alone (waits for the request), “Jason,
 
 ## English and translations
 
-With `language = "en"` (chosen by default on a system that is neither in French nor in English), everything is in English: dictated punctuation (“comma”, “period”, “new line”, “question mark”, “open quotes”…), hands-free commands (“never mind”, “stop listening”, “dictation”, “I'm done”, “yes” / “no”), cheat sheet, quick commands, sentences said and windows. The language model still gets its instructions in French, with the instruction to answer in English. Not in English yet: Gmail in the browser (read through its French labels), the messages of `aivc run`, the Windows installer and the notices of the archives (except the Linux `README.txt`).
+With `language = "en"` (chosen by default on a system that is neither in French nor in English), everything is in English: dictated punctuation (“comma”, “period”, “new line”, “question mark”, “open quotes”…), hands-free commands (“never mind”, “stop listening”, “dictation”, “I'm done”, “yes” / “no”), cheat sheet, quick commands, sentences said and windows. The language model still gets its instructions in French, with the instruction to answer in English. Not in English yet: the messages of `aivc run`, the Windows installer and the notices of the archives (except the Linux `README.txt`).
 
 **Translated dictation** (icon menu, or by voice) has the model translate the dictated text before it is typed.
 

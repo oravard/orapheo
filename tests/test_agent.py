@@ -44,6 +44,37 @@ def test_llm_falls_back_to_the_next_model():
     assert reply.failures == ["a: HTTP 429 Provider returned error"]
 
 
+def test_a_model_too_slow_to_answer_gives_way_to_the_next():
+    # OpenRouter keeps a slow request alive: only a limit on the whole answer stops it
+    async def handler(request):
+        if json.loads(request.content)["model"] == "a":
+            await asyncio.sleep(5)
+        return completion({"content": "OK"}, "b")
+
+    llm = llm_with(handler)
+    llm.answer_timeout_s = 0.05
+    reply = asyncio.run(llm.chat([{"role": "user", "content": "x"}], []))
+    assert (reply.content, reply.model) == ("OK", "b")
+    assert reply.failures == ["a: no answer within 0 s"]
+
+
+def test_an_empty_answer_cut_at_the_length_limit_gives_way_to_the_next():
+    # Nemotron reasoning up to 131 072 tokens, then nothing (18 December 2026)
+    def handler(request):
+        if json.loads(request.content)["model"] == "a":
+            choice = {"message": {"content": ""}, "finish_reason": "length"}
+            return httpx.Response(200, json={"model": "a", "choices": [choice]})
+        return completion({"content": "OK"}, "b")
+
+    reply = asyncio.run(llm_with(handler).chat([{"role": "user", "content": "x"}], []))
+    assert (reply.content, reply.model) == ("OK", "b")
+    assert reply.failures == ["a: cut short at its length limit, empty answer"]
+    # a text cut short is still an answer
+    cut = {"message": {"content": "Le circuit RC…"}, "finish_reason": "length"}
+    kept = asyncio.run(llm_with(lambda r: httpx.Response(200, json={"choices": [cut]})).chat([], []))
+    assert (kept.content, kept.model) == ("Le circuit RC…", "a")
+
+
 def test_a_model_answering_404_is_not_asked_again_at_each_turn(monkeypatch):
     from aivoicecontrol.agent import llm as llm_module
 

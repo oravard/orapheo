@@ -152,7 +152,8 @@ class LlmConfig:
         ]
     )
     api_key_file: str | None = None
-    timeout_s: float = 30.0  # per request
+    timeout_s: float = 30.0  # network: connecting, or silence between two pieces received
+    answer_timeout_s: float = 90.0  # a model's whole answer, reasoning included: next model after
     max_turns: int = 15  # model calls per command (each may call tools: reading, acting, checking…)
     plan_max_turns: int = 40  # for a command the model planned in several steps (agent/plan.py)
     context_exchanges: int = 5  # recent exchanges given to the model (0: each request on its own)

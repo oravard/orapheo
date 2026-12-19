@@ -170,7 +170,7 @@ def test_folders_by_their_usual_names():
     assert g.find_folder("Envoyés", labels).fragment == "sent"
     assert g.find_folder("la corbeille", labels).search == "in:trash"
     achats = g.find_folder("achats", labels)
-    assert (achats.fragment, achats.search, achats.title) == ("label/Achats", "label:achats", '"Achats"')
+    assert (achats.fragment, achats.search, achats.titles) == ("label/Achats", "label:achats", ('"Achats"',))
     assert g.find_folder("factures", labels).search == "label:mes-factures"
     assert g.find_folder("Vacances", labels) is None
 
@@ -595,3 +595,151 @@ def test_attachment_saved_from_gmail_into_the_folder_asked(with_gmail, monkeypat
     with pytest.raises(ToolError, match="aucune pièce jointe « devis »"):
         mail.save_attachment(sender="Camille", names=["devis"])
     assert len(kept) == 2 and len(mail.went_home) == 2  # opened all the same: put back
+
+
+# --- Gmail in English (its language is the Google account's, not the assistant's) -------------
+
+
+def test_dates_of_gmail_in_english():
+    assert g.parse_date("Mon, Dec 14, 2026, 8:09 PM") == datetime(2026, 12, 14, 20, 9)
+    assert g.parse_date("Mon, Dec 14, 2026, 8:09 AM") == datetime(2026, 12, 14, 8, 9)
+    assert g.parse_date("Mon, Dec 14, 2026, 12:05 AM") == datetime(2026, 12, 14, 0, 5)
+    assert g.parse_date("Mon, Dec 14, 2026, 12:05 PM") == datetime(2026, 12, 14, 12, 5)
+    assert g.parse_date("Mon 14 Dec 2026, 20:09") == datetime(2026, 12, 14, 20, 9)  # English (UK)
+    assert g.parse_date("Sep 3, 2026, 9:00 AM") == datetime(2026, 9, 3, 9, 0)
+    assert g.parse_date("lun. 14 déc. 2026 20:09") == datetime(2026, 12, 14, 20, 9)
+
+
+def _node(role: str, name: str = "", children=(), text: str = "") -> Node:
+    node = Node((":1.1", f"/{next(_refs)}"), role=role, name=name, states=0, interfaces=[], text=text)
+    node.children = list(children)
+    return node
+
+
+def test_side_menu_of_gmail_in_english():
+    menu = _node(
+        "document web",
+        children=[
+            _node("link", "Inbox 3 unread"),
+            _node("button", "Google Account: Camille Essai (camille.essai@gmail.com)"),
+            _node(
+                "section",
+                "Labels",
+                [_node("link", "Inbox", [_node("static", text="Inbox")]), _node("link", "Shopping has menu")],
+            ),
+        ],
+    )
+    assert g.unread_count(menu) == 3
+    assert g.unread_count(_node("document web", children=[_node("link", "Inbox")])) == 0
+    assert g.own_identity(menu) == ("Camille Essai", ACCOUNT)
+    assert g.folder_labels(menu) == ["Inbox", "Shopping"]
+
+
+def test_folders_said_in_english():
+    labels = ["Inbox", "Shopping"]
+    assert g.find_folder("the inbox", labels) is g.INBOX
+    assert g.find_folder("Sent Mail", labels).fragment == "sent"
+    assert g.find_folder("my drafts folder", labels).fragment == "drafts"
+    assert g.find_folder("junk", labels).fragment == "spam"
+    assert g.find_folder("Shopping", labels).search == "label:shopping"
+    assert "Inbox (2)".startswith(g.INBOX.titles) and "Sent Mail".startswith(g.SYSTEM_FOLDERS[1][1].titles)
+
+
+def test_a_message_and_its_buttons_in_english():
+    item = _node(
+        "list item",
+        children=[
+            _node("heading", "Gérard Martin gerard.martin@gmail.com"),
+            _node("table cell", "8:06 PM (2 hours ago) Not starred", [_node("check box", "Not starred")]),
+            _node("button", "Reply"),
+            _node("section", children=[_node("static", text="See you tomorrow.")]),
+            _node("static", text="One attachment"),
+            _node("static", text="• Scanned by Gmail"),
+            _node("button", "Download attachment Fiche de sortie.odt"),
+        ],
+    )
+    thread = _node(
+        "document web", children=[item, _node("button", "Expand all"), _node("button", "Reply all")]
+    )
+    (message,) = g.messages(thread)
+    assert (message.sender, message.address, message.when) == (
+        "Gérard Martin",
+        "gerard.martin@gmail.com",
+        "8:06 PM",
+    )
+    assert message.shown and message.text == "See you tomorrow."
+    assert g.reply_button(thread, everyone=True).name == "Reply all"
+    assert g.reply_button(thread, everyone=False).name == "Reply"
+    assert list(g.attachment_buttons(thread)) == ["Fiche de sortie.odt"]
+    assert g._expand_button(thread) is not None
+
+
+def test_a_message_being_written_in_english():
+    compose = _node(
+        "dialog",
+        "New Message",
+        [_node("entry", "Message Body"), _node("button", "Send ‪(Ctrl-Enter)‬")],
+    )
+    page_ = _node("document web", children=[compose])
+    (found,) = g.composes(page_)
+    assert found.name == "New Message" and g.body_field(found) is not None
+    assert g.is_compose_title("New Message")
+    assert g._sent_marks(_node("document web", children=[_node("section", "Message sent")])) == 1
+    sending = _node("document web", children=[_node("alert", "Sending... Undo")])
+    assert g._alerts(sending) == []
+
+
+def test_empty_lists_and_unread_lines_in_english():
+    assert g.is_empty_list(
+        _node("document web", children=[_node("table cell", "No conversations with this label")])
+    )
+    assert g.is_empty_list(
+        _node("document web", children=[_node("table cell", "No messages matched your search.")])
+    )
+
+
+# pages captured from Firefox with the test account's Google language set to English (19 December
+# 2026): the inbox, an empty label, a search without results, a message being written, and a
+# conversation with its attachment and an answer open under it
+
+
+def test_english_inbox_captured():
+    inbox = page("en_inbox")
+    found = g.rows(inbox)
+    first, second = found[0], found[1]
+    assert first.unread and first.senders == "Google" and first.date == datetime(2026, 12, 18, 23, 58)
+    assert not second.unread and second.senders == "me, Gérard (2)"
+    assert second.subject == "Rendez-vous au musée lundi à 9h"
+    assert second.attachments == ["Essai assistant - sortie au musée (corrigé).docx"]
+    assert second.date == datetime(2026, 12, 15, 8, 32)  # « Tue, Dec 15, 2026, 8:32 AM »
+    assert g.unread_count(inbox) == 1
+    assert g.own_identity(inbox) == ("Camille Essai", ACCOUNT)
+    assert g.folder_labels(inbox) == ["Inbox", "Starred", "Snoozed", "Sent", "Drafts", "Purchases"]
+    assert not g.is_empty_list(inbox)
+
+
+def test_english_empty_lists_captured():
+    assert g.is_empty_list(page("en_label_empty")) and not g.rows(page("en_label_empty"))
+    assert g.is_empty_list(page("en_search_empty"))  # « No matches »
+
+
+def test_english_conversation_captured():
+    thread = page("en_thread")
+    (message,) = g.messages(thread)
+    assert (message.sender, message.address, message.when) == ("Camille Essai", ACCOUNT, "10:02 AM")
+    # (followed here by the recipient of the answer open under it)
+    assert message.shown and message.text.startswith("Hello,\nthis is an English test of the assistant.")
+    assert list(g.attachment_buttons(thread)) == ["essai-en-331.txt"]
+    assert g.reply_button(thread, everyone=False).name == "Reply"
+    assert any(
+        normalized.startswith(g.UNREAD_BUTTON) for normalized in (n.name.lower() for n in g.walk(thread))
+    )
+    (answer,) = g.composes(thread)  # the answer opened under it
+    assert g.body_field(answer) is not None
+
+
+def test_english_new_message_captured():
+    compose = page("en_compose")
+    assert g.is_compose_title(g.page_title(compose.name, ACCOUNT))  # « Compose Mail »
+    (found,) = g.composes(compose)
+    assert g.body_field(found) is not None
