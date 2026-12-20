@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from orapheo.agent import eu
 from orapheo.agent.permissions import stricter_fallbacks
 from orapheo.agent.tools import ServerSpec, spec_from_entry
 from orapheo.agent.trust import (
@@ -511,6 +512,29 @@ class SettingsDialog(QDialog):
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
+        self.llm_eu = QCheckBox(tr("Serveurs européens quand le modèle en a (OpenRouter)"))
+        self.llm_eu.setToolTip(
+            tr(
+                "Le modèle tourne alors en Europe (chez Google ou Amazon pour Claude), un peu plus "
+                "cher (+10 % pour Claude Haiku). Un modèle sans serveur européen (les modèles gratuits "
+                "de NVIDIA) est utilisé comme avant. La demande passe toujours par OpenRouter, "
+                "aux États-Unis."
+            )
+        )
+        form.addRow("", self.llm_eu)
+        self.llm_eu_note = QLabel()
+        self.llm_eu_note.setWordWrap(True)
+        self.llm_eu_note.hide()
+        form.addRow("", self.llm_eu_note)
+        self._eu_signals = _EuSignals()
+        self._eu_signals.done.connect(self._eu_found)
+        self._eu_timer = QTimer(self)
+        self._eu_timer.setSingleShot(True)
+        self._eu_timer.setInterval(1000)  # models being typed: asked once the typing stops
+        self._eu_timer.timeout.connect(self._look_up_eu)
+        self.llm_eu.toggled.connect(self._look_up_eu)
+        self.llm_models.textChanged.connect(self._eu_timer.start)
+        self.llm_api_base_url.textChanged.connect(self._eu_timer.start)
         self.llm_api_key = QLineEdit()
         self.llm_api_key.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow(tr("Clé API :"), self.llm_api_key)
@@ -676,6 +700,52 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.confirm_stop)
         self._update_profile_buttons()
         return page
+
+    def _listed_models(self) -> list[str]:
+        return [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]
+
+    def _look_up_eu(self, *_args) -> None:
+        """Under « Serveurs européens… »: which models will run in Europe (asked in a thread)."""
+        self._eu_timer.stop()
+        models = self._listed_models()
+        if not self.llm_eu.isChecked() or not models:
+            self.llm_eu_note.hide()
+            return
+        self.llm_eu_note.show()
+        if not eu.applies(self.llm_api_base_url.text(), True):
+            self.llm_eu_note.setText(tr("Sans effet : seulement avec l'adresse d'OpenRouter."))
+            return
+        self.llm_eu_note.setText(tr("Recherche des serveurs européens de chaque modèle…"))
+        threading.Thread(target=self._eu_worker, args=(models,), name="eu-servers", daemon=True).start()
+
+    def _eu_worker(self, models: list[str]) -> None:
+        found = eu.lookup_now(models)
+        with contextlib.suppress(RuntimeError):  # the window closed meanwhile
+            self._eu_signals.done.emit((models, found))
+
+    def _eu_found(self, result: tuple[list[str], dict[str, list[tuple[str, str]] | None]]) -> None:
+        models, found = result
+        if models != self._listed_models() or not self.llm_eu.isChecked():
+            return  # changed meanwhile: a newer lookup follows
+        lines = []
+        if there := [m for m in models if found.get(m)]:
+            listed = " ; ".join(
+                f"{m} ({', '.join(dict.fromkeys(name for _, name in found[m] or []))})" for m in there
+            )
+            lines.append(tr("En Europe : {models}.").format(models=listed))
+        if elsewhere := [m for m in models if found.get(m) == []]:
+            lines.append(
+                tr("Sans serveur européen, utilisés comme avant : {models}.").format(
+                    models=", ".join(elsewhere)
+                )
+            )
+        if unknown := [m for m in models if found.get(m) is None]:
+            lines.append(
+                tr(
+                    "Pas de réponse d'OpenRouter pour : {models} (utilisés comme avant s'il ne répond pas)."
+                ).format(models=", ".join(unknown))
+            )
+        self.llm_eu_note.setText("\n".join(lines))
 
     def _update_fallback_note(self, *_args) -> None:
         """C2 (16 December 2026): permissions stay per model; a fallback model more restricted
@@ -1944,6 +2014,7 @@ class SettingsDialog(QDialog):
 
         self.llm_api_base_url.setText(c.llm.api_base_url)
         self.llm_models.setPlainText("\n".join(c.llm.models))
+        self.llm_eu.setChecked(c.llm.eu_servers)
         self.max_turns.setValue(c.llm.max_turns)
         self.context_exchanges.setValue(c.llm.context_exchanges)
         self.context_minutes.setValue(round(c.llm.context_minutes))
@@ -2013,6 +2084,7 @@ class SettingsDialog(QDialog):
 
         c.llm.api_base_url = self.llm_api_base_url.text().strip()
         c.llm.models = [m.strip() for m in self.llm_models.toPlainText().splitlines() if m.strip()]
+        c.llm.eu_servers = self.llm_eu.isChecked()
         c.llm.max_turns = self.max_turns.value()
         c.llm.context_exchanges = self.context_exchanges.value()
         c.llm.context_minutes = float(self.context_minutes.value())
@@ -2178,6 +2250,10 @@ class SettingsDialog(QDialog):
         dialog = KeyCaptureDialog(self)
         if dialog.exec() and dialog.key_name:
             _select(combo or self.hotkey, dialog.key_name, key_label(dialog.key_name))
+
+
+class _EuSignals(QObject):
+    done = Signal(object)  # (models asked about, each one's European servers: agent/eu.lookup_now)
 
 
 class _GmailSignals(QObject):

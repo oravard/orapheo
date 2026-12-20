@@ -189,6 +189,79 @@ def test_llm_error_when_every_model_fails():
         asyncio.run(llm.chat([], []))
 
 
+def test_european_servers_asked_for_where_a_model_has_some():
+    from orapheo.agent.eu import EuLookup, applies
+
+    looked_up = []
+
+    def eu_handler(request):
+        looked_up.append(request.url.path)
+        assert "authorization" not in request.headers  # a public list: no key sent there
+        if "haiku" in request.url.path:
+            endpoints = [
+                {"tag": "google-vertex/europe", "provider_name": "Google"},
+                {"tag": "amazon-bedrock/eu-west-1", "provider_name": "Amazon Bedrock"},
+            ]
+            return httpx.Response(200, json={"data": {"endpoints": endpoints}})
+        if "nemotron" in request.url.path:
+            return httpx.Response(200, json={"data": {"endpoints": []}})
+        return httpx.Response(503, text="down")
+
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if body["model"] == "anthropic/claude-haiku-5.5" and len(bodies) == 1:
+            # its European servers all down: OpenRouter's 404, not a withdrawn model
+            return httpx.Response(404, json={"error": {"message": "No allowed providers are available"}})
+        return completion({"content": "OK"}, body["model"])
+
+    eu_client = httpx.AsyncClient(base_url="https://eu.test/v1", transport=httpx.MockTransport(eu_handler))
+    llm = llm_with(handler, ["anthropic/claude-haiku-5.5", "nvidia/nemotron:free", "other/model"])
+    llm._eu = EuLookup(eu_client)
+
+    async def run():
+        first = await llm.chat([{"role": "user", "content": "x"}], [])
+        second = await llm.chat([{"role": "user", "content": "x"}], [])
+        return first, second
+
+    first, second = asyncio.run(run())
+    europe = {"only": ["google-vertex/europe", "amazon-bedrock/eu-west-1"], "allow_fallbacks": False}
+    assert bodies[0]["provider"] == europe
+    assert "provider" not in bodies[1]  # no European server: used as before
+    assert first.model == "nvidia/nemotron:free"
+    assert not llm.set_aside("anthropic/claude-haiku-5.5")  # asked again at the next request
+    assert second.model == "anthropic/claude-haiku-5.5" and bodies[2]["provider"] == europe
+    assert looked_up == [
+        "/v1/models/anthropic/claude-haiku-5.5/endpoints",
+        "/v1/models/nvidia/nemotron:free/endpoints",
+    ]  # once per model
+
+    llm = llm_with(
+        lambda r: (bodies.append(json.loads(r.content)), completion({"content": "OK"}))[1], ["other/model"]
+    )
+    llm._eu = EuLookup(eu_client)
+    asyncio.run(llm.chat([], []))
+    assert "provider" not in bodies[-1]  # list unavailable: used as usual, asked again later
+
+    assert applies("https://openrouter.ai/api/v1", True)
+    assert not applies("https://openrouter.ai/api/v1", False)
+    assert not applies("http://localhost:11434/v1", True)  # Ollama
+
+
+def test_european_servers_answer_read():
+    from orapheo.agent.eu import servers
+
+    endpoints = [{"tag": "mistral/eu", "provider_name": "Mistral"}, {"provider_name": "no tag"}]
+    assert servers(httpx.Response(200, json={"data": {"endpoints": endpoints}})) == [
+        ("mistral/eu", "Mistral")
+    ]
+    assert servers(httpx.Response(404, json={"error": {"message": "Not Found"}})) == []  # unknown model
+    assert servers(httpx.Response(500, text="down")) is None
+    assert servers(httpx.Response(200, text="<html>")) is None
+
+
 def test_llm_bad_key_stops_at_once():
     calls = []
 

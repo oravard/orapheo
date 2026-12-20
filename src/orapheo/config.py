@@ -152,6 +152,9 @@ class LlmConfig:
         ]
     )
     api_key_file: str | None = None
+    # With OpenRouter: a model that has servers in Europe runs there (a little dearer: +10 % for
+    # Claude Haiku), the others as before; the request still goes through OpenRouter (agent/eu.py)
+    eu_servers: bool = False
     timeout_s: float = 30.0  # network: connecting, or silence between two pieces received
     answer_timeout_s: float = 90.0  # a model's whole answer, reasoning included: next model after
     max_turns: int = 15  # model calls per command (each may call tools: reading, acting, checking…)

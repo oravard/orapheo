@@ -185,6 +185,7 @@ translate_to = ""                # dictée traduite par le modèle avant d'être
 [llm]
 api_base_url = "https://openrouter.ai/api/v1"
 models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # essayés dans l'ordre
+eu_servers = false               # OpenRouter : un modèle qui a des serveurs en Europe y tourne
 quick_paths = true               # commandes fréquentes faites sans le modèle
 context_exchanges = 5            # échanges récents donnés au modèle
 answer_timeout_s = 90.0          # au-delà (réflexion comprise), le modèle suivant prend la main
@@ -304,7 +305,7 @@ Chaque commande est enregistrée dans `~/.local/state/orapheo/actions.jsonl` (su
 
 - **Dictée** : rien ne sort de l'ordinateur, sauf avec un moteur de transcription en ligne.
 - **Mains libres** : le prénom est reconnu sur l'ordinateur ; ce qui est entendu en veille est aussitôt oublié, rien n'est conservé ni envoyé.
-- **Commandes vocales** : le texte de la demande, le titre de la fenêtre au premier plan et **les résultats des outils** (chemins trouvés, contenu d'une fenêtre lue, d'un mail…) sont envoyés au fournisseur du modèle. Le modèle ne reçoit ni le nom de l'utilisateur ni celui de l'ordinateur (le dossier personnel s'écrit `~`, les titres sont masqués) ; les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe jamais lus, ni les programmes de `never_read` (gestionnaires de mots de passe) ; certaines pages (Pronote) ne sont lues que pour leurs boutons.
+- **Commandes vocales** : le texte de la demande, le titre de la fenêtre au premier plan et **les résultats des outils** (chemins trouvés, contenu d'une fenêtre lue, d'un mail…) sont envoyés au fournisseur du modèle. Le modèle ne reçoit ni le nom de l'utilisateur ni celui de l'ordinateur (le dossier personnel s'écrit `~`, les titres sont masqués) ; les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe jamais lus, ni les programmes de `never_read` (gestionnaires de mots de passe) ; certaines pages (Pronote) ne sont lues que pour leurs boutons. Avec OpenRouter, « Serveurs européens quand le modèle en a » (onglet « Commandes vocales ») fait tourner un tel modèle en Europe (Claude chez Google ou Amazon, Mistral ; environ 10 % plus cher) ; les autres (modèles gratuits de NVIDIA) sont utilisés comme avant, et la demande passe toujours par OpenRouter, aux États-Unis. L'adresse européenne d'OpenRouter (`eu.openrouter.ai`) est réservée à ses offres Business et Enterprise.
 - **Voix en ligne** (OpenRouter, Azure) : le texte des réponses est envoyé au service choisi ; la voix locale (Pocket TTS) n'envoie rien.
 
 ## Mode mains libres

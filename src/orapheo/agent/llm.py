@@ -17,6 +17,8 @@ from typing import Any
 
 import httpx
 
+from orapheo.agent.eu import EuLookup, provider_field
+
 log = logging.getLogger(__name__)
 
 
@@ -86,10 +88,12 @@ class LlmClient:
         timeout_s: float = 30.0,
         answer_timeout_s: float = ANSWER_TIMEOUT_S,
         client: httpx.AsyncClient | None = None,
+        eu: EuLookup | None = None,
     ) -> None:
         if not models:
             raise LlmError("No language model configured ([llm] models)")
         self.models = list(models)
+        self._eu = eu  # European servers asked for, where a model has some (agent/eu.py)
         self.answer_timeout_s = answer_timeout_s
         headers = {"X-Title": "Orapheo"}
         if api_key:
@@ -120,6 +124,8 @@ class LlmClient:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+        if self._eu is not None:
+            await self._eu.aclose()
 
     async def chat(
         self,
@@ -144,6 +150,8 @@ class LlmClient:
             if caches_on_request(model):
                 sent = with_cache_marks(sent)
             body: dict[str, Any] = {"model": model, "messages": sent, "temperature": 0, **(extra or {})}
+            if self._eu is not None and (eu_tags := await self._eu.tags(model)):
+                body["provider"] = provider_field(eu_tags)
             offered = tools(model) if callable(tools) else tools
             if offered:
                 body["tools"] = offered
@@ -173,7 +181,8 @@ class LlmClient:
             if resp.status_code != 200 or error or not data.get("choices"):
                 detail = (error or {}).get("message") if isinstance(error, dict) else error
                 failures.append(f"{model}: HTTP {resp.status_code} {detail or resp.text[:120]}")
-                gone = resp.status_code == 404
+                # with its European servers only, a 404 may just say none of them is up
+                gone = resp.status_code == 404 and "provider" not in body
                 if gone:
                     self._gone[model] = time.monotonic()
                 log.warning(

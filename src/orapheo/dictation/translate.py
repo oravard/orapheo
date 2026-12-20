@@ -158,6 +158,7 @@ class Translator:
 
 
 def _create_llm(config: Config) -> LlmClient:
+    from orapheo.agent import eu
     from orapheo.agent.llm import LlmClient, LlmError
     from orapheo.config import resolve_llm_api_key
 
@@ -172,6 +173,7 @@ def _create_llm(config: Config) -> LlmClient:
         models=llm.models,
         timeout_s=TIMEOUT_S,
         answer_timeout_s=TIMEOUT_S,
+        eu=eu.EuLookup() if eu.applies(llm.api_base_url, llm.eu_servers) else None,
     )
 
 

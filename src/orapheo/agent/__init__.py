@@ -19,6 +19,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from orapheo.agent import eu
 from orapheo.agent.agent import Action, Agent, AgentResult, ConfirmCallback
 from orapheo.agent.availability import hidden_tools
 from orapheo.agent.conversation import Conversation
@@ -67,6 +68,7 @@ def create_llm(config: Config) -> LlmClient:
         models=llm.models,
         timeout_s=llm.timeout_s,
         answer_timeout_s=llm.answer_timeout_s,
+        eu=eu.EuLookup() if eu.applies(llm.api_base_url, llm.eu_servers) else None,
     )
 
 

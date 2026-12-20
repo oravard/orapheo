@@ -185,6 +185,7 @@ translate_to = ""                # dictation translated by the model before it i
 [llm]
 api_base_url = "https://openrouter.ai/api/v1"
 models = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]  # tried in order
+eu_servers = false               # OpenRouter: a model that has servers in Europe runs there
 quick_paths = true               # frequent commands done without the model
 context_exchanges = 5            # recent exchanges given to the model
 answer_timeout_s = 90.0          # a model silent longer (reasoning included) gives way to the next
@@ -304,7 +305,7 @@ Each command is recorded in `~/.local/state/orapheo/actions.jsonl` (on the compu
 
 - **Dictation**: nothing leaves the computer, except with an online transcription engine.
 - **Hands-free**: the name is recognized on the computer; what is heard in standby is forgotten at once, nothing is kept or sent.
-- **Voice commands**: the text of the request, the title of the window in front and **the results of the tools** (paths found, content of a window read, of a mail…) are sent to the model's provider. The model gets neither the user's name nor the computer's (the home folder is written `~`, titles are masked); titles of tabs not shown are not sent, password fields are never read, nor the programs of `never_read` (password managers); some pages (Pronote) are read only for their buttons.
+- **Voice commands**: the text of the request, the title of the window in front and **the results of the tools** (paths found, content of a window read, of a mail…) are sent to the model's provider. The model gets neither the user's name nor the computer's (the home folder is written `~`, titles are masked); titles of tabs not shown are not sent, password fields are never read, nor the programs of `never_read` (password managers); some pages (Pronote) are read only for their buttons. With OpenRouter, “European servers when the model has some” (“Voice commands” tab) has such a model run in Europe (Claude at Google or Amazon, Mistral; about 10 % dearer); the others (NVIDIA's free models) are used as before, and the request still goes through OpenRouter, in the United States. OpenRouter's own European address (`eu.openrouter.ai`) is only for its Business and Enterprise plans.
 - **Online voices** (OpenRouter, Azure): the text of the answers is sent to the chosen service; the local voice (Pocket TTS) sends nothing.
 
 ## Hands-free mode
