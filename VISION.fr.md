@@ -45,8 +45,19 @@ Ses premiers utilisateurs seront ceux de Linux, souvent avancés. Le grand publi
 - **Aucune télémétrie.** L'assistant ne renvoie rien sur son usage, à personne.
 - **Les captures d'écran évitées.** L'assistant s'en passe tant que c'est possible. S'il doit un jour en prendre une pour une application illisible autrement, l'utilisateur en est toujours averti.
 
-## À long terme : un serveur européen
+## À long terme : un seul compte, sur orapheo.org
 
-L'objectif lointain, qui n'est pas une promesse, est d'offrir un **serveur auto-hébergé en Europe**, avec les données stockées en Europe. Il fournirait les trois étages, transcription, modèle de langage et voix, pour ceux qui ne peuvent pas ou ne veulent pas tout faire tourner sur leur machine.
+L'assistant fonctionne gratuitement, et le pourra toujours : transcription sur la machine, modèle de langage gratuit chez OpenRouter, voix sur la machine. Mais cette voie gratuite a deux limites.
 
-Ce serveur sera financé par ses utilisateurs, quand la communauté sera assez grande pour le permettre. Un compte sera alors nécessaire pour l'utiliser, mais il ne sera jamais obligatoire pour utiliser l'assistant.
+- **La mise en route n'est pas à la portée de tous.** Il faut ouvrir un compte chez OpenRouter, parfois chez Groq pour transcrire sans carte graphique, voire chez Microsoft Azure pour la voix, et créer une clé d'API pour chacun. C'est beaucoup pour qui n'est pas du métier.
+- **La gratuité ne garantit pas la confidentialité.** Les services gratuits ne disent pas toujours ce que deviennent les données qu'on leur envoie.
+
+L'objectif lointain, qui n'est pas une promesse, est d'offrir **un seul compte, ouvert sur orapheo.org**, par lequel tout passe. Un serveur Orapheo, auto-hébergé en Europe, fournirait les trois étages. Pour chacun, l'utilisateur dit simplement comment il veut fonctionner : sur sa machine, sur le serveur Orapheo avec la confidentialité garantie, ou chez un autre fournisseur.
+
+- **La transcription** se fait sur la machine si elle a une carte graphique, sinon sur le serveur Orapheo.
+- **Le modèle de langage** tourne sur la machine, sur le serveur Orapheo (un modèle à poids ouverts), ou chez un grand fournisseur pour un modèle plus élaboré, de la classe de Claude Haiku par exemple, Orapheo servant alors de passerelle. Dans ce dernier cas, la demande part chez ce fournisseur, et l'utilisateur le sait.
+- **La voix** est produite sur la machine, ou par le serveur Orapheo avec un modèle choisi pour cela.
+
+Plus de comptes multiples ni de clés à copier : la configuration se résume à un compte et à un choix par étage. Les contraintes techniques restent à étudier, mais c'est le but à viser.
+
+Ce serveur sera financé par ses utilisateurs, quand la communauté sera assez grande pour le permettre : le compte sera donc payant. Le prix et les modalités ne sont pas encore fixés (abonnement mensuel avec un quota, achat de quotas à l'usage…). Ce compte ne sera jamais obligatoire : la voie gratuite, sur sa machine ou avec le fournisseur de son choix, restera toujours ouverte.

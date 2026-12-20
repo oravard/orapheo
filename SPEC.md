@@ -54,7 +54,11 @@ Ces défauts définissent des axes sur lesquels le projet doit faire mieux : **c
   - **aucun compte obligatoire** : un compte ne sera demandé que pour le futur serveur (paiement) ; le fonctionnement sur la machine ou avec le fournisseur de son choix restera toujours possible sans compte ;
   - **aucune télémétrie** ;
   - **captures d'écran évitées** tant que c'est possible, sans s'interdire d'y recourir pour une application illisible autrement (§6.5) ; l'utilisateur en est **toujours averti**.
-- **Objectif à long terme** (pas une promesse) : un **serveur auto-hébergé en Europe**, avec les données stockées en Europe. Il fournirait les trois étages (transcription, modèle de langage, synthèse vocale), et serait financé par ses utilisateurs, quand la communauté le permettra.
+- **Objectif à long terme** (pas une promesse, précisé le 20 décembre 2026) : **un seul compte, ouvert sur orapheo.org**, à la place des comptes et clés d'API à créer chez chaque fournisseur (OpenRouter, Groq sans carte graphique, Azure pour la voix), démarches difficiles pour les non-avertis, et dont la gratuité ne garantit pas la confidentialité. Un **serveur Orapheo auto-hébergé en Europe**, avec les données stockées en Europe, fournirait les trois étages ; pour chacun, l'utilisateur choisit dans les réglages : sur sa machine, sur le serveur Orapheo (confidentialité garantie), ou chez un autre fournisseur :
+  - transcription : sur la machine si elle a une carte graphique, sinon sur le serveur Orapheo ;
+  - modèle de langage : sur la machine, modèle à poids ouverts hébergé par Orapheo, ou modèle plus élaboré d'un grand fournisseur (classe Claude Haiku) avec Orapheo en passerelle (la demande part alors chez ce fournisseur, et l'utilisateur le sait) ;
+  - voix : sur la machine, ou sur le serveur Orapheo avec un modèle dédié.
+  Le serveur est financé par ses utilisateurs, quand la communauté le permettra : le compte est payant, prix et modalités à définir (abonnement mensuel avec quota, achat de quotas…). Contraintes techniques à étudier. La voie gratuite sans compte reste toujours possible.
 
 ## 4. Activation et écoute
 

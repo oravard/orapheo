@@ -15,7 +15,7 @@ Linux d'abord (bureau COSMIC, essayé sur Fedora et Pop!_OS), Windows 11 ensuite
 - **logiciel libre et open source** (licence AGPL-3.0) : chacun peut vérifier ce que fait l'assistant ;
 - **Linux d'abord, Windows aussi**, et **le français au même niveau que l'anglais** ;
 - **on sait quand et où partent les données** : pour la transcription, le modèle de langage et la voix, l'utilisateur choisit le fonctionnement qui convient à ses exigences de confidentialité ;
-- **à long terme**, si la communauté des utilisateurs permet de le financer : un serveur auto-hébergé, avec les données stockées en Europe.
+- **à long terme**, si la communauté des utilisateurs permet de le financer : un seul compte sur orapheo.org pour tout régler, et un serveur auto-hébergé en Europe, avec la confidentialité garantie, pour les étages qu'on ne fait pas tourner sur sa machine.
 
 La vision complète : [VISION.fr.md](VISION.fr.md).
 

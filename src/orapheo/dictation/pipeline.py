@@ -237,23 +237,42 @@ class DictationPipeline:
                 speech, speech_s = audio, audio_s
             if speech_s < MIN_SPEECH_S:
                 return self._emit(
-                    Status(Stage.NO_SPEECH, audio_s=audio_s, speech_s=speech_s, command=True, wake=wake)
+                    Status(
+                        Stage.NO_SPEECH,
+                        audio_s=audio_s,
+                        speech_s=speech_s,
+                        command=True,
+                        wake=wake,
+                        ticket=ticket,
+                    )
                 )
             t = time.perf_counter()
             prompt = self.formatter.command_prompt
             raw = self.engine.transcribe(speech, prompt=name_prompt(name, prompt) if wake else prompt)
             stt_s = time.perf_counter() - t
         except SttError as exc:
-            return self._emit(Status(Stage.ERROR, error=str(exc), audio_s=audio_s, command=True, wake=wake))
+            return self._emit(
+                Status(Stage.ERROR, error=str(exc), audio_s=audio_s, command=True, wake=wake, ticket=ticket)
+            )
         except Exception as exc:
             log.exception("Unexpected voice command failure")
-            return self._emit(Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake))
+            return self._emit(
+                Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake, ticket=ticket)
+            )
         request = self.formatter.clean_request(strip_name(from_name(raw, name), name) if wake else raw)
         if ticket is not None and ticket.stopped:
             return Status(Stage.CANCELLED, command=True, wake=wake)
         if not request:
             return self._emit(
-                Status(Stage.NO_SPEECH, raw=raw, audio_s=audio_s, speech_s=speech_s, command=True, wake=wake)
+                Status(
+                    Stage.NO_SPEECH,
+                    raw=raw,
+                    audio_s=audio_s,
+                    speech_s=speech_s,
+                    command=True,
+                    wake=wake,
+                    ticket=ticket,
+                )
             )
         status = self._emit(
             Status(

@@ -201,6 +201,7 @@ class DictationService:
         self._standby_engine: SttEngine | None = None  # looks for the name (if not ``engine``)
         self._float16: bool | None = None  # a GPU computing float16 (the name's model)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
+        self._wake_trace = None  # the alerts and captures noted for the statistics (wake/trace.py)
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
@@ -453,6 +454,15 @@ class DictationService:
             max_capture_s=self.config.audio.max_capture_s,
             recover_s=w.catch_back_s,
         )
+        from orapheo.wake.trace import WakeTrace
+
+        self._wake_trace = WakeTrace(
+            info={
+                "microphone": self.config.audio.input_device or "",
+                "model": getattr(engine, "model_name", ""),
+                "follow_up_s": w.follow_up_s,
+            }
+        )
         listener = WakeListener(
             w.name,
             detect,
@@ -465,6 +475,7 @@ class DictationService:
             voice=voice,
             confirm=confirm,
             dictation=self._dictation_for,
+            trace=self._wake_trace,
         )
         return listener
 
@@ -734,16 +745,34 @@ class DictationService:
             )
         if model is None or not isinstance(engine, FasterWhisperEngine):
             return None, None
-        from orapheo.wake.names import name_starts_sentence
+        from orapheo.wake.names import name_index, name_starts_sentence
 
         prompt = get_rules(self.config.language).name_confirm_prompt.format(name=w.name)
 
         def confirm(audio, at: float) -> str | None:
-            words = engine.transcribe_words(audio, prompt=prompt)
-            # Only shown with ``orapheo -v``, in the terminal: nothing is kept.
-            log.info("Name alert, heard: « %s »", "".join(word for word, _, _ in words).strip())
+            confirm.details = None
+            scores: dict = {}
+            words = engine.transcribe_words(audio, prompt=prompt, details=scores)
+            heard = "".join(word for word, _, _ in words).strip()
+            # Only shown with ``orapheo -v``, in the terminal (and in the wake trace with
+            # ``--wake-trace``): nothing is kept otherwise.
+            log.info("Name alert, heard: « %s »", heard)
+            index = name_index(words, w.name, at)
+            probabilities = scores.get("probabilities") or []
+            confirm.details = {  # for the wake trace (wake/listener.py)
+                "heard": heard,
+                "words": len(words),
+                "name_prob": round(probabilities[index], 3)
+                if index is not None and index < len(probabilities)
+                else None,
+                "avg_logprob": None if scores.get("avg_logprob") is None else round(scores["avg_logprob"], 3),
+                "no_speech_prob": None
+                if scores.get("no_speech_prob") is None
+                else round(scores["no_speech_prob"], 3),
+            }
             return name_starts_sentence(words, w.name, at)
 
+        confirm.details = None
         return VoiceMatcher(model, Encoder()), confirm
 
     def _make_judge(self, engine: SttEngine):
@@ -826,6 +855,9 @@ class DictationService:
             ticket = Ticket()
             with self._lock:
                 self._ticket = ticket
+            wake = self._wake
+            if self._wake_trace is not None and wake is not None:
+                self._wake_trace.link(ticket, wake.last_capture)
             if self.pipeline is not None:
                 self.pipeline.submit_command(audio, self.config.wake.name, ticket)
         elif event is WakeEvent.CANCEL:
@@ -1143,8 +1175,31 @@ class DictationService:
                     "text": status.text,
                 }
             )
+        if status.wake and status.ticket is not None and self._wake_trace is not None:
+            self._trace_result(status)
         if status.stage is Stage.NO_SPEECH and status.wake:
             self._not_understood()
+
+    def _trace_result(self, status: Status) -> None:
+        """What the transcription made of a hands-free request, for the wake trace."""
+        from orapheo.wake.names import from_name, starts_with_name, strip_name, tokens
+
+        if status.stage not in (Stage.REQUEST, Stage.NO_SPEECH, Stage.ERROR):
+            return
+        name = self.config.wake.name
+        raw = status.raw.strip()
+        rest = tokens(strip_name(from_name(raw, name), name))
+        vocabulary = [tokens(v) for v in self.config.dictation.vocabulary]
+        self._wake_trace.result(
+            status.ticket,
+            status.stage.value,
+            raw=raw,
+            audio_s=round(status.audio_s, 2),
+            speech_s=round(status.speech_s, 2),
+            words=len(status.text.split()),
+            name_in_text=starts_with_name(from_name(raw, name), name),
+            vocabulary_only=bool(rest) and rest in vocabulary,
+        )
 
     def _not_understood(self) -> None:
         """The name was heard, then nothing understood: say so (the wake sound promised an

@@ -342,6 +342,14 @@ def cmd_journal(args: argparse.Namespace) -> int:
             records = [r for r in records if r.get("time", "") >= since]
         print("\n".join(token_stats(records)))
         print(f"\n({default_journal_path()})")
+        from orapheo.wake.trace import default_trace_path, read_trace, wake_stats
+
+        wake = read_trace()
+        if args.days:
+            wake = [r for r in wake if r.get("time", "") >= since]
+        print()
+        print("\n".join(wake_stats(wake)))
+        print(f"\n({default_trace_path()})")
         return 0
     records = read_journal(limit=args.n)
     if not records:
@@ -515,9 +523,21 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("run", help="push-to-talk dictation into the focused window")
     p.add_argument("--engine", choices=["local", "openai"], help="override the configured engine")
+    p.add_argument(
+        "--wake-trace",
+        action="store_true",
+        help="hands-free statistics with what was heard and the sound of each alert and capture "
+        "(a controlled test only: never among other people)",
+    )
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("tray", help="dictation with a tray icon and a settings window")
+    p.add_argument(
+        "--wake-trace",
+        action="store_true",
+        help="hands-free statistics with what was heard and the sound of each alert and capture "
+        "(a controlled test only: never among other people)",
+    )
     p.set_defaults(func=cmd_tray)
 
     p = sub.add_parser("transcribe", help="transcribe WAV files (16 kHz mono)")
@@ -545,7 +565,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("journal", help="show the journal of voice commands and their actions")
     p.add_argument("-n", type=int, default=20, help="number of requests (default: 20)")
     p.add_argument(
-        "--stats", action="store_true", help="statistics of the tokens sent to the models (whole journal)"
+        "--stats",
+        action="store_true",
+        help="statistics of the tokens sent to the models and of the hands-free listening (whole journal)",
     )
     p.add_argument(
         "--days", type=int, default=0, help="with --stats: only the last DAYS days, today included"
@@ -565,8 +587,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("say", help="read text aloud, as the answers to voice commands")
     p.add_argument("text", help='e.g. "Il te reste 52 Go libres."')
     p.add_argument(
-        "--voice", help="Pocket TTS (estelle), OpenRouter (openrouter/heygen-nadine…) or Azure voice "
-        "(fr-FR-DeniseNeural…); default: configuration"
+        "--voice",
+        help="Pocket TTS (estelle), OpenRouter (openrouter/heygen-nadine…) or Azure voice "
+        "(fr-FR-DeniseNeural…); default: configuration",
     )
     p.add_argument(
         "--wake", type=float, default=2.0, metavar="S",
@@ -616,6 +639,10 @@ def main(argv: list[str] | None = None) -> int:
     from orapheo import appdirs
 
     appdirs.migrate()  # the folders of AIVoiceControl, the first time
+    if getattr(args, "wake_trace", False):
+        from orapheo.wake.trace import keep_text_and_sound
+
+        keep_text_and_sound()
     return args.func(args)
 
 

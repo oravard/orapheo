@@ -150,10 +150,12 @@ class FasterWhisperEngine(SttEngine):
         return text, min((seg.avg_logprob for seg in segments), default=float("-inf"))
 
     def transcribe_words(
-        self, audio: np.ndarray, *, prompt: str | None = None
+        self, audio: np.ndarray, *, prompt: str | None = None, details: dict | None = None
     ) -> list[tuple[str, float, float]]:
         """The words with their times in ``audio`` (seconds), greedy search (the name's
-        confirmation, wake/voice.py)."""
+        confirmation, wake/voice.py). ``details``, if given, receives Whisper's scores: each
+        word's ``probabilities``, the lowest ``avg_logprob`` and highest ``no_speech_prob`` of
+        the segments (the wake trace)."""
         if audio.size == 0:
             return []
         self.load()
@@ -166,6 +168,11 @@ class FasterWhisperEngine(SttEngine):
             initial_prompt=prompt,
             word_timestamps=True,
         )
+        segments = list(segments)
+        if details is not None:
+            details["probabilities"] = [w.probability for seg in segments for w in (seg.words or [])]
+            details["avg_logprob"] = min((s.avg_logprob for s in segments), default=None)
+            details["no_speech_prob"] = max((s.no_speech_prob for s in segments), default=None)
         return [(w.word, w.start, w.end) for seg in segments for w in (seg.words or [])]
 
     def stream_words(self, audio: np.ndarray, prompt: str | None = None) -> list[tuple[str, float, float]]:

@@ -84,6 +84,11 @@ class LevelGate:
         self._floor: float | None = None
         self.run = 0  # loud frames in a row so far
 
+    @property
+    def floor(self) -> float | None:
+        """The room's level (dBFS), once known."""
+        return self._floor
+
     def __call__(self, frame: np.ndarray) -> bool:
         level = 10.0 * float(np.log10(np.mean(frame * frame) + 1e-12))
         self._levels.append(level)

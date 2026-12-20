@@ -62,6 +62,7 @@ from orapheo.wake.vad import FRAME, LevelGate
 
 if TYPE_CHECKING:
     from orapheo.dictation.stream import StreamingDictation
+    from orapheo.wake.trace import WakeTrace
     from orapheo.wake.voice import VoiceMatcher
 
 log = logging.getLogger(__name__)
@@ -133,6 +134,7 @@ class WakeListener:
         voice: VoiceMatcher | None = None,
         confirm: Callable[[np.ndarray, float], str | None] | None = None,
         dictation: Callable[[str], StreamingDictation | None] | None = None,
+        trace: WakeTrace | None = None,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
@@ -142,8 +144,10 @@ class WakeListener:
         withdraws the request just sent, if still possible. ``voice``: the name compared with
         the user's takes; ``confirm(audio, at)`` then tells whether the name ending at ``at``
         seconds in ``audio`` starts a sentence: the text after it ("" for the name alone), or
-        None (not the name, or a real Jason in a sentence). ``dictation``: given what the judge
-        heard at a pause of a request, the streaming dictation it starts, or None."""
+        None (not the name, or a real Jason in a sentence); its ``details`` attribute, if any,
+        tells what Whisper heard (for ``trace``). ``dictation``: given what the judge heard at a
+        pause of a request, the streaming dictation it starts, or None. ``trace``: the alerts,
+        captures and listening time noted for the statistics (wake/trace.py)."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -156,6 +160,8 @@ class WakeListener:
         self._voice = voice
         self._confirm = confirm
         self._start_dictation = dictation
+        self._trace = trace
+        self.last_capture: str | None = None  # the trace's id of the capture just ended
         self._dictation: StreamingDictation | None = None
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -245,6 +251,7 @@ class WakeListener:
             log.exception("Standby listening unavailable")
             return
         log.info("Standby listening for « %s »", self.name)
+        self._trace_start()
         while (item := self._queue.get()) is not None:
             chunk, rate = item
             try:
@@ -253,8 +260,23 @@ class WakeListener:
             except Exception:
                 log.exception("Standby listening failed on a block")
                 self._end_dictation()
-                self._clear()
+                self._clear("error")
         self._end_dictation()  # listening stopped: the sentence in progress is typed
+        self._end_capture_trace("key")
+        if self._trace is not None:
+            self._trace.stop()
+
+    def _trace_start(self) -> None:
+        if self._trace is None:
+            return
+        voice = self._voice
+        model = getattr(voice, "model", None)
+        self._trace.start(
+            name=self.name,
+            voice=voice is not None,
+            templates=len(model.templates) if model is not None else None,
+            threshold=round(model.threshold, 3) if model is not None else None,
+        )
 
     # --- analysis (listening thread, or the tests) -------------------------------------
 
@@ -270,7 +292,9 @@ class WakeListener:
         for frame, prob in zip(frames, probs, strict=True):
             self._frame(frame, float(prob))
 
-    def _clear(self) -> None:
+    def _clear(self, why: str = "key") -> None:
+        """Everything under way abandoned (``why``: for the trace of a capture in progress)."""
+        self._end_capture_trace(why)
         pad = max(1, round(self.options.pad_s / FRAME_S))
         self._pre: collections.deque[np.ndarray] = collections.deque(maxlen=pad)
         self._speaking = False
@@ -294,7 +318,8 @@ class WakeListener:
         self._loud = LevelGate(self.options.loud_db, self.options.loud_frames)  # the loud rule
         # In the user's voice: recent audio (the name and what precedes it), the pending alert.
         self._recent: collections.deque[np.ndarray] = collections.deque(maxlen=round(8 / FRAME_S))
-        self._alert: tuple[float, float, float] | None = None  # (name start, name end, score)
+        self._alert: tuple[float, float, float, str, int] | None = None  # (start, end, score, take)
+        self._capture_trace: dict | None = None  # the capture's id, how it started, its alert
         self._last_voice = -1e9
         self._last_sound = -1e9  # last frame of speech, even faint (from afar)
         if self._voice is not None:
@@ -321,6 +346,15 @@ class WakeListener:
         self._sync()
         self._time += FRAME_S
         busy = self.busy()
+        if self._trace is not None:
+            self._trace.floor_db = self._loud.floor
+            self._trace.tick(
+                FRAME_S,
+                busy=busy,
+                capturing=self._capture is not None or self._dictation is not None,
+                speech=prob >= o.threshold,
+                comparing=self._voice is not None and self._time - self._last_voice <= o.voice_active_s,
+            )
         if self._dictation is not None:
             if not busy:  # (its own voice is not dictated)
                 self._dictation.feed(frame, prob)
@@ -358,6 +392,8 @@ class WakeListener:
             self._follow_up_wanted = False
             if self._capture is None:
                 self._follow_until = self._time + o.follow_up_s
+                if self._trace is not None:
+                    self._trace.follow_up()
                 self.on_event(WakeEvent.FOLLOW_UP, None)
         if self._capture is not None:
             self._capturing(frame)
@@ -388,7 +424,8 @@ class WakeListener:
         )  # fmt: skip
         if alerts and standby and self._alert is None:
             best = min(alerts, key=lambda a: a.score)
-            self._alert = (self._time - best.start_ago, self._time - best.end_ago, best.score)
+            start, end = self._time - best.start_ago, self._time - best.end_ago
+            self._alert = (start, end, best.score, best.position, best.template)
             log.debug("Name alert %.3f (%s)", best.score, best.position)
 
     def _check_background(self) -> None:
@@ -401,6 +438,8 @@ class WakeListener:
             log.exception("Templates not checked against the room's noise")
             return
         for index, position, distance in muted:
+            if self._trace is not None:
+                self._trace.write("muted", index=index, position=position, distance=round(distance, 3))
             log.warning(
                 "Recording %d of the name (%s) set aside: it sounds like the room's noise (%.2f). "
                 "Record the name again (settings, « Écoute » tab).",
@@ -420,7 +459,7 @@ class WakeListener:
         if self._follow_until is not None:  # follow-up: no name needed
             if self._speaking:
                 self._follow_until = None
-                self._start_capture(list(self._pre), awaiting=False)
+                self._start_capture(list(self._pre), awaiting=False, kind="follow_up")
                 self._pre.clear()
             elif self._time >= self._follow_until:
                 self._follow_until = None
@@ -429,20 +468,22 @@ class WakeListener:
         self._silence = 0.0 if self._speaking else self._silence + FRAME_S
         if self._alert is None:
             return
-        start, end, score = self._alert
+        start, end, score, position, template = self._alert
         said_alone = self._silence >= o.gap_s and self._time >= end + 0.3
         if self._time < end + o.confirm_after_s and not said_alone:
             return
         self._alert = None
         frames, t0 = self._since(start - o.confirm_before_s)
         generation = self._generation
+        failed = False
         try:
             text = self._confirm(np.concatenate(frames), end - t0) if self._confirm else ""
         except Exception:
             log.exception("Name confirmation failed")
-            text = None
+            text, failed = None, True
         if generation != self._generation:  # a key was pressed meanwhile
             return
+        alert = self._trace_alert(start, end, score, position, template, text, failed)
         if text is None:
             log.info("Name alert not confirmed (%.2f)", score)
             return
@@ -451,7 +492,49 @@ class WakeListener:
         # The name alone: nothing said after it (Whisper, given a second after the name, may
         # hear only « Jason ? » while the request has started, said faintly from afar).
         alone = not text.strip() and self._last_sound <= end + 0.2
-        self._start_capture(frames, awaiting=alone, named=True)
+        self._start_capture(frames, awaiting=alone, named=True, kind="name", alert=alert)
+
+    def _trace_alert(
+        self,
+        start: float,
+        end: float,
+        score: float,
+        position: str,
+        template: int,
+        text: str | None,
+        failed: bool,
+    ) -> str | None:
+        """The alert noted for the statistics, with the sound around it (``--wake-trace``): its
+        id, or None without a trace."""
+        if self._trace is None:
+            return None
+        details = getattr(self._confirm, "details", None) or {}
+        name, _ = self._since(start)
+        name = name[: max(1, round((end - start) / FRAME_S))]
+        level = 10.0 * float(np.log10(np.mean(np.concatenate(name) ** 2) + 1e-12))
+        clip_start = self._time - len(self._recent) * FRAME_S
+        ident = self._trace.new_id()
+        self._trace.alert(
+            ident,
+            score=round(score, 3),
+            position=position,
+            template=template,
+            name_s=round(end - start, 2),
+            level_db=round(level, 1),
+            floor_db=None if self._loud.floor is None else round(self._loud.floor, 1),
+            confirmed=text is not None,
+            alone=text is not None and not text.strip(),
+            failed=failed,
+            name_prob=details.get("name_prob"),
+            avg_logprob=details.get("avg_logprob"),
+            no_speech_prob=details.get("no_speech_prob"),
+            words=details.get("words"),
+            ago_s=round(self._time - end, 2),  # the name ended this long before the line's time
+            clip_name=[round(start - clip_start, 2), round(end - clip_start, 2)],
+            heard=details.get("heard", ""),
+            clip=np.concatenate(list(self._recent)) if self._trace.text and self._recent else None,
+        )
+        return ident
 
     # --- standby, transcribed ------------------------------------------------------------
 
@@ -484,7 +567,7 @@ class WakeListener:
             self._silence, self._checked = 0.0, False
             if self._follow_until is not None:  # follow-up: no name needed
                 self._follow_until = None
-                self._start_capture(self._utterance, awaiting=False)
+                self._start_capture(self._utterance, awaiting=False, kind="follow_up")
                 self._utterance = None
             return
         self._silence = 0.0 if self._speaking else self._silence + FRAME_S
@@ -502,6 +585,7 @@ class WakeListener:
         if command is None:  # answered otherwise
             self._answer_to = None
             if self._answering:
+                self._end_capture_trace("answered_otherwise")
                 self._capture, self._answering = None, False
             return
         self._answer_to, self._answer_until = command[0], self._time + command[1]
@@ -513,6 +597,7 @@ class WakeListener:
             self._capture, self._answering, self._silence = [*self._pre, frame], True, 0.0
             self._named = False
             self._pre.clear()
+            self._begin_capture_trace("answer")
             self.on_event(WakeEvent.WAKE, None)
             return True
         if self._time >= self._answer_until:  # nothing said
@@ -535,9 +620,10 @@ class WakeListener:
             self._capture, self._awaiting, self._needed = sent, False, None
             self._silence = 0.0
             self._pre.clear()
+            self._begin_capture_trace("resumed")
             self.on_event(WakeEvent.RESUMED, None)
         else:  # it has already acted: what follows is a new request, without the name
-            self._start_capture([*self._pre, frame], awaiting=False)
+            self._start_capture([*self._pre, frame], awaiting=False, kind="catch_back")
             self._pre.clear()
         return True
 
@@ -556,7 +642,7 @@ class WakeListener:
         if starts_with_name(text, self.name):
             log.info("Name heard: « %s »", text)
             awaiting = not strip_name(text, self.name).strip() and self._silence >= o.gap_s
-            self._start_capture(self._utterance, awaiting=awaiting)
+            self._start_capture(self._utterance, awaiting=awaiting, kind="transcribed")
             self._utterance = None
         else:
             # Only shown with ``orapheo -v``, in the terminal: nothing is kept.
@@ -566,13 +652,47 @@ class WakeListener:
                 self._held, self._held_since = list(self._utterance), self._time  # the name alone?
             self._utterance = []  # the rest of the utterance is not kept
 
-    def _start_capture(self, frames: list[np.ndarray], *, awaiting: bool, named: bool = False) -> None:
+    def _start_capture(
+        self,
+        frames: list[np.ndarray],
+        *,
+        awaiting: bool,
+        named: bool = False,
+        kind: str = "name",
+        alert: str | None = None,
+    ) -> None:
+        """``kind``, ``alert``: how the capture started, and the alert it follows (trace)."""
         self._capture = list(frames)
         self._named = named
         self._answering = False
         self._awaiting = awaiting
         self._needed = None
+        self._begin_capture_trace(kind, alert)
         self.on_event(WakeEvent.WAKE, None)
+
+    def _begin_capture_trace(self, kind: str, alert: str | None = None) -> None:
+        if self._trace is not None:
+            self._end_capture_trace("key")  # (never left open: a key is the only way)
+            self._capture_trace = {"id": self._trace.new_id(), "start": kind, "alert": alert}
+
+    def _end_capture_trace(self, end: str, audio: np.ndarray | None = None) -> None:
+        """The capture under way noted with how it ended (before it is dropped)."""
+        current = getattr(self, "_capture_trace", None)
+        if current is None or self._trace is None:
+            return
+        self._capture_trace = None
+        self.last_capture = current["id"]
+        capture = getattr(self, "_capture", None) or []
+        if audio is None and capture and self._trace.text:
+            audio = np.concatenate(capture)
+        self._trace.capture(
+            current["id"],
+            start=current["start"],
+            end=end,
+            alert=current["alert"],
+            duration_s=round(len(capture) * FRAME_S, 2),
+            audio=audio,
+        )
 
     def _capturing(self, frame: np.ndarray) -> None:
         o = self.options
@@ -584,17 +704,18 @@ class WakeListener:
         if self._answering:
             if self._silence >= o.answer_end_s or len(self._capture) * FRAME_S > o.answer_max_s:
                 audio = np.concatenate(self._capture)
+                self._end_capture_trace("answer", audio)
                 on_answer, self._answer_to = self._answer_to, None
                 self._capture, self._answering, self._silence = None, False, 0.0
                 if on_answer is not None:
                     on_answer(audio)
             return
         if len(self._capture) * FRAME_S > o.max_capture_s:
-            self._end(WakeEvent.CANCEL)
+            self._end(WakeEvent.CANCEL, "too_long")
             return
         if self._awaiting:
             if self._silence >= o.wait_after_name_s:
-                self._end(WakeEvent.CANCEL)
+                self._end(WakeEvent.CANCEL, "alone")
             return
         if self._needed is None and self._judge is not None and self._silence >= o.pause_s:
             needed = self._judge_pause()
@@ -622,6 +743,7 @@ class WakeListener:
         if dictation is None:
             return False
         log.info("« %s »: streaming dictation", heard)
+        self._end_capture_trace("dictation")
         self._capture, self._utterance, self._silence, self._needed = None, None, 0.0, None
         self._awaiting, self._follow_until, self._sent = False, None, None
         self._pre.clear()
@@ -650,8 +772,9 @@ class WakeListener:
             self._clear()
         return needed
 
-    def _end(self, event: WakeEvent) -> None:
+    def _end(self, event: WakeEvent, why: str = "request") -> None:
         audio = np.concatenate(self._capture) if event is WakeEvent.REQUEST else None
+        self._end_capture_trace(why, audio)
         if event is WakeEvent.REQUEST and self.options.recover_s > 0:
             self._sent, self._sent_at = self._capture, self._time
         self._capture, self._utterance, self._silence = None, None, 0.0

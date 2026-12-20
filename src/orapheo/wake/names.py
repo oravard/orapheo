@@ -137,12 +137,9 @@ def answer_kind(text: str, rules, name: str = "") -> str | None:
 _SENTENCE_END = (".", "!", "?", "…")
 
 
-def name_starts_sentence(words: list[tuple[str, float, float]], name: str, at: float) -> str | None:
-    """Whisper's words (text, start, end) around an alert for the name ending near ``at``
-    seconds: the text after the name if it starts a sentence (first word, or after « . ! ? … »),
-    else None. Rules out a real person's name inside a sentence (« Tu as vu Jason ce matin ? »)
-    while accepting « …c'est bon pour moi. Jason, ferme la fenêtre. » (spike 4.4). One-word
-    names only (the alert is on a single word)."""
+def name_index(words: list[tuple[str, float, float]], name: str, at: float) -> int | None:
+    """The index, in Whisper's words (text, start, end), of the name ending nearest ``at``
+    seconds (within 1.5 s before, 1 s after), wherever it is in the sentence; None if absent."""
     wanted = tokens(name)
     if len(wanted) != 1:
         return None
@@ -150,9 +147,18 @@ def name_starts_sentence(words: list[tuple[str, float, float]], name: str, at: f
         i for i, (w, _, end) in enumerate(words)
         if (t := tokens(w)) and len(t) == 1 and _same_word(t[0], wanted[0]) and at - 1.5 <= end <= at + 1.0
     ]  # fmt: skip
-    if not found:
+    return min(found, key=lambda k: abs(words[k][2] - at)) if found else None
+
+
+def name_starts_sentence(words: list[tuple[str, float, float]], name: str, at: float) -> str | None:
+    """Whisper's words (text, start, end) around an alert for the name ending near ``at``
+    seconds: the text after the name if it starts a sentence (first word, or after « . ! ? … »),
+    else None. Rules out a real person's name inside a sentence (« Tu as vu Jason ce matin ? »)
+    while accepting « …c'est bon pour moi. Jason, ferme la fenêtre. » (spike 4.4). One-word
+    names only (the alert is on a single word)."""
+    i = name_index(words, name, at)
+    if i is None:
         return None
-    i = min(found, key=lambda k: abs(words[k][2] - at))
     before = [w for w, _, _ in words[:i] if tokens(w)]
     if before and not words[i - 1][0].strip().endswith(_SENTENCE_END):
         return None

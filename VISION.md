@@ -45,8 +45,19 @@ Its first users will be Linux users, often advanced ones. The general public and
 - **No telemetry.** The assistant reports nothing about its use, to anyone.
 - **Screenshots avoided.** The assistant does without them as long as it can. If it ever has to take one, for an application it cannot read otherwise, the user is always warned.
 
-## In the long run: a European server
+## In the long run: a single account, on orapheo.org
 
-The distant goal, which is not a promise, is to offer a **self-hosted server in Europe**, with the data stored in Europe. It would provide the three stages, transcription, language model and voice, for those who cannot or do not want to run everything on their own computer.
+The assistant runs for free, and always will: transcription on your own computer, a free language model through OpenRouter, voice on your own computer. But this free route has two limits.
 
-This server will be funded by its users, once the community is large enough to make it possible. An account will then be needed to use it, but it will never be required to use the assistant.
+- **Getting started is not within everyone's reach.** You need an account with OpenRouter, sometimes with Groq to transcribe without a graphics card, or even with Microsoft Azure for the voice, and an API key for each. That is a lot for someone who is not in the trade.
+- **Free does not guarantee privacy.** Free services do not always say what becomes of the data sent to them.
+
+The distant goal, which is not a promise, is to offer **a single account, opened on orapheo.org**, through which everything goes. An Orapheo server, self-hosted in Europe, would provide the three stages. For each one, the user simply says how they want it to run: on their own computer, on the Orapheo server with privacy guaranteed, or with another provider.
+
+- **Transcription** runs on the computer if it has a graphics card, otherwise on the Orapheo server.
+- **The language model** runs on the computer, on the Orapheo server (an open-weight model), or with a major provider for a more capable model, in the class of Claude Haiku for instance, with Orapheo acting as a gateway. In that last case, the request goes to that provider, and the user knows it.
+- **The voice** is produced on the computer, or by the Orapheo server with a model chosen for it.
+
+No more juggling accounts or copying keys: setting up comes down to one account and one choice per stage. The technical constraints are still to be studied, but this is the goal to aim for.
+
+This server will be funded by its users, once the community is large enough to make it possible: the account will therefore be paid. The price and terms are not set yet (a monthly subscription with a quota, quotas bought as you go…). This account will never be required: the free route, on your own computer or with the provider of your choice, will always remain open.

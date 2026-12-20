@@ -15,7 +15,7 @@ Linux first (COSMIC desktop, tried on Fedora and Pop!_OS), Windows 11 next.
 - **free and open-source software** (AGPL-3.0 licence): anyone can check what the assistant does;
 - **Linux first, Windows too**, and **French as well supported as English**;
 - **you know when and where your data goes**: for transcription, the language model and the voice, you choose the setup that fits your privacy needs;
-- **in the long run**, if the user community can fund it: a self-hosted server, with the data stored in Europe.
+- **in the long run**, if the user community can fund it: a single account on orapheo.org to set everything up, and a server self-hosted in Europe, with privacy guaranteed, for the stages you do not run on your own computer.
 
 The whole vision: [VISION.md](VISION.md).
 
