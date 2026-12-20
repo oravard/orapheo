@@ -168,6 +168,7 @@ min_hold_s = 0.3
 enabled = false
 name = "Jason"
 follow_up_s = 6.0                # après une réponse, une suite sans redire le prénom
+max_request_s = 45.0             # une demande mains libres plus longue est abandonnée (non envoyée)
 
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows : clipboard | sendinput)

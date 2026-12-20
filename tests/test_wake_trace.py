@@ -214,7 +214,7 @@ def test_statistics():
         {"time": "2026-12-20T09:00:01.000", "kind": "alert", "id": "r-1", "score": 0.3,
          "position": "far", "confirmed": True, "name_prob": 0.4, "level_db": -40.0, "floor_db": -60.0},
         {"time": "2026-12-20T09:00:02.000", "kind": "alert", "id": "r-2", "score": 0.34,
-         "position": "near", "confirmed": False, "name_prob": None},
+         "position": "near", "confirmed": False, "name_prob": None, "echo": "refused"},
         {"time": "2026-12-20T09:00:03.000", "kind": "capture", "id": "r-3", "start": "name",
          "end": "request", "alert": "r-1", "duration_s": 3.0},
         {"time": "2026-12-20T09:00:04.000", "kind": "result", "id": "r-3", "stage": "request",
@@ -225,6 +225,7 @@ def test_statistics():
     assert "Alertes du prénom : 2 (2.0 par heure de veille, 12.0 par heure de parole)" in text
     assert "confirmées par Whisper 1" in text and "refusées 1" in text
     assert "après le prénom (voix) : 1 (demande 1)" in text
+    assert "vérifié par deux autres amorces : 1 (gardées 0, refusées 1)" in text
     assert (
         "réduites au vocabulaire (bruit) : 1" in text
         and "sans le prénom dans la transcription : 1 sur 1" in text

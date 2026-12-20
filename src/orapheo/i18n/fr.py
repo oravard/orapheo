@@ -510,6 +510,10 @@ RULES = LanguageRules(
     dictee_style=DICTEE_STYLE,
     command_style="Ouvre le dossier workspace slash projets slash factures.",
     name_confirm_prompt="Bon, c'est fait. {name}, ouvre le dossier Documents.",
+    name_check_prompts=(
+        "Bon, c'est fait. {name}, quelle heure est-il ?",
+        "Voilà. {name}, mets le son plus fort.",
+    ),
     path_separators=("slash", "slache", "slashe", "barre oblique"),
     symbols=SYMBOLS,
     spacing=SPACING,
@@ -541,6 +545,7 @@ RULES = LanguageRules(
     politeness=("s'il te plaît", "s'il vous plaît", "stp", "merci", "maintenant"),
     stopped_listening="D'accord, je n'écoute plus.",
     not_understood="Je n'ai pas compris. Pouvez-vous répéter ?",
+    request_too_long="Demande trop longue : je ne l'ai pas envoyée.",
     unfinished_endings=UNFINISHED_ENDINGS,
     natural_endings=("s'il te plaît", "s'il vous plaît", "stp", "merci", "vas-y"),
     cancel_phrases=(

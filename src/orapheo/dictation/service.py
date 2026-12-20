@@ -31,6 +31,7 @@ import logging
 import re
 import threading
 import time
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -202,6 +203,7 @@ class DictationService:
         self._float16: bool | None = None  # a GPU computing float16 (the name's model)
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
         self._wake_trace = None  # the alerts and captures noted for the statistics (wake/trace.py)
+        self._unnamed_requests: weakref.WeakSet = weakref.WeakSet()  # hands-free, without the name
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
@@ -451,7 +453,7 @@ class DictationService:
         options = WakeOptions(
             wait_after_name_s=w.wait_after_name_s,
             follow_up_s=w.follow_up_s,
-            max_capture_s=self.config.audio.max_capture_s,
+            max_capture_s=min(self.config.audio.max_capture_s, w.max_request_s or float("inf")),
             recover_s=w.catch_back_s,
         )
         from orapheo.wake.trace import WakeTrace
@@ -745,9 +747,21 @@ class DictationService:
             )
         if model is None or not isinstance(engine, FasterWhisperEngine):
             return None, None
-        from orapheo.wake.names import name_index, name_starts_sentence
+        from orapheo.wake.names import echoes_prompt, name_index, name_starts_sentence
 
-        prompt = get_rules(self.config.language).name_confirm_prompt.format(name=w.name)
+        rules = get_rules(self.config.language)
+        prompt = rules.name_confirm_prompt.format(name=w.name)
+        checks = [p.format(name=w.name) for p in rules.name_check_prompts]
+
+        def recheck(audio, at: float) -> str | None:
+            """The text after the name looked like the prompt's command: transcribed again
+            with other example commands, it must still start a sentence and not be theirs."""
+            rest = None
+            for other in checks:
+                rest = name_starts_sentence(engine.transcribe_words(audio, prompt=other), w.name, at)
+                if rest is None or echoes_prompt(rest, other, w.name):
+                    return None
+            return rest
 
         def confirm(audio, at: float) -> str | None:
             confirm.details = None
@@ -770,7 +784,12 @@ class DictationService:
                 if scores.get("no_speech_prob") is None
                 else round(scores["no_speech_prob"], 3),
             }
-            return name_starts_sentence(words, w.name, at)
+            rest = name_starts_sentence(words, w.name, at)
+            if rest is not None and checks and echoes_prompt(rest, prompt, w.name):
+                rest = recheck(audio, at)
+                confirm.details["echo"] = "kept" if rest is not None else "refused"
+                log.info("Name alert like the prompt's command: %s", confirm.details["echo"])
+            return rest
 
         confirm.details = None
         return VoiceMatcher(model, Encoder()), confirm
@@ -856,12 +875,21 @@ class DictationService:
             with self._lock:
                 self._ticket = ticket
             wake = self._wake
+            if wake is not None and wake.last_start in ("follow_up", "catch_back"):
+                self._unnamed_requests.add(ticket)
             if self._wake_trace is not None and wake is not None:
                 self._wake_trace.link(ticket, wake.last_capture)
             if self.pipeline is not None:
                 self.pipeline.submit_command(audio, self.config.wake.name, ticket)
         elif event is WakeEvent.CANCEL:
             self._on_status(Status(Stage.CANCELLED, command=True, wake=True))
+            wake = self._wake
+            sentence = get_rules(self.config.language).request_too_long
+            named = wake is not None and wake.last_start in ("name", "transcribed")
+            if named and wake.last_end == "too_long":
+                log.info("Hands-free request too long: dropped")
+                if self.speaker is not None and sentence:
+                    self.speaker.say(sentence)
         elif event is WakeEvent.FOLLOW_UP:
             self._on_status(Status(Stage.FOLLOW_UP, command=True, wake=True))
         elif event is WakeEvent.STANDBY:
@@ -1178,7 +1206,13 @@ class DictationService:
         if status.wake and status.ticket is not None and self._wake_trace is not None:
             self._trace_result(status)
         if status.stage is Stage.NO_SPEECH and status.wake:
-            self._not_understood()
+            if status.ticket is not None and status.ticket in self._unnamed_requests:
+                # Started without the name (follow-up window): most often a noise, transcribed
+                # as nothing or as the vocabulary alone. Back to standby, silently: saying it
+                # and listening again chained false requests (test day of 20 December 2026).
+                log.info("Nothing understood in a follow-up: back to standby")
+            else:
+                self._not_understood()
 
     def _trace_result(self, status: Status) -> None:
         """What the transcription made of a hands-free request, for the wake trace."""

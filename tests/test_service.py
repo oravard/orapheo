@@ -523,6 +523,7 @@ class FakeListener:
         self.load, self.judge, self.retract = load, judge, retract
         self.voice, self.confirm, self.dictation, self.trace = voice, confirm, dictation, trace
         self.last_capture = None
+        self.last_start = self.last_end = None
         self.named = self.dictating = False
         self.started = self.stopped = False
         self.resets = self.follow_ups = 0
@@ -713,6 +714,108 @@ def test_nothing_understood_after_the_name(hands_free, fakes, speakers):
     assert speakers[0].said == ["Je n'ai pas compris. Pouvez-vous répéter ?"]
     assert wake.follow_ups == 1  # repeat without the name
     assert FakeRunner.instances[0].submitted == []
+
+
+def test_nothing_understood_in_a_follow_up_goes_back_to_standby(hands_free, fakes, speakers):
+    from orapheo.agent.ticket import Ticket
+    from orapheo.wake.listener import WakeEvent
+
+    service, wake, _ = hands_free
+    sent = []
+    service.pipeline.submit_command = lambda audio, name, ticket=None: sent.append(ticket)
+    wake.last_start = "follow_up"  # a capture started without the name (after an answer)
+    service._on_wake_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    wake.last_start = "name"
+    service._on_wake_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    assert sent[0] in service._unnamed_requests and sent[1] not in service._unnamed_requests
+    fakes["engine"].text = "Jason."  # nothing after the name: nothing understood
+    status = service.pipeline.process_command(np.ones(16000, dtype=np.float32), name="Jason", ticket=sent[0])
+    assert status.stage is Stage.NO_SPEECH
+    assert speakers[0].said == [] and wake.follow_ups == 0  # silent, no new follow-up window
+    assert isinstance(sent[0], Ticket)
+
+
+def test_too_long_hands_free_request(hands_free, speakers):
+    from orapheo.wake.listener import WakeEvent
+
+    service, wake, statuses = hands_free
+    assert wake.options.max_capture_s == 45.0  # (wake.max_request_s, under the audio limit)
+    wake.last_start, wake.last_end = "follow_up", "too_long"  # a conversation after an answer
+    service._on_wake_event(WakeEvent.CANCEL, None)
+    assert speakers[0].said == [] and statuses[-1].stage is Stage.CANCELLED
+    wake.last_start = "name"  # the user called: told why nothing happens
+    service._on_wake_event(WakeEvent.CANCEL, None)
+    assert speakers[0].said == ["Demande trop longue : je ne l'ai pas envoyée."]
+    wake.last_end = "alone"  # the name alone, then nothing: silent as before
+    service._on_wake_event(WakeEvent.CANCEL, None)
+    assert len(speakers[0].said) == 1
+
+
+class WordsEngine:
+    """Whisper's words for each confirmation prompt (chosen by a word of its command)."""
+
+    def __init__(self, by_command):
+        self.by_command, self.prompts = by_command, []
+
+    def transcribe_words(self, audio, *, prompt=None, details=None):
+        self.prompts.append(prompt)
+        if details is not None:
+            details["probabilities"] = [0.001] * 4
+        return next(words for key, words in self.by_command.items() if key in prompt)
+
+
+@pytest.fixture
+def confirm_with(hands_free, monkeypatch):
+    """The name's confirmation of the service, given Whisper's words per prompt."""
+    import orapheo.stt.local as local
+    import orapheo.wake.voice as voice
+
+    service, _, _ = hands_free
+    monkeypatch.setattr(voice.VoiceModel, "for_name", classmethod(lambda cls, name: object()))
+    monkeypatch.setattr(voice, "VoiceMatcher", lambda model, encoder: "matcher")
+    monkeypatch.setattr(voice, "Encoder", lambda: None)
+    monkeypatch.setattr(local, "FasterWhisperEngine", WordsEngine)
+
+    def make(by_command):
+        engine = WordsEngine(by_command)
+        _, confirm = service._make_voice(engine)
+        return engine, confirm
+
+    return make
+
+
+def said(*words):
+    return [(w, 0.5 + 0.3 * i, 0.8 + 0.3 * i) for i, w in enumerate(words)]
+
+
+def test_prompt_echo_on_noise_is_refused(confirm_with):
+    # On noise, Whisper copies the end of its prompt; with another prompt, another command.
+    engine, confirm = confirm_with(
+        {
+            "Documents": said(" Jason,", " ouvre", " le", " dossier."),
+            "heure": said(" Jason,", " quelle", " heure", " est-il ?"),
+            "son plus fort": said(" Jason,", " mets", " le", " son."),
+        }
+    )
+    assert confirm(np.zeros(32000), 0.8) is None
+    assert confirm.details["echo"] == "refused" and len(engine.prompts) == 2  # stopped at the first
+
+
+def test_real_request_like_the_prompt_is_kept(confirm_with):
+    # « Jason, ouvre le dossier Images », cut a second after the name: like the prompt's
+    # command, but real speech stays the same whatever the prompt.
+    real = said(" Jason,", " ouvre", " le", " dossier")
+    engine, confirm = confirm_with({"Documents": real, "heure": real, "son plus fort": real})
+    assert confirm(np.zeros(32000), 0.8) == "ouvre le dossier"
+    assert confirm.details["echo"] == "kept" and len(engine.prompts) == 3
+
+
+def test_other_requests_are_confirmed_at_once(confirm_with):
+    engine, confirm = confirm_with({"Documents": said(" Jason,", " ferme", " la", " fenêtre.")})
+    assert confirm(np.zeros(32000), 0.8) == "ferme la fenêtre."
+    assert "echo" not in confirm.details and len(engine.prompts) == 1
+    engine, confirm = confirm_with({"Documents": said(" Jason.")})  # the name alone
+    assert confirm(np.zeros(32000), 0.8) == "" and len(engine.prompts) == 1
 
 
 def test_nothing_said_with_a_key_stays_silent(hands_free, fakes, speakers):

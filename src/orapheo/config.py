@@ -93,6 +93,9 @@ class WakeConfig:
     catch_back_s: float = 1.0
     wait_after_name_s: float = 6.0  # the name alone: time left to start the request
     follow_up_s: float = 6.0  # after an answer, a request without the name; 0: never
+    # A longer hands-free request is dropped, not sent (a conversation in the room caught after
+    # a false wake; real requests last up to ~35 s); 0: only the audio safety limit.
+    max_request_s: float = 45.0
     # Whisper model looking for the name (and judging the end of a request, hearing « oui »):
     # "" = the dictation's model when it is local on a GPU computing float16 (already loaded),
     # else "small" on this computer (an older GPU: 0.4 s instead of 1.3 s on a GTX 1050 Ti).

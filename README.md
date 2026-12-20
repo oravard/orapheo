@@ -168,6 +168,7 @@ min_hold_s = 0.3
 enabled = false
 name = "Jason"
 follow_up_s = 6.0                # after an answer, a follow-up without saying the name again
+max_request_s = 45.0             # a longer hands-free request is dropped (not sent)
 
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows: clipboard | sendinput)

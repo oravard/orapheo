@@ -166,6 +166,19 @@ def name_starts_sentence(words: list[tuple[str, float, float]], name: str, at: f
     return _LEADING_PUNCTUATION.sub("", rest).strip()
 
 
+def echoes_prompt(rest: str, prompt: str, name: str) -> bool:
+    """True when ``rest`` (what Whisper wrote after the name) begins like the example command
+    of its ``prompt`` (« …{name}, ouvre le dossier Documents. »), at least two words of it: on
+    noise, Whisper copies the end of its prompt. The test day of 20 December 2026 on a laptop's
+    microphone: 50 false wakes out of 51 were « jason, ouvre le dossier. »."""
+    if name.lower() not in prompt.lower():
+        return False
+    command = tokens(strip_name(prompt[prompt.lower().index(name.lower()) :], name))
+    heard = tokens(rest)
+    n = min(len(heard), len(command))
+    return n >= 2 and heard[:n] == command[:n]
+
+
 def from_name(text: str, name: str, *, within: int = 3) -> str:
     """``text`` from the name on, when a few words ending a sentence come before it (the end
     of the previous sentence caught with the name: « moi. Jason, ferme la fenêtre. »);

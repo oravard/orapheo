@@ -272,6 +272,25 @@ def test_real_names_and_other_words_are_not_confirmed(heard):
     assert name_starts_sentence(heard, "Jason", 2.5 if heard[0][0] == " Jason," else 0.95) is None
 
 
+@pytest.mark.parametrize(
+    ("rest", "echo"),
+    [
+        ("ouvre le dossier.", True),  # Whisper copying its prompt on noise
+        ("ouvre le dossier Documents. jason, ouvre le", True),
+        ("Ouvre le dossier Documents.", True),
+        ("ouvre", False),  # one word only
+        ("ouvre la fenêtre.", False),
+        ("ferme le dossier.", False),
+        ("", False),  # the name alone
+    ],
+)
+def test_text_like_the_prompt_command(rest, echo):
+    from orapheo.wake.names import echoes_prompt
+
+    assert echoes_prompt(rest, "Bon, c'est fait. jason, ouvre le dossier Documents.", "Jason") is echo
+    assert not echoes_prompt(rest, "Pas de prénom ici.", "Jason")
+
+
 def test_request_from_the_name_on():
     assert from_name("moi. Jason, ferme la fenêtre.", "Jason") == "Jason, ferme la fenêtre."
     assert from_name("Jason, ferme la fenêtre.", "Jason") == "Jason, ferme la fenêtre."

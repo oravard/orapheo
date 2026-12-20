@@ -314,6 +314,11 @@ class WakeListener:
         self._answer_until = 0.0  # ... until then
         self._answering = False  # the capture is an answer
         self._named = False  # ... started with the name recognized in the user's voice
+        self._kind = "name"  # how the capture under way started (WakeListener._start_capture)
+        # The capture ended last: how it started (« name », « transcribed », « follow_up »,
+        # « catch_back ») and ended (« request », « too_long », « alone »).
+        self.last_start: str | None = None
+        self.last_end: str | None = None
         self._time = 0.0
         self._loud = LevelGate(self.options.loud_db, self.options.loud_frames)  # the loud rule
         # In the user's voice: recent audio (the name and what precedes it), the pending alert.
@@ -528,6 +533,7 @@ class WakeListener:
             name_prob=details.get("name_prob"),
             avg_logprob=details.get("avg_logprob"),
             no_speech_prob=details.get("no_speech_prob"),
+            echo=details.get("echo"),  # like the prompt's command, checked again: kept, refused
             words=details.get("words"),
             ago_s=round(self._time - end, 2),  # the name ended this long before the line's time
             clip_name=[round(start - clip_start, 2), round(end - clip_start, 2)],
@@ -595,7 +601,7 @@ class WakeListener:
         if self._speaking:
             self._utterance, self._held, self._sent, self._follow_until = None, None, None, None
             self._capture, self._answering, self._silence = [*self._pre, frame], True, 0.0
-            self._named = False
+            self._named, self._kind = False, "answer"
             self._pre.clear()
             self._begin_capture_trace("answer")
             self.on_event(WakeEvent.WAKE, None)
@@ -664,6 +670,7 @@ class WakeListener:
         """``kind``, ``alert``: how the capture started, and the alert it follows (trace)."""
         self._capture = list(frames)
         self._named = named
+        self._kind = kind
         self._answering = False
         self._awaiting = awaiting
         self._needed = None
@@ -774,6 +781,7 @@ class WakeListener:
 
     def _end(self, event: WakeEvent, why: str = "request") -> None:
         audio = np.concatenate(self._capture) if event is WakeEvent.REQUEST else None
+        self.last_start, self.last_end = self._kind, why
         self._end_capture_trace(why, audio)
         if event is WakeEvent.REQUEST and self.options.recover_s > 0:
             self._sent, self._sent_at = self._capture, self._time

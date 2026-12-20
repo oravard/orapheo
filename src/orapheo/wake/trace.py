@@ -315,6 +315,13 @@ def wake_stats(records: list[dict[str, Any]]) -> list[str]:
                 f"    refusées où Whisper a écrit le prénom ({len(written)}, pas en tête de phrase) : "
                 f"{_spread(a.get('name_prob') for a in written)}"
             )
+        echoes = [a for a in alerts if a.get("echo")]
+        if echoes:
+            kept = sum(a.get("echo") == "kept" for a in echoes)
+            lines.append(
+                f"  texte comme la commande de l'amorce, vérifié par deux autres amorces : {len(echoes)} "
+                f"(gardées {kept}, refusées {len(echoes) - kept})"
+            )
         above = [a.get("level_db", 0) - a["floor_db"] for a in confirmed if a.get("floor_db") is not None]
         lines.append(f"  niveau du prénom au-dessus du bruit : confirmées {_spread(above, 0)} dB")
         positions: dict[str, list[int]] = {}

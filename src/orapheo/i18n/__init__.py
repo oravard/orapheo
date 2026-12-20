@@ -108,6 +108,10 @@ class LanguageRules:
     # sentence, then the name starting a command, so that a sentence end before it is written
     # (spike 4.4).
     name_confirm_prompt: str = "{name}."
+    # When Whisper's text after the name begins like that prompt's command (its echo on noise),
+    # the alert is transcribed again with each of these prompts (other commands): a real name
+    # stays at a sentence start, an echo becomes their own command.
+    name_check_prompts: tuple[str, ...] = ()
     # Spoken path separators in voice commands, turned into "/"
     path_separators: tuple[str, ...] = ("slash",)
     symbols: tuple[SpokenSymbol, ...] = ()
@@ -137,6 +141,8 @@ class LanguageRules:
     stopped_listening: str = ""
     # Said when nothing was understood after the name (the user may repeat without it)
     not_understood: str = ""
+    # Said when a hands-free request started with the name lasted too long (not sent)
+    request_too_long: str = ""
     # End of a hands-free request (SPEC.md §4.4): words a sentence cannot end with (folded:
     # lowercase, no accents), and endings sending the request at once.
     unfinished_endings: frozenset[str] = frozenset()
