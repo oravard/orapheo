@@ -554,6 +554,75 @@ def test_web_search_tool(monkeypatch):
         asyncio.run(web.web_search(" "))
 
 
+DDG_CHROME = """document web « météo Brest at DuckDuckGo » (focus)
+  link « DuckDuckGo home »
+    section : DuckDuckGo
+  combo box « Faites une recherche privée » : météo Brest (modifiable)
+  button « Recherche »
+  button « Ouvrir le menu »
+    section : Ouvrir le menu
+  link « Images »
+  list item « Plus »
+    button « Plus »
+      section : Plus
+  list item « Search Assist »
+  label « Filtrer par la région sélectionnée »
+    toggle button « Filtrer par la région sélectionnée »
+  button « Filtre parental : modérée »
+    section : Filtre parental : modérée
+"""
+DDG_WEATHER = """  paragraph : Bruine
+  list item « 00 H MostlyCloudy 10° »
+    paragraph : 00 H
+    paragraph : 10°
+"""
+DDG_RESULTS = """  list item « Loading... »
+    section « Loading... »
+      section : Recherche de sources…
+  list item « Météo Brest demain : température, pluie et vent | MétéoMétéo.fr »
+    link « Domaine de recherche meteometeo.fr »
+    section : meteometeo.fr
+    link « https://www.meteometeo.fr › brest › demain »
+      section : https://www.meteometeo.fr › brest › demain
+      link « Météo Brest demain : température, pluie et vent | MétéoMétéo.fr »
+        section : Météo Brest demain : température, pluie et vent | MétéoMétéo.fr
+    section : Demain à Brest : 11 °C, averses l'après-midi.
+  button « Plus de résultats »"""
+
+
+def test_search_results_without_the_engine_controls():
+    from orapheo.mcp_servers.web import results_only
+
+    assert results_only(DDG_CHROME + DDG_WEATHER + DDG_RESULTS) == (
+        "document web « météo Brest at DuckDuckGo » (focus)\n"
+        "  paragraph : Bruine\n"
+        "  list item « 00 H MostlyCloudy 10° »\n"
+        "  list item « Météo Brest demain : température, pluie et vent | MétéoMétéo.fr »\n"
+        "    link « https://www.meteometeo.fr › brest › demain »\n"
+        "    section : Demain à Brest : 11 °C, averses l'après-midi.\n"
+        "  button « Plus de résultats »"
+    )
+    # results not reached (a long weather box): the controls before it are still left out
+    assert results_only(DDG_CHROME + DDG_WEATHER.rstrip()).splitlines()[1:] == [
+        "  paragraph : Bruine",
+        "  list item « 00 H MostlyCloudy 10° »",
+    ]
+    # nothing but controls (another page, unknown layout): left as it is
+    assert results_only(DDG_CHROME.rstrip()) == DDG_CHROME.rstrip()
+    assert results_only("") == ""
+
+
+def test_web_search_sends_the_results_only(monkeypatch):
+    import asyncio
+
+    from orapheo.mcp_servers import web
+
+    b = FakeBrowser(monkeypatch)
+    b.pages[b.title("https://duckduckgo.com/?q=m%C3%A9t%C3%A9o+Brest")] = DDG_CHROME + DDG_RESULTS
+    out = asyncio.run(web.web_search("météo Brest"))
+    assert "Demain à Brest : 11 °C" in out and "Filtre parental" not in out and "Loading" not in out
+
+
 def test_the_pages_of_a_request_share_one_tab(monkeypatch):
     import asyncio
 
