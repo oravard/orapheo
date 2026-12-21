@@ -106,7 +106,9 @@ class Updater(QObject):
         self._free_timer.setInterval(FREE_POLL_MS)
         self._free_timer.timeout.connect(self._poll_free)
         self._timer = QTimer(self)
-        self._after_start()
+        # Once the event loop runs: the tray, which says it, does not exist yet (a failure said
+        # here stopped the previous version put back, and the new one before it confirmed)
+        QTimer.singleShot(0, self._after_start)
         if update.automatic_checks_allowed() if automatic is None else automatic:
             self._timer.timeout.connect(self.tick)
             self._timer.start(TICK_MS)
@@ -123,19 +125,25 @@ class Updater(QObject):
         failure = self.installer.take_failure()
         if failure is not None:
             version, reason = failure
-            self._announce(
+            self._say(
                 tr("La mise à jour vers Orapheo {version} a échoué").format(version=version),
                 tr("La version précédente a été remise ({reason}). Détails : update.log.").format(
                     reason=reason
                 ),
             )
         elif self.state.installing and self.state.installing == running:
-            self._announce(tr("Orapheo mis à jour en version {version}").format(version=running), "")
             QTimer.singleShot(CONFIRM_MS, lambda: self.installer.confirm_started(running))
+            self._say(tr("Orapheo mis à jour en version {version}").format(version=running), "")
         if self.state.installing:
             self.state.installing = ""
             update.save_state(self.state, self._path)
         self.installer.clean_downloads(keep=running)
+
+    def _say(self, title: str, body: str) -> None:
+        try:
+            self._announce(title, body)
+        except Exception:  # never a reason to stop: the installation depends on this start
+            log.exception("Update announcement failed")
 
     # --- looking -----------------------------------------------------------------------------
 

@@ -163,6 +163,25 @@ def tray(qapp, tmp_path):
     app.tray.hide()
 
 
+def test_update_result_said_by_the_tray_at_start(qapp, tmp_path, monkeypatch):
+    """Said once the tray icon exists: said before, it stopped the version put back."""
+    from orapheo import update_install
+
+    update_install.state_dir().mkdir(parents=True, exist_ok=True)
+    (update_install.state_dir() / update_install.FAILED_FILE).write_text("99.0.0\nstart-exit\n")
+    said = []
+    monkeypatch.setattr(TrayApp, "_announce", lambda self, title, body: said.append((title, self.tray)))
+    app = TrayApp(tmp_path / "config.toml", service_factory=FakeService, load_in_thread=False)
+    app.start()
+    deadline = time.monotonic() + 5
+    while not said and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert said == [("La mise à jour vers Orapheo 99.0.0 a échoué", app.tray)]
+    app.tray.hide()
+    app.updater.stop()
+
+
 def test_tray_starts_the_service(tray):
     assert tray.state is TrayState.READY
     assert tray.service is FakeService.instances[0] and tray.service.started

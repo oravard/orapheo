@@ -150,7 +150,7 @@ def _fake(path: Path, text: str) -> str:
     return str(path)
 
 
-def _run_script(tmp_path, *, uv_fails=False, crash=False):
+def _run_script(tmp_path, *, uv_fails=False, crash=False, relative=False):
     tool = tmp_path / "tools/orapheo"
     tool.mkdir(parents=True)
     (tool / "old").write_text("0.1.0")
@@ -166,14 +166,18 @@ def _run_script(tmp_path, *, uv_fails=False, crash=False):
     ok = state_dir() / "update-ok"
     assistant = _fake(
         tmp_path / "orapheo",
-        f'echo "started $*" >> {calls}\n'
-        + ("exit 3\n" if crash else f"[[ -f {tool}/new ]] && echo 0.2.0 > {ok}\nsleep 1\n"),
+        f'echo "started $* in $PWD" >> {calls}\n'
+        + (
+            'echo "Traceback: boom" >&2\nexit 3\n'
+            if crash
+            else f"[[ -f {tool}/new ]] && echo 0.2.0 > {ok}\nsleep 1\n"
+        ),
     )
     old = subprocess.Popen(["sleep", "0.3"])  # the assistant quitting
     threading.Thread(target=old.wait, daemon=True).start()  # reaped: a zombie still answers kill -0
     text = update_install.script(
         version="0.2.0", pid=old.pid, tool=tool, src=src, uv=uv, extras=["cuda", "tts"],
-        command=[assistant, "tray"],
+        command=[os.path.relpath(assistant) if relative else assistant, "tray"],
     )  # fmt: skip
     script = tmp_path / "install-update.sh"
     script.write_text(text)
@@ -209,6 +213,8 @@ def test_script_puts_back_after_a_crash_at_start(tmp_path):
     assert (tool / "old").is_file() and not (tool / "new").exists()
     assert calls.count("started tray") == 2  # the new one, then the previous one
     assert update_install.take_failure() == ("0.2.0", "arrêt au démarrage")
+    log = (state_dir() / "update.log").read_text()
+    assert "code 3" in log and "Traceback: boom" in log  # why it stopped, from its own output
 
 
 # --- the tray side --------------------------------------------------------------------------
@@ -325,6 +331,7 @@ def test_previous_version_says_the_update_failed(qapp, tmp_path, monkeypatch):
         lambda: True, lambda: "fr", lambda title, body: announced.append((title, body)),
         state_path=tmp_path / "update.json", automatic=False,
     )  # fmt: skip
+    _wait_for(qapp, lambda: announced)
     assert announced == [
         (
             "La mise à jour vers Orapheo 99.0.0 a échoué",
@@ -345,3 +352,19 @@ def test_trial_failure_only_for_the_version_named(monkeypatch):
     monkeypatch.setenv(update_install.TRIAL_FAILURE_ENV, "0.2.1")
     assert update_install.trial_failure()
     assert main(["tray"]) == 3
+
+
+def test_relaunch_command_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(update_install.sys, "argv", ["./orapheo", "tray", "--wake-trace"])
+    assert update_install.relaunch_command() == [str(tmp_path / "orapheo"), "tray", "--wake-trace"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="bash script")
+def test_script_starts_the_assistant_from_its_own_folder(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.chdir(home)
+    code, _tool, calls = _run_script(tmp_path, relative=True)
+    assert code == 0 and "started tray" in calls
+    assert f"in {home}" in calls

@@ -250,11 +250,25 @@ EXTRAS={extras}
 VERSION={version_quoted}
 OK={ok}
 FAILED={failed}
+START_LOG={start_log}
 mkdir -p {log_dir}
 exec >>{log} 2>&1 </dev/null
+cd {workdir} 2>/dev/null || cd ~
+: >"$START_LOG"
 echo "== $(date '+%F %T') : installation de Orapheo $VERSION"
 
-launch() {{ setsid "$@" >/dev/null 2>&1 </dev/null & NEW_PID=$!; }}
+# The output of the assistant started (kept: what it says before stopping tells why)
+launch() {{
+    echo "== $(date '+%F %T') : $*" >>"$START_LOG"
+    setsid "$@" >>"$START_LOG" 2>&1 </dev/null &
+    NEW_PID=$!
+}}
+stopped() {{
+    wait "$NEW_PID"
+    echo "arrêt au démarrage (code $?), fin de sa sortie :"
+    tail -n 30 "$START_LOG" | sed 's/^/    /'
+    rollback start-exit
+}}
 rollback() {{
     echo "échec ($1) : version précédente remise"
     rm -rf "$TOOL"
@@ -269,9 +283,11 @@ if kill -0 "$OLD_PID" 2>/dev/null; then kill "$OLD_PID"; sleep 3; fi
 rm -rf "$BACKUP" "$OK" "$FAILED"
 mkdir -p "$(dirname "$BACKUP")"
 mv "$TOOL" "$BACKUP" || {{ echo "installation actuelle non déplacée"; launch {command}; exit 1; }}
-cd "$SRC" || rollback sources
-"$UV" tool install --force --managed-python --python {python} --constraints constraints.txt ".[$EXTRAS]" \
-    || rollback install
+[[ -d "$SRC" ]] || rollback sources
+# In a subshell: the assistant is started again from its own folder, not from the sources (deleted
+# at the next start, and a command given from its folder would not be found)
+(cd "$SRC" && "$UV" tool install --force --managed-python --python {python} --constraints constraints.txt \
+    ".[$EXTRAS]") || rollback install
 launch {command}
 for _ in $(seq 1 {wait_half_seconds}); do
     if [[ -f "$OK" ]] && [[ "$(head -n1 "$OK")" == "$VERSION" ]]; then
@@ -279,7 +295,7 @@ for _ in $(seq 1 {wait_half_seconds}); do
         echo "Orapheo $VERSION démarré"
         exit 0
     fi
-    kill -0 "$NEW_PID" 2>/dev/null || rollback start-exit
+    kill -0 "$NEW_PID" 2>/dev/null || stopped
     sleep 0.5
 done
 kill "$NEW_PID" 2>/dev/null
@@ -289,7 +305,15 @@ rollback start-timeout
 
 
 def script(
-    *, version: str, pid: int, tool: Path, src: Path, uv: str, extras: list[str], command: list[str]
+    *,
+    version: str,
+    pid: int,
+    tool: Path,
+    src: Path,
+    uv: str,
+    extras: list[str],
+    command: list[str],
+    workdir: str | None = None,
 ) -> str:
     q = shlex.quote
     folder = state_dir()
@@ -305,8 +329,10 @@ def script(
         ok=q(str(folder / OK_FILE)),
         failed=q(str(folder / FAILED_FILE)),
         log=q(str(folder / "update.log")),
+        start_log=q(str(folder / "update-start.log")),
         log_dir=q(str(folder)),
         command=" ".join(q(part) for part in command),
+        workdir=q(workdir or os.getcwd()),  # the assistant's own
         python=q(PYTHON),
         wait_half_seconds=START_TIMEOUT_S * 2,
         timeout=START_TIMEOUT_S,
@@ -316,8 +342,8 @@ def script(
 def relaunch_command() -> list[str]:
     """The command line of the running assistant (``…/bin/orapheo tray``), to start it again."""
     program = sys.argv[0]
-    if not os.path.isabs(program):
-        program = shutil.which(program) or program
+    # « ./orapheo », « .local/bin/orapheo » from its folder; else a name found in PATH
+    program = os.path.abspath(program) if os.sep in program else shutil.which(program) or program
     return [program, *sys.argv[1:]]
 
 
