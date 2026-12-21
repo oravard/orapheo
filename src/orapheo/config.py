@@ -313,6 +313,15 @@ def system_language() -> str:
 
 
 @dataclass
+class UpdateConfig:
+    """New versions looked for on GitHub (update.py): the user is asked before installing."""
+
+    # Every 12 hours, the address of github.com/oravard/orapheo's latest release is read (GitHub
+    # sees the computer's address and « Orapheo/<version> »); never from the repository (uv run).
+    check: bool = True
+
+
+@dataclass
 class Config:
     language: str = field(default_factory=system_language)
     stt: SttConfig = field(default_factory=SttConfig)
@@ -326,6 +335,7 @@ class Config:
     desktop: DesktopConfig = field(default_factory=DesktopConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
+    update: UpdateConfig = field(default_factory=UpdateConfig)
 
 
 def default_config_path() -> Path:

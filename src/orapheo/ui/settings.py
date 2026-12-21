@@ -269,11 +269,13 @@ class SettingsDialog(QDialog):
         system_defaults: dict[str, str | None] | None = None,
         on_voice_recording: Callable[[bool], None] | None = None,
         transcribe: Callable[[np.ndarray], str] | None = None,
+        look_for_update: Callable[[Callable[[str], None]], None] | None = None,
         parent: QWidget | None = None,
     ):
         """``on_voice_recording(True/False)``: the user starts or ends recording the name or
         testing the microphone (the hands-free listening must pause meanwhile);
-        ``transcribe``: the running dictation's transcription, for the microphone test."""
+        ``transcribe``: the running dictation's transcription, for the microphone test;
+        ``look_for_update(reply)``: ask GitHub now, the result told by ``reply(text)``."""
         super().__init__(parent)
         self._on_voice_recording = on_voice_recording
         self._transcribe = transcribe
@@ -304,8 +306,31 @@ class SettingsDialog(QDialog):
         version = QLabel(tr("Version {version}").format(version=version_label()))
         version.setEnabled(False)  # greyed: information, not a setting
         version.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.update_check = QCheckBox(tr("Chercher les nouvelles versions"))
+        self.update_check.setToolTip(
+            tr(
+                "Toutes les 12 heures, la dernière version publiée sur GitHub est lue "
+                "(GitHub voit l'adresse de l'ordinateur). Rien n'est installé sans votre accord."
+            )
+        )
+        self.update_result = QLabel()
+        self.update_result.setEnabled(False)
         bottom = QHBoxLayout()
         bottom.addWidget(version)
+        bottom.addWidget(self.update_check)
+        if look_for_update is not None:
+            look = QPushButton(tr("Rechercher"))
+            look.setToolTip(tr("Chercher maintenant une nouvelle version"))
+
+            def reply(text: str) -> None:
+                with contextlib.suppress(RuntimeError):  # the window was closed meanwhile
+                    self.update_result.setText(text)
+
+            look.clicked.connect(
+                lambda: (self.update_result.setText(tr("Recherche…")), look_for_update(reply))
+            )
+            bottom.addWidget(look)
+        bottom.addWidget(self.update_result)
         bottom.addStretch()
         bottom.addWidget(buttons)
 
@@ -2088,6 +2113,8 @@ class SettingsDialog(QDialog):
         _select(self.translate_to, c.dictation.translate_to)
         self.vocabulary.setPlainText("\n".join(c.dictation.vocabulary))
 
+        self.update_check.setChecked(c.update.check)
+
         _select(self.engine, c.stt.engine)
         _select(self.model, c.stt.model)
         _select(self.device, c.stt.device)
@@ -2159,6 +2186,8 @@ class SettingsDialog(QDialog):
         d.typographic_apostrophe = self.apostrophe.isChecked()
         d.translate_to = self.translate_to.currentData() or ""
         d.vocabulary = [t.strip() for t in self.vocabulary.toPlainText().splitlines() if t.strip()]
+
+        c.update.check = self.update_check.isChecked()
 
         c.stt.engine = self.engine.currentData()
         c.stt.model = self.model.currentData()

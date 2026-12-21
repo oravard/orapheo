@@ -1126,6 +1126,12 @@ class DictationService:
             or (agent is not None and agent.busy)
         )
 
+    def busy(self) -> bool:
+        """The user is speaking, waits for an answer, is asked something or hears the voice: no
+        restart now (update)."""
+        speaker = self.speaker
+        return self._busy_speaking() or (speaker is not None and speaker.busy)
+
     def _say_announcements(self) -> None:
         with self._lock:
             self._announce_timer = None

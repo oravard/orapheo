@@ -13,6 +13,7 @@ import concurrent.futures
 import contextlib
 import logging
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -34,6 +35,7 @@ from orapheo.dictation.service import DictationService, engine_reusable
 from orapheo.translations import N_, set_language, tr
 from orapheo.ui.icons import LABELS, TrayState, make_icon
 from orapheo.ui.notify import Notifier
+from orapheo.ui.update import Updater
 from orapheo.version import version_label
 
 log = logging.getLogger(__name__)
@@ -52,6 +54,7 @@ PUNCTUATION_LABELS = {"dictee": N_("ponctuation dictée"), "auto": N_("ponctuati
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
 TASKS_REFRESH_MS = 60000
+TASK_MARGIN_S = 300  # no restart for an update when a scheduled task is due this soon
 THINKING_MS = 120000  # the « je réfléchis » notice: withdrawn at the answer, or expires
 ANIMATION_MS = 400
 ANIMATED = (TrayState.LOADING, TrayState.THINKING)
@@ -111,6 +114,16 @@ class TrayApp(QObject):
         self._signals.settings.connect(self._on_settings_changed)
         self._signals.help.connect(self.open_help)
 
+        self.updater = Updater(
+            lambda: self.config.update.check,
+            lambda: self.config.language,
+            self._announce,
+            is_free=self.free_for_restart,
+            quit=self.quit,
+            parent=self,
+        )
+        self.updater.changed.connect(self._refresh)
+
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self._build_menu())
         self.tray.activated.connect(self._on_activated)
@@ -134,6 +147,8 @@ class TrayApp(QObject):
         menu = QMenu()
         self.state_action = menu.addAction("")
         self.state_action.setEnabled(False)
+        self.update_action = menu.addAction("")  # shown only when a newer version is found
+        self.update_action.triggered.connect(self.updater.open_window)
         menu.addSeparator()
 
         self.active_action = menu.addAction(tr("Dictée et commandes actives"))
@@ -285,6 +300,7 @@ class TrayApp(QObject):
             dialog.reject()  # pending questions: refused
         self._close_notices()
         self._animation.stop()
+        self.updater.stop()
         if self.service is not None:
             self.service.stop()
             self.service = None
@@ -383,7 +399,10 @@ class TrayApp(QObject):
             self._settings.activateWindow()
             return
         dialog = SettingsDialog(
-            self.config, on_voice_recording=self._voice_recording, transcribe=self._transcribe_sample
+            self.config,
+            on_voice_recording=self._voice_recording,
+            transcribe=self._transcribe_sample,
+            look_for_update=self.updater.look,
         )
         self._settings = dialog
 
@@ -569,6 +588,28 @@ class TrayApp(QObject):
             self.tray.showMessage(title, status.message, icon, ANSWER_MS)
             self._tasks_changed()  # the request may have scheduled or cancelled a task
 
+    def free_for_restart(self) -> bool:
+        """Nothing the user does or waits for would be cut by a restart (update): no dictation,
+        request, conversation, question or voice, no task due soon, no settings being changed."""
+        if self.state not in (TrayState.READY, TrayState.PAUSED, TrayState.ERROR):
+            return False  # loading, listening, dictating, thinking, follow-up of a conversation
+        if self._thinking or self._confirmations or self._settings is not None:
+            return False
+        if self._macros_window is not None and self._macros_window.isVisible():
+            return False
+        service = self.service
+        if service is not None and service.busy():
+            return False
+        scheduler = getattr(service, "scheduler", None)
+        if scheduler is not None:
+            soon = time.time() + TASK_MARGIN_S
+            if any(task.next_run <= soon for task in scheduler.tasks()):
+                return False
+        return True
+
+    def _announce(self, title: str, body: str) -> None:
+        self.tray.showMessage(title, body, make_icon(TrayState.READY), NOTIFY_MS)
+
     def _show_notice(self, request: str) -> None:
         """Tell the user the request was heard and is being worked on."""
         body = f"« {request[:120]}{'…' if len(request) > 120 else ''} »"
@@ -627,6 +668,8 @@ class TrayApp(QObject):
         name = self.config.wake.name
         self.wake_action.setText(tr("Mains libres (dire « {name} »)").format(name=name))
         self.restart_action.setVisible(self.state is TrayState.ERROR)
+        self.update_action.setText(self.updater.menu_text())
+        self.update_action.setVisible(self.updater.available is not None)
         if self.state in ANIMATED:
             if not self._animation.isActive():
                 self._phase = 0
