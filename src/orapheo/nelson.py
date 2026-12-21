@@ -17,6 +17,7 @@ Nothing of the user's settings is changed but these two, and only when not set a
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -163,6 +164,13 @@ def running() -> bool:
         if (process.info.get("name") or "").lower() in PROCESSES:
             return True
     return False
+
+
+def open_kinds(text: str) -> set[str]:
+    """The kinds of the documents open (« writer », « calc », « impress »…), from what Nelson's
+    doc_list_open answers."""
+    documents = json.loads(text).get("documents") or []
+    return {str(d["doc_type"]) for d in documents if isinstance(d, dict) and d.get("doc_type")}
 
 
 def unopkg(user: Path) -> list[str]:

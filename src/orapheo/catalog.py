@@ -75,11 +75,13 @@ class CatalogServer:
     run: Callable[[], tuple[str, list[str]]] | None = None
     # the assistant's own tools for it (agent/tools.py LocalTool), offered with its server's
     local_tools: Callable[[], list[Any]] | None = None
-    # the roles of « Bureau » (desktop/recommended.py) its tools drive: LibreOffice's only Writer,
-    # not Calc nor Impress, although they are the same application
+    # the roles of « Bureau » (desktop/recommended.py) its tools drive: LibreOffice's Writer and Calc,
+    # not Impress, although they are the same application
     roles: tuple[str, ...] = ()
     # whether the application asks the user itself before a call (ServerSpec.asks_user)
     asks_user: Callable[[str, dict[str, Any]], bool] | None = None
+    # how the kinds of its documents open are known (ServerSpec.kinds_probe)
+    kinds_probe: tuple[str, dict[str, Any], Callable[[str], set[str]]] | None = None
 
     @property
     def command(self) -> tuple[str, list[str]]:
@@ -156,28 +158,48 @@ GIMP = CatalogServer(
     roles=("image_editor",),
 )
 
-LIBREOFFICE_TOOLS = (
-    "doc_list_open", "doc_open", "doc_info", "doc_stats", "doc_save", "doc_save_as",
-    "doc_export_pdf", "doc_undo", "doc_redo",
-    "text_get_range", "text_read", "text_find", "text_search", "text_apply_range", "text_replace",
-    "text_insert", "text_set", "text_delete", "text_set_style",
-    "nav_outline", "nav_heading_content",
-    "change_set", "change_list", "change_accept_all", "change_reject_all",
+# Nelson's tools kept, of its 101 for Writer (probed 15 Dec 2026) and 50 for Calc (20 Dec 2026):
+# those of any document, then of Writer's, then of Calc's (offered only while one is open: it
+# lists only those of the document in front); never doc_close (loses changes unasked)
+LIBREOFFICE_COMMON = (
+    "doc_list_open", "doc_open", "doc_info", "doc_save", "doc_save_as", "doc_export_pdf",
+    "doc_undo", "doc_redo", "change_set",
+)  # fmt: skip
+LIBREOFFICE_WRITER = (
+    "doc_stats", "text_get_range", "text_read", "text_find", "text_search", "text_apply_range",
+    "text_replace", "text_insert", "text_set", "text_delete", "text_set_style",
+    "nav_outline", "nav_heading_content", "change_list", "change_accept_all", "change_reject_all",
     "comment_list", "comment_add", "table_list",
-)  # fmt: skip  # of its 101 for Writer (probed 15 Dec 2026); never doc_close (loses changes unasked)
+)  # fmt: skip
+LIBREOFFICE_CALC = (
+    "calc_sheet_overview", "calc_read_range", "calc_query", "calc_detect_errors", "calc_search",
+    "calc_sheet", "calc_write_range", "calc_write_formula", "calc_clear_range", "calc_set_style",
+    "calc_sort_range", "calc_columns", "calc_delete_structure", "calc_merge_cells", "calc_chart",
+    "calc_comment",
+)  # fmt: skip
+LIBREOFFICE_TOOLS = LIBREOFFICE_COMMON + LIBREOFFICE_WRITER + LIBREOFFICE_CALC
 LIBREOFFICE_SAFE = (
     "doc_list_open", "doc_open", "doc_info", "doc_stats", "text_get_range", "text_read", "text_find",
     "text_search", "nav_outline", "nav_heading_content", "change_list", "comment_list", "table_list",
+    "calc_sheet_overview", "calc_read_range", "calc_query", "calc_detect_errors",
 )  # fmt: skip
-LIBREOFFICE_START = "launch_app « LibreOffice Writer »"
+# Calc's tools reading or writing by their « action » (« "" »: not given, its default)
+LIBREOFFICE_READING = {
+    "calc_search": {"action": ["search", ""]},
+    "calc_sheet": {"action": ["list", "summary", "switch"]},
+    "calc_chart": {"action": ["list", "info"]},
+    "calc_comment": {"action": ["list", ""]},
+}
 
 LIBREOFFICE = CatalogServer(
     "libreoffice",
     "LibreOffice",
     (
         "libreoffice-writer.desktop",
+        "libreoffice-calc.desktop",
         "libreoffice-startcenter.desktop",
         "org.libreoffice.LibreOffice.writer.desktop",
+        "org.libreoffice.LibreOffice.calc.desktop",
         "org.libreoffice.LibreOffice.desktop",
     ),
     "libreoffice",
@@ -187,35 +209,58 @@ LIBREOFFICE = CatalogServer(
     ),
     {
         "description": N_(
-            "LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un "
-            "document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des "
-            "modifications, l'enregistrer sur demande, en faire une copie ou un PDF"
+            "LibreOffice Writer et Calc : dans leur fenêtre, lire, corriger et mettre en forme un "
+            "document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, "
+            "remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise "
+            "en forme, graphiques ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
         ),
         "keywords": ["libreoffice"],
         "tools": list(LIBREOFFICE_TOOLS),
         "safe_tools": list(LIBREOFFICE_SAFE),
+        "reading_calls": LIBREOFFICE_READING,
         "save_tools": ["doc_save"],
+        "tool_kinds": {"writer": list(LIBREOFFICE_WRITER), "calc": list(LIBREOFFICE_CALC)},
         "advice": (
             "Ces outils agissent dans la fenêtre de LibreOffice, sur ses documents ouverts : les "
             "préférer aux outils de fenêtre (lecture par l'accessibilité, touches, clics). Commencer "
             "par doc_list_open ; un document pas encore ouvert : doc_open avec son chemin complet "
-            "(il s'ouvre à l'écran, devant). Plusieurs documents ouverts : viser le bon avec "
-            "_document (« path:/chemin/complet »). Lire avec text_get_range (scope full) ; un long "
-            "document : nav_outline d'abord. Pour corriger le document de l'utilisateur, activer "
-            "d'abord le suivi des modifications (change_set) pour qu'il voie chaque correction et "
-            "puisse l'accepter ou la refuser, puis une correction par faute (text_apply_range avec "
-            "target=search, ou text_replace), sans reformuler le reste. Ne pas enregistrer : le "
+            "(il s'ouvre à l'écran, devant). Ceux d'un document texte (Writer) ou d'un classeur "
+            "(Calc) ne sont offerts que lorsqu'un tel document est ouvert : après doc_open ou le "
+            "lancement, ils arrivent à l'échange suivant. Plusieurs documents ouverts : viser le "
+            "bon avec _document (« path:/chemin/complet », ou « id:… » donné par doc_list_open "
+            "pour un document sans nom), qui le met aussi devant. Ne pas enregistrer : le "
             "document reste modifié à l'écran, l'utilisateur l'enregistre lui-même (inutile de le "
-            "lui rappeler) ; doc_save seulement quand sa demande dit « enregistre » ou « sauvegarde ». Une "
-            "copie : doc_save_as sous un autre nom, jamais celui de l'original (le document ouvert "
-            "devient la copie ; le dire). Avant doc_export_pdf d'un document aux modifications "
-            "suivies : change_accept_all, sinon le PDF montre l'ancien et le nouveau texte mêlés. "
-            "Tu ne fermes pas les documents : c'est à l'utilisateur. Si un outil répond que "
-            f"LibreOffice ne répond pas : le lancer ({LIBREOFFICE_START}), puis réessayer une "
-            "fois (ses outils attendent qu'il soit prêt) ; s'il ne répond toujours pas, dire à "
-            "l'utilisateur de vérifier l'extension Nelson (Outils › Gestionnaire des extensions). "
-            "Calc et Impress ne sont pas pilotés par ces outils : par leur fenêtre."
+            "lui rappeler) ; doc_save seulement quand sa demande dit « enregistre » ou "
+            "« sauvegarde ». Une copie : doc_save_as sous un autre nom, jamais celui de l'original "
+            "(le document ouvert devient la copie ; le dire). Annuler : doc_undo. Tu ne fermes pas "
+            "les documents : c'est à l'utilisateur. Si un outil répond que LibreOffice ne répond "
+            "pas : le lancer (launch_app « LibreOffice Writer », ou « LibreOffice Calc » pour un "
+            "classeur), puis réessayer une fois (ses outils attendent qu'il soit prêt) ; s'il ne "
+            "répond toujours pas, dire à l'utilisateur de vérifier l'extension Nelson (Outils › "
+            "Gestionnaire des extensions). Impress n'est pas piloté par ces outils : par sa fenêtre."
         ),
+        "kind_advice": {
+            "writer": (
+                "Document texte (Writer) : lire avec text_get_range (scope full) ; un long document : "
+                "nav_outline d'abord. Pour corriger le document de l'utilisateur, activer d'abord le "
+                "suivi des modifications (change_set) pour qu'il voie chaque correction et puisse "
+                "l'accepter ou la refuser, puis une correction par faute (text_apply_range avec "
+                "target=search, ou text_replace), sans reformuler le reste. Avant doc_export_pdf d'un "
+                "document aux modifications suivies : change_accept_all, sinon le PDF montre l'ancien "
+                "et le nouveau texte mêlés."
+            ),
+            "calc": (
+                "Classeur (Calc) : calc_sheet_overview d'abord (zone utilisée, en-têtes ; plusieurs "
+                "feuilles : calc_sheet list), puis calc_read_range (format rows) ; filtrer, trier ou "
+                "totaliser sans tout lire : calc_query. Écrire un tableau : calc_write_range depuis "
+                "sa cellule en haut à gauche ; une formule recopiée sur une plage (comme avec la "
+                "poignée) ou une valeur par cellule d'une plage contiguë : calc_write_formula. "
+                "Formules avec les noms anglais des fonctions, « ; » entre les arguments et le point "
+                'décimal (=ROUND(B2*1.2;1), =IF(C2>10;"oui";"non"), =SUM(B2:B9)), jamais SOMME ni '
+                "la virgule (#NAME?) ; une cellule en erreur se lit vide : après avoir écrit des "
+                "formules, calc_detect_errors sur la plage."
+            ),
+        },
         "hands_free": (
             "L'utilisateur n'est pas devant l'écran : dire en une phrase ce qui a été corrigé, et "
             "qu'il peut demander d'enregistrer."
@@ -236,9 +281,10 @@ LIBREOFFICE = CatalogServer(
     install_failed=N_("L'extension de {name} n'a pas été installée"),
     url=lambda: (lambda found: (found.url, found.token))(nelson.state()),
     starting=nelson.running,
+    kinds_probe=("doc_list_open", {}, nelson.open_kinds),
     known_tools=Path(__file__).with_name("nelson_tools.json"),
     get_it=N_("la logithèque de votre système, ou https://www.libreoffice.org"),
-    roles=("word_processor",),
+    roles=("word_processor", "spreadsheet"),
 )
 VSCODE_TOOLS = (
     "editor_state", "editor_read", "editor_propose_edit", "editor_apply_edit", "editor_discard_edit",
@@ -511,6 +557,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
     spec.server_version, spec.outdated = server.server_version, server.outdated
     spec.local_tools = server.local_tools() if server.local_tools is not None else []
     spec.asks_user = server.asks_user
+    spec.kinds_probe = server.kinds_probe
     return spec
 
 

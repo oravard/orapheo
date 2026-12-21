@@ -24,6 +24,7 @@ from orapheo.agent.connectors import (
     accept_asked,
     activation_text,
     awaiting_text,
+    kinds_text,
     named,
     save_asked,
     save_keys,
@@ -93,7 +94,7 @@ from orapheo.agent.tidy import (
     opening_default,
     with_keep_open,
 )
-from orapheo.agent.tools import ServerSpec, Tool, ToolHub
+from orapheo.agent.tools import ServerSpec, Tool, ToolHub, reads_only
 from orapheo.config import PermissionsConfig
 from orapheo.desktop.context import FRONT_RULE
 from orapheo.translations import N_, tr
@@ -501,6 +502,9 @@ class Agent:
         self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
         self.active_apps: set[str] = set()  # applications whose tools are offered (agent/connectors.py)
+        # the kinds of documents open in an active application (``ServerSpec.tool_kinds``), asked
+        # before each turn: their tools are offered
+        self._kinds: dict[str, set[str]] = {}
         self.tidy = tidy  # what a request opens as a means, closed at its end (agent/tidy.py)
         self.list_windows: Callable[[], list[Any]] = _desktop_windows  # tests give theirs
         self._result: AgentResult | None = None  # of the request running
@@ -513,7 +517,9 @@ class Agent:
         allowed = [t for t in self.hub.tools if self._level(model, t) != "deny"]
         waiting = getattr(self.hub, "on_demand", {})
         offered = [
-            self._as_offered(t) for t in allowed if t.server not in waiting or t.server in self.active_apps
+            self._as_offered(t)
+            for t in allowed
+            if (t.server not in waiting or t.server in self.active_apps) and self._kind_open(t)
         ]
         if not allowed:  # no tool at all (an LLM without tools): nor the agent's own
             return offered
@@ -527,6 +533,68 @@ class Agent:
         if self.macros is not None and self.quick_book is not None:
             own += (SAVE_QUICK_SPEC,)
         return offered + [t.as_openai() for t in own]
+
+    def _spec(self, server: str) -> ServerSpec | None:
+        return next((s for s in getattr(self.hub, "specs", []) if s.name == server), None)
+
+    def _kind_open(self, tool: Tool) -> bool:
+        """Offered for the documents open in its application: a tool of a kind of document
+        (``ServerSpec.tool_kinds``: Calc's) only while one of that kind is open."""
+        spec = self._spec(tool.server)
+        if spec is None or not spec.tool_kinds or spec.kinds_probe is None:
+            return True
+        name = self.hub.server_name(tool.name)
+        kinds = [kind for kind, tools in spec.tool_kinds.items() if name in tools]
+        return not kinds or any(kind in self._kinds.get(tool.server, set()) for kind in kinds)
+
+    def _app_tools(self, name: str, model: str | None = None) -> list[str]:
+        """The tools of an application offered now (to ``model``: those not denied)."""
+        return [
+            t.name
+            for t in self.hub.tools
+            if t.server == name and self._kind_open(t) and (model is None or self._level(model, t) != "deny")
+        ]
+
+    async def _open_kinds(self, only: str = "") -> dict[str, set[str]]:
+        """The kinds of documents open in the active applications (``ServerSpec.kinds_probe``),
+        asked to each (``only``: that one) without starting nor waiting for it: none when it does
+        not answer. Those newly open, by application."""
+        peek = getattr(self.hub, "peek", None)
+        appeared: dict[str, set[str]] = {}
+        waiting = getattr(self.hub, "on_demand", {})
+        for spec in getattr(self.hub, "specs", []):
+            if spec.kinds_probe is None or (only and spec.name != only):
+                continue
+            if spec.name in waiting and spec.name not in self.active_apps:
+                continue  # its tools not offered
+            tool, arguments, read = spec.kinds_probe
+            text = await peek(spec.name, tool, arguments) if peek is not None else None
+            try:
+                kinds = read(text) if text is not None else set()
+            except Exception:
+                log.exception("Documents open in %s not read", spec.name)
+                kinds = set()
+            if new := kinds - self._kinds.get(spec.name, set()):
+                appeared[spec.name] = new
+            if kinds != self._kinds.get(spec.name):
+                log.info("Documents open in %s: %s", spec.name, ", ".join(sorted(kinds)) or "none")
+            self._kinds[spec.name] = kinds
+        return appeared
+
+    async def _kinds_appeared(self, messages: list[dict[str, Any]]) -> None:
+        """Before a turn: documents of a new kind open in an active application (a spreadsheet
+        opened by the model): their tools offered from this turn, the model told."""
+        for name, kinds in (await self._open_kinds()).items():
+            if (spec := self._spec(name)) is None:
+                continue
+            of_kinds = {tool for kind in kinds for tool in spec.tool_kinds.get(kind, [])}
+            tools = [
+                t.name
+                for t in self.hub.tools
+                if t.server == name and self.hub.server_name(t.name) in of_kinds
+            ]
+            if tools:
+                messages.append({"role": "user", "content": kinds_text(spec, kinds, tools)})
 
     def _macro_keeps(self) -> bool | None:
         """In a macro, whether what its current step opens is kept (agent/tidy.py); None outside."""
@@ -554,10 +622,19 @@ class Agent:
         return self.quick.book if self.quick is not None else None
 
     def _level(self, model: str, tool: Tool, arguments: dict[str, Any] | None = None) -> Level:
-        level = self.policy.level(self._policy_model(model), tool.name, tool.server, tool.risky, arguments)
+        risky = self._risky(tool, arguments)
+        level = self.policy.level(self._policy_model(model), tool.name, tool.server, risky, arguments)
         if level == "confirm" and (self._listed(tool, "accept_tools") or self._app_asks(tool, arguments)):
             return "allow"
         return level
+
+    def _risky(self, tool: Tool, arguments: dict[str, Any] | None) -> bool:
+        """The tool is risky, and this call is not one only reading by its arguments
+        (``ServerSpec.reading_calls``: a search with a tool that also replaces)."""
+        if not tool.risky or arguments is None:
+            return tool.risky
+        spec = next((s for s in getattr(self.hub, "specs", []) if s.name == tool.server), None)
+        return not reads_only(spec, self.hub.server_name(tool.name), arguments)
 
     def _app_asks(self, tool: Tool, arguments: dict[str, Any] | None) -> bool:
         """Its application asks the user itself before doing this call (``ServerSpec.asks_user``:
@@ -606,9 +683,10 @@ class Agent:
         """The setting that makes the first call asked (agent/permissions.py rule_reason)."""
         policy_model = self._policy_model(model)
         for tool, arguments in calls:
-            level, source = self.policy.rule(policy_model, tool.name, tool.server, tool.risky, arguments)
+            risky = self._risky(tool, arguments)
+            level, source = self.policy.rule(policy_model, tool.name, tool.server, risky, arguments)
             if level == "confirm":
-                why = rule_reason(policy_model, tool.name, tool.server, tool.risky, source)
+                why = rule_reason(policy_model, tool.name, tool.server, risky, source)
                 return (tr(QUICK_WHY) + " " if model == QUICK_MODEL else "") + why
         return ""
 
@@ -685,14 +763,16 @@ class Agent:
             if named(request, spec) or (desktop and named(desktop, spec)):
                 self.active_apps.add(name)
         result.apps = sorted(self.active_apps)
+        await self._open_kinds()
         on_demand = getattr(self.hub, "on_demand", {})
         apps = "\n\n".join(
             [
                 activation_text(
                     on_demand[name],
-                    [t.name for t in self.hub.tools if t.server == name],
+                    self._app_tools(name),
                     self.hub.instructions.get(name, ""),
                     hands_free=self._hands_free(),
+                    kinds=self._kinds.get(name, set()),
                 )
                 for name in sorted(self.active_apps)
                 if name in on_demand
@@ -733,6 +813,8 @@ class Agent:
             while True:
                 limit = self.plan_max_turns if self.plan is not None else self.max_turns
                 last = result.turns >= limit - 1
+                if result.turns and not last:
+                    await self._kinds_appeared(messages)
                 if last:  # no more tool calls: the model must conclude with what it has
                     messages.append({"role": "user", "content": FINAL_TURN})
                 reply = await self._chat(messages, tools, "none" if last else "auto", withdrawn)
@@ -896,7 +978,7 @@ class Agent:
         if call.name == SAVE_QUICK_TOOL and self.quick_book is not None:
             return await self._macro_call(call, model, on_event)
         if call.name == USE_APP_TOOL:
-            return self._use_app(call, model, on_event)
+            return await self._use_app(call, model, on_event)
         tool = self.hub.get(call.name)
         if tool is not None and tool.server in getattr(self.hub, "on_demand", {}):
             self._activate(tool.server)  # called without use_app: it knew the tool
@@ -958,7 +1040,7 @@ class Agent:
         """The request running was said hands-free: the user may be away from the screen."""
         return bool(self._result is not None and (self._result.voice or {}).get("hands_free"))
 
-    def _use_app(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
+    async def _use_app(self, call: ToolCall, model: str, on_event: EventCallback) -> Action:
         """``use_app``: the application's tools offered from the next turn on."""
         action = Action(call.name, call.arguments, model=model, decision=AUTO)
         on_event("tool", action)
@@ -971,9 +1053,13 @@ class Agent:
             action.decision, action.result = INVALID, f"Application inconnue : {name} (connues : {known})"
         else:
             self._activate(name)
-            tools = [t.name for t in self.hub.tools if t.server == name and self._level(model, t) != "deny"]
+            await self._open_kinds(name)
             action.result = activation_text(
-                spec, tools, self.hub.instructions.get(name, ""), hands_free=self._hands_free()
+                spec,
+                self._app_tools(name, model),
+                self.hub.instructions.get(name, ""),
+                hands_free=self._hands_free(),
+                kinds=self._kinds.get(name, set()),
             )
             action.ok = True
         log.info("Connector %s -> %s", name, action.result[:200])

@@ -35,6 +35,7 @@ log = logging.getLogger(__name__)
 REQUEST_META = "orapheo/request"
 MAX_RESULT_CHARS = 8000  # tool output sent back to the model (a window read: ~6000)
 STARTING_WAIT_S = 20.0  # for the server of an application just started (LibreOffice: ~5 s)
+PEEK_TIMEOUT_S = 2.0  # a call of the assistant itself before a turn (ToolHub.peek): answered at once
 STARTING_POLL_S = 0.5
 
 
@@ -85,6 +86,16 @@ class ServerSpec:
     hidden_tools: list[str] = field(default_factory=list)  # never offered (of no use here)
     only_tools: list[str] = field(default_factory=list)  # when given, the only ones offered
     safe_tools: list[str] = field(default_factory=list)  # only read, whatever the server says
+    # tools reading or writing by an argument (« action »): {tool: {argument: [values only
+    # reading]}} (server-side names): such a call is as safe as a tool of ``safe_tools``
+    reading_calls: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    # an application whose tools depend on the kinds of its documents open (LibreOffice: Writer,
+    # Calc): kind -> its tools (server-side names), offered only while a document of that kind is
+    # open, the others always; what the model is told of each kind; how the assistant knows the
+    # kinds open, before each turn (``ToolHub.peek``): (tool, arguments, reading of its answer)
+    tool_kinds: dict[str, list[str]] = field(default_factory=dict)
+    kind_advice: dict[str, str] = field(default_factory=dict)
+    kinds_probe: tuple[str, dict[str, Any], Callable[[str], set[str]]] | None = None
     guard_files: bool = False  # files it replaces kept and reported (agent/file_guard.py)
     needs_trust: bool = False  # started only once the user trusts it (agent/trust.py)
     offer_only: bool = False  # never started: its application is installed, the user may add it
@@ -206,6 +217,13 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         hidden_tools=[str(t) for t in entry.get("hidden_tools", [])],
         only_tools=[str(t) for t in entry.get("tools", [])],
         safe_tools=[str(t) for t in entry.get("safe_tools", [])],
+        reading_calls=_reading_calls(entry.get("reading_calls")),
+        tool_kinds={
+            str(k): [str(t) for t in v]
+            for k, v in (entry.get("tool_kinds") or {}).items()
+            if isinstance(v, list)
+        },
+        kind_advice={str(k): str(v) for k, v in (entry.get("kind_advice") or {}).items()},
         guard_files=True,  # we don't know what it writes
         needs_trust=True,
         advice=str(entry.get("advice", "")),
@@ -215,6 +233,28 @@ def spec_from_entry(entry: dict[str, Any]) -> ServerSpec:
         propose_tools=[str(t) for t in entry.get("propose_tools", [])],
         proposal_place=str(entry.get("proposal_place", "")),
     )
+
+
+def _reading_calls(value: Any) -> dict[str, dict[str, list[str]]]:
+    """``reading_calls`` of a server's settings, anything malformed dropped."""
+    if not isinstance(value, dict):
+        return {}
+    return {
+        str(tool): {
+            str(arg): [str(v) for v in values] for arg, values in args.items() if isinstance(values, list)
+        }
+        for tool, args in value.items()
+        if isinstance(args, dict)
+    }
+
+
+def reads_only(spec: ServerSpec | None, tool: str, arguments: dict[str, Any] | None) -> bool:
+    """This call of ``tool`` (server-side name) only reads, by its arguments
+    (``ServerSpec.reading_calls``: Nelson's « calc_search » with action « search »)."""
+    rules = spec.reading_calls.get(tool) if spec is not None else None
+    if not rules or not isinstance(arguments, dict):
+        return False
+    return all(str(arguments.get(arg, "")) in values for arg, values in rules.items())
 
 
 def with_full_home(value: Any) -> Any:
@@ -390,7 +430,9 @@ class ToolHub:
             if name not in spec.hidden_tools and (not spec.only_tools or name in spec.only_tools)
         }
         kept = {t.name: listing_entry(every[t.name][0], t.description or "", t.annotations) for t in tools}
-        return self.trust.check_tools(spec, prints, kept)  # type: ignore[union-attr]
+        # as tried and shipped with the assistant: a tool its card offers from now on is no change
+        vetted = {t.name: tool_print(t.description, t.input_schema) for t in remote.shipped(spec)}
+        return self.trust.check_tools(spec, prints, kept, vetted)  # type: ignore[union-attr]
 
     def server_name(self, name: str) -> str:
         """A tool's name on its server (one offered renamed: « gimp_type_text »)."""
@@ -524,6 +566,30 @@ class ToolHub:
             text += guard.report()
         return ToolResult(text, bool(result.is_error), images)
 
+    async def peek(self, server: str, tool: str, arguments: dict[str, Any]) -> str | None:
+        """A reading call the assistant makes itself, not the model (neither journaled nor
+        guarded): only when the server answers at once, its application neither started nor
+        waited for (the documents open in LibreOffice, before each turn). None when it cannot
+        be made, or fails."""
+        try:
+            with anyio.fail_after(PEEK_TIMEOUT_S):
+                if (link := self._links.get(server)) is not None:
+                    client = await self._remote_client(server, link, wait=False)
+                elif (client := self._clients.get(server)) is None:
+                    return None
+                result = await client.call_tool(tool, arguments)
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise  # the request withdrawn
+            return None  # its connection broke: found again by the next call
+        except Exception as exc:
+            log.debug("MCP server %s not asked (%s): %s", server, tool, exc)
+            return None
+        if result.is_error:
+            return None
+        return "\n".join(block.text for block in result.content if getattr(block, "type", "") == "text")
+
     async def _local_call(self, local: LocalTool, arguments: dict[str, Any]) -> ToolResult:
         """A tool of the assistant itself (``LocalTool``), in this process."""
         timeout = LONG_TOOLS.get(local.name, self.call_timeout_s)
@@ -574,10 +640,10 @@ class ToolHub:
             log.info("MCP server %s: connection found broken, joined again", server)
         raise AssertionError("unreachable")
 
-    async def _remote_client(self, server: str, link: Link) -> Any:
+    async def _remote_client(self, server: str, link: Link, *, wait: bool = True) -> Any:
         """The connected client; on a new connection, its tools listed again (``_relist``).
         Nothing listening while its application runs (just started by the model: LibreOffice's
-        server listens a few seconds later): waited for, up to ``STARTING_WAIT_S``."""
+        server listens a few seconds later): waited for, up to ``STARTING_WAIT_S`` (``wait``)."""
         deadline = asyncio.get_running_loop().time() + STARTING_WAIT_S
         while True:
             try:
@@ -586,7 +652,8 @@ class ToolHub:
             except LinkError:
                 starting = link.spec.starting
                 if (
-                    link.error is None
+                    not wait
+                    or link.error is None
                     or not remote.nothing_sent(link.error)
                     or starting is None
                     or asyncio.get_running_loop().time() >= deadline

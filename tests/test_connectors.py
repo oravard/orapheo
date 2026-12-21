@@ -2,6 +2,7 @@
 the request or the window in front names the application."""
 
 import asyncio
+import dataclasses
 import os
 
 from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
@@ -124,3 +125,48 @@ def test_hands_free_advice_only_for_a_request_said_hands_free():
 
     assert "Mains libres" in asyncio.run(main({"hands_free": True}))
     assert "Mains libres" not in asyncio.run(main({"heard": "x"}))
+
+
+def test_tools_of_a_kind_of_document_offered_while_one_is_open():
+    """LibreOffice's Calc tools only while a spreadsheet is open (Nelson's doc_list_open, asked
+    before each turn without starting it): told to the model when one opens during a request."""
+    open_now: set[str] = set()
+
+    def read(text):
+        assert text == "2"  # what the probe answered
+        return set(open_now)
+
+    spec = dataclasses.replace(
+        CALC,
+        tool_kinds={"tableur": ["snapshot"]},
+        kind_advice={"tableur": "Conseil du tableur."},
+        kinds_probe=("add", {"a": 1, "b": 1}, read),
+    )
+
+    class Opening(SeeingLlm):
+        async def chat(self, messages, tools, tool_choice="auto"):
+            answer = await super().chat(messages, tools, tool_choice)
+            open_now.add("tableur")  # the model opened a spreadsheet
+            return answer
+
+    first = Opening(reply("", ToolCall("1", "add", {"a": 2, "b": 3})), reply("Fini."))
+    second = SeeingLlm(reply("Fini."))
+
+    async def main():
+        async with ToolHub([spec]) as hub:
+            agent = Agent(first, hub)
+            await agent.run("Calc Pro : ouvre le classeur", prompt="système")
+            agent.llm = second
+            await agent.run("Calc Pro : et maintenant ?", prompt="système")
+
+    asyncio.run(main())
+    assert "snapshot" not in first.offered[0] and "add" in first.offered[0]
+    assert "snapshot" in first.offered[1]
+    messages = first.received[1][0]
+    assert "Conseil du tableur." not in messages[1]["content"]
+    assert messages[-1] == {
+        "role": "user",
+        "content": "Document tableur ouvert dans calculette : outils ajoutés : snapshot. Conseil du tableur.",
+    }
+    assert "snapshot" in second.offered[0]  # still open at the next request: offered, advised at once
+    assert "Conseil du tableur." in second.received[0][0][1]["content"]

@@ -3,6 +3,7 @@ approve, asked again when the command or the tools change."""
 
 import asyncio
 import dataclasses
+import json
 
 from test_agent import TEST_SERVER, ScriptedLlm, ToolCall, reply
 
@@ -154,3 +155,30 @@ def test_all_its_tools_listed_for_the_user_to_choose(tmp_path):
     assert store.listing("calculette") == {}  # its change to be approved first
     store.choose("calculette", ["add"])  # ignored meanwhile
     assert store.changes("calculette")[0] == {"new": [], "changed": ["wipe"]}
+
+
+def test_tools_shipped_as_tried_newly_offered_by_its_card_not_asked_again(tmp_path):
+    """A catalog card offering more of its server's tools (LibreOffice's Calc ones): those it
+    ships as tried, unchanged, are approved without asking; a tool different from it is not."""
+
+    async def listing():
+        async with ToolHub([dataclasses.replace(SPEC, only_tools=["make"])]) as hub:
+            return {t.name: {"description": t.description, "input_schema": t.input_schema} for t in hub.tools}
+
+    tried = tmp_path / "tried.json"
+    tools = asyncio.run(listing())
+    tried.write_text(json.dumps({"tools": tools}), encoding="utf-8")
+    store = TrustStore(tmp_path / "trusted.json")
+    store.approve(SPEC)
+    start(store)
+    wider = dataclasses.replace(SPEC, only_tools=["add", "wipe", "make"], known_tools=tried)
+    names, awaiting = start(store, wider)
+    assert (sorted(names), awaiting) == (["add", "make", "wipe"], {})
+    assert set(store.record("calculette")["tools"]) == {"add", "wipe", "make"}
+    # shipped differently from what the server says: a change to approve
+    tools["make"]["description"] = "Autre chose"
+    tried.write_text(json.dumps({"tools": tools}), encoding="utf-8")
+    store.approve(SPEC)
+    start(store)
+    names, awaiting = start(store, wider)
+    assert names == [] and "nouveaux outils : make" in awaiting["calculette"]

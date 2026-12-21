@@ -81,14 +81,21 @@ def named(text: str, spec: ServerSpec) -> bool:
 
 
 def activation_text(
-    spec: ServerSpec, tools: list[str], instructions: str = "", *, hands_free: bool = False
+    spec: ServerSpec,
+    tools: list[str],
+    instructions: str = "",
+    *,
+    hands_free: bool = False,
+    kinds: set[str] | frozenset[str] = frozenset(),
 ) -> str:
     """What ``use_app`` answers, and the request carries when the application was activated in
     advance: the tools now offered, when to prefer them (``hands_free``: for a request said
-    hands-free), how the application wants them used."""
+    hands-free; ``kinds``: of its documents open, ``ServerSpec.tool_kinds``), how the
+    application wants them used."""
     text = f"Outils de {spec.name} disponibles : {', '.join(tools)}."
     if spec.advice:
         text += f" {spec.advice}"
+    text += "".join(f" {spec.kind_advice[k]}" for k in sorted(kinds) if spec.kind_advice.get(k))
     if hands_free and spec.hands_free:
         text += f" {spec.hands_free}"
     if instructions:
@@ -202,3 +209,12 @@ def unasked_save_tool_text(tool: str) -> str:
         "sauf quand sa demande le dit (« enregistre… », « sauvegarde… »). Dis-lui que le document "
         "est modifié à l'écran, et qu'il peut l'enregistrer avec Ctrl+S ou te le demander."
     )
+
+
+def kinds_text(spec: ServerSpec, kinds: set[str], tools: list[str]) -> str:
+    """Told during a request when documents of new kinds are open in the application (a
+    spreadsheet opened in LibreOffice): their tools, offered from now on, and how to use them."""
+    text = (
+        f"Document {', '.join(sorted(kinds))} ouvert dans {spec.name} : outils ajoutés : {', '.join(tools)}."
+    )
+    return text + "".join(f" {spec.kind_advice[k]}" for k in sorted(kinds) if spec.kind_advice.get(k))

@@ -111,26 +111,33 @@ def _as_record(tool: Any) -> dict[str, Any]:
 
 
 def _known(spec: ServerSpec, folder: Path | None = None) -> dict[str, Any] | None:
-    """What the server listed until now at this same address, else what it lists as tried
-    (``spec.known_tools``, shipped with the assistant: offered before it was ever joined)."""
+    """What the server listed until now at this same address, completed by what it lists as
+    tried (``spec.known_tools``, shipped with the assistant: offered before it was ever joined;
+    a server listing only the tools of the document in front, Nelson, has not shown them all)."""
+    listed: dict[str, Any] | None = None
     with contextlib.suppress(OSError, ValueError):
         data = json.loads(_cache_file(spec.name, folder).read_text(encoding="utf-8"))
         if isinstance(data, dict) and data.get("url") == spec.url and isinstance(data.get("tools"), dict):
+            listed = data
+    shipped = _shipped(spec)
+    if listed is None or shipped is None:
+        return listed or shipped
+    return {**listed, "tools": {**shipped["tools"], **listed["tools"]}}
+
+
+def _shipped(spec: ServerSpec) -> dict[str, Any] | None:
+    """What the server lists as tried (``spec.known_tools``, shipped with the assistant)."""
+    if spec.known_tools is None:
+        return None
+    with contextlib.suppress(OSError, ValueError):
+        data = json.loads(spec.known_tools.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("tools"), dict):
             return data
-    if spec.known_tools is not None:
-        with contextlib.suppress(OSError, ValueError):
-            data = json.loads(spec.known_tools.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("tools"), dict):
-                return data
     return None
 
 
-def cached(spec: ServerSpec, folder: Path | None = None) -> tuple[list[Listed], str] | None:
-    """What the server listed until now (or as tried, ``_known``)."""
-    data = _known(spec, folder)
-    if data is None:
-        return None
-    tools = [
+def _listed(data: dict[str, Any]) -> list[Listed]:
+    return [
         Listed(
             name,
             str(t.get("description", "")),
@@ -140,7 +147,20 @@ def cached(spec: ServerSpec, folder: Path | None = None) -> tuple[list[Listed], 
         for name, t in data["tools"].items()
         if isinstance(t, dict)
     ]
-    return tools, str(data.get("instructions", ""))
+
+
+def shipped(spec: ServerSpec) -> list[Listed]:
+    """The tools of the server as tried, shipped with the assistant (none if not)."""
+    data = _shipped(spec)
+    return _listed(data) if data is not None else []
+
+
+def cached(spec: ServerSpec, folder: Path | None = None) -> tuple[list[Listed], str] | None:
+    """What the server listed until now (or as tried, ``_known``)."""
+    data = _known(spec, folder)
+    if data is None:
+        return None
+    return _listed(data), str(data.get("instructions", ""))
 
 
 def remember(

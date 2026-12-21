@@ -697,6 +697,658 @@
     },
     "required": []
    }
+  },
+  "calc_sheet_overview": {
+   "description": "Get an overview of a Calc sheet: used area, column headers with each column's type and filled count, a few sample rows, data regions, charts, merged cells, and annotations count. Start here before reading a large sheet; use calc_query to filter or aggregate it.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet name (active sheet if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "calc_read_range": {
+   "description": "Reads values from the specified cell range(s). Supports lists for non-contiguous areas. At most Max Rows Display rows (Options, default 1000) and 20000 cells per call: a capped result says truncated: true and gives next_range, the exact range to read next.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Cell range(s) (e.g. A1:D10, Sheet1.A1:C5) or list of ranges/cells for non-contiguous areas."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "cells",
+       "rows"
+      ],
+      "description": "'cells' (default): one object per cell with address, value, formula and type. 'rows': compact — values as rows, formulas listed apart, about ten times smaller; allows 100000 cells per call instead of 20000."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name"
+    ]
+   }
+  },
+  "calc_query": {
+   "description": "Filter, sort and aggregate a table without reading it all and without changing the sheet. The first row of the range holds the headers; refer to columns by header name (case-insensitive) or letter. Example — top 10 emitters of 2022: where=[{column: 'year', op: '=', value: 2022}, {column: 'iso_code', op: 'not_empty'}], select=['country', 'co2'], order_by='co2 desc', limit=10. Only the columns used are read, so pass select on wide sheets. Returns compact rows, the number of matching rows and whether the result was truncated.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range": {
+      "type": "string",
+      "description": "Table range including the header row (e.g. 'owid-co2'.A1:CA50412). Default: the used area of the sheet."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet (default: active sheet)."
+     },
+     "where": {
+      "type": "array",
+      "description": "Conditions, all required: {column, op, value}. op: =, !=, >, >=, <, <=, contains, in (value is a list), empty, not_empty. Numbers stored as text compare as numbers.",
+      "items": {
+       "type": "object"
+      }
+     },
+     "select": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Columns to return (default: all)."
+     },
+     "order_by": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "description": "'column', 'column desc', or a list of those or of {column, desc}. Empty cells sort last."
+     },
+     "limit": {
+      "type": "integer",
+      "description": "Rows to return (default 50, at most 1000)."
+     },
+     "group_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Group rows by these columns."
+     },
+     "aggregate": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "Per group: {column, fn, as?} with fn sum, avg, min, max or count ({fn: 'count'} counts rows). Name the result in order_by as 'fn(header)' or its 'as'."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "calc_detect_errors": {
+   "description": "Detects formula errors in the specified range(s) and provides an explanation and fix suggestion. Supports lists for non-contiguous areas.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Cell range(s) to check (e.g. A1:Z100) or list of ranges/cells for non-contiguous areas. Full sheet if empty."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "calc_search": {
+   "description": "Find text in a Calc sheet. action='search' reports the matches; action='replace' rewrites them.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "search",
+       "replace"
+      ],
+      "description": "Report matches, or replace them (default: search)."
+     },
+     "pattern": {
+      "type": "string",
+      "description": "Search string or regex pattern."
+     },
+     "regex": {
+      "type": "boolean",
+      "description": "Use regular expression (default: false)."
+     },
+     "case_sensitive": {
+      "type": "boolean",
+      "description": "Case-sensitive search (default: false)."
+     },
+     "max_results": {
+      "type": "integer",
+      "description": "Maximum results to return (default: 50)."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet to search (active sheet if omitted)."
+     },
+     "all_sheets": {
+      "type": "boolean",
+      "description": "Search all sheets (default: false)."
+     },
+     "search": {
+      "type": "string",
+      "description": "Text or regex pattern to find."
+     },
+     "replace": {
+      "type": "string",
+      "description": "Replacement text."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  "calc_sheet": {
+   "description": "Manage the sheets of a Calc workbook: list them, summarise one, create, rename, delete, or switch to one. Renaming rewrites every reference to the sheet automatically.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "summary",
+       "create",
+       "rename",
+       "delete",
+       "switch"
+      ],
+      "description": "What to do with the sheet(s)."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet name (active sheet if empty)"
+     },
+     "position": {
+      "type": "integer",
+      "description": "Sheet position (0-based). Appended to end if not specified."
+     },
+     "new_name": {
+      "type": "string",
+      "description": "New sheet name"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  "calc_write_range": {
+   "description": "Write a 2D array of values to cells starting at a given cell. ISO dates ('2026-10-01', '2026-10-01 14:30') are written as real dates, formatted YYYY-MM-DD unless the cell already has a format; prefix with an apostrophe to keep one as text. Each inner array is a row. Values can be strings, numbers, or formulas (starting with '='). Example: values=[[\"Name\",\"Age\"],[\"Alice\",30]] at start_cell='A1'.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "start_cell": {
+      "type": "string",
+      "description": "Top-left cell to start writing (e.g. 'A1')."
+     },
+     "values": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": [
+         "string",
+         "number",
+         "boolean",
+         "null"
+        ]
+       }
+      },
+      "description": "2D array of values. Each inner array is a row. Strings starting with '=' are treated as formulas."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet name (active sheet if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "start_cell",
+     "values"
+    ]
+   }
+  },
+  "calc_write_formula": {
+   "description": "Writes formulas or values to a cell range(s) efficiently. Use a single value to fill the entire range, or an array of values for each cell. Supports lists for non-contiguous areas. A single formula on a range is filled like dragging the fill handle: written in the top-left cell, relative references shift row by row and column by column (C2, C3, …); use $ to keep one fixed ($C$2). A single constant is copied as is. A formula that returns an array (FILTER, SORT, UNIQUE, SEQUENCE, TRANSPOSE…) written to one cell is entered as an array formula over exactly the cells its result needs, which must be empty; the answer gives the range and the first rows. Set array=true for other array formulas (LET, XLOOKUP returning ranges, range arithmetic), array=false to force a single cell.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Target range(s) (e.g. A1:A10, B2:D2) or list of ranges/cells for non-contiguous areas."
+     },
+     "formula_or_values": {
+      "type": [
+       "string",
+       "number",
+       "array"
+      ],
+      "description": "Single formula/value for all cells, or array of formulas/values for each cell. Formulas start with '='."
+     },
+     "array": {
+      "type": "boolean",
+      "description": "Enter the formula as an array formula (default: detected from the functions it returns)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name",
+     "formula_or_values"
+    ]
+   }
+  },
+  "calc_clear_range": {
+   "description": "Clears all contents (values, formulas) in the specified range(s). Supports lists for non-contiguous areas.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Range(s) to clear (e.g. A1:D10) or list of ranges/cells for non-contiguous areas."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name"
+    ]
+   }
+  },
+  "calc_set_style": {
+   "description": "Applies style and formatting to the specified cell(s) or range(s). Supports lists for non-contiguous areas.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Target cell(s) or range(s) (e.g. A1:D10) or list of ranges/cells for non-contiguous areas."
+     },
+     "bold": {
+      "type": "boolean",
+      "description": "Bold font"
+     },
+     "italic": {
+      "type": "boolean",
+      "description": "Italic font"
+     },
+     "font_size": {
+      "type": "number",
+      "description": "Font size (points)"
+     },
+     "bg_color": {
+      "type": "string",
+      "description": "Background color (hex: #FF0000 or name: yellow)"
+     },
+     "font_color": {
+      "type": "string",
+      "description": "Font color (hex: #000000 or name: red)"
+     },
+     "h_align": {
+      "type": "string",
+      "enum": [
+       "left",
+       "center",
+       "right",
+       "justify"
+      ],
+      "description": "Horizontal alignment"
+     },
+     "v_align": {
+      "type": "string",
+      "enum": [
+       "top",
+       "center",
+       "bottom"
+      ],
+      "description": "Vertical alignment"
+     },
+     "wrap_text": {
+      "type": "boolean",
+      "description": "Wrap text"
+     },
+     "border_color": {
+      "type": "string",
+      "description": "Border color (hex or name). Draws a frame around the cell/range."
+     },
+     "number_format": {
+      "type": "string",
+      "description": "Number format (e.g. #,##0.00, 0%, dd.mm.yyyy)"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name"
+    ]
+   }
+  },
+  "calc_sort_range": {
+   "description": "Sorts the specified range(s) by a column. Use for ordering rows by values in one column. Supports lists for non-contiguous areas.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Range(s) to sort (e.g. A1:D10) or list of ranges for non-contiguous areas."
+     },
+     "sort_column": {
+      "type": "integer",
+      "description": "0-based column index within the range to sort by (default: 0)"
+     },
+     "ascending": {
+      "type": "boolean",
+      "description": "True for ascending, False for descending (default: true)"
+     },
+     "has_header": {
+      "type": "boolean",
+      "description": "Is the first row a header that should not be sorted? (default: true)"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name"
+    ]
+   }
+  },
+  "calc_columns": {
+   "description": "Column layout: action 'width' (width_mm), 'autofit' (optimal width for the content), 'hide' or 'show' on columns such as 'B' or 'A:C'; 'freeze' keeps the rows above and the columns left of cell (e.g. 'B2' freezes the header row and first column) in view, 'unfreeze' removes it. Answers with the widths before and after.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "width",
+       "autofit",
+       "hide",
+       "show",
+       "freeze",
+       "unfreeze"
+      ],
+      "description": "What to do."
+     },
+     "columns": {
+      "type": "string",
+      "description": "Columns, e.g. 'B' or 'A:C'; may name the sheet ('Plan'.A:C). Not used by freeze/unfreeze."
+     },
+     "width_mm": {
+      "type": "number",
+      "description": "Width for action 'width', in mm."
+     },
+     "cell": {
+      "type": "string",
+      "description": "First cell below/right of the frozen area for action 'freeze', e.g. 'B2'."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet (default: active sheet)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  "calc_delete_structure": {
+   "description": "Deletes rows or columns. Use for structural changes; prefer ranges for data operations.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "structure_type": {
+      "type": "string",
+      "enum": [
+       "rows",
+       "columns"
+      ],
+      "description": "Type of structure to delete."
+     },
+     "start": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "For rows: row number (1-based); for columns: column letter."
+     },
+     "count": {
+      "type": "integer",
+      "description": "Number to delete (default 1)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "structure_type",
+     "start"
+    ]
+   }
+  },
+  "calc_merge_cells": {
+   "description": "Merges the specified cell range(s). Typically used for main headers. Write text with calc_write_formula and style with calc_set_style after merging. Supports lists for non-contiguous areas.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "range_name": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Range(s) to merge (e.g. A1:D1) or list of ranges for non-contiguous areas."
+     },
+     "center": {
+      "type": "boolean",
+      "description": "Center content (default: true)"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "range_name"
+    ]
+   }
+  },
+  "calc_chart": {
+   "description": "Work with charts in a Calc sheet: list them, inspect one, create one from a data range, edit an existing one, or delete it.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "info",
+       "create",
+       "edit",
+       "delete"
+      ],
+      "description": "What to do with the chart(s)."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet name (active sheet if omitted)."
+     },
+     "chart_name": {
+      "type": "string",
+      "description": "Chart name (from calc_chart_list)."
+     },
+     "data_range": {
+      "type": "string",
+      "description": "Range for chart data (e.g. A1:B10)"
+     },
+     "chart_type": {
+      "type": "string",
+      "enum": [
+       "bar",
+       "line",
+       "pie",
+       "scatter",
+       "column"
+      ],
+      "description": "Chart type. As in Excel: 'column' draws vertical bars, 'bar' horizontal ones."
+     },
+     "title": {
+      "type": "string",
+      "description": "Chart title"
+     },
+     "position": {
+      "type": "string",
+      "description": "Cell where chart will be placed (e.g. E1)"
+     },
+     "has_header": {
+      "type": "boolean",
+      "description": "Is first row/column a label? Default: true"
+     },
+     "has_legend": {
+      "type": "boolean",
+      "description": "Show the legend (default: yes for more than one series and for pie charts)."
+     },
+     "subtitle": {
+      "type": "string",
+      "description": "New chart subtitle."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  "calc_comment": {
+   "description": "Work with cell comments (annotations) in a Calc sheet. action='list' returns every comment with its cell, author, date and text; action='add' sets the comment on a cell (replacing any existing one); action='delete' removes it.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "add",
+       "delete"
+      ],
+      "description": "What to do (default: list)."
+     },
+     "cell": {
+      "type": "string",
+      "description": "Cell address, e.g. 'B3'. Required to add or delete."
+     },
+     "text": {
+      "type": "string",
+      "description": "Comment text. Required to add."
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "Sheet name (active sheet if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
   }
  }
 }

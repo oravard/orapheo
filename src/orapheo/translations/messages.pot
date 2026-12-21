@@ -72,114 +72,114 @@ msgid "Prêt : Orapheo est dans {menu} (ou : orapheo tray)."
 msgstr ""
 
 #. en: Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model.
-#: orapheo/agent/agent.py:378
+#: orapheo/agent/agent.py:379
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 
 #. en: Moving to the trash a file that existed before the request is asked even in an approved plan.
-#: orapheo/agent/agent.py:382
+#: orapheo/agent/agent.py:383
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: Asked even in an approved plan.
-#: orapheo/agent/agent.py:385
+#: orapheo/agent/agent.py:386
 msgid "Demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: A step of the plan failed: each change is asked again.
-#: orapheo/agent/agent.py:386
+#: orapheo/agent/agent.py:387
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr ""
 
 #. en: Scheduled action: asked every time (“for the session” holds for this time only).
-#: orapheo/agent/agent.py:387
+#: orapheo/agent/agent.py:388
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 
 #. en: This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan.
-#: orapheo/agent/agent.py:388
+#: orapheo/agent/agent.py:389
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 
 #. en: The plan did not say it would change anything: a single question, now, for all its steps.
-#: orapheo/agent/agent.py:392
+#: orapheo/agent/agent.py:393
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 
 #. en: Saving, replacing or deleting a macro or a quick command is always asked.
-#: orapheo/agent/agent.py:396
+#: orapheo/agent/agent.py:397
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 
 #. en: Quick command, with the permissions of the main model.
-#: orapheo/agent/agent.py:397
+#: orapheo/agent/agent.py:398
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr ""
 
 #. en: withdrawn or no longer free
-#: orapheo/agent/agent.py:399
+#: orapheo/agent/agent.py:400
 msgid "retiré ou plus gratuit"
 msgstr ""
 
 #. en: too busy
-#: orapheo/agent/agent.py:399
+#: orapheo/agent/agent.py:400
 msgid "trop sollicité"
 msgstr ""
 
 #. en: Request cancelled on the way.
-#: orapheo/agent/agent.py:855
+#: orapheo/agent/agent.py:937
 msgid "Demande annulée en cours de route."
 msgstr ""
 
 #. en: , set aside for an hour
-#: orapheo/agent/agent.py:635
+#: orapheo/agent/agent.py:713
 msgid ", mis de côté pour une heure"
 msgstr ""
 
 #. en: ; it would have done it without asking
-#: orapheo/agent/agent.py:1268
+#: orapheo/agent/agent.py:1354
 msgid " ; lui l'aurait fait sans demander"
 msgstr ""
 
 #. en: unreachable
-#: orapheo/agent/agent.py:632
+#: orapheo/agent/agent.py:710
 msgid "injoignable"
 msgstr ""
 
 #. en: the main model {model} did not answer
-#: orapheo/agent/agent.py:1263
+#: orapheo/agent/agent.py:1349
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr ""
 
 #. en: tool unavailable: {tools}.
-#: orapheo/agent/agent.py:825
+#: orapheo/agent/agent.py:907
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr ""
 
 #. en: HTTP error {code}
-#: orapheo/agent/agent.py:629
+#: orapheo/agent/agent.py:707
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr ""
 
 #. en: No answer from the model after {count} exchange(s).
-#: orapheo/agent/agent.py:765
+#: orapheo/agent/agent.py:847
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr ""
 
 #. en: Fallback model: {said}.
-#: orapheo/agent/agent.py:1269
+#: orapheo/agent/agent.py:1355
 #, python-brace-format
 msgid "Modèle de secours : {said}."
 msgstr ""
@@ -964,7 +964,7 @@ msgid "ajouter du texte à la fin de"
 msgstr ""
 
 #. en: Request cancelled.
-#: orapheo/agent/journal.py:636 orapheo/dictation/service.py:899
+#: orapheo/agent/journal.py:636 orapheo/dictation/service.py:927
 msgid "Demande annulée."
 msgstr ""
 
@@ -1903,12 +1903,12 @@ msgid ""
 msgstr ""
 
 #. en: Tools › MCP › Start MCP Server
-#: orapheo/catalog.py:96
+#: orapheo/catalog.py:98
 msgid "Outils › MCP › Start MCP Server"
 msgstr ""
 
 #. en: Preferences › Assistant › Accept AI Assistants (MCP)
-#: orapheo/catalog.py:339
+#: orapheo/catalog.py:385
 msgid "Préférences › Assistant › Accepter les assistants d'IA (MCP)"
 msgstr ""
 
@@ -1924,210 +1924,210 @@ msgid "Le greffon de {name} n'a pas été installé"
 msgstr ""
 
 #. en: gimp3-mcp 0.2.0, by tifyr (GPL-3.0 licence), https://github.com/tifyr/gimp3-mcp
-#: orapheo/catalog.py:104
+#: orapheo/catalog.py:106
 msgid ""
 "gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"
 msgstr ""
 
 #. en: Nelson MCP extension {version}, by David Berlioz (MPL-2.0 licence), https://github.com/quazardous/nelson-mcp
-#: orapheo/catalog.py:185
+#: orapheo/catalog.py:207
 #, python-brace-format
 msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 
 #. en: the assistant's own extension {ext_version} (MIT licence), made for it, in its repository
-#: orapheo/catalog.py:267
+#: orapheo/catalog.py:313
 #, python-brace-format
 msgid ""
 "extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
 msgstr ""
 
 #. en: Symbolical's own server (command “symbolical mcp”), https://gitlab.com/symbolical/symbolical
-#: orapheo/catalog.py:347
+#: orapheo/catalog.py:393
 msgid ""
 "serveur de Symbolical lui-même (commande « symbolical mcp »), https://gitlab.com/symbolical/symbolical"
 msgstr ""
 
 #. en: server shipped with MailCraft (mailcraft-cli, MIT or Apache-2.0 licence), https://github.com/UCSLabs/mailcraft
-#: orapheo/catalog.py:416
+#: orapheo/catalog.py:462
 msgid ""
 "serveur livré avec MailCraft (mailcraft-cli, licence MIT ou Apache-2.0), https://github.com/UCSLabs/mailcraft"
 msgstr ""
 
 #. en: GIMP: edit an image in GIMP (open it there, size, cropping, rotation, colours, sharpness, text, export)
-#: orapheo/catalog.py:106
+#: orapheo/catalog.py:108
 msgid ""
 "GIMP : retoucher une image dans GIMP (l'y ouvrir, taille, recadrage, rotation, couleurs, netteté, texte, export)"
 msgstr ""
 
 #. en: Its plug-in will be installed in GIMP (GIMP 3's plug-ins folder).
-#: orapheo/catalog.py:146
+#: orapheo/catalog.py:148
 msgid "Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."
 msgstr ""
 
 #. en: The assistant starts the plugin in GIMP (or you, with {start}) when you ask it for an edit, opening GIMP if needed; while it runs, any program of your session can drive GIMP, and make it run code, through local port 9877: close GIMP when you are done.
-#: orapheo/catalog.py:147
+#: orapheo/catalog.py:149
 #, python-brace-format
 msgid ""
 "L'assistant démarre le greffon dans GIMP (ou vous, par {start}) quand vous lui demandez une retouche, en ouvrant GIMP s'il le faut ; tant qu'il tourne, tout programme de votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : refermez GIMP quand vous avez fini."
 msgstr ""
 
 #. en: the assistant opens GIMP and starts its plugin when you ask for an edit
-#: orapheo/catalog.py:153
+#: orapheo/catalog.py:155
 msgid ""
 "l'assistant ouvre GIMP et démarre son greffon quand vous demandez une retouche"
 msgstr ""
 
 #. en: your system's software centre, or https://www.gimp.org
-#: orapheo/catalog.py:154
+#: orapheo/catalog.py:156
 msgid "la logithèque de votre système, ou https://www.gimp.org"
 msgstr ""
 
-#. en: LibreOffice Writer: read, correct and format in its window a text document (.odt, .docx…) open or to open, corrections shown with change tracking, save it on request, make a copy or a PDF of it
-#: orapheo/catalog.py:189
+#. en: LibreOffice Writer and Calc: in their window, read, correct and format a text document (.odt, .docx…), corrections shown with change tracking; read, fill in and calculate a spreadsheet (.ods, .xlsx, .csv…): cells, formulas, sorting, formatting, charts; open or to open, saved on request, copy or PDF
+#: orapheo/catalog.py:211
 msgid ""
-"LibreOffice Writer : lire, corriger et mettre en forme dans sa fenêtre un document texte (.odt, .docx…) ouvert ou à ouvrir, corrections visibles en suivi des modifications, l'enregistrer sur demande, en faire une copie ou un PDF"
+"LibreOffice Writer et Calc : dans leur fenêtre, lire, corriger et mettre en forme un document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise en forme, graphiques ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
 msgstr ""
 
 #. en: The Nelson {version} extension will be downloaded from GitHub (file checked), then installed in LibreOffice, which must be closed; an access token is written in its settings, so that only the assistant reaches its server.
-#: orapheo/catalog.py:224
+#: orapheo/catalog.py:269
 #, python-brace-format
 msgid ""
 "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses réglages, pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While LibreOffice is open, its tool server listens on this computer only (local port 8766), protected by this token. The assistant's corrections are signed “{author}” in the tracked changes.
-#: orapheo/catalog.py:229
+#: orapheo/catalog.py:274
 #, python-brace-format
 msgid ""
 "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées « {author} » dans le suivi des modifications."
 msgstr ""
 
 #. en: open LibreOffice: its tool server starts with it
-#: orapheo/catalog.py:234
+#: orapheo/catalog.py:279
 msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr ""
 
 #. en: Install the extension
-#: orapheo/catalog.py:235 orapheo/catalog.py:316
+#: orapheo/catalog.py:280 orapheo/catalog.py:362
 msgid "Installer l'extension"
 msgstr ""
 
 #. en: The extension of {name} was not installed
-#: orapheo/catalog.py:236 orapheo/catalog.py:317
+#: orapheo/catalog.py:281 orapheo/catalog.py:363
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr ""
 
 #. en: your system's software centre, or https://www.libreoffice.org
-#: orapheo/catalog.py:240
+#: orapheo/catalog.py:286
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr ""
 
 #. en: VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file
-#: orapheo/catalog.py:269
+#: orapheo/catalog.py:315
 msgid ""
 "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
 msgstr ""
 
 #. en: The assistant's extension {ext_version} will be installed in the editor (VSCodium and VS Code, if both are there), which may stay open; an access token is written so that only the assistant can reach its server.
-#: orapheo/catalog.py:302
+#: orapheo/catalog.py:348
 #, python-brace-format
 msgid ""
 "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium et VS Code, s'ils sont tous deux là), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved.
-#: orapheo/catalog.py:307
+#: orapheo/catalog.py:353
 msgid ""
 "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
 msgstr ""
 
 #. en: in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives
-#: orapheo/catalog.py:312
+#: orapheo/catalog.py:358
 msgid ""
 "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
 msgstr ""
 
 #. en: your system's software centre, or https://vscodium.com
-#: orapheo/catalog.py:327
+#: orapheo/catalog.py:373
 msgid "la logithèque de votre système, ou https://vscodium.com"
 msgstr ""
 
 #. en: Symbolical: engineering calculation sheet (like Mathcad) open in Symbolical: read it, compute, propose formulas, texts, blocks and plots in it, accept or reject the proposal when the user says so
-#: orapheo/catalog.py:351
+#: orapheo/catalog.py:397
 msgid ""
 "Symbolical : feuille de calcul d'ingénieur (comme Mathcad) ouverte dans Symbolical : la lire, calculer, y proposer formules, textes, blocs et graphiques, accepter ou rejeter la proposition quand l'utilisateur le dit"
 msgstr ""
 
 #. en: Symbolical listens to assistants only if you check {symbolical_start}; its changes are proposed in the sheet, accepted or rejected when you say so (“accept”, “discard”), never saved unless you ask.
-#: orapheo/catalog.py:389
+#: orapheo/catalog.py:435
 #, python-brace-format
 msgid ""
 "Symbolical n'écoute les assistants que si vous cochez {symbolical_start} ; ses modifications sont proposées dans la feuille, et acceptées ou rejetées quand vous le dites (« valide », « abandonne »), jamais enregistrées sans votre demande."
 msgstr ""
 
 #. en: in Symbolical, check {symbolical_start}
-#: orapheo/catalog.py:394
+#: orapheo/catalog.py:440
 #, python-brace-format
 msgid "dans Symbolical, cochez {symbolical_start}"
 msgstr ""
 
 #. en: https://gitlab.com/symbolical/symbolical
-#: orapheo/catalog.py:395
+#: orapheo/catalog.py:441
 msgid "https://gitlab.com/symbolical/symbolical"
 msgstr ""
 
 #. en: MailCraft: the user's mail, in its window: read and search their mail, reply, write and send messages (each sending confirmed in MailCraft), file them, contacts, calendar and tasks
-#: orapheo/catalog.py:421
+#: orapheo/catalog.py:467
 msgid ""
 "MailCraft : la messagerie de l'utilisateur, dans sa fenêtre : lire et chercher ses mails, y répondre, en écrire et les envoyer (chaque envoi confirmé dans MailCraft), ranger, contacts, agenda et tâches"
 msgstr ""
 
 #. en: The assistant opens MailCraft with a control channel on this computer only (local port {mailcraft_port}, protected by a key MailCraft writes in its settings); any sending, permanent deletion, change of account or options is asked about in MailCraft's window. A MailCraft window already open has no such channel: close it.
-#: orapheo/catalog.py:452
+#: orapheo/catalog.py:498
 #, python-brace-format
 msgid ""
 "L'assistant ouvre MailCraft avec un canal de contrôle sur cet ordinateur seulement (port local {mailcraft_port}, protégé par une clé que MailCraft écrit dans ses réglages) ; tout envoi, suppression définitive, changement de compte ou d'options vous est demandé dans la fenêtre de MailCraft. Une fenêtre de MailCraft déjà ouverte n'a pas ce canal : refermez-la."
 msgstr ""
 
 #. en: the assistant opens MailCraft with its channel when you talk to it about your mail; a window opened from the menu has it too (on Linux, after a new session)
-#: orapheo/catalog.py:459
+#: orapheo/catalog.py:505
 msgid ""
 "l'assistant ouvre MailCraft avec son canal quand vous lui parlez de vos mails ; une fenêtre ouverte depuis le menu l'a aussi (sous Linux, après une nouvelle session)"
 msgstr ""
 
 #. en: ArtCraft Launcher, or https://github.com/UCSLabs/mailcraft
-#: orapheo/catalog.py:463
+#: orapheo/catalog.py:509
 msgid "ArtCraft Launcher, ou https://github.com/UCSLabs/mailcraft"
 msgstr ""
 
 #. en: plug-in not installed in GIMP yet
-#: orapheo/catalog.py:702
+#: orapheo/catalog.py:749
 msgid "greffon pas encore installé dans GIMP"
 msgstr ""
 
 #. en: GIMP 3 has never been started yet (GIMP 2 will not do): start it once
-#: orapheo/catalog.py:701
+#: orapheo/catalog.py:748
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr ""
 
 #. en: plug-in installed in GIMP {version}
-#: orapheo/catalog.py:699
+#: orapheo/catalog.py:746
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr ""
 
 #. en: plug-in installation refused: {said}
-#: orapheo/catalog.py:738
+#: orapheo/catalog.py:785
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr ""
 
 #. en: plug-in installation impossible: {error}
-#: orapheo/catalog.py:735
+#: orapheo/catalog.py:782
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr ""
@@ -2291,160 +2291,160 @@ msgid "rien à annuler"
 msgstr ""
 
 #. en: Voice commands are not available.
-#: orapheo/dictation/service.py:389
+#: orapheo/dictation/service.py:391
 msgid "Les commandes vocales ne sont pas disponibles."
 msgstr ""
 
 #. en: Dictation finished.
-#: orapheo/dictation/service.py:554 orapheo/dictation/service.py:558
+#: orapheo/dictation/service.py:556 orapheo/dictation/service.py:560
 msgid "Dictée terminée."
 msgstr ""
 
 #. en: Dictation dropped: the current sentence was not typed.
-#: orapheo/dictation/service.py:555
+#: orapheo/dictation/service.py:557
 msgid "Dictée abandonnée : la phrase en cours n'a pas été tapée."
 msgstr ""
 
 #. en: Dictation finished: nobody was speaking any more.
-#: orapheo/dictation/service.py:556
+#: orapheo/dictation/service.py:558
 msgid "Dictée terminée : plus personne ne parlait."
 msgstr ""
 
 #. en: Dictation finished (key).
-#: orapheo/dictation/service.py:557
+#: orapheo/dictation/service.py:559
 msgid "Dictée terminée (touche)."
 msgstr ""
 
 #. en: Microphone closed: I no longer listen for my name. To start again: the icon's menu, or the command key and “start listening”.
-#: orapheo/dictation/service.py:918
+#: orapheo/dictation/service.py:946
 msgid ""
 "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, ou la touche des commandes et « reprends l'écoute »."
 msgstr ""
 
 #. en: answer to the question
-#: orapheo/dictation/service.py:1347
+#: orapheo/dictation/service.py:1381
 msgid "réponse à la question"
 msgstr ""
 
 #. en: transcription not ready yet
-#: orapheo/dictation/service.py:369
+#: orapheo/dictation/service.py:371
 msgid "transcription pas encore prête"
 msgstr ""
 
 #. en: Dictating. To finish: “{name}, I'm done”.
-#: orapheo/dictation/service.py:497
+#: orapheo/dictation/service.py:499
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Dictating. To finish: press {key}.
-#: orapheo/dictation/service.py:611
+#: orapheo/dictation/service.py:613
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : un appui sur {key}."
 msgstr ""
 
 #. en: Dictating for the current command. To finish: “{name}, I'm done”.
-#: orapheo/dictation/service.py:698
+#: orapheo/dictation/service.py:700
 #, python-brace-format
 msgid ""
 "Dictée pour la commande en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Cheat sheet opened.
-#: orapheo/dictation/service.py:973
+#: orapheo/dictation/service.py:1001
 msgid "Aide-mémoire ouvert."
 msgstr ""
 
 #. en: nothing heard
-#: orapheo/dictation/service.py:1457
+#: orapheo/dictation/service.py:1491
 msgid "rien entendu"
 msgstr ""
 
 #. en: Dictation finished: the command goes on.
-#: orapheo/dictation/service.py:708
+#: orapheo/dictation/service.py:710
 msgid "Dictée terminée : la commande continue."
 msgstr ""
 
 #. en: {count} requests cancelled.
-#: orapheo/dictation/service.py:897
+#: orapheo/dictation/service.py:925
 #, python-brace-format
 msgid "{count} demandes annulées."
 msgstr ""
 
 #. en: Reading stopped.
-#: orapheo/dictation/service.py:901
+#: orapheo/dictation/service.py:929
 msgid "Lecture interrompue."
 msgstr ""
 
 #. en: Nothing was under way.
-#: orapheo/dictation/service.py:901
+#: orapheo/dictation/service.py:929
 msgid "Rien n'était en cours."
 msgstr ""
 
 #. en: Listening again: say “{name}” followed by your request.
-#: orapheo/dictation/service.py:930
+#: orapheo/dictation/service.py:958
 #, python-brace-format
 msgid "J'écoute de nouveau : dites « {name} » suivi de votre demande."
 msgstr ""
 
 #. en: Cheat sheet
-#: orapheo/dictation/service.py:990
+#: orapheo/dictation/service.py:1018
 msgid "Aide-mémoire"
 msgstr ""
 
 #. en: Tool servers waiting
-#: orapheo/dictation/service.py:1045
+#: orapheo/dictation/service.py:1073
 msgid "Serveurs d'outils en attente"
 msgstr ""
 
 #. en: voice commands are not running
-#: orapheo/dictation/service.py:1094
+#: orapheo/dictation/service.py:1122
 msgid "les commandes vocales ne sont pas actives"
 msgstr ""
 
 #. en: I'm listening. Say {name} when you need me.
-#: orapheo/dictation/service.py:933
+#: orapheo/dictation/service.py:961
 #, python-brace-format
 msgid "Je vous écoute. Dites {name} quand vous avez besoin de moi."
 msgstr ""
 
 #. en: command key
-#: orapheo/dictation/service.py:1351
+#: orapheo/dictation/service.py:1385
 msgid "touche de commande"
 msgstr ""
 
 #. en: dropped
-#: orapheo/dictation/service.py:1531
+#: orapheo/dictation/service.py:1565
 msgid "abandonnée"
 msgstr ""
 
 #. en: Continuous dictation needs Whisper on this computer.
-#: orapheo/dictation/service.py:591
+#: orapheo/dictation/service.py:593
 msgid "La dictée en continu demande Whisper sur cet ordinateur."
 msgstr ""
 
 #. en: The command could not be handled: {error}
-#: orapheo/dictation/service.py:1335
+#: orapheo/dictation/service.py:1369
 #, python-brace-format
 msgid "La commande n'a pas pu être traitée : {error}"
 msgstr ""
 
 #. en: These tool servers wait for your approval before being started: {names}. {where}.
-#: orapheo/dictation/service.py:1041
+#: orapheo/dictation/service.py:1069
 #, python-brace-format
 msgid ""
 "Ces serveurs d’outils attendent votre accord avant d'être lancés : {names}. {where}."
 msgstr ""
 
 #. en: This tool server waits for your approval before being started: {names}. {where}.
-#: orapheo/dictation/service.py:1043
+#: orapheo/dictation/service.py:1071
 #, python-brace-format
 msgid ""
 "Ce serveur d’outils attend votre accord avant d'être lancé : {names}. {where}."
 msgstr ""
 
 #. en: Microphone unavailable: {error}
-#: orapheo/dictation/service.py:606 orapheo/ui/voice.py:165
+#: orapheo/dictation/service.py:608 orapheo/ui/voice.py:165
 #, python-brace-format
 msgid "Micro indisponible : {error}"
 msgstr ""
@@ -2692,24 +2692,24 @@ msgid "Ajouter…"
 msgstr ""
 
 #. en: LibreOffice has never been started yet: start it once, then quit it
-#: orapheo/nelson.py:263
+#: orapheo/nelson.py:271
 msgid ""
 "LibreOffice n'a encore jamais été lancé : lancez-le une fois, puis quittez-le"
 msgstr ""
 
 #. en: Nelson extension not installed in LibreOffice yet
-#: orapheo/nelson.py:265
+#: orapheo/nelson.py:273
 msgid "extension Nelson pas encore installée dans LibreOffice"
 msgstr ""
 
 #. en: Nelson extension installed, without an access token: to be set up with LibreOffice closed
-#: orapheo/nelson.py:267
+#: orapheo/nelson.py:275
 msgid ""
 "extension Nelson installée, sans jeton d'accès : à régler, LibreOffice fermé"
 msgstr ""
 
 #. en: Nelson extension {version} installed in LibreOffice
-#: orapheo/nelson.py:268
+#: orapheo/nelson.py:276
 #, python-brace-format
 msgid "extension Nelson {version} installée dans LibreOffice"
 msgstr ""

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from orapheo import catalog, nelson
+from orapheo.agent.tools import reads_only
 from orapheo.catalog import LIBREOFFICE, catalog_specs
 from orapheo.config import Config
 from orapheo.desktop.applications import App
@@ -151,8 +152,32 @@ def test_offered_from_the_catalog_with_its_address_and_token(home, monkeypatch):
     assert spec.headers == {"Authorization": f"Bearer {nelson.state().token}"}
     assert spec.needs_trust and spec.guard_files and spec.on_demand and spec.save_tools == ["doc_save"]
     assert "doc_close" not in spec.only_tools and "text_get_range" in spec.safe_tools
+    assert "calc_write_range" in spec.only_tools and "calc_read_range" in spec.safe_tools  # Calc too
+    assert reads_only(spec, "calc_search", {"action": "search", "pattern": "x"})
+    assert reads_only(spec, "calc_comment", {})  # its default: list
+    assert not reads_only(spec, "calc_search", {"action": "replace", "search": "x", "replace": "y"})
+    assert not reads_only(spec, "calc_sheet", {"action": "delete", "sheet_name": "Feuille1"})
+    assert not reads_only(spec, "calc_write_range", {"start_cell": "A1"})
     assert spec.starting is not None and "LibreOffice ne répond pas" in spec.advice
     listed = json.loads(spec.known_tools.read_text(encoding="utf-8"))
     assert sorted(listed["tools"]) == sorted(catalog.LIBREOFFICE_TOOLS)  # as tried, shipped
     assert listed["instructions"]
     assert catalog.plugin_state(LIBREOFFICE)[0] and catalog.can_install(LIBREOFFICE)
+
+
+def test_kinds_of_documents_open_read_from_its_list():
+    text = json.dumps(
+        {
+            "status": "ok",
+            "documents": [
+                {"doc_id": "a", "doc_type": "calc", "is_active": True},
+                {"doc_id": "b", "doc_type": "writer", "is_active": False},
+            ],
+        }
+    )
+    assert nelson.open_kinds(text) == {"calc", "writer"}
+    assert nelson.open_kinds('{"status": "ok", "documents": [], "count": 0}') == set()
+    spec = catalog.spec_of(LIBREOFFICE)
+    assert spec.kinds_probe[0] == "doc_list_open" and set(spec.kind_advice) == {"writer", "calc"}
+    assert set(spec.tool_kinds["calc"]) == set(catalog.LIBREOFFICE_CALC)
+    assert "doc_open" not in {t for tools in spec.tool_kinds.values() for t in tools}  # always offered

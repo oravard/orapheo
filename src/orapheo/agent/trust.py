@@ -146,13 +146,17 @@ class TrustStore:
         spec: ServerSpec,
         prints: dict[str, tuple[str, str]],
         listing: dict[str, dict[str, str]] | None = None,
+        vetted: dict[str, str] | None = None,
     ) -> str:
         """The tools the started server offers (name -> (fingerprint, description)): recorded at
         its first start after the approval; "" when they are those approved, else what changed
         (kept for the user to approve). A tool taken away changes nothing the model can do
         wrong: recorded without asking. ``listing``: all the tools it has, offered or not
         (name -> fingerprint, description, what it says of itself), kept for the user to choose
-        among them in the settings window (``listing``, ``choose``)."""
+        among them in the settings window (``listing``, ``choose``). ``vetted``: the tools as
+        tried and shipped with the assistant (name -> fingerprint): one of them newly offered,
+        unchanged (a catalog card offering more of its server's tools), is approved without
+        asking."""
         servers = self._load()
         record = servers.get(spec.name)
         if not record:
@@ -167,6 +171,10 @@ class TrustStore:
             self._save(servers)
             return ""
         new = sorted(n for n in now if n not in approved)
+        if added := [n for n in new if vetted and vetted.get(n) == now[n]]:
+            approved = record["tools"] = {**approved, **{n: now[n] for n in added}}
+            self._save(servers)
+            new = [n for n in new if n not in added]
         changed = sorted(n for n in now if n in approved and approved[n] != now[n])
         if not new and not changed:
             if set(approved) != set(now):  # only tools taken away

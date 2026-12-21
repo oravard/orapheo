@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import json
 import sys
 from datetime import datetime
@@ -873,6 +874,23 @@ def test_confirmation_yes_and_no():
         ("confirmed", True, "a effacé"),
         ("refused", False, "Action refusée par l'utilisateur. Ne pas réessayer ; le lui dire."),
     ]
+
+
+def test_a_call_only_reading_by_its_arguments_not_confirmed():
+    """A tool reading or writing by an argument (Nelson's « calc_search »: search or replace):
+    the reading call is as safe as a safe tool, the other one still asked."""
+    confirm, asked = confirming("yes")
+    policy = Policy(PermissionsConfig(models={"m": {"risky": "confirm"}}))
+    spec = dataclasses.replace(TEST_SERVER, reading_calls={"wipe": {"target": ["a"]}})
+
+    async def main():
+        async with ToolHub([spec]) as hub:
+            agent = Agent(wipe_twice(), hub, policy=policy, confirm=confirm)
+            return await agent.run("efface", prompt="système")
+
+    result = asyncio.run(main())
+    assert asked == [("m", "wipe", "b")]
+    assert [(a.decision, a.ok) for a in result.actions] == [("auto", True), ("confirmed", True)]
 
 
 def test_confirmation_for_the_session():

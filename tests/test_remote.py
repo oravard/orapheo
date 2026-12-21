@@ -195,6 +195,26 @@ def test_listings_merged_a_tool_absent_for_a_while_kept(tmp_path):
     assert remote.cached(moved, tmp_path) is None  # another address: another server
 
 
+def test_tools_tried_complete_those_listed_before(tmp_path):
+    """A server listing only the tools of the document in front: the tools shipped as tried
+    (Calc's) offered too, after Writer's were listed; what it really said wins."""
+    tried = tmp_path / "tried.json"
+    tried.write_text(
+        '{"instructions": "", "tools": {"calc_read_range": {"description": "Lire des cellules"}, '
+        '"text_read": {"description": "Tel qu\'essayé"}}}',
+        encoding="utf-8",
+    )
+    spec = ServerSpec("nelson", "", url="http://localhost:8766/mcp", known_tools=tried)
+    remote.remember(spec, [remote.Listed("text_read", "Lire", {"type": "object"})], "Consignes", tmp_path)
+    tools, instructions = remote.cached(spec, tmp_path)
+    assert sorted((t.name, t.description) for t in tools) == [
+        ("calc_read_range", "Lire des cellules"),
+        ("text_read", "Lire"),
+    ]
+    assert instructions == "Consignes"
+    assert [t.name for t in remote.shipped(spec)] == ["calc_read_range", "text_read"]
+
+
 def test_a_server_the_user_added_trusted_by_its_address(app, tmp_path):
     app.open()
     entry = {
@@ -331,3 +351,23 @@ def test_an_editor_window_running_a_former_extension_is_not_a_change_to_approve(
     assert remote.cached(spec)[0][0].description == "Ajouter"  # its former tools not kept
     current = SimpleNamespace(server_info=SimpleNamespace(version="0.1.2"))
     assert ToolHub._outdated(spec, current) == ""
+
+
+def test_peeked_only_when_it_answers_at_once(app, tmp_path):
+    """The assistant's own call before a turn (the documents open in LibreOffice): its
+    application closed, or just starting, is neither waited for nor started."""
+    tried = tmp_path / "tried.json"
+    tried.write_text('{"tools": {"add": {"description": "Ajouter"}}}', encoding="utf-8")
+    spec = spec_for(app, only_tools=["add"], known_tools=tried, starting=lambda: True)
+
+    async def main():
+        async with ToolHub([spec]) as hub:
+            t = time.perf_counter()
+            closed = await hub.peek("calculette", "add", {"a": 1, "b": 1})
+            waited = time.perf_counter() - t
+            app.open()
+            return closed, waited, await hub.peek("calculette", "add", {"a": 1, "b": 1})
+
+    closed, waited, opened = asyncio.run(main())
+    assert closed is None and waited < 1.5
+    assert opened == "2"

@@ -259,7 +259,7 @@ Some programs have their own MCP server, which drives them far more reliably tha
 
 | Application | Server | What it allows |
 |---|---|---|
-| LibreOffice Writer | Nelson MCP extension | read a whole document, correct it with tracked changes, export it |
+| LibreOffice Writer and Calc | Nelson MCP extension | read a whole document, correct it with tracked changes, export it; read and fill in a spreadsheet, formulas, sorting, formatting, charts |
 | GIMP | gimp3-mcp | open the image to edit and change it; GIMP and its plugin started on demand (Linux) |
 | VS Code / VSCodium | the assistant's extension ([extensions/vscode/](extensions/vscode/)) | change the code in numbered modifications that are accepted or rejected (“valide” / “abandonne” in French) |
 | Symbolical | `symbolical mcp` | change a calculation sheet; the proposal is accepted or rejected by voice (Linux) |
