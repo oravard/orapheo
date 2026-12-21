@@ -332,3 +332,16 @@ def test_previous_version_says_the_update_failed(qapp, tmp_path, monkeypatch):
         )
     ]
     assert update.load_state(tmp_path / "update.json").installing == ""
+
+
+def test_trial_failure_only_for_the_version_named(monkeypatch):
+    from orapheo.__main__ import main
+
+    monkeypatch.setattr(update_install, "build_info", lambda: BuildInfo("0.2.1"))
+    monkeypatch.delenv(update_install.TRIAL_FAILURE_ENV, raising=False)
+    assert not update_install.trial_failure()
+    monkeypatch.setenv(update_install.TRIAL_FAILURE_ENV, "0.2.0")
+    assert not update_install.trial_failure()  # the previous version, started again, runs
+    monkeypatch.setenv(update_install.TRIAL_FAILURE_ENV, "0.2.1")
+    assert update_install.trial_failure()
+    assert main(["tray"]) == 3

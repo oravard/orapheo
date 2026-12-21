@@ -38,6 +38,16 @@ from orapheo.version import build_info
 
 log = logging.getLogger(__name__)
 
+# A trial of the rollback on a real computer: the assistant started with this variable naming its
+# own version stops at once, as a broken version would (the previous one, started again by the
+# script with the same environment, is not concerned).
+TRIAL_FAILURE_ENV = "ORAPHEO_UPDATE_TRIAL_FAIL"
+
+
+def trial_failure() -> bool:
+    return os.environ.get(TRIAL_FAILURE_ENV, "") == build_info().version
+
+
 TOOL_NAME = "orapheo"
 PYTHON = "3.12"  # as install.sh
 START_TIMEOUT_S = 120  # the new version must say it runs within this time

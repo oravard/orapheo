@@ -152,6 +152,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_tray(args: argparse.Namespace) -> int:
+    from orapheo import update_install
+
+    if update_install.trial_failure():
+        print(
+            f"{update_install.TRIAL_FAILURE_ENV}: stopped for a trial of the update rollback", file=sys.stderr
+        )
+        return 3
     from orapheo.ui.tray import run
 
     return run(args.config)
