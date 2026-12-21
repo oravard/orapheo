@@ -14,8 +14,8 @@ import threading
 import time
 from pathlib import Path
 
-from orapheo import __version__
 from orapheo.config import Config, load_config
+from orapheo.version import version_label
 
 
 def wait_for_exit() -> None:
@@ -516,7 +516,7 @@ def cmd_devices(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="orapheo", description="Orapheo")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version_label()}")
     parser.add_argument("--config", type=Path, help="configuration file (default: user config dir)")
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)

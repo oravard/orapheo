@@ -6,6 +6,7 @@
 .env
 
 # Python
+src/orapheo/_build.py
 .venv/
 __pycache__/
 *.pyc

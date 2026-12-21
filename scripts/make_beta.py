@@ -19,11 +19,11 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import subprocess
 import sys
 import tarfile
 import tempfile
-import tomllib
 import zipfile
 from pathlib import Path
 
@@ -76,6 +76,19 @@ def write_constraints(app: Path) -> None:
         sys.exit(f"uv export a échoué :\n{result.stderr}")
 
 
+def read_version(init: Path) -> str:
+    """``__version__`` of ``orapheo/__init__.py``, the only place where the number is written."""
+    match = re.search(r'^__version__ = "([^"]+)"', init.read_text(encoding="utf-8"), re.MULTILINE)
+    if not match:
+        sys.exit(f"__version__ introuvable dans {init}")
+    return match.group(1)
+
+
+def build_module(commit: str, date: str) -> str:
+    """``orapheo/_build.py``: the commit shown beside the version (settings window, tray)."""
+    return f'"""Written by scripts/make_beta.py."""\n\nCOMMIT = {commit!r}\nDATE = {date!r}\n'
+
+
 def windows_text(text: str, *, bom: bool) -> bytes:
     """CRLF line ends, UTF-8 (with a byte order mark when asked)."""
     data = text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
@@ -123,9 +136,7 @@ def build(platform: str, ref: str | None, out: Path) -> Path:
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp)
         export_tree(staging / "repo", ref, (*APP_PATHS, f"packaging/{platform}"))
-        version = tomllib.loads((staging / "repo/pyproject.toml").read_text(encoding="utf-8"))["project"][
-            "version"
-        ]
+        version = read_version(staging / "repo/src/orapheo/__init__.py")
         name = f"Orapheo-{version}-{commit}"
         folder = staging / name
         (staging / "repo/packaging" / platform).rename(folder)
@@ -135,6 +146,9 @@ def build(platform: str, ref: str | None, out: Path) -> Path:
             if (staging / "repo" / relative).exists():
                 (staging / "repo" / relative).rename(app / relative)
         write_constraints(app)
+        (app / "src/orapheo/_build.py").write_text(
+            build_module(commit, date if ref is not None else ""), encoding="utf-8"
+        )
         prepare_packaging(folder, platform, f"{version} (commit {commit}, {date})")
         out.mkdir(parents=True, exist_ok=True)
         if platform == "windows":

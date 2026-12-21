@@ -89,6 +89,7 @@ from orapheo.pasted_servers import PasteError, parse_servers
 from orapheo.translations import N_, tr
 from orapheo.tts import azure, openrouter, pocket
 from orapheo.userdirs import normalize
+from orapheo.version import version_label
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -300,9 +301,17 @@ class SettingsDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
+        version = QLabel(tr("Version {version}").format(version=version_label()))
+        version.setEnabled(False)  # greyed: information, not a setting
+        version.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        bottom = QHBoxLayout()
+        bottom.addWidget(version)
+        bottom.addStretch()
+        bottom.addWidget(buttons)
+
         layout = QVBoxLayout(self)
         layout.addWidget(tabs)
-        layout.addWidget(buttons)
+        layout.addLayout(bottom)
         self._load(self._config)
         self.microphone.currentIndexChanged.connect(self.mic_test.restart)
         self.finished.connect(self._release_tests)

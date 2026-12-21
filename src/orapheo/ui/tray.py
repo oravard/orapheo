@@ -34,6 +34,7 @@ from orapheo.dictation.service import DictationService, engine_reusable
 from orapheo.translations import N_, set_language, tr
 from orapheo.ui.icons import LABELS, TrayState, make_icon
 from orapheo.ui.notify import Notifier
+from orapheo.version import version_label
 
 log = logging.getLogger(__name__)
 
@@ -634,7 +635,7 @@ class TrayApp(QObject):
         else:
             self._animation.stop()
             self.tray.setIcon(make_icon(self.state))
-        lines = [f"Orapheo — {self._label()}"]
+        lines = [f"Orapheo {version_label()} — {self._label()}"]
         if self.state is TrayState.ERROR and self.last_error:
             lines.append(self.last_error)
         else:

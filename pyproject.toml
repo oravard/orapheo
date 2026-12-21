@@ -1,6 +1,6 @@
 [project]
 name = "orapheo"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Voice dictation and voice-driven desktop assistant (Linux first, Windows later)"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -49,8 +49,12 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/orapheo/__init__.py"  # the only place where the number is written
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/orapheo"]
+artifacts = ["src/orapheo/_build.py"]  # written by make_beta.py, ignored by git
 
 [tool.ruff]
 line-length = 110
