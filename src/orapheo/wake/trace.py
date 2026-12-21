@@ -22,6 +22,9 @@ Lines (``kind``):
 - ``result``: a captured request transcribed: ``request`` (handed over), ``no_speech`` (nothing
   understood, a known hallucination, the name alone), ``error``; its words, the name in it,
   nothing but the dictation's vocabulary (Whisper writes it on noise).
+- ``bare``: a short utterance said alone, transcribed to look for a command without the name
+  (wake/bare.py): the command it is (or none), the listening's state, its length and level,
+  Whisper's scores.
 - ``muted``: a template set aside for the session (it sounds like the room's noise).
 
 Each line has the wall-clock ``time`` (milliseconds), to put two computers' traces side by side.
@@ -173,6 +176,11 @@ class WakeTrace:
         sound = self.save(ident, "alert", clip)
         extra = {"heard": heard} if self.text else {}
         self.write("alert", id=ident, **fields, **extra, **({"sound": sound} if sound else {}))
+
+    def bare(self, ident: str, *, heard: str = "", clip: np.ndarray | None = None, **fields: Any) -> None:
+        sound = self.save(ident, "bare", clip)
+        extra = {"heard": heard} if self.text else {}
+        self.write("bare", id=ident, **fields, **extra, **({"sound": sound} if sound else {}))
 
     def capture(self, ident: str, *, audio: np.ndarray | None = None, **fields: Any) -> None:
         sound = self.save(ident, "capture", audio)
@@ -371,10 +379,53 @@ def wake_stats(records: list[dict[str, Any]]) -> list[str]:
             f"  envoyées réduites au vocabulaire (bruit) : {vocabulary} ; après une alerte confirmée, "
             f"sans le prénom dans la transcription : {unnamed} sur {len(named)}"
         )
+    lines += _bare_stats(by_kind.get("bare", []), heard, speech)
     muted = by_kind.get("muted", [])
     if muted:
         lines.append(
             "Prises mises de côté (bruit de la pièce) : "
             + ", ".join(f"{m.get('position', '?')} n° {m.get('index', '?')}" for m in muted)
         )
+    return lines
+
+
+BARE_STATES = {"standby": "en veille", "follow_up": "fenêtre de suite"}
+
+
+def _bare_stats(bare: list[dict[str, Any]], heard: float, speech: float) -> list[str]:
+    """The commands without the name (wake/bare.py), observed."""
+    if not bare:
+        return []
+    found = [b for b in bare if b.get("command")]
+    commands: dict[str, int] = {}
+    for b in found:
+        commands[b["command"]] = commands.get(b["command"], 0) + 1
+    states: dict[str, int] = {}
+    for b in found:
+        states[b.get("state", "?")] = states.get(b.get("state", "?"), 0) + 1
+    lines = [
+        f"Commandes sans prénom (observation) : {len(bare)} énoncés courts isolés transcrits "
+        f"({_rate(len(bare), heard)} de veille, {_rate(len(bare), speech)} de parole) ; "
+        f"reconnus comme commande {len(found)} ({_rate(len(found), heard)})"
+    ]
+    if found:
+        lines.append(
+            "  "
+            + ", ".join(f"{c} {n}" for c, n in sorted(commands.items(), key=lambda kv: -kv[1]))
+            + " ; "
+            + ", ".join(
+                f"{BARE_STATES.get(s, s)} {n}" for s, n in sorted(states.items(), key=lambda kv: -kv[1])
+            )
+        )
+        lines.append(f"  durée {_spread((b.get('speech_s') for b in found), 2)} s")
+        above = [
+            b["level_db"] - b["floor_db"]
+            for b in found
+            if b.get("level_db") is not None and b.get("floor_db") is not None
+        ]
+        lines.append(f"  niveau au-dessus du bruit {_spread(above, 0)} dB")
+        lines.append(f"  avg_logprob (Whisper) {_spread(b.get('avg_logprob') for b in found)}")
+    others = [b for b in bare if not b.get("command")]
+    if others:
+        lines.append(f"  les autres : avg_logprob {_spread(b.get('avg_logprob') for b in others)}")
     return lines

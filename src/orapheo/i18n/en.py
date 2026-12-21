@@ -11,6 +11,7 @@ import re
 from orapheo.i18n import (
     DEFAULT_SPACING,
     HYPHEN,
+    BareCommand,
     HelpCapability,
     HelpEntry,
     LanguageRules,
@@ -512,6 +513,7 @@ RULES = LanguageRules(
     help_capabilities_title="What I can do",
     help_say="Say: {phrase}.",
     quick_phrases=QUICK_PHRASES,
+    bare_commands=(BareCommand(("scroll up",), "pageup"), BareCommand(("scroll down",), "pagedown")),
     quick_lead_ins=QUICK_LEAD_INS,
     quick_courtesy=("please", "thank you", "thanks", "now", "quickly", "for me"),
     quick_pronoun_prefixes=(),

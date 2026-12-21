@@ -433,6 +433,7 @@ class DictationService:
 
         judge = self._make_judge(engine)
         voice, confirm = self._make_voice(engine)
+        bare = self._make_bare(engine)
         listener: WakeListener
 
         def load() -> None:
@@ -478,8 +479,36 @@ class DictationService:
             confirm=confirm,
             dictation=self._dictation_for,
             trace=self._wake_trace,
+            bare=bare,
+            bare_commands=get_rules(self.config.language).bare_commands if bare is not None else (),
         )
         return listener
+
+    def _make_bare(self, engine: SttEngine):
+        """The transcription of a short utterance said alone, looking for a command without the
+        name (wake/bare.py), or None when not being tried. No prompt: an example command would be
+        written on noise (its echo)."""
+        if self.config.wake.bare_commands != "observe":
+            return None
+        from orapheo.stt.local import FasterWhisperEngine
+
+        def bare(audio) -> str:
+            bare.details = None
+            if not isinstance(engine, FasterWhisperEngine):
+                return engine.transcribe(audio)
+            scores: dict = {}
+            words = engine.transcribe_words(audio, details=scores)
+            bare.details = {
+                "words": len(words),
+                "avg_logprob": None if scores.get("avg_logprob") is None else round(scores["avg_logprob"], 3),
+                "no_speech_prob": None
+                if scores.get("no_speech_prob") is None
+                else round(scores["no_speech_prob"], 3),
+            }
+            return "".join(word for word, _, _ in words).strip()
+
+        bare.details = None
+        return bare
 
     # --- streaming dictation, hands-free ---------------------------------------------------
 

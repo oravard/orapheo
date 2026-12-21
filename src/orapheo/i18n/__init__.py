@@ -74,6 +74,14 @@ class HelpCapability:
 
 
 @dataclass(frozen=True)
+class BareCommand:
+    """Words said alone, without the name, pressing keys (wake/bare.py): « plus bas »."""
+
+    phrases: tuple[str, ...]
+    keys: str  # as press_keys takes them (desktop/keys.py)
+
+
+@dataclass(frozen=True)
 class QuickPhrase:
     """A request done on the computer, without the model (agent/quick.py).
 
@@ -195,6 +203,8 @@ class LanguageRules:
     # (« m'ouvrir », « ouvre-moi »); a hole holding one of ``quick_stops`` (« ferme Firefox dans
     # 10 minutes ») or more than ``quick_max_words`` words goes to the model.
     quick_phrases: tuple[QuickPhrase, ...] = ()
+    # Commands without the name (wake/bare.py): words said alone, silence before and after.
+    bare_commands: tuple[BareCommand, ...] = ()
     quick_lead_ins: tuple[str, ...] = ()
     quick_courtesy: tuple[str, ...] = ()
     quick_pronoun_prefixes: tuple[str, ...] = ()

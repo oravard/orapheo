@@ -39,6 +39,10 @@ During a capture, speech is detected more easily than in standby (far from the m
 Silero's probability stays under 0.5 half of the time): lower thresholds, and a sound clearly
 above the room's level counts as speech, so that a request said from afar is not cut short.
 
+**Commands without the name** (``bare``, wake/bare.py): a short utterance said alone, silence
+before and after, in standby or as a follow-up, is transcribed and compared with the language's
+list (« plus bas »). Being tried: the commands heard are only noted in the trace.
+
 Nothing is analysed while the assistant speaks: its own voice must not wake it. Durations are
 counted in audio time (samples received), which keeps the logic testable without a clock.
 """
@@ -57,6 +61,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from orapheo.audio.wav import SAMPLE_RATE, StreamResampler
+from orapheo.wake.bare import IsolatedUtterance, bare_command
 from orapheo.wake.names import starts_with_name, strip_name
 from orapheo.wake.vad import FRAME, LevelGate
 
@@ -135,6 +140,8 @@ class WakeListener:
         confirm: Callable[[np.ndarray, float], str | None] | None = None,
         dictation: Callable[[str], StreamingDictation | None] | None = None,
         trace: WakeTrace | None = None,
+        bare: Callable[[np.ndarray], str] | None = None,
+        bare_commands: tuple = (),
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
@@ -147,7 +154,9 @@ class WakeListener:
         None (not the name, or a real Jason in a sentence); its ``details`` attribute, if any,
         tells what Whisper heard (for ``trace``). ``dictation``: given what the judge heard at a
         pause of a request, the streaming dictation it starts, or None. ``trace``: the alerts,
-        captures and listening time noted for the statistics (wake/trace.py)."""
+        captures and listening time noted for the statistics (wake/trace.py). ``bare``: the
+        transcription of a short utterance said alone (its ``details`` attribute, if any, gives
+        Whisper's scores), compared with ``bare_commands`` (wake/bare.py)."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -161,6 +170,9 @@ class WakeListener:
         self._confirm = confirm
         self._start_dictation = dictation
         self._trace = trace
+        self._bare = bare if bare_commands else None
+        self._bare_commands = tuple(bare_commands)
+        self._isolated = IsolatedUtterance()
         self.last_capture: str | None = None  # the trace's id of the capture just ended
         self._dictation: StreamingDictation | None = None
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
@@ -327,6 +339,7 @@ class WakeListener:
         self._capture_trace: dict | None = None  # the capture's id, how it started, its alert
         self._last_voice = -1e9
         self._last_sound = -1e9  # last frame of speech, even faint (from afar)
+        self._isolated.reset()
         if self._voice is not None:
             self._voice.reset()
 
@@ -384,7 +397,10 @@ class WakeListener:
                 self._voice.reset()
                 self._recent.clear()
                 self._alert = None
+            self._isolated.reset()
             return
+        if self._bare is not None:
+            self._bare_frame(frame)
         if self._voice is not None:
             self._compare(frame, prob)
         if self._sent is not None and self._capture is None and self._catch_back(frame):
@@ -404,6 +420,53 @@ class WakeListener:
             self._capturing(frame)
         else:
             self._standby(frame)
+
+    # --- commands without the name -------------------------------------------------------
+
+    def _bare_state(self) -> str | None:
+        """Where the listening stands for a command without the name: « standby »,
+        « follow_up » (an answer was just read, or the follow-up capture under way), else None."""
+        if self._answer_to is not None or self._sent is not None or self._alert is not None:
+            return None
+        if self._capture is not None:
+            return "follow_up" if self._kind == "follow_up" and not self._answering else None
+        return "follow_up" if self._follow_until is not None else "standby"
+
+    def _bare_frame(self, frame: np.ndarray) -> None:
+        audio = self._isolated.push(frame, self._speaking, self._bare_state())
+        if audio is None:
+            return
+        generation = self._generation
+        try:
+            text = self._bare(audio)
+        except Exception:
+            log.exception("Command without the name not transcribed")
+            return
+        if generation != self._generation:  # a key was pressed meanwhile
+            return
+        command = bare_command(text, self._bare_commands)
+        # Only shown with ``orapheo -v``, in the terminal (and in the trace with ``--wake-trace``).
+        if command is not None:
+            log.info("Command without the name heard (observed only): « %s » -> %s", text, command.keys)
+        else:
+            log.info("Short utterance said alone, not a command: « %s »", text)
+        if self._trace is None:
+            return
+        details = getattr(self._bare, "details", None) or {}
+        isolated = self._isolated
+        self._trace.bare(
+            self._trace.new_id(),
+            command=command.keys if command is not None else None,
+            state=isolated.state,
+            speech_s=round(isolated.speech_s, 2),
+            level_db=None if isolated.level_db is None else round(isolated.level_db, 1),
+            floor_db=None if self._loud.floor is None else round(self._loud.floor, 1),
+            words=details.get("words"),
+            avg_logprob=details.get("avg_logprob"),
+            no_speech_prob=details.get("no_speech_prob"),
+            heard=text,
+            clip=audio,
+        )
 
     # --- in the user's voice -------------------------------------------------------------
 

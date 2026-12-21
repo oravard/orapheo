@@ -517,7 +517,22 @@ class FakeListener:
     instances: ClassVar[list["FakeListener"]] = []
 
     def __init__(
-        self, name, detect, on_event, *, busy, options, load, judge, retract, voice, confirm, dictation, trace
+        self,
+        name,
+        detect,
+        on_event,
+        *,
+        busy,
+        options,
+        load,
+        judge,
+        retract,
+        voice,
+        confirm,
+        dictation,
+        trace,
+        bare=None,
+        bare_commands=(),
     ):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract

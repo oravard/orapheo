@@ -112,6 +112,10 @@ class WakeConfig:
     # A streaming dictation (« Jason, dictée ») ends after this long without speech (the
     # sentence in progress typed); 0: only by « Jason, c'est fini », or a key.
     dictation_idle_s: float = 120.0
+    # Commands without the name (« plus bas », « plus haut » said alone, wake/bare.py), being
+    # tried: "observe" transcribes the short utterances said alone (on this computer, then
+    # forgotten) and only notes the commands heard in the wake trace (orapheo journal --stats).
+    bare_commands: Literal["off", "observe"] = "off"
 
 
 @dataclass

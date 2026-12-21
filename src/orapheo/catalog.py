@@ -307,7 +307,10 @@ LIBREOFFICE = CatalogServer(
                 "Formules avec les noms anglais des fonctions, « ; » entre les arguments et le point "
                 'décimal (=ROUND(B2*1.2;1), =IF(C2>10;"oui";"non"), =SUM(B2:B9)), jamais SOMME ni '
                 "la virgule (#NAME?) ; une cellule en erreur se lit vide : après avoir écrit des "
-                "formules, calc_detect_errors sur la plage."
+                "formules, calc_detect_errors sur la plage. Pour corriger les données déjà dans le "
+                "classeur de l'utilisateur, activer d'abord le suivi des modifications (change_set) : "
+                "chaque cellule changée est encadrée en couleur, il accepte ou refuse dans Édition › "
+                "Suivi des modifications › Gérer (pas d'outil pour le faire ici)."
             ),
             "impress": IMPRESS_ADVICE,
         },
