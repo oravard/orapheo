@@ -75,8 +75,8 @@ class CatalogServer:
     run: Callable[[], tuple[str, list[str]]] | None = None
     # the assistant's own tools for it (agent/tools.py LocalTool), offered with its server's
     local_tools: Callable[[], list[Any]] | None = None
-    # the roles of « Bureau » (desktop/recommended.py) its tools drive: LibreOffice's Writer and Calc,
-    # not Impress, although they are the same application
+    # the roles of « Bureau » (desktop/recommended.py) its tools drive: LibreOffice's Writer, Calc
+    # and Impress
     roles: tuple[str, ...] = ()
     # whether the application asks the user itself before a call (ServerSpec.asks_user)
     asks_user: Callable[[str, dict[str, Any]], bool] | None = None
@@ -158,13 +158,15 @@ GIMP = CatalogServer(
     roles=("image_editor",),
 )
 
-# Nelson's tools kept, of its 101 for Writer (probed 15 Dec 2026) and 50 for Calc (20 Dec 2026):
-# those of any document, then of Writer's, then of Calc's (offered only while one is open: it
-# lists only those of the document in front); never doc_close (loses changes unasked)
+# Nelson's tools kept, of its 101 for Writer (probed 15 Dec 2026), 50 for Calc (20 Dec 2026) and
+# 46 for Impress (21 Dec 2026): those of any document, then of Writer's, Calc's, Impress's
+# (offered only while one is open: it lists only those of the document in front); never
+# doc_close (loses changes unasked)
 LIBREOFFICE_COMMON = (
     "doc_list_open", "doc_open", "doc_info", "doc_save", "doc_save_as", "doc_export_pdf",
-    "doc_undo", "doc_redo", "change_set",
+    "doc_undo", "doc_redo",
 )  # fmt: skip
+LIBREOFFICE_TRACKING = ("change_set",)  # Writer's and Calc's, not Impress's (it has none)
 LIBREOFFICE_WRITER = (
     "doc_stats", "text_get_range", "text_read", "text_find", "text_search", "text_apply_range",
     "text_replace", "text_insert", "text_set", "text_delete", "text_set_style",
@@ -177,11 +179,19 @@ LIBREOFFICE_CALC = (
     "calc_sort_range", "calc_columns", "calc_delete_structure", "calc_merge_cells", "calc_chart",
     "calc_comment",
 )  # fmt: skip
-LIBREOFFICE_TOOLS = LIBREOFFICE_COMMON + LIBREOFFICE_WRITER + LIBREOFFICE_CALC
+LIBREOFFICE_IMPRESS = (
+    "draw_info", "draw_slide_read", "draw_placeholder_list", "draw_placeholder_set",
+    "draw_slide_add", "draw_slide_delete", "draw_notes_set", "draw_layout_get", "draw_layout_set",
+    "draw_master_list", "draw_master_set", "draw_transition_set",
+)  # fmt: skip
+LIBREOFFICE_TOOLS = (
+    LIBREOFFICE_COMMON + LIBREOFFICE_TRACKING + LIBREOFFICE_WRITER + LIBREOFFICE_CALC + LIBREOFFICE_IMPRESS
+)
 LIBREOFFICE_SAFE = (
     "doc_list_open", "doc_open", "doc_info", "doc_stats", "text_get_range", "text_read", "text_find",
     "text_search", "nav_outline", "nav_heading_content", "change_list", "comment_list", "table_list",
     "calc_sheet_overview", "calc_read_range", "calc_query", "calc_detect_errors",
+    "draw_info", "draw_slide_read", "draw_placeholder_list", "draw_layout_get", "draw_master_list",
 )  # fmt: skip
 # Calc's tools reading or writing by their « action » (« "" »: not given, its default)
 LIBREOFFICE_READING = {
@@ -190,6 +200,35 @@ LIBREOFFICE_READING = {
     "calc_chart": {"action": ["list", "info"]},
     "calc_comment": {"action": ["list", ""]},
 }
+# how the model drives a presentation (probed 21 Dec 2026, Nelson 0.15.2): its layout names past
+# « text » (1) are off LibreOffice's numbers (its « title_only » is 10, title only is 19, blank 20);
+# a slide is added after the index given, blank; its texts set are not in the undo history (an
+# undo takes back an earlier layout change instead); placeholders found by place, not by role; a
+# rewritten box keeps its paragraphs' bullets, lines written in an empty one have none; a box the
+# user is typing in keeps its own text (the write is lost, read back unchanged)
+IMPRESS_ADVICE = (
+    "Présentation (Impress) : draw_info d'abord (nombre de diapositives), puis draw_slide_read "
+    "de chaque diapositive utile, plusieurs à la fois (page_index compte à partir de 0 : la "
+    "diapositive 1 de l'utilisateur est l'index 0). Changer un texte : draw_placeholder_list de "
+    "la diapositive (chaque zone de texte, son shape_index et son texte), puis "
+    "draw_placeholder_set avec shape_index et tout le nouveau texte de la zone, une ligne par "
+    "paragraphe ou puce, le reste recopié à l'identique (ses puces sont gardées) ; ne toucher "
+    "que les zones à changer. Puis relire la diapositive (draw_slide_read) : une zone qui a "
+    "gardé l'ancien texte est celle où l'utilisateur a le curseur : lui demander d'en sortir "
+    "(Échap), puis la réécrire. Impress n'a pas de suivi des modifications : dire ce qui a été "
+    "changé, diapositive par diapositive. doc_undo n'annule pas un texte écrit ici (il défait "
+    "une mise en page antérieure) : ne pas l'utiliser dans une présentation ; pour revenir en "
+    "arrière, réécrire l'ancien texte lu avant, ou draw_slide_delete d'une diapositive "
+    "ajoutée. Nouvelle "
+    "diapositive : draw_slide_add l'insère après la diapositive d'index donné (après la "
+    "diapositive N de l'utilisateur : index N-1 ; sans index : à la fin ; jamais en première "
+    "place), vide : puis draw_layout_set, puis draw_placeholder_list et draw_placeholder_set "
+    "par shape_index. Mises en page, noms de ces outils (les autres noms ne correspondent pas à "
+    "ce qu'ils disent, draw_layout_get compris) : « text » titre et contenu, « title » titre et "
+    "sous-titre, « text_over_object » titre seul, « two_column_and_object » vide. Les lignes "
+    "écrites dans une zone vide n'ont pas de puces : le dire (l'utilisateur les ajoute en les "
+    "sélectionnant, bouton « Liste non ordonnée »). Notes de l'orateur : draw_notes_set."
+)
 
 LIBREOFFICE = CatalogServer(
     "libreoffice",
@@ -197,9 +236,11 @@ LIBREOFFICE = CatalogServer(
     (
         "libreoffice-writer.desktop",
         "libreoffice-calc.desktop",
+        "libreoffice-impress.desktop",
         "libreoffice-startcenter.desktop",
         "org.libreoffice.LibreOffice.writer.desktop",
         "org.libreoffice.LibreOffice.calc.desktop",
+        "org.libreoffice.LibreOffice.impress.desktop",
         "org.libreoffice.LibreOffice.desktop",
     ),
     "libreoffice",
@@ -209,35 +250,43 @@ LIBREOFFICE = CatalogServer(
     ),
     {
         "description": N_(
-            "LibreOffice Writer et Calc : dans leur fenêtre, lire, corriger et mettre en forme un "
-            "document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, "
-            "remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise "
-            "en forme, graphiques ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
+            "LibreOffice Writer, Calc et Impress : dans leur fenêtre, lire, corriger et mettre en "
+            "forme un document texte (.odt, .docx…), corrections visibles en suivi des "
+            "modifications ; lire, remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, "
+            "formules, tri, mise en forme, graphiques ; lire, corriger et compléter une présentation "
+            "(.odp, .pptx…) : textes des diapositives, nouvelles diapositives, notes, transitions ; "
+            "ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
         ),
         "keywords": ["libreoffice"],
         "tools": list(LIBREOFFICE_TOOLS),
         "safe_tools": list(LIBREOFFICE_SAFE),
         "reading_calls": LIBREOFFICE_READING,
         "save_tools": ["doc_save"],
-        "tool_kinds": {"writer": list(LIBREOFFICE_WRITER), "calc": list(LIBREOFFICE_CALC)},
+        "tool_kinds": {
+            "writer": [*LIBREOFFICE_TRACKING, *LIBREOFFICE_WRITER],
+            "calc": [*LIBREOFFICE_TRACKING, *LIBREOFFICE_CALC],
+            "impress": list(LIBREOFFICE_IMPRESS),
+        },
         "advice": (
             "Ces outils agissent dans la fenêtre de LibreOffice, sur ses documents ouverts : les "
             "préférer aux outils de fenêtre (lecture par l'accessibilité, touches, clics). Commencer "
             "par doc_list_open ; un document pas encore ouvert : doc_open avec son chemin complet "
-            "(il s'ouvre à l'écran, devant). Ceux d'un document texte (Writer) ou d'un classeur "
-            "(Calc) ne sont offerts que lorsqu'un tel document est ouvert : après doc_open ou le "
-            "lancement, ils arrivent à l'échange suivant. Plusieurs documents ouverts : viser le "
-            "bon avec _document (« path:/chemin/complet », ou « id:… » donné par doc_list_open "
-            "pour un document sans nom), qui le met aussi devant. Ne pas enregistrer : le "
+            "(il s'ouvre à l'écran, devant). Ceux d'un document texte (Writer), d'un classeur "
+            "(Calc) ou d'une présentation (Impress) ne sont offerts que lorsqu'un tel document est "
+            "ouvert : après doc_open ou le lancement, ils arrivent à l'échange suivant. Plusieurs "
+            "documents ouverts : viser le bon avec _document (« path:/chemin/complet », ou "
+            "« id:… » donné par doc_list_open pour un document sans nom), qui le met aussi "
+            "devant. Ne pas enregistrer : le "
             "document reste modifié à l'écran, l'utilisateur l'enregistre lui-même (inutile de le "
             "lui rappeler) ; doc_save seulement quand sa demande dit « enregistre » ou "
             "« sauvegarde ». Une copie : doc_save_as sous un autre nom, jamais celui de l'original "
-            "(le document ouvert devient la copie ; le dire). Annuler : doc_undo. Tu ne fermes pas "
-            "les documents : c'est à l'utilisateur. Si un outil répond que LibreOffice ne répond "
-            "pas : le lancer (launch_app « LibreOffice Writer », ou « LibreOffice Calc » pour un "
-            "classeur), puis réessayer une fois (ses outils attendent qu'il soit prêt) ; s'il ne "
-            "répond toujours pas, dire à l'utilisateur de vérifier l'extension Nelson (Outils › "
-            "Gestionnaire des extensions). Impress n'est pas piloté par ces outils : par sa fenêtre."
+            "(le document ouvert devient la copie ; le dire). Annuler : doc_undo (pas dans une "
+            "présentation). Tu ne fermes pas les documents : c'est à l'utilisateur. Si un outil "
+            "répond que LibreOffice ne répond pas : le lancer (launch_app « LibreOffice Writer », "
+            "« LibreOffice Calc » pour un classeur, « LibreOffice Impress » pour une présentation), "
+            "puis réessayer une fois (ses outils attendent qu'il soit prêt) ; s'il ne répond "
+            "toujours pas, dire à l'utilisateur "
+            "de vérifier l'extension Nelson (Outils › Gestionnaire des extensions)."
         ),
         "kind_advice": {
             "writer": (
@@ -260,6 +309,7 @@ LIBREOFFICE = CatalogServer(
                 "la virgule (#NAME?) ; une cellule en erreur se lit vide : après avoir écrit des "
                 "formules, calc_detect_errors sur la plage."
             ),
+            "impress": IMPRESS_ADVICE,
         },
         "hands_free": (
             "L'utilisateur n'est pas devant l'écran : dire en une phrase ce qui a été corrigé, et "
@@ -284,7 +334,7 @@ LIBREOFFICE = CatalogServer(
     kinds_probe=("doc_list_open", {}, nelson.open_kinds),
     known_tools=Path(__file__).with_name("nelson_tools.json"),
     get_it=N_("la logithèque de votre système, ou https://www.libreoffice.org"),
-    roles=("word_processor", "spreadsheet"),
+    roles=("word_processor", "spreadsheet", "presentation"),
 )
 VSCODE_TOOLS = (
     "editor_state", "editor_read", "editor_propose_edit", "editor_apply_edit", "editor_discard_edit",

@@ -259,7 +259,7 @@ Certains logiciels ont leur propre serveur MCP, qui les pilote bien plus sûreme
 
 | Application | Serveur | Ce qu'il permet |
 |---|---|---|
-| LibreOffice Writer et Calc | extension Nelson MCP | lire tout un document, le corriger en suivi des modifications, l'exporter ; lire et remplir un classeur, formules, tri, mise en forme, graphiques |
+| LibreOffice Writer, Calc et Impress | extension Nelson MCP | lire tout un document, le corriger en suivi des modifications, l'exporter ; lire et remplir un classeur, formules, tri, mise en forme, graphiques ; lire et corriger une présentation, ajouter des diapositives, notes de l'orateur, transitions |
 | GIMP | gimp3-mcp | ouvrir l'image à retoucher et la modifier ; GIMP et son greffon démarrés à la demande (Linux) |
 | VS Code / VSCodium | extension de l'assistant ([extensions/vscode/](extensions/vscode/)) | modifier le code en modifications numérotées que l'on accepte ou rejette (« valide » / « abandonne ») |
 | Symbolical | `symbolical mcp` | modifier une feuille de calcul ; la proposition s'accepte ou se rejette à la voix (Linux) |

@@ -1349,6 +1349,269 @@
     },
     "required": []
    }
+  },
+  "draw_info": {
+   "description": "Get presentation metadata: slide count, dimensions, master slide names, and whether it is an Impress document.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_slide_read": {
+   "description": "Read all text content from a slide (shapes text) and speaker notes. Returns structured text per shape.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (default: active slide)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_placeholder_list": {
+   "description": "List all text placeholders on a slide with their role (title, subtitle, body), text content, and shape index.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_placeholder_set": {
+   "description": "Set text on a slide placeholder. Specify role ('title', 'subtitle', 'body') or shape_index. Use draw_placeholder_list to see available placeholders.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Text to set on the placeholder."
+     },
+     "role": {
+      "type": "string",
+      "description": "Placeholder role: 'title', 'subtitle', or 'body'."
+     },
+     "shape_index": {
+      "type": "integer",
+      "description": "Shape index (from draw_placeholder_list)."
+     },
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  "draw_slide_add": {
+   "description": "Inserts a new slide (page) at the specified index.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer",
+      "description": "Index where to insert (end if omitted)"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_slide_delete": {
+   "description": "Deletes the slide (page) at the specified index.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer",
+      "description": "Index of slide to delete"
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "index"
+    ]
+   }
+  },
+  "draw_notes_set": {
+   "description": "Set or replace speaker notes on an Impress slide.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Speaker notes text."
+     },
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "append": {
+      "type": "boolean",
+      "description": "Append to existing notes instead of replacing (default: false)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  },
+  "draw_layout_get": {
+   "description": "Get the layout type of an Impress slide. Returns the layout ID and a human-readable name.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_layout_set": {
+   "description": "Set the layout of an Impress slide. Layouts: blank, title, text, title_only, two_column_text, text_and_chart, chart, text_and_object, object, text_and_clipart, large_object, four_objects, vertical_text, two_objects, and more. Use draw_layout_get to see all available layout names.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "layout": {
+      "type": "string",
+      "description": "Layout name (e.g. 'blank', 'title', 'text_and_object')."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "layout"
+    ]
+   }
+  },
+  "draw_master_list": {
+   "description": "List all master slides (master pages) in the document with name and dimensions.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
+  },
+  "draw_master_set": {
+   "description": "Assign a master slide to a specific slide by master name. Use draw_master_list to see available masters.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "master_name": {
+      "type": "string",
+      "description": "Name of the master slide to assign."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": [
+     "master_name"
+    ]
+   }
+  },
+  "draw_transition_set": {
+   "description": "Set the transition effect on an Impress slide. Effects: none, fade_from_left/top/right/bottom, move_from_left/top/right/bottom, dissolve, random, open_vertical/horizontal, close_vertical/horizontal, roll_from_left/top/right/bottom, uncover_to_left/top/right/bottom, fade_to_center, fade_from_center. Speed: slow, medium, fast. Advance: on_click, auto (set duration for auto-advance).",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "page_index": {
+      "type": "integer",
+      "description": "0-based slide index (active slide if omitted)."
+     },
+     "effect": {
+      "type": "string",
+      "description": "Transition effect name (e.g. 'dissolve', 'fade_from_left', 'random', 'none'). Case-insensitive."
+     },
+     "speed": {
+      "type": "string",
+      "enum": [
+       "slow",
+       "medium",
+       "fast"
+      ],
+      "description": "Transition speed (default: medium)."
+     },
+     "duration": {
+      "type": "integer",
+      "description": "Auto-advance duration in seconds (0 = manual advance)."
+     },
+     "transition_duration": {
+      "type": "number",
+      "description": "Transition animation time in seconds (e.g. 1.5)."
+     },
+     "advance": {
+      "type": "string",
+      "enum": [
+       "on_click",
+       "auto"
+      ],
+      "description": "How to advance: on_click (default) or auto."
+     },
+     "_document": {
+      "type": "string",
+      "description": "Optional. Target another document instead of the active one: id:<doc_id>, path:<file>, or title:<frame>."
+     }
+    },
+    "required": []
+   }
   }
  }
 }

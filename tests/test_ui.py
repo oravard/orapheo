@@ -558,8 +558,11 @@ def test_settings_desktop_links_to_the_catalog(qapp, monkeypatch):
     )
     dialog = SettingsDialog(Config(), microphones=[], applications=[gimp, writer, calc, impress])
     assert "LibreOffice a ses propres outils" in dialog.app_status["spreadsheet"].text()
-    assert "LibreOffice" not in dialog.app_status["presentation"].text()  # its tools: Writer and Calc
-    assert "traitement de texte, tableur." in dialog._catalog_frames["libreoffice"].findChild(QLabel).text()
+    assert "LibreOffice a ses propres outils" in dialog.app_status["presentation"].text()
+    assert (
+        "traitement de texte, tableur, présentations."
+        in dialog._catalog_frames["libreoffice"].findChild(QLabel).text()
+    )
     assert (
         "Choisi dans l'onglet « Bureau » : retouche d'images."
         in dialog._catalog_frames["gimp"].findChild(QLabel).text()

@@ -1908,7 +1908,7 @@ msgid "Outils › MCP › Start MCP Server"
 msgstr ""
 
 #. en: Preferences › Assistant › Accept AI Assistants (MCP)
-#: orapheo/catalog.py:385
+#: orapheo/catalog.py:419
 msgid "Préférences › Assistant › Accepter les assistants d'IA (MCP)"
 msgstr ""
 
@@ -1930,27 +1930,27 @@ msgid ""
 msgstr ""
 
 #. en: Nelson MCP extension {version}, by David Berlioz (MPL-2.0 licence), https://github.com/quazardous/nelson-mcp
-#: orapheo/catalog.py:207
+#: orapheo/catalog.py:233
 #, python-brace-format
 msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 
 #. en: the assistant's own extension {ext_version} (MIT licence), made for it, in its repository
-#: orapheo/catalog.py:313
+#: orapheo/catalog.py:347
 #, python-brace-format
 msgid ""
 "extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
 msgstr ""
 
 #. en: Symbolical's own server (command “symbolical mcp”), https://gitlab.com/symbolical/symbolical
-#: orapheo/catalog.py:393
+#: orapheo/catalog.py:427
 msgid ""
 "serveur de Symbolical lui-même (commande « symbolical mcp »), https://gitlab.com/symbolical/symbolical"
 msgstr ""
 
 #. en: server shipped with MailCraft (mailcraft-cli, MIT or Apache-2.0 licence), https://github.com/UCSLabs/mailcraft
-#: orapheo/catalog.py:462
+#: orapheo/catalog.py:496
 msgid ""
 "serveur livré avec MailCraft (mailcraft-cli, licence MIT ou Apache-2.0), https://github.com/UCSLabs/mailcraft"
 msgstr ""
@@ -1984,150 +1984,150 @@ msgstr ""
 msgid "la logithèque de votre système, ou https://www.gimp.org"
 msgstr ""
 
-#. en: LibreOffice Writer and Calc: in their window, read, correct and format a text document (.odt, .docx…), corrections shown with change tracking; read, fill in and calculate a spreadsheet (.ods, .xlsx, .csv…): cells, formulas, sorting, formatting, charts; open or to open, saved on request, copy or PDF
-#: orapheo/catalog.py:211
+#. en: LibreOffice Writer, Calc and Impress: in their window, read, correct and format a text document (.odt, .docx…), corrections shown with change tracking; read, fill in and calculate a spreadsheet (.ods, .xlsx, .csv…): cells, formulas, sorting, formatting, charts; read, correct and complete a presentation (.odp, .pptx…): slide texts, new slides, notes, transitions; open or to open, saved on request, copy or PDF
+#: orapheo/catalog.py:237
 msgid ""
-"LibreOffice Writer et Calc : dans leur fenêtre, lire, corriger et mettre en forme un document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise en forme, graphiques ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
+"LibreOffice Writer, Calc et Impress : dans leur fenêtre, lire, corriger et mettre en forme un document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise en forme, graphiques ; lire, corriger et compléter une présentation (.odp, .pptx…) : textes des diapositives, nouvelles diapositives, notes, transitions ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
 msgstr ""
 
 #. en: The Nelson {version} extension will be downloaded from GitHub (file checked), then installed in LibreOffice, which must be closed; an access token is written in its settings, so that only the assistant reaches its server.
-#: orapheo/catalog.py:269
+#: orapheo/catalog.py:303
 #, python-brace-format
 msgid ""
 "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses réglages, pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While LibreOffice is open, its tool server listens on this computer only (local port 8766), protected by this token. The assistant's corrections are signed “{author}” in the tracked changes.
-#: orapheo/catalog.py:274
+#: orapheo/catalog.py:308
 #, python-brace-format
 msgid ""
 "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées « {author} » dans le suivi des modifications."
 msgstr ""
 
 #. en: open LibreOffice: its tool server starts with it
-#: orapheo/catalog.py:279
+#: orapheo/catalog.py:313
 msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr ""
 
 #. en: Install the extension
-#: orapheo/catalog.py:280 orapheo/catalog.py:362
+#: orapheo/catalog.py:314 orapheo/catalog.py:396
 msgid "Installer l'extension"
 msgstr ""
 
 #. en: The extension of {name} was not installed
-#: orapheo/catalog.py:281 orapheo/catalog.py:363
+#: orapheo/catalog.py:315 orapheo/catalog.py:397
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr ""
 
 #. en: your system's software centre, or https://www.libreoffice.org
-#: orapheo/catalog.py:286
+#: orapheo/catalog.py:320
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr ""
 
 #. en: VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file
-#: orapheo/catalog.py:315
+#: orapheo/catalog.py:349
 msgid ""
 "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
 msgstr ""
 
 #. en: The assistant's extension {ext_version} will be installed in the editor (VSCodium and VS Code, if both are there), which may stay open; an access token is written so that only the assistant can reach its server.
-#: orapheo/catalog.py:348
+#: orapheo/catalog.py:382
 #, python-brace-format
 msgid ""
 "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium et VS Code, s'ils sont tous deux là), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
 msgstr ""
 
 #. en: While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved.
-#: orapheo/catalog.py:353
+#: orapheo/catalog.py:387
 msgid ""
 "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
 msgstr ""
 
 #. en: in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives
-#: orapheo/catalog.py:358
+#: orapheo/catalog.py:392
 msgid ""
 "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
 msgstr ""
 
 #. en: your system's software centre, or https://vscodium.com
-#: orapheo/catalog.py:373
+#: orapheo/catalog.py:407
 msgid "la logithèque de votre système, ou https://vscodium.com"
 msgstr ""
 
 #. en: Symbolical: engineering calculation sheet (like Mathcad) open in Symbolical: read it, compute, propose formulas, texts, blocks and plots in it, accept or reject the proposal when the user says so
-#: orapheo/catalog.py:397
+#: orapheo/catalog.py:431
 msgid ""
 "Symbolical : feuille de calcul d'ingénieur (comme Mathcad) ouverte dans Symbolical : la lire, calculer, y proposer formules, textes, blocs et graphiques, accepter ou rejeter la proposition quand l'utilisateur le dit"
 msgstr ""
 
 #. en: Symbolical listens to assistants only if you check {symbolical_start}; its changes are proposed in the sheet, accepted or rejected when you say so (“accept”, “discard”), never saved unless you ask.
-#: orapheo/catalog.py:435
+#: orapheo/catalog.py:469
 #, python-brace-format
 msgid ""
 "Symbolical n'écoute les assistants que si vous cochez {symbolical_start} ; ses modifications sont proposées dans la feuille, et acceptées ou rejetées quand vous le dites (« valide », « abandonne »), jamais enregistrées sans votre demande."
 msgstr ""
 
 #. en: in Symbolical, check {symbolical_start}
-#: orapheo/catalog.py:440
+#: orapheo/catalog.py:474
 #, python-brace-format
 msgid "dans Symbolical, cochez {symbolical_start}"
 msgstr ""
 
 #. en: https://gitlab.com/symbolical/symbolical
-#: orapheo/catalog.py:441
+#: orapheo/catalog.py:475
 msgid "https://gitlab.com/symbolical/symbolical"
 msgstr ""
 
 #. en: MailCraft: the user's mail, in its window: read and search their mail, reply, write and send messages (each sending confirmed in MailCraft), file them, contacts, calendar and tasks
-#: orapheo/catalog.py:467
+#: orapheo/catalog.py:501
 msgid ""
 "MailCraft : la messagerie de l'utilisateur, dans sa fenêtre : lire et chercher ses mails, y répondre, en écrire et les envoyer (chaque envoi confirmé dans MailCraft), ranger, contacts, agenda et tâches"
 msgstr ""
 
 #. en: The assistant opens MailCraft with a control channel on this computer only (local port {mailcraft_port}, protected by a key MailCraft writes in its settings); any sending, permanent deletion, change of account or options is asked about in MailCraft's window. A MailCraft window already open has no such channel: close it.
-#: orapheo/catalog.py:498
+#: orapheo/catalog.py:532
 #, python-brace-format
 msgid ""
 "L'assistant ouvre MailCraft avec un canal de contrôle sur cet ordinateur seulement (port local {mailcraft_port}, protégé par une clé que MailCraft écrit dans ses réglages) ; tout envoi, suppression définitive, changement de compte ou d'options vous est demandé dans la fenêtre de MailCraft. Une fenêtre de MailCraft déjà ouverte n'a pas ce canal : refermez-la."
 msgstr ""
 
 #. en: the assistant opens MailCraft with its channel when you talk to it about your mail; a window opened from the menu has it too (on Linux, after a new session)
-#: orapheo/catalog.py:505
+#: orapheo/catalog.py:539
 msgid ""
 "l'assistant ouvre MailCraft avec son canal quand vous lui parlez de vos mails ; une fenêtre ouverte depuis le menu l'a aussi (sous Linux, après une nouvelle session)"
 msgstr ""
 
 #. en: ArtCraft Launcher, or https://github.com/UCSLabs/mailcraft
-#: orapheo/catalog.py:509
+#: orapheo/catalog.py:543
 msgid "ArtCraft Launcher, ou https://github.com/UCSLabs/mailcraft"
 msgstr ""
 
 #. en: plug-in not installed in GIMP yet
-#: orapheo/catalog.py:749
+#: orapheo/catalog.py:783
 msgid "greffon pas encore installé dans GIMP"
 msgstr ""
 
 #. en: GIMP 3 has never been started yet (GIMP 2 will not do): start it once
-#: orapheo/catalog.py:748
+#: orapheo/catalog.py:782
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr ""
 
 #. en: plug-in installed in GIMP {version}
-#: orapheo/catalog.py:746
+#: orapheo/catalog.py:780
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr ""
 
 #. en: plug-in installation refused: {said}
-#: orapheo/catalog.py:785
+#: orapheo/catalog.py:819
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr ""
 
 #. en: plug-in installation impossible: {error}
-#: orapheo/catalog.py:782
+#: orapheo/catalog.py:816
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr ""

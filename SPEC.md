@@ -363,7 +363,7 @@ Décidé :
 **Le catalogue.**
 - Chaque fiche est essayée par nous : version du serveur fixée, outils retenus (ceux qui lisent seulement, ceux qui modifient), conseils donnés au modèle, installation guidée. Les fiches sont dans le code (`catalog.py`, `connectors.py`), pas dans la configuration, pour suivre nos mises à jour.
 - **Ne sont recommandés que des logiciels libres**, et des serveurs libres. Rien de ces serveurs n'est livré avec l'assistant : ils sont téléchargés depuis leur source, à la version essayée.
-- Fiches actuelles : **LibreOffice Writer et Calc** (extension Nelson MCP, MPL-2.0), **GIMP** (gimp3-mcp, GPL-3.0), **WordCraft** (serveur livré avec l'application, Apache-2.0).
+- Fiches actuelles : **LibreOffice Writer, Calc et Impress** (extension Nelson MCP, MPL-2.0), **GIMP** (gimp3-mcp, GPL-3.0), **WordCraft** (serveur livré avec l'application, Apache-2.0).
 
 **Présentation : l'onglet « Applications pilotées »** de la fenêtre de configuration.
 - **Tout le catalogue est affiché**, que les logiciels soient installés ou non :

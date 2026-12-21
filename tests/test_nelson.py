@@ -178,6 +178,10 @@ def test_kinds_of_documents_open_read_from_its_list():
     assert nelson.open_kinds(text) == {"calc", "writer"}
     assert nelson.open_kinds('{"status": "ok", "documents": [], "count": 0}') == set()
     spec = catalog.spec_of(LIBREOFFICE)
-    assert spec.kinds_probe[0] == "doc_list_open" and set(spec.kind_advice) == {"writer", "calc"}
-    assert set(spec.tool_kinds["calc"]) == set(catalog.LIBREOFFICE_CALC)
+    assert spec.kinds_probe[0] == "doc_list_open"
+    assert set(spec.kind_advice) == {"writer", "calc", "impress"}
+    assert set(spec.tool_kinds["calc"]) == {"change_set", *catalog.LIBREOFFICE_CALC}
+    assert set(spec.tool_kinds["impress"]) == set(catalog.LIBREOFFICE_IMPRESS)
+    assert "change_set" not in spec.tool_kinds["impress"]  # Impress has no tracked changes
     assert "doc_open" not in {t for tools in spec.tool_kinds.values() for t in tools}  # always offered
+    assert "draw_slide_read" in spec.safe_tools and "draw_placeholder_set" not in spec.safe_tools
