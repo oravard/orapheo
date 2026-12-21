@@ -50,6 +50,17 @@ uv run python scripts/make_beta.py --out ~/Bureau           # autre dossier de s
 
 Les archives sont écrites dans `~/orapheo-export/` : `Orapheo-<version>-<commit>-linux.tar.gz` et `Orapheo-<version>-<commit>-windows.zip`. Le script prévient si des modifications non commitées n'y figurent pas. Chacune contient un dossier `Orapheo-<version>-<commit>/` avec l'installateur, la notice (`LISEZMOI.txt`, plus `README.txt` en anglais pour Linux), `VERSION.txt` et le dossier `orapheo/` (sources et `constraints.txt`).
 
+### Publier une version
+
+Le numéro de version est écrit à un seul endroit, `__version__` dans `src/orapheo/__init__.py` ; la fenêtre de réglages l'affiche en bas, avec le commit. Une version est publiée volontairement, après les essais, sous forme de release GitHub portant les deux archives :
+
+```bash
+uv run python scripts/release.py minor --dry-run   # vérifications et résumé, rien de modifié
+uv run python scripts/release.py minor             # 0.1.0 → 0.2.0 (aussi : patch, major)
+```
+
+Le premier lancement écrit un brouillon des notes, `release-notes/<version>.md`, avec les commits depuis la release précédente : les rédiger pour les utilisateurs, sous `## Français` et `## English`, supprimer la ligne de brouillon, puis relancer. Le script vérifie la branche (`main`, tout commité, pas en retard sur GitHub), lance les tests, augmente le numéro, fait le commit « Release X.Y.Z » et le tag `vX.Y.Z`, construit les archives depuis le tag (avec `SHA256SUMS`) puis, après confirmation, pousse et crée la release avec `gh`. En cas de refus, le commit et le tag sont défaits. `--system-step` marque une version dont l'installation demande la partie système de l'installateur (nouveau paquet système, règle udev).
+
 ### Linux
 
 Prérequis : un bureau COSMIC (Fedora, Pop!_OS, Ubuntu ou Debian), Internet pendant l'installation et le premier lancement. Une carte NVIDIA rend la transcription locale rapide.
@@ -139,7 +150,7 @@ uv run pytest -m cloud        # tests avec les API en ligne
 uv run ruff check . && uv run ruff format --check .
 ```
 
-Autres scripts : `scripts/make_beta.py` (archives des bêta-testeurs, ci-dessus), `scripts/i18n.py` (catalogues de traduction), `scripts/corpus_en.py` et `scripts/record_corpus.py` (corpus audio d'essai), `scripts/check_vscode.py` (extension VS Code). L'extension VS Code / VSCodium de l'assistant est dans [extensions/vscode/](extensions/vscode/).
+Autres scripts : `scripts/make_beta.py` (archives des bêta-testeurs, ci-dessus), `scripts/release.py` (publier une version, ci-dessus), `scripts/i18n.py` (catalogues de traduction), `scripts/corpus_en.py` et `scripts/record_corpus.py` (corpus audio d'essai), `scripts/check_vscode.py` (extension VS Code). L'extension VS Code / VSCodium de l'assistant est dans [extensions/vscode/](extensions/vscode/).
 
 ## Configuration
 

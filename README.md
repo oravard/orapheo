@@ -50,6 +50,17 @@ uv run python scripts/make_beta.py --out ~/Desktop          # another output fol
 
 The archives are written to `~/orapheo-export/`: `Orapheo-<version>-<commit>-linux.tar.gz` and `Orapheo-<version>-<commit>-windows.zip`. The script warns when uncommitted changes are left out. Each one holds a folder `Orapheo-<version>-<commit>/` with the installer, the notice (`LISEZMOI.txt` in French, plus `README.txt` in English for Linux), `VERSION.txt` and the folder `orapheo/` (sources and `constraints.txt`).
 
+### Publishing a version
+
+The version number is written in one place, `__version__` in `src/orapheo/__init__.py`; the settings window shows it at the bottom, with the commit. A version is published on purpose, after the tests, as a GitHub release carrying both archives:
+
+```bash
+uv run python scripts/release.py minor --dry-run   # checks and summary, nothing changed
+uv run python scripts/release.py minor             # 0.1.0 → 0.2.0 (also: patch, major)
+```
+
+The first run writes a draft of the notes, `release-notes/<version>.md`, listing the commits since the previous release: write them for the users, under `## Français` and `## English`, remove the draft line, then run it again. The script checks the branch (`main`, everything committed, not behind GitHub), runs the tests, raises the number, makes the commit « Release X.Y.Z » and the tag `vX.Y.Z`, builds the archives from the tag (with `SHA256SUMS`) and, after confirmation, pushes and creates the release with `gh`. Declined, the commit and the tag are undone. `--system-step` marks a version whose installation needs the system part of the installer (new system package, udev rule).
+
 ### Linux
 
 Requirements: a COSMIC desktop (Fedora, Pop!_OS, Ubuntu or Debian), Internet during the installation and the first start. An NVIDIA card makes local transcription fast.
@@ -139,7 +150,7 @@ uv run pytest -m cloud        # tests with the online APIs
 uv run ruff check . && uv run ruff format --check .
 ```
 
-Other scripts: `scripts/make_beta.py` (beta testers' archives, above), `scripts/i18n.py` (translation catalogs), `scripts/corpus_en.py` and `scripts/record_corpus.py` (test audio corpus), `scripts/check_vscode.py` (VS Code extension). The assistant's VS Code / VSCodium extension is in [extensions/vscode/](extensions/vscode/).
+Other scripts: `scripts/make_beta.py` (beta testers' archives, above), `scripts/release.py` (publishing a version, above), `scripts/i18n.py` (translation catalogs), `scripts/corpus_en.py` and `scripts/record_corpus.py` (test audio corpus), `scripts/check_vscode.py` (VS Code extension). The assistant's VS Code / VSCodium extension is in [extensions/vscode/](extensions/vscode/).
 
 ## Settings
 
