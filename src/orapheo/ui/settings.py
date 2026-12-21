@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -25,6 +26,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -122,24 +125,114 @@ def _html(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-class _ListScroll(QScrollArea):
-    """A scrolled list of rows that asks for no more than ``rows_height`` pixels: a long list
-    scrolls instead of making the window taller (it still takes the room the window gives)."""
+# state of an application in the lists of « Applications pilotées »: its dot, and what it says
+_STATES = {
+    "ok": ("#2f9e44", N_("piloté par ses propres outils")),
+    "todo": ("#e8590c", N_("à régler : voir sa fiche")),
+    "off": ("#868e96", N_("pas utilisé par l'assistant")),
+    "missing": ("#868e96", N_("pas installé sur cet ordinateur")),
+}
 
-    def __init__(self, rows_height: int) -> None:
+
+def _dot(color: str) -> QIcon:
+    pixmap = QPixmap(12, 12)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(color))
+    painter.drawEllipse(1, 1, 10, 10)
+    painter.end()
+    return QIcon(pixmap)
+
+
+class _MasterDetail(QWidget):
+    """The names of a list on the left, the card of the one clicked on the right (scrolled).
+    Asks for no more than ``height`` pixels: a long list or card scrolls instead of making the
+    window taller (it still takes the room the window gives). The name chosen is kept when
+    the list is filled again."""
+
+    def __init__(self, height: int, empty: str) -> None:
         super().__init__()
-        self._rows_height = rows_height
-        self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._height = height
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.names = QListWidget()
+        self.names.setMinimumWidth(150)
+        self.names.setMaximumWidth(220)
+        self.names.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.detail = QScrollArea()
+        self.detail.setWidgetResizable(True)
+        self.detail.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content = QWidget()
-        self.rows = QVBoxLayout(content)
-        self.rows.setContentsMargins(4, 4, 4, 4)
-        self.setWidget(content)
+        self._cards = QVBoxLayout(content)
+        self._cards.setContentsMargins(4, 4, 4, 4)
+        self.detail.setWidget(content)
+        self._empty = QLabel(empty)
+        layout.addWidget(self.names)
+        layout.addWidget(self.detail, 1)
+        layout.addWidget(self._empty)
+        self.keys: list[str] = []
+        self.frames: dict[str, QWidget] = {}  # key -> its card, in the order of the list
+        self._chosen = ""
+        self.names.currentRowChanged.connect(self._show)
+
+    def clear(self) -> None:
+        if (row := self.names.currentRow()) >= 0:
+            self._chosen = self.keys[row]
+        self.names.blockSignals(True)
+        self.names.clear()
+        self.names.blockSignals(False)
+        while self._cards.count():
+            item = self._cards.takeAt(0)
+            if (widget := item.widget()) is not None:
+                widget.hide()  # at once: deleted only once back in the event loop
+                widget.deleteLater()
+        self.keys, self.frames = [], {}
+
+    def add(self, key: str, name: str, frame: QWidget, state: str) -> None:
+        color, said = _STATES[state]
+        item = QListWidgetItem(_dot(color), name)
+        item.setToolTip(tr(said))
+        if state == "missing":
+            item.setForeground(self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text))
+        self.names.addItem(item)
+        frame.hide()
+        self._cards.addWidget(frame)
+        self.keys.append(key)
+        self.frames[key] = frame
+
+    def done(self) -> None:
+        """Once filled: the name chosen before (or the first) shown."""
+        self._cards.addStretch()
+        filled = bool(self.keys)
+        self.names.setVisible(filled)
+        self.detail.setVisible(filled)
+        self._empty.setVisible(not filled)
+        if filled:
+            self.select(self._chosen if self._chosen in self.frames else self.keys[0])
+        self.updateGeometry()
+
+    def select(self, key: str) -> None:
+        if key in self.frames:
+            self.names.setCurrentRow(self.keys.index(key))
+            self._show(self.keys.index(key))
+
+    def _show(self, row: int) -> None:
+        for index, key in enumerate(self.keys):
+            self.frames[key].setVisible(index == row)
+        if 0 <= row < len(self.keys):
+            self._chosen = self.keys[row]
+        self.detail.verticalScrollBar().setValue(0)
 
     def sizeHint(self):
         hint = super().sizeHint()
-        content = self.widget().sizeHint().height() + 2 * self.frameWidth()
-        hint.setHeight(min(content, self._rows_height))
+        if not self.keys:
+            return hint
+        frame = 2 * self.detail.frameWidth()
+        card = self.detail.widget().sizeHint().height() + frame
+        names = sum(self.names.sizeHintForRow(i) for i in range(self.names.count())) + frame
+        hint.setHeight(min(max(card, names), self._height))
         return hint
 
     def minimumSizeHint(self):
@@ -1053,10 +1146,9 @@ class SettingsDialog(QDialog):
             tr("Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur "
                "cet ordinateur sont grisés : installez-les pour qu'il s'en serve."),
         ))  # fmt: skip
-        catalog_list = _ListScroll(360)
-        self._catalog_scroll = catalog_list
-        self._catalog_layout = catalog_list.rows
-        layout.addWidget(catalog_list, 1)  # the room the window gives goes to the catalog
+        # each list: the names on the left, the card of the one clicked on the right
+        self._catalog_list = _MasterDetail(360, "")
+        layout.addWidget(self._catalog_list, 1)  # the room the window gives goes to the catalog
         layout.addSpacing(6)
         layout.addWidget(self._section(
             tr("Serveurs que vous avez ajoutés"),
@@ -1064,9 +1156,8 @@ class SettingsDialog(QDialog):
                "documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section "
                "[[mcp.servers]] du fichier de configuration."),
         ))  # fmt: skip
-        own_list = _ListScroll(200)
-        self._own_layout = own_list.rows
-        layout.addWidget(own_list)  # as tall as its rows, 200 px at most
+        self._own_list = _MasterDetail(220, tr("Aucun pour l'instant."))
+        layout.addWidget(self._own_list)  # as tall as its card, 220 px at most
         paste = QPushButton(tr("Ajouter un serveur (bloc JSON)…"))
         paste.setAutoDefault(False)
         paste.setToolTip(
@@ -1209,41 +1300,39 @@ class SettingsDialog(QDialog):
     def _fill_servers(self) -> None:
         """The whole catalog (added, installed, or greyed when not installed), then the
         servers the user added."""
-        if not hasattr(self, "_catalog_layout"):
+        if not hasattr(self, "_catalog_list"):
             return  # the role choices of « Bureau » change before this tab exists
-        for rows in (self._catalog_layout, self._own_layout):
-            while rows.count():
-                item = rows.takeAt(0)
-                if (widget := item.widget()) is not None:
-                    widget.hide()  # at once: deleted only once back in the event loop
-                    widget.deleteLater()
+        self._catalog_list.clear()
+        self._own_list.clear()
         added = self._added_servers()
         from_catalog = {server.key: (spec, server) for spec, server in added if server is not None}
         offers = {server.key for server in self.offered_servers()}
         missing = {server.key for server in self.missing_servers()}
-        self._catalog_frames = {}
+        cards: list[tuple[str, str, QFrame, str]] = []  # (key, name, card, state)
         for server in CATALOG:
             if server.key in from_catalog:
-                frame = self._server_row(*from_catalog[server.key])
+                card = self._server_row(*from_catalog[server.key])
             elif server.key in offers:
-                frame = self._offer_row(server)
+                card = self._offer_row(server)
             elif server.key in missing:
-                frame = self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
+                card = self._missing_row(server.name, tr(server.entry["description"]), tr(server.get_it))
             else:
                 continue
-            self._catalog_frames[server.key] = frame
-            self._catalog_layout.addWidget(frame)
+            cards.append((server.key, server.name, *card))
         for connector in CONNECTORS:
-            frame = self._connector_row(connector)
-            self._catalog_frames[connector.key] = frame
-            self._catalog_layout.addWidget(frame)
-        self._catalog_layout.addStretch()
-        own = [(spec, server) for spec, server in added if server is None]
+            cards.append((connector.key, connector.name, *self._connector_row(connector)))
+        # by name, those not installed last
+        cards.sort(key=lambda c: (c[3] == "missing", c[1].casefold()))
+        for card in cards:
+            self._catalog_list.add(*card)
+        self._catalog_list.done()
+        self._catalog_frames = self._catalog_list.frames
+        own = sorted(
+            ((spec, server) for spec, server in added if server is None), key=lambda s: s[0].name.casefold()
+        )
         for spec, server in own:
-            self._own_layout.addWidget(self._server_row(spec, server))
-        if not own:
-            self._own_layout.addWidget(QLabel(tr("Aucun pour l'instant.")))
-        self._own_layout.addStretch()
+            self._own_list.add(spec.name, spec.name, *self._server_row(spec, server))
+        self._own_list.done()
         for key, label in getattr(self, "app_status", {}).items():  # a server added: said in « Bureau »
             label.setText(self.role_status(key))
 
@@ -1254,7 +1343,7 @@ class SettingsDialog(QDialog):
         label.setWordWrap(True)
         return label
 
-    def _missing_row(self, name: str, description: str, get_it: str) -> QFrame:
+    def _missing_row(self, name: str, description: str, get_it: str) -> tuple[QFrame, str]:
         """An application of the catalog not installed: greyed, with where to get it."""
         what = description.split(" : ", 1)[-1]
         lines = [f"<b>{_html(name)}</b> — {_html(what)}", _html(tr("Pas installé sur cet ordinateur."))]
@@ -1263,9 +1352,9 @@ class SettingsDialog(QDialog):
         frame, buttons = self._frame(lines)
         buttons.addStretch()
         frame.setEnabled(False)  # greyed
-        return frame
+        return frame, "missing"
 
-    def _connector_row(self, connector) -> QFrame:
+    def _connector_row(self, connector) -> tuple[QFrame, str]:
         """An application whose own tool server comes with it (WordCraft): chosen for its role
         in « Bureau » rather than added here."""
         app = next((a for a in self._applications if is_connector_app(connector, a)), None)
@@ -1299,7 +1388,7 @@ class SettingsDialog(QDialog):
                 ),
             )
         buttons.addStretch()
-        return frame
+        return frame, "ok" if chosen else "todo"
 
     def server_state(self, spec: ServerSpec) -> tuple[str, bool]:
         """(what is shown of the user's approval, approved)."""
@@ -1348,7 +1437,7 @@ class SettingsDialog(QDialog):
     def _colored(text: str, ok: bool) -> str:
         return f"<span style='color:{'#2f9e44' if ok else '#e8590c'}'>{_html(text)}</span>"
 
-    def _server_row(self, spec: ServerSpec, server: CatalogServer | None) -> QFrame:
+    def _server_row(self, spec: ServerSpec, server: CatalogServer | None) -> tuple[QFrame, str]:
         state, approved = self.server_state(spec)
         lines = [f"<b>{_html(spec.name)}</b>" + (f" — {_html(spec.description)}" if spec.description else "")]
         if server is not None:
@@ -1420,9 +1509,11 @@ class SettingsDialog(QDialog):
                 tr("Retiré du fichier de configuration (à l'enregistrement), votre accord oublié."),
             )
         buttons.addStretch()
-        return frame
+        if decision in ("remove", "delete", "forget", "refuse"):
+            return frame, "off"
+        return frame, "ok" if approved and plugin_ready else "todo"
 
-    def _offer_row(self, server: CatalogServer) -> QFrame:
+    def _offer_row(self, server: CatalogServer) -> tuple[QFrame, str]:
         spec = catalog_spec(server)
         refused = self.trust_decisions.get(server.key, ("", spec))[0] == "refuse" or (
             server.key not in self.trust_decisions and self._trust.blocked(spec) == REFUSED
@@ -1454,7 +1545,7 @@ class SettingsDialog(QDialog):
                     tr("L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici."),
                 )
         buttons.addStretch()
-        return frame
+        return frame, "off" if refused else "todo"
 
     def _decide(self, name: str, decision: tuple[str, ServerSpec]) -> None:
         self.trust_decisions[name] = decision
@@ -1881,7 +1972,7 @@ class SettingsDialog(QDialog):
         frame = self._catalog_frames.get(key)
         if frame is None:
             return
-        self._catalog_scroll.ensureWidgetVisible(frame)
+        self._catalog_list.select(key)
         frame.setObjectName("shown-card")  # the card only, not its labels (QFrames too)
         frame.setStyleSheet("QFrame#shown-card { border: 2px solid #4dabf7; border-radius: 4px; }")
 

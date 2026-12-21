@@ -567,8 +567,11 @@ def test_settings_desktop_links_to_the_catalog(qapp, monkeypatch):
         "Choisi dans l'onglet « Bureau » : retouche d'images."
         in dialog._catalog_frames["gimp"].findChild(QLabel).text()
     )
+    dialog.show_catalog_card("catalog:libreoffice")
     dialog.show_catalog_card("catalog:gimp")
     assert dialog._tabs.currentWidget() is dialog._servers_page
+    assert not dialog._catalog_list.frames["gimp"].isHidden()  # its card shown, chosen in the list
+    assert dialog._catalog_list.keys[dialog._catalog_list.names.currentRow()] == "gimp"
     dialog._catalog.append("gimp")  # added, not yet approved
     dialog._fill_servers()
     assert (
@@ -922,34 +925,43 @@ def test_settings_an_application_of_the_catalog_offered_and_added(qapp, monkeypa
 def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
     from pathlib import Path
 
-    from PySide6.QtWidgets import QFrame, QLabel, QPushButton
+    from PySide6.QtWidgets import QLabel, QPushButton
 
     from orapheo import catalog
     from orapheo.desktop.applications import App
 
     def rows(dialog):
         found = []
-        items = [dialog._catalog_layout.itemAt(i) for i in range(dialog._catalog_layout.count())]
-        items += [dialog._own_layout.itemAt(i) for i in range(dialog._own_layout.count())]
-        for item in items:
-            widget = item.widget()
-            if isinstance(widget, QFrame) and not isinstance(widget, QLabel):
+        for lists in (dialog._catalog_list, dialog._own_list):
+            for widget in lists.frames.values():
                 text = " ".join(label.text() for label in widget.findChildren(QLabel))
                 buttons = [b.text() for b in widget.findChildren(QPushButton)]
                 found.append((text, widget.isEnabled(), buttons))
         return found
 
+    def names(dialog):
+        listed = dialog._catalog_list.names
+        return [listed.item(i).text() for i in range(listed.count())]
+
     dialog = SettingsDialog(Config(), microphones=[], applications=[])
     missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL, catalog.MAILCRAFT]
     assert dialog.offered_servers() == [] and dialog.missing_servers() == missing
     shown = rows(dialog)
-    # GIMP, LibreOffice, VSCodium, Symbolical, MailCraft, WordCraft
+    assert names(dialog) == [
+        "GIMP",
+        "LibreOffice",
+        "MailCraft",
+        "Symbolical",
+        "VSCodium / VS Code",
+        "WordCraft",
+    ]
     assert [enabled for _, enabled, _ in shown] == [False] * 6
     assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
-    assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[2][0]
+    assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[4][0]
     assert "gitlab.com/symbolical" in shown[3][0]
-    assert "MailCraft" in shown[4][0] and "github.com/UCSLabs/mailcraft" in shown[4][0]
+    assert "MailCraft" in shown[2][0] and "github.com/UCSLabs/mailcraft" in shown[2][0]
     assert "WordCraft" in shown[5][0] and "ArtCraft Launcher" in shown[5][0]
+    assert dialog._own_list.names.isHidden() and dialog._own_list.keys == []
 
     wordcraft = App(
         "ai.storyteller.wordcraft.desktop", Path("/x/w.desktop"), "WordCraft", categories=["WordProcessor"]
@@ -963,15 +975,30 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         catalog.MAILCRAFT,
     ]
     shown = rows(dialog)
-    assert [enabled for _, enabled, _ in shown] == [True, False, False, False, False, True]
+    # those installed first
+    assert names(dialog) == [
+        "GIMP",
+        "WordCraft",
+        "LibreOffice",
+        "MailCraft",
+        "Symbolical",
+        "VSCodium / VS Code",
+    ]
+    assert [enabled for _, enabled, _ in shown] == [True, True, False, False, False, False]
     assert "Ajouter…" in shown[0][2]
-    assert shown[5][2] == ["Le choisir comme traitement de texte"]
+    assert shown[1][2] == ["Le choisir comme traitement de texte"]
+    # the card of the name clicked shown, kept when the list is filled again
+    assert not dialog._catalog_list.frames["gimp"].isHidden()
+    dialog._catalog_list.names.setCurrentRow(1)
+    assert not dialog._catalog_list.frames["wordcraft"].isHidden()
+    assert dialog._catalog_list.frames["gimp"].isHidden()
     button = next(
         b for b in dialog.findChildren(QPushButton) if b.text() == "Le choisir comme traitement de texte"
     )
     button.click()
     assert dialog.app_choices["word_processor"].currentData() == wordcraft.id
-    assert rows(dialog)[5][2] == []  # chosen: nothing more to do here
+    assert rows(dialog)[1][2] == []  # chosen: nothing more to do here
+    assert not dialog._catalog_list.frames["wordcraft"].isHidden()
 
 
 def test_settings_a_server_added_by_pasting_its_block(qapp, monkeypatch, tmp_path):
