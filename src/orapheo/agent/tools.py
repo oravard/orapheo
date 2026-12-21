@@ -108,6 +108,9 @@ class ServerSpec:
     # asked before each call, apart from the event loop (it may start its application and wait
     # for it): "" when the call can be made, else what to tell the model (gimp.prepare)
     prepare: Callable[[str], str] | None = None
+    # told after a call that did not fail (server-side name), apart from the event loop: an undo
+    # step made in Blender, whose extension runs code without one (blender.after_call)
+    after_call: Callable[[str], None] | None = None
     # tools saving the user's document where it is: called only when the request says to save
     save_tools: list[str] = field(default_factory=list)
     # tools called only when the user's request says to accept (« valide », « applique »…), in a
@@ -558,6 +561,11 @@ class ToolHub:
         if images:
             texts.append(IMAGE_NOTE)
         text = "\n".join(texts) or ("(erreur sans message)" if result.is_error else "(fait, sans résultat)")
+        if spec is not None and spec.after_call is not None and not result.is_error:
+            try:
+                await asyncio.to_thread(spec.after_call, tool)
+            except Exception:
+                log.exception("After the call of %s", name)
         if len(text) > MAX_RESULT_CHARS:
             text = text[:MAX_RESULT_CHARS] + "\n[… résultat tronqué]"
         if outside:  # the user name never goes to the model

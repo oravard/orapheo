@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from orapheo import gimp, mailcraft, nelson, symbolical, vscode_ext
+from orapheo import blender, gimp, mailcraft, nelson, symbolical, vscode_ext
 from orapheo.translations import N_, tr
 from orapheo.userdirs import normalize
 
@@ -63,6 +63,7 @@ class CatalogServer:
     url: Callable[[], tuple[str, str]] | None = None  # (address, token)
     starting: Callable[[], bool] | None = None  # its application runs: its server soon listens
     prepare: Callable[[str], str] | None = None  # before a call: its server started (ServerSpec.prepare)
+    after_call: Callable[[str], None] | None = None  # after a call (ServerSpec.after_call)
     known_tools: Path | None = None  # what its server lists, as tried: offered before ever joined
     # the version its server says it is, when it is ours (ServerSpec.server_version), and what the
     # model is told when another answers
@@ -566,7 +567,91 @@ MAILCRAFT = CatalogServer(
     roles=("mail",),
     asks_user=mailcraft.asks_user,
 )
-CATALOG = (GIMP, LIBREOFFICE, VSCODE, SYMBOLICAL, MAILCRAFT)
+# of its 26 (1.0.3, 21 Dec 2026): not the « …_for_cli » (another Blender in the background, on a
+# file: the distribution's, without the extension) nor render_thumbnail_to_path
+BLENDER_TOOLS = (
+    "execute_blender_code", "get_objects_summary", "get_object_detail_summary",
+    "get_blendfile_summary_datablocks", "get_blendfile_summary_missing_files",
+    "get_blendfile_summary_of_linked_libraries", "get_blendfile_summary_path_info",
+    "get_blendfile_summary_usage_guess", "get_screenshot_of_window_as_image",
+    "get_screenshot_of_area_as_image", "get_screenshot_of_window_as_json", "jump_to_tab_by_name",
+    "jump_to_tab_by_space_type", "jump_to_view3d_object_by_name", "jump_to_view3d_object_data_by_name",
+    "render_viewport_to_path", "search_api_docs", "search_manual_docs", "get_python_api_docs",
+)  # fmt: skip
+# all but the Python run in Blender: reading, its documentation, what the view shows, a render
+# written in Blender's temporary folder
+BLENDER_SAFE = tuple(t for t in BLENDER_TOOLS if t != "execute_blender_code")
+
+BLENDER = CatalogServer(
+    "blender",
+    "Blender",
+    ("blender.desktop", f"{blender.FLATPAK_ID}.desktop", f"{blender.SNAP_ID}.desktop"),
+    "blender",
+    blender.GIT,
+    N_(
+        "blender-mcp 1.0.3, de Blender Lab (licence GPL-3.0-or-later), https://projects.blender.org/lab/blender_mcp"
+    ),
+    {
+        "description": N_(
+            "Blender : la scène 3D ouverte dans Blender : la regarder, la modifier (objets, "
+            "matériaux, modificateurs, animation, rendu), ouvrir ou enregistrer un fichier .blend"
+        ),
+        "keywords": ["blender"],
+        "tools": list(BLENDER_TOOLS),
+        "safe_tools": list(BLENDER_SAFE),
+        "save_tools": [blender.SAVE_TOOL],
+        "advice": (
+            "Ces outils travaillent sur la scène ouverte dans la fenêtre de Blender (« la scène », "
+            "« ce fichier », « l'objet sélectionné » : celle-là). La regarder d'abord : "
+            "get_objects_summary, puis get_object_detail_summary pour un objet ; quand la demande "
+            "dépend de ce qui se voit, get_screenshot_of_window_as_image une fois, pas à chaque "
+            "modification. Modifier : execute_blender_code (Python bpy, résultat dans un dict "
+            "« result »), en groupant les changements d'une demande dans un seul appel quand "
+            "c'est possible ; get_python_api_docs ou search_api_docs avant d'écrire un code dont "
+            "tu n'es pas sûr, plutôt que d'essayer au hasard. Un fichier .blend à ouvrir ou "
+            f"modifier : {blender.OPEN_TOOL} avec son chemin exact, tel qu'écrit dans les échanges "
+            "ou un résultat (« ~/… » accepté), jamais deviné (Blender s'ouvre avec lui s'il le "
+            "faut) ; jamais open_path ni bpy.ops.wm.open_mainfile pour un .blend. Un modèle d'un "
+            "autre format (.glb, .gltf, .obj, .fbx, .stl) : l'importer dans la scène par "
+            "execute_blender_code (bpy.ops.import_scene.gltf, bpy.ops.wm.obj_import, "
+            "bpy.ops.import_scene.fbx, bpy.ops.wm.stl_import). Ne jamais enregistrer sans que la "
+            f"demande le dise ; alors {blender.SAVE_TOOL} (path seulement pour un nouveau nom), "
+            "jamais bpy.ops.wm.save_mainfile dans execute_blender_code. Un fichier écrit par du "
+            "code (rendu, export) : dans le dossier personnel (Blender ne voit pas /tmp), "
+            "seulement sur demande, jamais par-dessus un fichier existant ; dire où il est. "
+            "Pour annuler, ctrl+z dans la fenêtre de Blender. Les menus de Blender sont souvent "
+            "en anglais : les nommer comme ils s'affichent. Si un outil répond « Cannot connect "
+            "to Blender » : Blender n'est pas ouvert ou son extension MCP n'écoute pas ; dire à "
+            "l'utilisateur d'ouvrir Blender et de cocher Edit › Preferences › System › « Allow "
+            "Online Access », sans réessayer."
+        ),
+        "hands_free": (
+            "L'utilisateur n'est peut-être pas devant l'écran : en terminant, dire en une phrase "
+            "ce qui a changé dans la scène."
+        ),
+    },
+    install_note=N_(
+        "Son extension « MCP » (Blender Lab) sera installée dans Blender depuis lab.blender.org, "
+        "et Blender autorisé à aller en ligne (Preferences › System › Allow Online Access), ce "
+        "qu'elle exige. Refermez Blender avant."
+    ),
+    warning=N_(
+        "Une fois son extension installée, Blender écoute à chaque démarrage sur le port local "
+        "9876 : tant qu'il est ouvert, tout programme de votre session peut lui faire exécuter du "
+        "code Python. L'assistant modifie la scène en exécutant du code Python dans Blender, "
+        "ouvre Blender quand vous lui demandez une scène, et n'enregistre que sur votre demande : "
+        "refermez Blender quand vous avez fini."
+    ),
+    ready=N_("l'assistant ouvre Blender quand vous lui demandez de travailler sur une scène"),
+    install_label=N_("Installer l'extension"),
+    install_failed=N_("L'extension de {name} n'a pas été installée"),
+    get_it=N_("la logithèque de votre système, ou https://www.blender.org"),
+    run=lambda: ("uvx", ["--from", blender.GIT, "blender-mcp"]),
+    prepare=blender.prepare,
+    after_call=blender.after_call,
+    local_tools=blender.local_tools,
+)
+CATALOG = (GIMP, LIBREOFFICE, VSCODE, SYMBOLICAL, MAILCRAFT, BLENDER)
 
 
 def shown(text: str, name: str = "") -> str:
@@ -607,6 +692,7 @@ def spec_of(server: CatalogServer, *, offer_only: bool = False) -> ServerSpec:
     spec = spec_from_entry(entry_of(server))
     spec.offer_only = offer_only
     spec.starting, spec.known_tools, spec.prepare = server.starting, server.known_tools, server.prepare
+    spec.after_call = server.after_call
     spec.server_version, spec.outdated = server.server_version, server.outdated
     spec.local_tools = server.local_tools() if server.local_tools is not None else []
     spec.asks_user = server.asks_user
@@ -792,6 +878,8 @@ def plugin_state(server: CatalogServer, home: Path | None = None, app: App | Non
         return nelson.plugin_state(home)
     if server is VSCODE:
         return vscode_ext.plugin_state(app.name if app is not None else None)
+    if server is BLENDER:
+        return blender.plugin_state(home)
     if server is not GIMP:
         return True, ""
     if gimp_plugin(home) is not None:
@@ -809,6 +897,8 @@ def can_install(server: CatalogServer) -> bool:
         return nelson.profile() is not None
     if server is VSCODE:
         return vscode_ext.editor_command() is not None
+    if server is BLENDER:
+        return blender.can_install()
     return server is GIMP and gimp3_settings() is not None
 
 
@@ -819,6 +909,8 @@ def install_plugin(server: CatalogServer) -> str:
         return nelson.install()
     if server is VSCODE:
         return vscode_ext.install()
+    if server is BLENDER:
+        return blender.install()
     command, args = server.command
     program = shutil.which(command)
     if program is None:

@@ -944,10 +944,18 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         return [listed.item(i).text() for i in range(listed.count())]
 
     dialog = SettingsDialog(Config(), microphones=[], applications=[])
-    missing = [catalog.GIMP, catalog.LIBREOFFICE, catalog.VSCODE, catalog.SYMBOLICAL, catalog.MAILCRAFT]
+    missing = [
+        catalog.GIMP,
+        catalog.LIBREOFFICE,
+        catalog.VSCODE,
+        catalog.SYMBOLICAL,
+        catalog.MAILCRAFT,
+        catalog.BLENDER,
+    ]
     assert dialog.offered_servers() == [] and dialog.missing_servers() == missing
-    shown = rows(dialog)
+    shown = rows(dialog)[1:]  # Blender first: the others' rows as before
     assert names(dialog) == [
+        "Blender",
         "GIMP",
         "LibreOffice",
         "MailCraft",
@@ -955,7 +963,8 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         "VSCodium / VS Code",
         "WordCraft",
     ]
-    assert [enabled for _, enabled, _ in shown] == [False] * 6
+    assert [enabled for _, enabled, _ in rows(dialog)] == [False] * 7
+    assert "https://www.blender.org" in rows(dialog)[0][0]
     assert "GIMP" in shown[0][0] and "https://www.gimp.org" in shown[0][0]
     assert "Pas installé" in shown[1][0] and "https://vscodium.com" in shown[4][0]
     assert "gitlab.com/symbolical" in shown[3][0]
@@ -973,18 +982,20 @@ def test_settings_the_whole_catalog_shown_missing_applications_greyed(qapp):
         catalog.VSCODE,
         catalog.SYMBOLICAL,
         catalog.MAILCRAFT,
+        catalog.BLENDER,
     ]
     shown = rows(dialog)
     # those installed first
     assert names(dialog) == [
         "GIMP",
         "WordCraft",
+        "Blender",
         "LibreOffice",
         "MailCraft",
         "Symbolical",
         "VSCodium / VS Code",
     ]
-    assert [enabled for _, enabled, _ in shown] == [True, True, False, False, False, False]
+    assert [enabled for _, enabled, _ in shown] == [True, True, False, False, False, False, False]
     assert "Ajouter…" in shown[0][2]
     assert shown[1][2] == ["Le choisir comme traitement de texte"]
     # the card of the name clicked shown, kept when the list is filled again

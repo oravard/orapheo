@@ -74,7 +74,7 @@ Requirements: Windows 11, 64-bit (Windows 10 not tried), Internet during the ins
 
 The Windows installer and its notice are in French only. Uninstalling: `Desinstaller.cmd` in the same folder. Settings and keys in `%APPDATA%\orapheo`, log in `%LOCALAPPDATA%\orapheo\orapheo.log`.
 
-On Windows, starting GIMP and its plugin on demand and accepting Symbolical's proposals by voice are not available yet.
+On Windows, starting GIMP and its plugin on demand, starting Blender and installing its extension, and accepting Symbolical's proposals by voice are not available yet.
 
 ### After the installation
 
@@ -263,6 +263,7 @@ Some programs have their own MCP server, which drives them far more reliably tha
 | GIMP | gimp3-mcp | open the image to edit and change it; GIMP and its plugin started on demand (Linux) |
 | VS Code / VSCodium | the assistant's extension ([extensions/vscode/](extensions/vscode/)) | change the code in numbered modifications that are accepted or rejected (“valide” / “abandonne” in French) |
 | Symbolical | `symbolical mcp` | change a calculation sheet; the proposal is accepted or rejected by voice (Linux) |
+| Blender | Blender Lab's blender-mcp, with its MCP extension (installed from the tab) | look at and change the 3D scene (objects, materials, animation, rendering) through Python code run in Blender, each change undone by Ctrl+Z; open a .blend file (never over unsaved changes); Blender started on demand (Linux) |
 | MailCraft | `mailcraft-cli mcp`, shipped with the application | read, search, reply to and send mail, file messages, contacts, calendar and tasks, in its window; chosen as mail application (“Desktop” tab), it replaces the Thunderbird/Gmail mail tools. The assistant opens MailCraft with a control channel (local port 7991, key in its settings); each sending, permanent deletion or change of account/options is asked about in MailCraft's window (the assistant then does not ask too; filing, marking, the trash keep its own confirmation). A window opened without the channel (before the tools were added; on Linux, from the menu before a new session) has to be closed once |
 | WordCraft | server shipped with the application | chosen as word processor (“Desktop” tab) |
 

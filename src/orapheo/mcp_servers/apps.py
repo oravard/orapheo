@@ -361,6 +361,12 @@ def launch_args(app: App, given: list[str], env: dict[str, str] | None = None) -
     (MailCraft's channel, mailcraft.py)."""
     if WINDOWS:
         return _launch_args_windows(app, given, env)
+    _detached(exec_command(app, given), app, env)
+
+
+def exec_command(app: App, given: list[str]) -> list[str]:
+    """The command of an application's launcher (Linux), ``given`` in place of its file or URI:
+    run by ``launch_args``, or waited for (Blender's extension installed by its own command)."""
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         parser.read(app.path, encoding="utf-8")
@@ -382,7 +388,7 @@ def launch_args(app: App, given: list[str], env: dict[str, str] | None = None) -
             result.append(arg.replace("%%", "%"))
     if not placed:
         result += given
-    _detached(result, app, env)
+    return result
 
 
 def _launch_args_windows(app: App, given: list[str], env: dict[str, str] | None = None) -> None:

@@ -74,7 +74,7 @@ Prérequis : Windows 11 64 bits (Windows 10 non essayé), Internet pendant l'ins
 
 Désinstallation : `Desinstaller.cmd` dans le même dossier. Réglages et clés dans `%APPDATA%\orapheo`, journal dans `%LOCALAPPDATA%\orapheo\orapheo.log`.
 
-Sous Windows, le démarrage de GIMP et de son greffon à la demande et l'acceptation des propositions de Symbolical à la voix ne sont pas encore disponibles.
+Sous Windows, le démarrage de GIMP et de son greffon à la demande, celui de Blender et l'installation de son extension, et l'acceptation des propositions de Symbolical à la voix ne sont pas encore disponibles.
 
 ### Après l'installation
 
@@ -263,6 +263,7 @@ Certains logiciels ont leur propre serveur MCP, qui les pilote bien plus sûreme
 | GIMP | gimp3-mcp | ouvrir l'image à retoucher et la modifier ; GIMP et son greffon démarrés à la demande (Linux) |
 | VS Code / VSCodium | extension de l'assistant ([extensions/vscode/](extensions/vscode/)) | modifier le code en modifications numérotées que l'on accepte ou rejette (« valide » / « abandonne ») |
 | Symbolical | `symbolical mcp` | modifier une feuille de calcul ; la proposition s'accepte ou se rejette à la voix (Linux) |
+| Blender | blender-mcp de Blender Lab, avec son extension MCP (installée depuis l'onglet) | regarder et modifier la scène 3D (objets, matériaux, animation, rendu) par du code Python exécuté dans Blender, chaque modification annulable par Ctrl+Z ; ouvrir un fichier .blend (jamais par-dessus des modifications non enregistrées) ; Blender démarré à la demande (Linux) |
 | MailCraft | `mailcraft-cli mcp`, livré avec l'application | lire, chercher, répondre et envoyer des mails, ranger, contacts, agenda et tâches, dans sa fenêtre ; choisi comme messagerie (onglet « Bureau »), il remplace les outils de mail de Thunderbird/Gmail. L'assistant ouvre MailCraft avec un canal de contrôle (port local 7991, clé dans ses réglages) ; chaque envoi, suppression définitive ou changement de compte/d'options est demandé dans la fenêtre de MailCraft (l'assistant ne le redemande pas ; classer, marquer, mettre à la corbeille gardent sa propre confirmation). Une fenêtre ouverte sans ce canal (avant l'ajout de ses outils ; sous Linux, depuis le menu avant une nouvelle session) est à fermer une fois |
 | WordCraft | serveur livré avec l'application | choisi comme traitement de texte (onglet « Bureau ») |
 

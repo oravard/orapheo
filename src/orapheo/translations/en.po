@@ -1579,11 +1579,44 @@ msgid ""
 msgstr ""
 "Voice only {snr} dB above the room's noise: come closer to the microphone, or reduce the noise (fan, window…)."
 
-#: orapheo/catalog.py:98
+#: orapheo/blender.py:165
+msgid "Blender n'a encore jamais été lancé : lancez-le une fois"
+msgstr "Blender has never been started yet: start it once"
+
+#: orapheo/blender.py:224
+msgid "Blender est introuvable"
+msgstr "Blender cannot be found"
+
+#: orapheo/blender.py:226
+msgid "refermez Blender d'abord, puis recommencez"
+msgstr "close Blender first, then try again"
+
+#: orapheo/blender.py:175
+#, python-brace-format
+msgid "extension MCP pas encore installée dans Blender {version}"
+msgstr "MCP extension not installed yet in Blender {version}"
+
+#: orapheo/blender.py:168
+#, python-brace-format
+msgid "extension MCP {ext} installée dans Blender {version}"
+msgstr "MCP extension {ext} installed in Blender {version}"
+
+#: orapheo/blender.py:172
+#, python-brace-format
+msgid ""
+"Blender {version} : son extension MCP demande Blender 5.1 ou plus récent"
+msgstr "Blender {version}: its MCP extension needs Blender 5.1 or later"
+
+#: orapheo/blender.py:204
+#, python-brace-format
+msgid "Blender n'a pas pu être lancé : {error}"
+msgstr "Blender could not be started: {error}"
+
+#: orapheo/catalog.py:99
 msgid "Outils › MCP › Start MCP Server"
 msgstr "Tools › MCP › Start MCP Server"
 
-#: orapheo/catalog.py:438
+#: orapheo/catalog.py:439
 msgid "Préférences › Assistant › Accepter les assistants d'IA (MCP)"
 msgstr "Preferences › Assistant › Accept AI Assistants (MCP)"
 
@@ -1596,196 +1629,229 @@ msgstr "Install the plug-in"
 msgid "Le greffon de {name} n'a pas été installé"
 msgstr "The plug-in of {name} was not installed"
 
-#: orapheo/catalog.py:106
+#: orapheo/catalog.py:107
 msgid ""
 "gimp3-mcp 0.2.0, de tifyr (licence GPL-3.0), https://github.com/tifyr/gimp3-mcp"
 msgstr ""
 "gimp3-mcp 0.2.0, by tifyr (GPL-3.0 licence), https://github.com/tifyr/gimp3-mcp"
 
-#: orapheo/catalog.py:248
+#: orapheo/catalog.py:249
 #, python-brace-format
 msgid ""
 "extension Nelson MCP {version}, de David Berlioz (licence MPL-2.0), https://github.com/quazardous/nelson-mcp"
 msgstr ""
 "Nelson MCP extension {version}, by David Berlioz (MPL-2.0 licence), https://github.com/quazardous/nelson-mcp"
 
-#: orapheo/catalog.py:366
+#: orapheo/catalog.py:367
 #, python-brace-format
 msgid ""
 "extension de l'assistant {ext_version} (licence MIT), faite pour lui, dans son dépôt"
 msgstr ""
 "the assistant's own extension {ext_version} (MIT licence), made for it, in its repository"
 
-#: orapheo/catalog.py:446
+#: orapheo/catalog.py:447
 msgid ""
 "serveur de Symbolical lui-même (commande « symbolical mcp »), https://gitlab.com/symbolical/symbolical"
 msgstr ""
 "Symbolical's own server (command “symbolical mcp”), https://gitlab.com/symbolical/symbolical"
 
-#: orapheo/catalog.py:515
+#: orapheo/catalog.py:516
 msgid ""
 "serveur livré avec MailCraft (mailcraft-cli, licence MIT ou Apache-2.0), https://github.com/UCSLabs/mailcraft"
 msgstr ""
 "server shipped with MailCraft (mailcraft-cli, MIT or Apache-2.0 licence), https://github.com/UCSLabs/mailcraft"
 
-#: orapheo/catalog.py:108
+#: orapheo/catalog.py:591
+msgid ""
+"blender-mcp 1.0.3, de Blender Lab (licence GPL-3.0-or-later), https://projects.blender.org/lab/blender_mcp"
+msgstr ""
+"blender-mcp 1.0.3, by Blender Lab (GPL-3.0-or-later licence), https://projects.blender.org/lab/blender_mcp"
+
+#: orapheo/catalog.py:109
 msgid ""
 "GIMP : retoucher une image dans GIMP (l'y ouvrir, taille, recadrage, rotation, couleurs, netteté, texte, export)"
 msgstr ""
 "GIMP: edit an image in GIMP (open it there, size, cropping, rotation, colours, sharpness, text, export)"
 
-#: orapheo/catalog.py:148
+#: orapheo/catalog.py:149
 msgid "Son greffon sera installé dans GIMP (dossier des greffons de GIMP 3)."
 msgstr "Its plug-in will be installed in GIMP (GIMP 3's plug-ins folder)."
 
-#: orapheo/catalog.py:149
+#: orapheo/catalog.py:150
 #, python-brace-format
 msgid ""
 "L'assistant démarre le greffon dans GIMP (ou vous, par {start}) quand vous lui demandez une retouche, en ouvrant GIMP s'il le faut ; tant qu'il tourne, tout programme de votre session peut piloter GIMP, et lui faire exécuter du code, par le port local 9877 : refermez GIMP quand vous avez fini."
 msgstr ""
 "The assistant starts the plugin in GIMP (or you, with {start}) when you ask it for an edit, opening GIMP if needed; while it runs, any program of your session can drive GIMP, and make it run code, through local port 9877: close GIMP when you are done."
 
-#: orapheo/catalog.py:155
+#: orapheo/catalog.py:156
 msgid ""
 "l'assistant ouvre GIMP et démarre son greffon quand vous demandez une retouche"
 msgstr ""
 "the assistant opens GIMP and starts its plugin when you ask for an edit"
 
-#: orapheo/catalog.py:156
+#: orapheo/catalog.py:157
 msgid "la logithèque de votre système, ou https://www.gimp.org"
 msgstr "your system's software centre, or https://www.gimp.org"
 
-#: orapheo/catalog.py:252
+#: orapheo/catalog.py:253
 msgid ""
 "LibreOffice Writer, Calc et Impress : dans leur fenêtre, lire, corriger et mettre en forme un document texte (.odt, .docx…), corrections visibles en suivi des modifications ; lire, remplir et calculer un classeur (.ods, .xlsx, .csv…) : cellules, formules, tri, mise en forme, graphiques ; lire, corriger et compléter une présentation (.odp, .pptx…) : textes des diapositives, nouvelles diapositives, notes, transitions ; ouvert ou à ouvrir, enregistré sur demande, copie ou PDF"
 msgstr ""
 "LibreOffice Writer, Calc and Impress: in their window, read, correct and format a text document (.odt, .docx…), corrections shown with change tracking; read, fill in and calculate a spreadsheet (.ods, .xlsx, .csv…): cells, formulas, sorting, formatting, charts; read, correct and complete a presentation (.odp, .pptx…): slide texts, new slides, notes, transitions; open or to open, saved on request, copy or PDF"
 
-#: orapheo/catalog.py:322
+#: orapheo/catalog.py:323
 #, python-brace-format
 msgid ""
 "L'extension Nelson {version} sera téléchargée depuis GitHub (fichier vérifié), puis installée dans LibreOffice, qui doit être fermé ; un jeton d'accès est écrit dans ses réglages, pour que seul l'assistant joigne son serveur."
 msgstr ""
 "The Nelson {version} extension will be downloaded from GitHub (file checked), then installed in LibreOffice, which must be closed; an access token is written in its settings, so that only the assistant reaches its server."
 
-#: orapheo/catalog.py:327
+#: orapheo/catalog.py:328
 #, python-brace-format
 msgid ""
 "Tant que LibreOffice est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8766), protégé par ce jeton. Les corrections de l'assistant sont signées « {author} » dans le suivi des modifications."
 msgstr ""
 "While LibreOffice is open, its tool server listens on this computer only (local port 8766), protected by this token. The assistant's corrections are signed “{author}” in the tracked changes."
 
-#: orapheo/catalog.py:332
+#: orapheo/catalog.py:333
 msgid "ouvrez LibreOffice : son serveur d'outils démarre avec lui"
 msgstr "open LibreOffice: its tool server starts with it"
 
-#: orapheo/catalog.py:333 orapheo/catalog.py:415
+#: orapheo/catalog.py:334 orapheo/catalog.py:416 orapheo/catalog.py:644
 msgid "Installer l'extension"
 msgstr "Install the extension"
 
-#: orapheo/catalog.py:334 orapheo/catalog.py:416
+#: orapheo/catalog.py:335 orapheo/catalog.py:417 orapheo/catalog.py:645
 #, python-brace-format
 msgid "L'extension de {name} n'a pas été installée"
 msgstr "The extension of {name} was not installed"
 
-#: orapheo/catalog.py:339
+#: orapheo/catalog.py:340
 msgid "la logithèque de votre système, ou https://www.libreoffice.org"
 msgstr "your system's software centre, or https://www.libreoffice.org"
 
-#: orapheo/catalog.py:368
+#: orapheo/catalog.py:369
 msgid ""
 "VSCodium / VS Code : lire le fichier ouvert dans l'éditeur de code (en entier, avec la sélection et le curseur), proposer une modification montrée dans sa vue de différences, l'appliquer quand l'utilisateur l'accepte, voir les erreurs signalées, ouvrir un fichier"
 msgstr ""
 "VSCodium / VS Code: read the file open in the code editor (whole, with the selection and the cursor), propose a change shown in its diff view, apply it when the user accepts it, see the problems reported, open a file"
 
-#: orapheo/catalog.py:401
+#: orapheo/catalog.py:402
 #, python-brace-format
 msgid ""
 "L'extension de l'assistant {ext_version} sera installée dans l'éditeur (VSCodium et VS Code, s'ils sont tous deux là), qui peut rester ouvert ; un jeton d'accès est écrit pour que seul l'assistant joigne son serveur."
 msgstr ""
 "The assistant's extension {ext_version} will be installed in the editor (VSCodium and VS Code, if both are there), which may stay open; an access token is written so that only the assistant can reach its server."
 
-#: orapheo/catalog.py:406
+#: orapheo/catalog.py:407
 msgid ""
 "Tant que l'éditeur est ouvert, son serveur d'outils écoute sur cet ordinateur seulement (port local 8767), protégé par ce jeton. Chaque modification proposée s'affiche dans la vue de différences de l'éditeur et n'est appliquée qu'avec votre accord, sans être enregistrée."
 msgstr ""
 "While the editor is open, its tool server listens on this computer only (local port 8767), protected by this token. Every proposed change is shown in the editor's diff view and applied only with your approval, without being saved."
 
-#: orapheo/catalog.py:411
+#: orapheo/catalog.py:412
 msgid ""
 "dans l'éditeur déjà ouvert, rechargez les fenêtres (Ctrl+Maj+P › « Recharger la fenêtre ») ou relancez-le : la fenêtre au premier plan est celle que l'assistant pilote"
 msgstr ""
 "in an editor already open, reload the windows (Ctrl+Shift+P › “Reload Window”) or restart it: the window in front is the one the assistant drives"
 
-#: orapheo/catalog.py:426
+#: orapheo/catalog.py:427
 msgid "la logithèque de votre système, ou https://vscodium.com"
 msgstr "your system's software centre, or https://vscodium.com"
 
-#: orapheo/catalog.py:450
+#: orapheo/catalog.py:451
 msgid ""
 "Symbolical : feuille de calcul d'ingénieur (comme Mathcad) ouverte dans Symbolical : la lire, calculer, y proposer formules, textes, blocs et graphiques, accepter ou rejeter la proposition quand l'utilisateur le dit"
 msgstr ""
 "Symbolical: engineering calculation sheet (like Mathcad) open in Symbolical: read it, compute, propose formulas, texts, blocks and plots in it, accept or reject the proposal when the user says so"
 
-#: orapheo/catalog.py:488
+#: orapheo/catalog.py:489
 #, python-brace-format
 msgid ""
 "Symbolical n'écoute les assistants que si vous cochez {symbolical_start} ; ses modifications sont proposées dans la feuille, et acceptées ou rejetées quand vous le dites (« valide », « abandonne »), jamais enregistrées sans votre demande."
 msgstr ""
 "Symbolical listens to assistants only if you check {symbolical_start}; its changes are proposed in the sheet, accepted or rejected when you say so (“accept”, “discard”), never saved unless you ask."
 
-#: orapheo/catalog.py:493
+#: orapheo/catalog.py:494
 #, python-brace-format
 msgid "dans Symbolical, cochez {symbolical_start}"
 msgstr "in Symbolical, check {symbolical_start}"
 
-#: orapheo/catalog.py:494
+#: orapheo/catalog.py:495
 msgid "https://gitlab.com/symbolical/symbolical"
 msgstr "https://gitlab.com/symbolical/symbolical"
 
-#: orapheo/catalog.py:520
+#: orapheo/catalog.py:521
 msgid ""
 "MailCraft : la messagerie de l'utilisateur, dans sa fenêtre : lire et chercher ses mails, y répondre, en écrire et les envoyer (chaque envoi confirmé dans MailCraft), ranger, contacts, agenda et tâches"
 msgstr ""
 "MailCraft: the user's mail, in its window: read and search their mail, reply, write and send messages (each sending confirmed in MailCraft), file them, contacts, calendar and tasks"
 
-#: orapheo/catalog.py:551
+#: orapheo/catalog.py:552
 #, python-brace-format
 msgid ""
 "L'assistant ouvre MailCraft avec un canal de contrôle sur cet ordinateur seulement (port local {mailcraft_port}, protégé par une clé que MailCraft écrit dans ses réglages) ; tout envoi, suppression définitive, changement de compte ou d'options vous est demandé dans la fenêtre de MailCraft. Une fenêtre de MailCraft déjà ouverte n'a pas ce canal : refermez-la."
 msgstr ""
 "The assistant opens MailCraft with a control channel on this computer only (local port {mailcraft_port}, protected by a key MailCraft writes in its settings); any sending, permanent deletion, change of account or options is asked about in MailCraft's window. A MailCraft window already open has no such channel: close it."
 
-#: orapheo/catalog.py:558
+#: orapheo/catalog.py:559
 msgid ""
 "l'assistant ouvre MailCraft avec son canal quand vous lui parlez de vos mails ; une fenêtre ouverte depuis le menu l'a aussi (sous Linux, après une nouvelle session)"
 msgstr ""
 "the assistant opens MailCraft with its channel when you talk to it about your mail; a window opened from the menu has it too (on Linux, after a new session)"
 
-#: orapheo/catalog.py:562
+#: orapheo/catalog.py:563
 msgid "ArtCraft Launcher, ou https://github.com/UCSLabs/mailcraft"
 msgstr "ArtCraft Launcher, or https://github.com/UCSLabs/mailcraft"
 
-#: orapheo/catalog.py:802
+#: orapheo/catalog.py:593
+msgid ""
+"Blender : la scène 3D ouverte dans Blender : la regarder, la modifier (objets, matériaux, modificateurs, animation, rendu), ouvrir ou enregistrer un fichier .blend"
+msgstr ""
+"Blender: the 3D scene open in Blender: look at it, change it (objects, materials, modifiers, animation, rendering), open or save a .blend file"
+
+#: orapheo/catalog.py:631
+msgid ""
+"Son extension « MCP » (Blender Lab) sera installée dans Blender depuis lab.blender.org, et Blender autorisé à aller en ligne (Preferences › System › Allow Online Access), ce qu'elle exige. Refermez Blender avant."
+msgstr ""
+"Its « MCP » extension (Blender Lab) will be installed in Blender from lab.blender.org, and Blender allowed online (Preferences › System › Allow Online Access), which it requires. Close Blender first."
+
+#: orapheo/catalog.py:636
+msgid ""
+"Une fois son extension installée, Blender écoute à chaque démarrage sur le port local 9876 : tant qu'il est ouvert, tout programme de votre session peut lui faire exécuter du code Python. L'assistant modifie la scène en exécutant du code Python dans Blender, ouvre Blender quand vous lui demandez une scène, et n'enregistre que sur votre demande : refermez Blender quand vous avez fini."
+msgstr ""
+"Once its extension is installed, Blender listens on local port 9876 every time it starts: while it is open, any program of your session can make it run Python code. The assistant changes the scene by running Python code in Blender, opens Blender when you ask it for a scene, and saves only when you ask: close Blender when you are done."
+
+#: orapheo/catalog.py:643
+msgid ""
+"l'assistant ouvre Blender quand vous lui demandez de travailler sur une scène"
+msgstr "the assistant opens Blender when you ask it to work on a scene"
+
+#: orapheo/catalog.py:646
+msgid "la logithèque de votre système, ou https://www.blender.org"
+msgstr "your system's software centre, or https://www.blender.org"
+
+#: orapheo/catalog.py:888
 msgid "greffon pas encore installé dans GIMP"
 msgstr "plug-in not installed in GIMP yet"
 
-#: orapheo/catalog.py:801
+#: orapheo/catalog.py:887
 msgid ""
 "GIMP 3 n'a encore jamais été lancé (GIMP 2 ne convient pas) : lancez-le une fois"
 msgstr "GIMP 3 has never been started yet (GIMP 2 will not do): start it once"
 
-#: orapheo/catalog.py:799
+#: orapheo/catalog.py:885
 #, python-brace-format
 msgid "greffon installé dans GIMP {version}"
 msgstr "plug-in installed in GIMP {version}"
 
-#: orapheo/catalog.py:838
+#: orapheo/catalog.py:928
 #, python-brace-format
 msgid "installation du greffon refusée : {said}"
 msgstr "plug-in installation refused: {said}"
 
-#: orapheo/catalog.py:835
+#: orapheo/catalog.py:925
 #, python-brace-format
 msgid "installation du greffon impossible : {error}"
 msgstr "plug-in installation impossible: {error}"
