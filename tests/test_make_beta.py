@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from orapheo import __version__
+
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(
     not (ROOT / ".git").exists() or shutil.which("git") is None or shutil.which("uv") is None,
@@ -44,7 +46,7 @@ def test_the_windows_archive_is_ready_for_windows(tmp_path):
         assert data.count(b"\n") == data.count(b"\r\n") > 0
     assert launcher.isascii()
     text = notice.decode("utf-8-sig")
-    assert "{version}" not in text and "0.1" in text.splitlines()[0]
+    assert "{version}" not in text and f"Orapheo {__version__} " in text.splitlines()[0]
     # the locked versions, for every system: « uv tool install » does not read uv.lock
     assert "comtypes==" in constraints and "sys_platform == 'win32'" in constraints
     assert "torch==" in constraints and "mcp==" in constraints
