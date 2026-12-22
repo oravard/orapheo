@@ -6,8 +6,12 @@ but not taking an ordinary conversation for a command: only a short utterance wi
 silence on both sides is transcribed, and only a transcription made of nothing but one of the
 phrases counts.
 
-First stage (``[wake] bare_commands = "observe"``): the commands heard are only noted in the
-wake trace (``orapheo journal --stats``), to count the false alarms before acting on them.
+``[wake] bare_commands = "on"``: the command's keys are pressed in the window in front (« plus
+bas »: Page suivante), also as a follow-up of an answer, where the words would otherwise go to
+the model as a request. ``"observe"`` (the first stage, kept for measurements): the commands
+heard are only noted in the wake trace (``orapheo journal --stats``). Measured on 21 December
+2026 (about 7 hours of standby on two computers, conversations and television in the room): no
+false alarm.
 """
 
 from __future__ import annotations
@@ -57,6 +61,11 @@ class IsolatedUtterance:
         self.speech_s = 0.0
         self.level_db: float | None = None
         self._pre.clear()
+
+    @property
+    def pending(self) -> bool:
+        """An utterance said alone may be under way (its words, or the silence after them)."""
+        return self._frames is not None
 
     def push(self, frame: np.ndarray, speaking: bool, state: str | None) -> np.ndarray | None:
         o = self.options

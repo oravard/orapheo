@@ -18,13 +18,14 @@ Lines (``kind``):
   level; confirmed by Whisper or not, the probability Whisper gave the name.
 - ``capture``: a capture ended: how it started (``name``, ``transcribed``, ``follow_up``,
   ``answer``, ``catch_back``, ``resumed``) and how it ended (``request``, ``alone``: the name
-  then nothing, ``too_long``, ``answer``, ``dictation``, ``key``, ``answered_otherwise``).
+  then nothing, ``too_long``, ``answer``, ``dictation``, ``key``, ``answered_otherwise``, ``bare``: a
+  command without the name, as a follow-up).
 - ``result``: a captured request transcribed: ``request`` (handed over), ``no_speech`` (nothing
   understood, a known hallucination, the name alone), ``error``; its words, the name in it,
   nothing but the dictation's vocabulary (Whisper writes it on noise).
 - ``bare``: a short utterance said alone, transcribed to look for a command without the name
-  (wake/bare.py): the command it is (or none), the listening's state, its length and level,
-  Whisper's scores.
+  (wake/bare.py): the command it is (or none), whether its keys were pressed (``acted``,
+  absent when only observed), the listening's state, its length and level, Whisper's scores.
 - ``muted``: a template set aside for the session (it sounds like the room's noise).
 
 Each line has the wall-clock ``time`` (milliseconds), to put two computers' traces side by side.
@@ -264,6 +265,7 @@ END_LABELS = {
     "key": "touche ou arrêt",
     "answered_otherwise": "répondu autrement",
     "error": "erreur de la veille",
+    "bare": "commande sans prénom",
 }
 RESULT_LABELS = {"request": "envoyées", "no_speech": "rien de compris", "error": "erreur"}
 
@@ -393,7 +395,7 @@ BARE_STATES = {"standby": "en veille", "follow_up": "fenêtre de suite"}
 
 
 def _bare_stats(bare: list[dict[str, Any]], heard: float, speech: float) -> list[str]:
-    """The commands without the name (wake/bare.py), observed."""
+    """The commands without the name (wake/bare.py): observed, or done (``acted``)."""
     if not bare:
         return []
     found = [b for b in bare if b.get("command")]
@@ -403,10 +405,14 @@ def _bare_stats(bare: list[dict[str, Any]], heard: float, speech: float) -> list
     states: dict[str, int] = {}
     for b in found:
         states[b.get("state", "?")] = states.get(b.get("state", "?"), 0) + 1
+    acted = sum(1 for b in found if b.get("acted"))
+    observed = not any("acted" in b for b in bare)
     lines = [
-        f"Commandes sans prénom (observation) : {len(bare)} énoncés courts isolés transcrits "
+        f"Commandes sans prénom{' (observation)' if observed else ''} : {len(bare)} énoncés courts "
+        f"isolés transcrits "
         f"({_rate(len(bare), heard)} de veille, {_rate(len(bare), speech)} de parole) ; "
         f"reconnus comme commande {len(found)} ({_rate(len(found), heard)})"
+        + ("" if observed else f", touches envoyées {acted}")
     ]
     if found:
         lines.append(

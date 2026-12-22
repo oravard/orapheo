@@ -180,6 +180,7 @@ enabled = false
 name = "Jason"
 follow_up_s = 6.0                # après une réponse, une suite sans redire le prénom
 max_request_s = 45.0             # une demande mains libres plus longue est abandonnée (non envoyée)
+bare_commands = "off"            # "on" : « plus haut » / « plus bas » dits seuls, sans le prénom
 
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows : clipboard | sendinput)
@@ -324,6 +325,8 @@ Chaque commande est enregistrée dans `~/.local/state/orapheo/actions.jsonl` (su
 ## Mode mains libres
 
 Désactivé par défaut (onglet « Écoute »). En veille, l'assistant n'attend que son prénom : enregistré une fois dans la voix de l'utilisateur (« Enregistrer ma voix… » : le prénom dit près du micro, à sa place habituelle et de loin), il est reconnu même au milieu d'une phrase et de loin, puis confirmé par Whisper. Une demande part quand la phrase est finie, jugée par l'intonation (Smart Turn) et le texte, pas par le seul silence ; reprendre la parole dans la seconde la complète. Après une réponse, quelques secondes permettent d'enchaîner sans redire le prénom.
+
+Commandes sans le prénom (case « Commandes sans le prénom », onglet « Écoute », désactivée par défaut) : « plus haut » et « plus bas », dits seuls avec un silence avant et après, font Page précédente et Page suivante dans la fenêtre au premier plan, sans passer par le modèle. Dits dans une phrase, ils ne comptent pas (aucune fausse alarme mesurée en sept heures de veille, conversations et télévision dans la pièce). Juste après une réponse, ils l'emportent sur la suite sans prénom.
 
 Principaux mots-clés : « Jason » seul (attend la demande), « Jason, dictée » / « Jason, c'est fini » (dictée en flux), « laisse tomber » (arrête tout), « oui » / « non » (confirmation), « Jason, arrête d'écouter » (coupe la veille ; elle ne se rouvre que par le menu ou la touche des commandes et « reprends l'écoute »), « nouvelle conversation ». La touche l'emporte toujours. L'aide-mémoire (« Jason, aide ») les liste tous.
 

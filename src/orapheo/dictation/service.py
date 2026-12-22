@@ -481,14 +481,15 @@ class DictationService:
             trace=self._wake_trace,
             bare=bare,
             bare_commands=get_rules(self.config.language).bare_commands if bare is not None else (),
+            on_bare=self._on_bare_command if self.config.wake.bare_commands == "on" else None,
         )
         return listener
 
     def _make_bare(self, engine: SttEngine):
         """The transcription of a short utterance said alone, looking for a command without the
-        name (wake/bare.py), or None when not being tried. No prompt: an example command would be
+        name (wake/bare.py), or None when they are off. No prompt: an example command would be
         written on noise (its echo)."""
-        if self.config.wake.bare_commands != "observe":
+        if self.config.wake.bare_commands not in ("observe", "on"):
             return None
         from orapheo.stt.local import FasterWhisperEngine
 
@@ -877,6 +878,16 @@ class DictationService:
 
             self._float16 = self.config.stt.device != "cpu" and computes_float16()
         return self._float16
+
+    def _on_bare_command(self, command) -> None:
+        """« Plus bas » said alone (wake/bare.py): its keys pressed in the window in front, on
+        the listening thread (a key press is immediate)."""
+        from orapheo.desktop import keys
+
+        try:
+            keys.press(command.keys)
+        except Exception as exc:  # (no virtual keyboard nor wtype)
+            log.warning("Command without the name « %s » not done: %s", command.keys, exc)
 
     def _on_wake_event(self, event: WakeEvent, audio) -> None:
         """Called on the listening thread."""

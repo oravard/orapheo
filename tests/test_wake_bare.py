@@ -11,6 +11,7 @@ from orapheo.wake import trace as t
 from orapheo.wake.bare import IsolatedUtterance, bare_command
 from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions
 from orapheo.wake.vad import FRAME
+from orapheo.wake.voice import Alert
 
 
 def speech(seconds):
@@ -88,9 +89,36 @@ def test_only_when_listened_to():
 # --- in the listening ------------------------------------------------------------------------------
 
 
+class FakeMatcher:
+    """The comparison with the user's takes, alerting at the given audio times (seconds): (time
+    of the name's end, its length)."""
+
+    def __init__(self, alerts):
+        self.alerts, self.received = list(alerts), 0
+
+    def reset(self):
+        pass
+
+    def background(self, audio):
+        return []
+
+    def push(self, audio, *, active=True):
+        self.received += len(audio)
+        now, out = self.received / SAMPLE_RATE, []
+        while self.alerts and self.alerts[0][0] <= now:
+            end, length = self.alerts.pop(0)
+            out.append(Alert(0.31, now - end + length, now - end, "far", 3))
+        return out
+
+
 class Harness:
-    def __init__(self, tmp_path, answers, *, names=(), text=False, **options):
+    def __init__(
+        self, tmp_path, answers, *, names=(), text=False, alerts=None, confirms=(), act=False,
+        judge=None, **options,
+    ):  # fmt: skip
         self.answers = list(answers)
+        self.done = []
+        self.confirms = list(confirms)
         self.names = list(names)
         self.heard = []
         self.events = []
@@ -108,8 +136,12 @@ class Harness:
             vad=lambda frames: (np.abs(frames).max(axis=1) > 0.5).astype(np.float32),
             options=WakeOptions(**options),
             trace=self.trace,
+            voice=FakeMatcher(alerts) if alerts is not None else None,
+            confirm=(lambda audio, at: self.confirms.pop(0)) if alerts is not None else None,
             bare=bare,
             bare_commands=get_rules("fr").bare_commands,
+            on_bare=(lambda command: self.done.append(command.keys)) if act else None,
+            judge=judge,
         )
 
     def feed(self, *parts):
@@ -186,3 +218,89 @@ def test_statistics():
     assert "Commandes sans prénom (observation) : 2 énoncés courts isolés transcrits" in text
     assert "reconnus comme commande 1 (1.0 par heure)" in text
     assert "pagedown 1 ; en veille 1" in text
+
+
+def test_taken_for_the_name_then_refused(tmp_path):
+    """Seen on the laptop: « plus bas » alerted as « Jason » (score 0.29 to 0.34); Whisper does
+    not hear the name, so the utterance is looked at as a command without the name."""
+    h = Harness(tmp_path, ["Plus bas."], alerts=[(1.6, 0.5)], confirms=[None])
+    h.feed(silence(1), speech(0.6), silence(2))
+    assert h.events == []
+    (alert,) = h.lines("alert")
+    (line,) = h.lines("bare")
+    assert not alert["confirmed"] and line["command"] == "pagedown" and line["state"] == "standby"
+    assert line["speech_s"] == pytest.approx(0.6, abs=0.04)
+
+
+def test_not_looked_at_when_the_name_is_heard(tmp_path):
+    h = Harness(tmp_path, [], alerts=[(1.6, 0.5)], confirms=[""])
+    h.feed(silence(1), speech(0.6), silence(2))
+    assert h.heard == [] and h.lines("bare") == []
+    assert WakeEvent.WAKE in h.events
+
+
+# --- done (bare_commands = "on") -----------------------------------------------------------
+
+
+def test_done_in_standby(tmp_path):
+    h = Harness(tmp_path, ["Plus bas."], act=True)
+    h.feed(silence(1), speech(0.6), silence(1.5))
+    assert h.done == ["pagedown"] and h.events == []
+    (line,) = h.lines("bare")
+    assert line["command"] == "pagedown" and line["acted"] is True
+
+
+def test_other_short_words_do_nothing(tmp_path):
+    h = Harness(tmp_path, ["Un peu plus bas."], act=True)
+    h.feed(silence(1), speech(0.6), silence(1.5))
+    assert h.done == [] and h.lines("bare")[0]["acted"] is False
+
+
+def test_done_when_refused_as_the_name(tmp_path):
+    h = Harness(tmp_path, ["Plus haut."], act=True, alerts=[(1.6, 0.5)], confirms=[None])
+    h.feed(silence(1), speech(0.6), silence(2))
+    assert h.done == ["pageup"] and h.events == []
+
+
+def test_as_a_follow_up_it_is_not_a_request(tmp_path):
+    """The end of the request judged after 0.3 s of silence (Smart Turn), before the utterance
+    is said alone (0.6 s): the request waits, then is dropped; nothing goes to the model."""
+    h = Harness(tmp_path, ["Plus bas."], act=True, judge=lambda audio: 0.3)
+    h.feed(silence(1))
+    h.listener.follow_up()
+    h.feed(silence(0.7), speech(0.6), silence(2))
+    assert h.done == ["pagedown"]
+    assert h.events == [WakeEvent.FOLLOW_UP, WakeEvent.WAKE, WakeEvent.STANDBY]
+    assert h.listener.last_start == "follow_up" and h.listener.last_end == "bare"
+    (capture,) = h.lines("capture")
+    assert capture["start"] == "follow_up" and capture["end"] == "bare"
+    h.feed(speech(1.5), silence(2))  # back to standby: the name is needed again
+    assert WakeEvent.REQUEST not in h.events
+
+
+def test_a_short_follow_up_request_still_goes(tmp_path):
+    h = Harness(tmp_path, ["Merci."], act=True, judge=lambda audio: 0.3)
+    h.feed(silence(1))
+    h.listener.follow_up()
+    h.feed(silence(0.7), speech(0.6), silence(2))
+    assert h.done == [] and h.events[-1] is WakeEvent.REQUEST
+
+
+def test_observed_only_the_follow_up_request_is_not_held(tmp_path):
+    h = Harness(tmp_path, ["Plus bas."], judge=lambda audio: 0.3)
+    h.feed(silence(1))
+    h.listener.follow_up()
+    h.feed(silence(0.7), speech(0.6), silence(0.45))
+    assert h.events[-1] is WakeEvent.REQUEST and h.heard == []  # sent before being said alone
+
+
+def test_statistics_of_commands_done():
+    records = [
+        {"time": "2026-12-21T08:10:00.000", "kind": "bare", "id": "r-1", "command": "pagedown",
+         "state": "follow_up", "speech_s": 0.6, "acted": True},
+        {"time": "2026-12-21T08:11:00.000", "kind": "bare", "id": "r-2", "command": None,
+         "state": "standby", "speech_s": 0.5, "acted": False},
+    ]  # fmt: skip
+    text = "\n".join(t.wake_stats(records))
+    assert "Commandes sans prénom : 2 énoncés courts isolés transcrits" in text
+    assert ", touches envoyées 1" in text

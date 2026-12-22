@@ -597,9 +597,17 @@ class SettingsDialog(QDialog):
             tr("Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom.")
         )
         form.addRow(tr("Suite sans le prénom :"), self.wake_follow_up)
+        self.wake_bare = QCheckBox(tr("« Plus haut », « plus bas » dits seuls, sans le prénom"))
+        self.wake_bare.setToolTip(
+            tr(
+                "Page précédente ou suivante dans la fenêtre au premier plan. Les mots doivent être "
+                "dits seuls, avec un silence avant et après : dans une phrase, ils ne comptent pas."
+            )
+        )
+        form.addRow(tr("Commandes sans le prénom :"), self.wake_bare)
         for widget in (
             self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
-            self.voice_record, self.wake_tone,
+            self.voice_record, self.wake_tone, self.wake_bare,
         ):  # fmt: skip
             self.wake_enabled.toggled.connect(widget.setEnabled)
         return page
@@ -2132,10 +2140,11 @@ class SettingsDialog(QDialog):
         self.wake_end_unfinished.setValue(c.wake.end_unfinished_s)
         self.wake_follow_up.setValue(round(c.wake.follow_up_s))
         self.wake_tone.setChecked(c.wake.wake_tone)
+        self.wake_bare.setChecked(c.wake.bare_commands == "on")
         self._update_voice_status()
         for widget in (
             self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
-            self.voice_record, self.wake_tone,
+            self.voice_record, self.wake_tone, self.wake_bare,
         ):  # fmt: skip
             widget.setEnabled(c.wake.enabled)
 
@@ -2203,6 +2212,10 @@ class SettingsDialog(QDialog):
         c.wake.enabled = self.wake_enabled.isChecked()
         c.wake.name = " ".join(self.wake_name.text().split()) or c.wake.name
         c.wake.wake_tone = self.wake_tone.isChecked()
+        if self.wake_bare.isChecked():
+            c.wake.bare_commands = "on"
+        elif c.wake.bare_commands == "on":  # ("observe", for measurements, kept)
+            c.wake.bare_commands = "off"
         c.wake.end_finished_s = round(self.wake_end_finished.value(), 1)
         c.wake.end_unfinished_s = max(c.wake.end_finished_s, round(self.wake_end_unfinished.value(), 1))
         # One cue doubts: in between (kept when it already is)

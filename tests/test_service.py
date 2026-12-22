@@ -533,10 +533,12 @@ class FakeListener:
         trace,
         bare=None,
         bare_commands=(),
+        on_bare=None,
     ):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract
         self.voice, self.confirm, self.dictation, self.trace = voice, confirm, dictation, trace
+        self.bare, self.bare_commands, self.on_bare = bare, bare_commands, on_bare
         self.last_capture = None
         self.last_start = self.last_end = None
         self.named = self.dictating = False
@@ -596,6 +598,33 @@ def test_hands_free_listens_for_the_name(hands_free, fakes):
     fakes["engine"].transcribe = lambda audio, prompt=None, **kw: prompts.append(prompt) or "Ouvre le…"
     judge.intonation = lambda audio: 0.9
     assert judge(np.zeros(16000)) == 2.5 and prompts == ["Jason,"]
+
+
+def test_commands_without_the_name_off_by_default(hands_free):
+    _, wake, _ = hands_free
+    assert wake.bare is None and wake.bare_commands == () and wake.on_bare is None
+
+
+@pytest.mark.parametrize("mode", ["observe", "on"])
+def test_commands_without_the_name_press_their_keys(fakes, monkeypatch, mode):
+    import orapheo.wake.listener as listener
+    from orapheo.desktop import keys
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    pressed = []
+    monkeypatch.setattr(keys, "press", pressed.append)
+    config = Config()
+    config.wake.enabled = True
+    config.wake.bare_commands = mode
+    loaded([], config)
+    (wake,) = FakeListener.instances
+    assert wake.bare is not None and [c.keys for c in wake.bare_commands] == ["pageup", "pagedown"]
+    if mode == "observe":
+        assert wake.on_bare is None
+        return
+    wake.on_bare(wake.bare_commands[1])
+    assert pressed == ["pagedown"]
 
 
 def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):
