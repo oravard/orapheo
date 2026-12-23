@@ -16,7 +16,6 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Annotated, Literal
@@ -218,9 +217,9 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
 
 def gmail_url() -> str | None:
     """Gmail's address in the browser when the settings choose it for the mail (its account
-    named: DesktopConfig.gmail); None otherwise, and outside Linux (not ported yet)."""
+    named: DesktopConfig.gmail); None otherwise."""
     account = desktop_settings().gmail.strip().lower()
-    if not account or not sys.platform.startswith("linux"):
+    if not account:
         return None
     from orapheo.gmailweb import GMAIL
 

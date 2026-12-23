@@ -1942,11 +1942,7 @@ class SettingsDialog(QDialog):
             key=lambda a: a.name.casefold(),
         )
         if role.key == "mail":  # not an application: Gmail in the browser chosen above
-            if os.name == "nt":
-                combo.addItem(tr("Gmail (dans le navigateur) — pas encore sous Windows"), GMAIL)
-                combo.model().item(combo.count() - 1).setEnabled(False)
-            else:
-                combo.addItem(tr("Gmail (dans le navigateur)"), GMAIL)
+            combo.addItem(tr("Gmail (dans le navigateur)"), GMAIL)
         for app in others:
             driven = any(
                 c.role == role.key and is_connector_app(c, app) for c in CONNECTORS
@@ -1983,7 +1979,7 @@ class SettingsDialog(QDialog):
         if self.app_choices[role_key].currentData() == GMAIL:
             browser = self.chosen_app("browser")
             say(
-                os.name != "nt",
+                True,
                 tr(
                     "L'assistant lit, envoie et répond aux mails dans Gmail, ouvert dans le navigateur "
                     "({browser}) ; « ouvre la messagerie » ouvre Gmail."

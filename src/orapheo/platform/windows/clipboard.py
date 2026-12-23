@@ -18,6 +18,7 @@ from __future__ import annotations
 import ctypes
 import logging
 import re
+import struct
 import threading
 import time
 from collections.abc import Callable
@@ -454,8 +455,33 @@ def read_clipboard() -> tuple[str, str, list[str], list[str]]:
 
 def copy_text(text: str) -> None:
     """Put text in the clipboard, as a copy in any program does (kept in the history)."""
+    _put(CF_UNICODETEXT, text.encode("utf-16-le") + b"\0\0")
+
+
+def drop_files(paths: list[str]) -> bytes:
+    """A list of files as the clipboard holds it (CF_HDROP): a DROPFILES header (where the names
+    start, a point, « in the window's frame », « Unicode names »), then the names, each ended by
+    a null, the list by another."""
+    header = struct.pack("<IiiII", 20, 0, 0, 0, 1)
+    return header + "".join(p + "\0" for p in paths).encode("utf-16-le") + b"\0\0"
+
+
+def copy_files(paths: list[str]) -> None:
+    """Put files in the clipboard, as the Explorer's « Copier » does."""
+    _put(CF_HDROP, drop_files(paths))
+
+
+def clear() -> None:
+    u, _ = _dlls()
+    _open_any(u)
+    try:
+        u.EmptyClipboard()
+    finally:
+        u.CloseClipboard()
+
+
+def _put(fmt: int, data: bytes) -> None:
     u, k = _dlls()
-    data = text.encode("utf-16-le") + b"\0\0"
     _open_any(u)
     try:
         u.EmptyClipboard()
@@ -465,7 +491,7 @@ def copy_text(text: str) -> None:
         pointer = k.GlobalLock(handle)
         ctypes.memmove(pointer, data, len(data))
         k.GlobalUnlock(handle)
-        if not u.SetClipboardData(CF_UNICODETEXT, handle):
+        if not u.SetClipboardData(fmt, handle):
             k.GlobalFree(handle)
             raise PlatformError(f"presse-papiers refusé (erreur {ctypes.get_last_error()})")
     finally:

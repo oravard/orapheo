@@ -483,7 +483,6 @@ def test_settings_desktop(qapp):
     assert "Recommandée : LibreOffice Calc, à installer" in spreadsheet_line
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Gmail in the browser: Linux only for now")
 def test_settings_mail_with_gmail(qapp, monkeypatch):
     from mcp.server.mcpserver.exceptions import ToolError
 

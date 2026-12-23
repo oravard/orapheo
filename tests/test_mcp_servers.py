@@ -281,7 +281,6 @@ def test_mail_opens_gmail_when_chosen(desktop, monkeypatch):
 
     settings = DesktopConfig(gmail="nom@gmail.com")
     monkeypatch.setattr(apps, "desktop_settings", lambda: settings)
-    monkeypatch.setattr(apps.sys, "platform", "linux")
     opened = []
     monkeypatch.setattr(apps, "open_chosen", lambda target: opened.append(target) or True)
     assert "Gmail dans le navigateur" in apps.launch_app("la messagerie")

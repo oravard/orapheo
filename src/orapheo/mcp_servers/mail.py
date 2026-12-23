@@ -18,7 +18,6 @@ import contextlib
 import os
 import re
 import shutil
-import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -34,6 +33,7 @@ from pydantic import Field
 from orapheo import gmailweb, mailstore
 from orapheo.agent.tools import REQUEST_META
 from orapheo.appdirs import runtime_dir
+from orapheo.browserdirs import download_folders
 from orapheo.contacts import EMAIL, Contact, all_contacts, find_contacts, thunderbird_profile
 from orapheo.desktop import keys as keyboard
 from orapheo.desktop import wayland
@@ -57,8 +57,6 @@ def _gmail() -> gmailweb.Gmail | None:
         return None
     if not EMAIL.fullmatch(account):
         raise ToolError(f"adresse du compte Gmail invalide dans les réglages : « {account} »")
-    if not sys.platform.startswith("linux"):
-        raise ToolError("le mail avec Gmail dans le navigateur n'est pas encore possible sous Windows")
     return gmailweb.Gmail(account)
 
 
@@ -561,6 +559,11 @@ def _gmail_list(
         unread, listed, tree = _run(gmailweb.watch_rows(gmail))
         where = gmailweb.INBOX.label
         if listed is None:
+            if unread_only and unread is None:
+                raise ToolError(
+                    "l'onglet de Gmail est derrière un autre, ailleurs que sur la boîte de réception : "
+                    "nombre de messages non lus illisible sans l'afficher"
+                )
             if unread_only:
                 if not unread:
                     return f"Aucun message non lu ({where})."
@@ -913,13 +916,14 @@ async def _gmail_save(
     home = Path.home()
     download = user_dirs().get("DOWNLOAD")
     where = [home / download] if download else []
+    chosen = [d for d in download_folders() if d not in where]  # in the browser's own settings
     wider = [home / d for d in user_dirs().values()] + [home]
     saved = []
     try:
         shown = await gmailweb.expand_all(gmail, shown)
         buttons = gmailweb.attachment_buttons(shown.tree)
         for name in _chosen(list(buttons), names):
-            file = await gmailweb.download(buttons[name], name, [*where, target], wider)
+            file = await gmailweb.download(buttons[name], name, [*where, target, *chosen], wider)
             if file.parent.resolve() != target.resolve():
                 dest = free_name(target, Path(name).stem, Path(name).suffix)
                 shutil.move(file, dest)

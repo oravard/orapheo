@@ -25,9 +25,11 @@ _refs = itertools.count()
 
 
 def page(name: str) -> Node:
+    bus = "uia" if name.startswith("win_") else ":1.1"  # read through UI Automation (Chrome)
+
     def build(d: dict) -> Node:
         node = Node(
-            (":1.1", f"/{next(_refs)}"),
+            (bus, f"/{next(_refs)}"),
             role=d["role"],
             name=d["name"],
             states=d["states"],
@@ -743,3 +745,188 @@ def test_english_new_message_captured():
     assert g.is_compose_title(g.page_title(compose.name, ACCOUNT))  # « Compose Mail »
     (found,) = g.composes(compose)
     assert g.body_field(found) is not None
+
+
+# --- on Windows (Chrome, UI Automation; captured in December 2026) ------------------------------
+
+
+def test_windows_inbox_read_as_on_linux():
+    inbox = g.common(page("win_inbox"))
+    assert g.unread_count(inbox) == 4
+    assert g.own_identity(inbox) == ("Camille Essai", ACCOUNT)
+    assert g.folder_labels(inbox) == ["Inbox", "Starred", "Snoozed", "Sent", "Drafts", "Purchases"]
+    found = g.rows(inbox)
+    assert len(found) == 11 and [r.unread for r in found[:5]] == [True, False, True, True, True]
+    assert (found[0].senders, found[0].subject) == ("Google", "Security alert")
+    assert found[0].date == datetime(2026, 12, 23, 14, 42)
+    joined = found[3]
+    assert (joined.senders, joined.subject) == ("me (2)", "Test EN 3.31")
+    assert joined.attachments == ["essai-en-331.txt"] and joined.link is not None
+    assert found[5].senders == "me, Gérard (2)"
+    assert found[5].date is None  # the mouse over it: its buttons in the place of its date
+    assert not g.is_empty_list(inbox)
+
+
+def test_windows_search_results_lose_the_folder_named_before_the_subject():
+    search = g.common(page("win_search"))
+    assert [r.subject for r in g.rows(search)][:3] == ["Security alert", "test", "Test EN 3.31"]
+    line = "unread, Google , Inbox , 2:42 PM , …"
+    assert g._listed_subject("Inbox Inbox", line) == "Inbox"  # a subject so named
+    assert g._listed_subject("Sans repère", line) == "Sans repère"
+
+
+def test_windows_empty_label():
+    empty = g.common(page("win_label_empty"))
+    assert g.rows(empty) == [] and g.is_empty_list(empty)
+
+
+def test_windows_conversation_text_without_its_header_its_sentences_whole():
+    found = g.messages(g.common(page("win_thread")))
+    assert [(m.sender, m.when, m.shown) for m in found] == [
+        ("Camille Essai", "2:56 PM", True), ("Camille Essai", "2:56 PM", True),
+    ]  # fmt: skip
+    assert found[0].address == ACCOUNT
+    assert found[0].text == "Bonjour,\n\nceci est un essai à 10 €.\nÀ bientôt"
+    assert found[1].text == "Réponse d'essai, c'est noté."
+
+
+def test_windows_blocks_of_a_laid_out_mail_kept_apart():
+    pieces = ["Google a remarqué ", "une connexion", " à votre compte.", "Vérifier", "© 2026"]
+    item = _n("list item", "", "", *[_n("static", p) for p in pieces])
+    assert g._windows_text(item) == "Google a remarqué une connexion à votre compte.\nVérifier\n© 2026"
+
+
+def test_folder_chosen_in_the_browser_for_its_downloads(monkeypatch, tmp_path):
+    from orapheo import browserdirs
+
+    chosen, other = tmp_path / "D", tmp_path / "E"
+    chosen.mkdir()
+    other.mkdir()
+    chrome, firefox = tmp_path / "chrome", tmp_path / "firefox"
+    for profile, text in (
+        ("Default", json.dumps({"download": {"default_directory": str(chosen)}})),
+        ("Profile 1", json.dumps({"download": {"default_directory": str(tmp_path / "gone")}})),
+        ("Profile 2", "{ being writ"),
+    ):
+        (chrome / profile).mkdir(parents=True)
+        (chrome / profile / "Preferences").write_text(text, encoding="utf-8")
+    (firefox / "abc.default").mkdir(parents=True)
+    prefs = firefox / "abc.default" / "prefs.js"
+    line = f'user_pref("browser.download.dir", {json.dumps(str(other))});\n'
+    prefs.write_text(line + 'user_pref("browser.download.folderList", 2);\n', encoding="utf-8")
+    monkeypatch.setattr(browserdirs, "_profiles", lambda: ([chrome, tmp_path / "none"], [firefox]))
+    assert browserdirs.download_folders() == [chosen, other]
+    prefs.write_text(line + 'user_pref("browser.download.folderList", 1);\n', encoding="utf-8")
+    assert browserdirs.download_folders() == [chosen]  # Firefox back to the usual folder
+
+
+def test_a_page_read_on_linux_is_left_as_it_is():
+    node = _n("grouping", "Libellés", "", _n("push button", "Envoyer"))
+    assert g.common(node).role == "grouping" and node.children[0].role == "push button"
+
+
+def test_unread_count_of_a_tab_s_title():
+    def count(page_name: str) -> int | None:
+        return g.unread_in_title(f"{page_name} - {ACCOUNT} - Gmail", ACCOUNT)
+
+    assert count("Inbox (4)") == 4 and count("Boîte de réception (1 204)") == 1204
+    assert count("Boîte de réception") == 0
+    assert count("Sortie au musée (2)") is None
+
+
+def test_browser_window_titles():
+    page_name = f"Inbox (4) - {ACCOUNT} - Gmail"
+    for title in (
+        f"{page_name} — Mozilla Firefox",
+        f"{page_name} - Google Chrome",
+        f"{page_name} et 2 pages de plus - Personnel – Microsoft\u200b Edge",
+    ):
+        assert g.window_shows(title, ACCOUNT)
+    assert not g.window_shows("Inbox - autre@gmail.com - Gmail - Google Chrome", ACCOUNT)
+
+
+class _Chrome:
+    """A Chrome window on Windows: only the page of the tab shown is published."""
+
+    def __init__(self, titles: list[str], front: int) -> None:
+        self.window = AppWindow("chrome", "", ("hwnd", "7"), active=True)
+        self.tabs = [
+            Node(("uia", f"t{i}"), "page tab", t, 1 << SHOWING, actions=["select"])
+            for i, t in enumerate(titles)
+        ]
+        self.pages = {f"t{i}": t for i, t in enumerate(titles)}
+        self.clicked: list[str] = []
+        self.show(front)
+
+    def show(self, index: int) -> None:
+        for i, tab in enumerate(self.tabs):
+            tab.states = 1 << SHOWING | ((1 << SELECTED) if i == index else 0)
+        self.front = index
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        pass
+
+    async def windows(self):
+        return [self.window]
+
+    async def documents(self, ref):
+        title = self.tabs[self.front].name.split(" - Memory usage")[0]
+        document = Node(("uia", f"d{self.front}"), "document web", title, 1 << SHOWING)
+        return [document], self.tabs
+
+    async def tree(self, ref, max_nodes=5000):
+        if ref[1].startswith("t"):
+            return Node(ref, "page tab", "", 1 << SHOWING)
+        read = page("win_inbox")
+        read.ref, read.name = ref, self.tabs[int(ref[1][1:])].name
+        return read
+
+    async def element(self, ref):
+        tab = next(t for t in self.tabs if t.ref == ref)
+        tab.interfaces = [g.ACTION]
+        return tab
+
+    async def do_action(self, ref, index):
+        self.clicked.append(ref[1])
+        self.show(int(ref[1][1:]))
+        return True
+
+
+def test_gmail_in_a_tab_behind_is_known_then_shown(monkeypatch):
+    inbox = f"Inbox (4) - {ACCOUNT} - Gmail - Memory usage - 312 MB"
+    chrome = _Chrome(["Reptiles - Wikipedia", inbox], front=0)
+    monkeypatch.setattr(g, "POLL_S", 0)
+    monkeypatch.setattr(g, "Accessibility", lambda: chrome)
+    opened = []
+    gmail = g.Gmail(ACCOUNT, open_url=opened.append)
+
+    behind = asyncio.run(gmail.place(chrome))
+    assert behind.behind and not behind.shown and behind.title == f"Inbox (4) - {ACCOUNT} - Gmail"
+    unread, listed, _ = asyncio.run(g.watch_rows(gmail))  # a watch: its title read, nothing touched
+    assert (unread, listed, chrome.clicked) == (4, None, [])
+
+    shown = asyncio.run(gmail.opened(chrome))  # a request: the tab shown, no second one opened
+    assert not shown.behind and shown.shown and chrome.clicked == ["t1"] and opened == []
+    assert asyncio.run(g.watch_rows(gmail))[1]  # its lines, now that it is shown
+
+
+def test_a_message_sent_is_not_confused_with_its_tab_put_behind():
+    place = _place(f"Compose Mail - {ACCOUNT} - Gmail", shown=True)
+    behind = g.Place(place.window, place.tab, place.tab, behind=True)
+    assert g._same(place, place) and g._same(behind, place)
+    assert not g._same(_place(f"Inbox - {ACCOUNT} - Gmail"), place)
+
+
+def test_files_in_the_windows_clipboard():
+    import struct
+
+    pytest.importorskip("ctypes.wintypes")
+    from orapheo.platform.windows.clipboard import drop_files
+
+    data = drop_files(["C:\\Été.odt", "C:\\b.txt"])
+    start, x, y, frame, wide = struct.unpack("<IiiII", data[:20])
+    assert (start, x, y, frame, wide) == (20, 0, 0, 0, 1)
+    assert data[start:].decode("utf-16-le") == "C:\\Été.odt\0C:\\b.txt\0\0"

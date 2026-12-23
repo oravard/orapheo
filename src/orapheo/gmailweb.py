@@ -18,7 +18,12 @@ page through accessibility and acts in it as the user would. Seen with Firefox (
 
 The page is read by Gmail's labels and messages, in French or in English (December 2026): the
 language of Gmail is the Google account's, not the assistant's, so both are always understood.
-Another language of the interface is not. Linux only for now (AT-SPI).
+Another language of the interface is not.
+
+On Windows (UI Automation, seen with Chrome, December 2026) the page has the same structure under
+other role names (``common``), but Chrome only publishes the page of the tab shown: a Gmail tab
+behind another one is known by its title alone (``Place.behind``: a watch reads the unread count
+there), and shown before anything else is done with it.
 """
 
 from __future__ import annotations
@@ -28,9 +33,10 @@ import contextlib
 import logging
 import os
 import re
+import sys
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, quote_plus
@@ -47,7 +53,6 @@ from orapheo.desktop.atspi import (
     SELECTED,
     SHOWING,
     TEXT,
-    Accessibility,
     AppWindow,
     Node,
     Ref,
@@ -55,6 +60,11 @@ from orapheo.desktop.atspi import (
 from orapheo.desktop.tree import clean
 from orapheo.documents import free_name
 from orapheo.userdirs import is_hidden, normalize
+
+if sys.platform == "win32":
+    from orapheo.desktop.uia import Accessibility
+else:
+    from orapheo.desktop.atspi import Accessibility
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +76,9 @@ POLL_S = 0.3
 SEND_WAIT_S = 30.0  # « Message envoyé » shown, or the message's tab closed
 ATTACH_WAIT_S = 60.0  # the files pasted are uploaded
 DOWNLOAD_WAIT_S = 60.0  # an attachment downloaded by the browser
-BROWSERS = ("firefox", "librewolf", "waterfox", "floorp", "zen", "chromium", "chrome", "brave", "vivaldi")
+BROWSERS = (
+    "firefox", "librewolf", "waterfox", "floorp", "zen", "chromium", "chrome", "brave", "vivaldi", "msedge",
+)  # fmt: skip
 OBJECT = "￼"  # stands for a child element in an accessible text
 
 LOGIN = (
@@ -82,6 +94,20 @@ def walk(node: Node) -> Iterator[Node]:
     yield node
     for child in node.children:
         yield from walk(child)
+
+
+WINDOWS_ROLES = {"push button": "button", "grouping": "section", "panel": "section"}
+
+
+def common(node: Node) -> Node:
+    """A page read through UI Automation (Windows) with the role names and the texts AT-SPI
+    gives: there a text without children is the element's name, a link's own text its address."""
+    if node.ref[0] == "uia":
+        for n in walk(node):
+            n.role = WINDOWS_ROLES.get(n.role, n.role)
+            if n.role == "link" or (not n.children and not n.text and n.role in ("static", "table cell")):
+                n.text = n.name
+    return node
 
 
 def _text(node: Node) -> str:
@@ -154,7 +180,20 @@ class Row:
         return f"- {when} · {self.senders} · {self.subject}{joined}{mark}"
 
 
+COUNTED = re.compile(r"(.*\S) (\d+)")  # « moi, Olivier 2 »: the messages counted (Windows: one text)
 SEPARATOR = re.compile(r"\s+-\s+")  # « subject \xa0-\xa0 snippet »
+
+
+def _listed_subject(subject: str, line: str) -> str:
+    """The subject without the folders written before it (« Inbox Security alert »: one text on
+    Windows), from the line's whole name, where it stands alone: « unread, Google , Security
+    alert , 2:42 PM , … ». As it is when not found there."""
+    words = subject.split(" ")
+    for i in range(len(words)):
+        alone = " ".join(words[i:])
+        if alone and f" , {alone} , " in line:
+            return alone
+    return subject
 
 
 def rows(document: Node) -> list[Row]:
@@ -178,12 +217,15 @@ def rows(document: Node) -> list[Row]:
         for label in labels:  # a search's results name the folder first: « Boîte de réception test »
             if subject.startswith(label + " "):
                 subject = subject[len(label) :].strip()
+        subject = _listed_subject(subject, _name(box))
         senders = ""
         for before in reversed(cells[:at]):
             if any(c.role in ("check box", "button") for c in before.children):
                 continue
             pieces = leaf_texts(before)
             if pieces:
+                if len(pieces) == 1 and (counted := COUNTED.fullmatch(pieces[0])):
+                    pieces = list(counted.groups())
                 count = pieces[-1] if len(pieces) > 1 and pieces[-1].isdigit() else ""
                 names = ", ".join(p for p in (pieces[:-1] if count else pieces))
                 senders = f"{names} ({count})" if count else names
@@ -213,6 +255,7 @@ def rows(document: Node) -> list[Row]:
 EMPTY = (
     "aucune conversation", "aucun message", "aucun resultat", "aucun brouillon",
     "no conversations", "no messages", "no matches", "no sent messages", "no starred messages", "no results",
+    "there are no conversations", "there are no messages",
     "you don't have any", "you don’t have any", "nothing in", "no snoozed", "no important",
 )  # fmt: skip
 
@@ -254,6 +297,11 @@ def own_identity(document: Node) -> tuple[str, str] | None:
     return None
 
 
+LABEL_EXTRAS = re.compile(
+    r"(?:\s+(?:contient un menu|has menu|\d+ messages? non lus?|\d+ unread(?: messages?)?))+$", re.IGNORECASE
+)
+
+
 def folder_labels(document: Node) -> list[str]:
     """The folders (labels) of the side menu: « Boîte de réception », « Achats »…"""
     names = []
@@ -261,8 +309,10 @@ def folder_labels(document: Node) -> list[str]:
         if node.role == "section" and _name(node) in ("Libellés", "Labels"):
             for link in walk(node):
                 if link.role == "link":
-                    text = " ".join(leaf_texts(link)) or _name(link)
-                    text = re.sub(r"\s+(?:contient un menu|has menu)$", "", text).strip()
+                    text = " ".join(leaf_texts(link))
+                    if not text or text.isdigit():  # (Windows: « Brouillons 1 message non lu » over « 1 »)
+                        text = _name(link)
+                    text = LABEL_EXTRAS.sub("", text).strip()
                     if text and text not in names:
                         names.append(text)
     return names
@@ -304,6 +354,55 @@ def _not_text(node: Node) -> bool:
     )
 
 
+DETAILS = ("afficher les details", "show details")
+BLOCKS = ("section", "paragraph", "list", "list item", "table", "table row", "table cell", "block quote")
+
+
+NEW_BLOCK = re.compile(r"[A-ZÀ-ÖØ-Þ©•–]")
+
+
+def _windows_text(item: Node) -> str:
+    """The text of a message shown, read through UI Automation: what follows its header (the part
+    holding « Afficher les détails »), its sentences cut in pieces (« ceci est un », « essai »)
+    put back together, a line break where the page has one or starts a new block."""
+    header = next(
+        (
+            i
+            for i, child in reversed(list(enumerate(item.children)))
+            if any(n.role == "button" and normalize(_name(n)) in DETAILS for n in walk(child))
+        ),
+        -1,
+    )
+    pieces: list[str] = []
+
+    def visit(node: Node) -> None:
+        if _not_text(node) and node.role != "table":  # (a table: the layout of many mails)
+            return
+        if node.role in ("static", "link") and not node.children:
+            piece = node.name.replace(OBJECT, "")
+            if piece and not _noise(clean(piece)):
+                # two blocks of a laid out mail, nothing between them (« …your account.Check »)
+                if pieces and not pieces[-1][-1:].isspace() and NEW_BLOCK.match(piece):
+                    pieces.append("\n")
+                pieces.append(piece)
+            return
+        block = node.role in BLOCKS
+        if block:
+            pieces.append("\n")
+        if node.children:
+            for child in node.children:
+                visit(child)
+        elif node.text:
+            pieces.append(node.text)
+        if block:
+            pieces.append("\n")
+
+    for child in item.children[header + 1 :]:
+        visit(child)
+    lines = [clean(line) for line in "".join(pieces).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 STARRED = ("non suivi", "suivi", "not starred", "starred")  # the star of each message
 REPLY = ("Répondre", "Reply")
 REPLY_ALL = ("Répondre à tous", "Reply all", "Reply to all")
@@ -338,7 +437,9 @@ def messages(document: Node) -> list[Message]:
             when = when.replace(star, "")
         when = when.strip()
         shown = any(n.role == "button" and _name(n) in REPLY for n in walk(item))
-        if shown:  # the text: what follows the header (a table: sender, date, buttons, « À moi »)
+        if shown and item.ref[0] == "uia":
+            texts = [_windows_text(item)]
+        elif shown:  # the text: what follows the header (a table: sender, date, buttons, « À moi »)
             texts = leaf_texts(item, skip=_not_text)
         else:  # folded: its first words only, in the last cell
             cells = [c for c in walk(item) if c.role == "table cell" and _name(c)]
@@ -515,11 +616,30 @@ def gmail_title(title: str, account: str) -> bool:
     return normalize(clean(title)).endswith(f" - {account.lower()} - gmail")
 
 
+def window_shows(title: str, account: str) -> bool:
+    """A browser window whose tab shown is Gmail's for this account: « … - adresse - Gmail —
+    Mozilla Firefox », « … - Gmail - Google Chrome », « … - Gmail et 2 pages de plus - … »."""
+    return f" - {account.lower()} - gmail" in normalize(clean(title))
+
+
 def page_title(title: str, account: str) -> str:
     """« Boîte de réception (2) » of « Boîte de réception (2) - adresse - Gmail »."""
     cleaned = clean(title)
     end = f" - {account} - Gmail"
     return cleaned[: -len(end)] if cleaned.lower().endswith(end.lower()) else cleaned
+
+
+TITLE_COUNT = re.compile(r"\((\d[\d\s.,]*)\)$")
+
+
+def unread_in_title(title: str, account: str) -> int | None:
+    """The inbox's unread messages, from its page's title (« Boîte de réception (2) »; no
+    number: none); None for another page of Gmail."""
+    page = page_title(title, account)
+    if not page.startswith(INBOX.titles):
+        return None
+    found = TITLE_COUNT.search(page)
+    return int(re.sub(r"\D", "", found.group(1))) if found else 0
 
 
 def is_compose_title(title: str) -> bool:
@@ -541,6 +661,7 @@ class Place:
     window: AppWindow
     document: Node  # its name and states only
     tab: Node | None  # its page tab
+    behind: bool = False  # Windows: a tab behind, its page not published (``document``: the tab)
 
     @property
     def title(self) -> str:
@@ -548,6 +669,10 @@ class Place:
 
     @property
     def shown(self) -> bool:
+        return not self.behind and self._shown
+
+    @property
+    def _shown(self) -> bool:
         return self.document.has(SHOWING) or (self.tab is not None and self.tab.has(SELECTED))
 
 
@@ -563,9 +688,32 @@ async def places(a11y: Accessibility) -> list[Place]:
         if not _browser(window):
             continue
         documents, tabs = await a11y.documents(window.ref)
+        if window.ref[0] == "hwnd":
+            found += _windows_places(window, documents, tabs)
+            continue
         named = {clean(t.name): t for t in tabs}
         for document in documents:
             found.append(Place(window, document, named.get(clean(document.name))))
+    return found
+
+
+# Chrome may add to a tab's name what its hover card says (« … - Gmail - Memory usage - 312 MB »)
+TAB_TITLE = re.compile(r"^(.* - \S+@\S+ - gmail)\b.*$", re.IGNORECASE)
+
+
+def _windows_places(window: AppWindow, documents: list[Node], tabs: list[Node]) -> list[Place]:
+    """The page of the tab shown, then the tabs behind (no page published: their title alone)."""
+    front = next((t for t in tabs if t.has(SELECTED)), None)
+    found = []
+    for document in documents:
+        title = clean(document.name)
+        own = front if front is not None and title and clean(front.name).startswith(title) else None
+        found.append(Place(window, document, own))
+    for tab in tabs:
+        if tab is front:
+            continue
+        title = TAB_TITLE.sub(r"\1", clean(tab.name))
+        found.append(Place(window, replace(tab, role="document web", name=title), tab, behind=True))
     return found
 
 
@@ -592,6 +740,8 @@ def _compositor_window(place: Place) -> wayland.Window | None:
         windows = wayland.list_windows()
     except (wayland.WindowsUnavailable, OSError):
         return None
+    if place.window.ref[0] == "hwnd":
+        return next((w for w in windows if w.id == place.window.ref[1]), None)
     title = clean(place.window.title)
     same = [w for w in windows if clean(w.title) == title]
     if not same:
@@ -664,7 +814,8 @@ class Gmail:
         return tabs[0] if tabs else None
 
     async def read(self, a11y: Accessibility, place: Place) -> Node:
-        return await a11y.tree(place.document.ref)
+        """Its page (of a tab behind on Windows: nothing but the tab)."""
+        return common(await a11y.tree(place.document.ref))
 
     async def wait(
         self,
@@ -682,6 +833,8 @@ class Gmail:
         while True:
             found = await places(a11y)
             for place in among(found):
+                if place.behind:
+                    continue
                 tree = await self.read(a11y, place)
                 if tree.has(BUSY) or not accept(place, tree):
                     continue
@@ -698,11 +851,25 @@ class Gmail:
                 raise ToolError(f"{what} ne s'est pas affichée à temps (navigateur lent, ou Gmail ailleurs)")
             await asyncio.sleep(POLL_S)
 
-    async def opened(self, a11y: Accessibility, fragment: str = "inbox") -> Place:
-        """The Gmail tab, opened when there is none."""
+    async def bring(self, a11y: Accessibility, place: Place) -> Place:
+        """A tab behind on Windows shown in its window (its page is published then)."""
+        if not place.behind:
+            return place
+        tab = place.tab
+        if tab is None or not await click(a11y, tab.ref):
+            raise ToolError("l'onglet de Gmail ne s'affiche pas")
+
+        def same(found: list[Place]) -> list[Place]:
+            return [p for p in found if p.tab is not None and p.tab.ref == tab.ref]
+
+        place, _tree = await self.wait(a11y, lambda p, t: True, among=same, what="l'onglet de Gmail")
+        return place
+
+    async def opened(self, a11y: Accessibility, fragment: str = "inbox", *, touch: bool = True) -> Place:
+        """The Gmail tab, opened when there is none; without ``touch``, one behind stays there."""
         place = await self.place(a11y)
         if place is not None:
-            return place
+            return await self.bring(a11y, place) if touch else place
         self.open_url(self.url(fragment))
         place, _tree = await self.wait(a11y, lambda p, t: unread_count(t) is not None, what="Gmail")
         return place
@@ -718,6 +885,7 @@ class Gmail:
             self.open_url(self.url(fragment))
             place, tree = await self.wait(a11y, accept, what=what)
             return Shown(place, tree, _compositor_window(place))
+        place = await self.bring(a11y, place)
         if not place.shown and place.tab is not None:
             if not await click(a11y, place.tab.ref):
                 raise ToolError("l'onglet de Gmail ne s'affiche pas")
@@ -738,8 +906,9 @@ class Gmail:
         while time.monotonic() < deadline:
             window = await asyncio.to_thread(_compositor_window, place)
             if window is not None and not window.active:
-                await asyncio.to_thread(wayland.activate, window.id)
-            elif window is not None and gmail_title(window.title.rsplit(" — ", 1)[0], self.account):
+                with contextlib.suppress(wayland.WindowsUnavailable, OSError):  # tried again
+                    await asyncio.to_thread(wayland.activate, window.id)
+            elif window is not None and window_shows(window.title, self.account):
                 return window
             await asyncio.sleep(0.15)
         raise ToolError("le navigateur ne passe pas au premier plan sur l'onglet de Gmail")
@@ -747,7 +916,7 @@ class Gmail:
     async def base(self, a11y: Accessibility, place: Place | None = None) -> str:
         """Gmail's address for this account as the browser has it (``…/mail/u/1/``), read in its
         tab (opened when there is none): Google Contacts only knows the account by its number."""
-        place = place or await self.opened(a11y)
+        place = await self.bring(a11y, place) if place else await self.opened(a11y)
         found = GMAIL_AT.match(await a11y.document_url(place.document.ref))
         return found.group(0) if found else GMAIL.format(account=self.account)
 
@@ -844,11 +1013,14 @@ async def signed_in(account: str) -> str:
 async def watch_rows(gmail: Gmail) -> tuple[int | None, list[Row] | None, Node]:
     """For a watch: what Gmail's tab says without touching it (the tab opened when there is
     none): the unread count, and the inbox's lines when it shows the inbox (a tab of Gmail
-    showing the inbox preferred, when there are several)."""
+    showing the inbox preferred, when there are several). Behind another tab on Windows: the
+    unread count of its title only."""
     async with Accessibility() as a11y:
-        place = await gmail.opened(a11y)
+        place = await gmail.opened(a11y, touch=False)
         tabs = gmail_places(await places(a11y), gmail.account)
         place = next((p for p in tabs if p.title.startswith(INBOX.titles)), place)
+        if place.behind:
+            return unread_in_title(place.title, gmail.account), None, place.document
         tree = await gmail.read(a11y, place)
         listed = rows(tree) if place.title.startswith(INBOX.titles) else None
         return unread_count(tree), listed, tree
@@ -940,9 +1112,16 @@ async def expand_all(gmail: Gmail, shown: Shown) -> Shown:
         return Shown(place, tree, shown.window)
 
 
+SAVE_TITLES = ("enregistrer sous", "confirmer l'enregistrement", "save as", "confirm save as")
+
+
 def _save_dialog(window: wayland.Window | None) -> bool:
-    """The desktop's window choosing where to save (COSMIC's, GNOME's portal…)."""
+    """The desktop's window choosing where to save (COSMIC's, GNOME's portal…; Windows': the
+    browser's own, known by its title, as its question « Confirmer l'enregistrement »)."""
     app = (window.app_id if window else "").lower()
+    if sys.platform == "win32":
+        title = normalize(clean(window.title)) if window else ""
+        return any(b in app for b in BROWSERS) and title.startswith(SAVE_TITLES)
     return "filesdialog" in app or "portal" in app or "filechooser" in app
 
 
@@ -961,7 +1140,7 @@ def downloaded(folders: list[Path], name: str, since: float, depth: int = 0) -> 
             level = len(Path(root).relative_to(folder).parts)
             dirs[:] = [] if level >= depth else [d for d in dirs if not is_hidden(Path(root, d))]
             for file in files:
-                if not pattern.fullmatch(file) or file + ".part" in files:
+                if not pattern.fullmatch(file) or {file + ".part", file + ".crdownload"} & set(files):
                     continue
                 path = Path(root, file)
                 try:
@@ -1144,7 +1323,7 @@ async def _close_tab(a11y: Accessibility, place: Place) -> None:
     if place.tab is None:
         return
     try:
-        tab = await a11y.tree(place.tab.ref, max_nodes=20)
+        tab = common(await a11y.tree(place.tab.ref, max_nodes=20))
     except Exception:
         return
     button = next(
@@ -1265,9 +1444,11 @@ async def send(gmail: Gmail, place: Place, compose_name: str | None) -> str:
         deadline = time.monotonic() + SEND_WAIT_S
         while time.monotonic() < deadline:
             await asyncio.sleep(0.4)
-            now = [p for p in await places(a11y) if p.document.ref == place.document.ref]
+            now = [p for p in await places(a11y) if _same(p, place)]
             if not now:
                 return ""  # the message's own tab, closed by Gmail once sent
+            if now[0].behind:
+                continue  # another tab shown meanwhile: nothing known of this one
             after = await gmail.read(a11y, now[0])
             if _sent_marks(after) > sent_before:
                 return ""
@@ -1277,13 +1458,20 @@ async def send(gmail: Gmail, place: Place, compose_name: str | None) -> str:
         return "Gmail n'a pas confirmé l'envoi à temps : vérifier le message (read_window)"
 
 
+def _same(found: Place, place: Place) -> bool:
+    """The tab of ``place``, still there (behind another one on Windows: known by its tab)."""
+    if found.document.ref == place.document.ref:
+        return True
+    return found.behind and found.tab is not None and place.tab is not None and found.tab.ref == place.tab.ref
+
+
 def _sent_marks(tree: Node) -> int:
     """Gmail's « Message envoyé » (« Message sent ») notices on the page (an earlier one may still
     be shown)."""
     return sum(
         1
         for n in walk(tree)
-        if n.role == "section"
+        if n.role in ("section", "static")
         and normalize(_text(n) or _name(n)).rstrip(".") in ("message envoye", "message sent")
     )
 
@@ -1307,9 +1495,14 @@ async def drafts(gmail: Gmail) -> list[tuple[Place, Compose]]:
     """The messages being written, in every tab of Gmail (new ones in their tab, answers)."""
     async with Accessibility() as a11y:
         found = []
-        for place in await places(a11y):
-            if not gmail_title(place.title, gmail.account):
-                continue
-            tree = await gmail.read(a11y, place)
-            found += [(place, c) for c in composes(tree)]
+        tabs = [p for p in await places(a11y) if gmail_title(p.title, gmail.account)]
+        for place in tabs:
+            if not place.behind:
+                found += [(place, c) for c in composes(await gmail.read(a11y, place))]
+        if found:
+            return found
+        for place in tabs:  # Windows: a new message in a tab behind, shown to be read
+            if place.behind and is_compose_title(page_title(place.title, gmail.account)):
+                place = await gmail.bring(a11y, place)
+                found += [(place, c) for c in composes(await gmail.read(a11y, place))]
         return found

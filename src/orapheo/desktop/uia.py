@@ -129,6 +129,7 @@ class _Uia:
         self.elements: OrderedDict[str, Any] = OrderedDict()
         self.raw: dict[str, str] = {}  # the text as the program gives it (« \r » line breaks)
         self.in_document: set[str] = set()  # elements read inside a document (roles depend on it)
+        self.waited: set[str] = set()  # windows whose page was waited for once (``documents``)
         self.lock = threading.Lock()
 
     def start(self) -> None:
@@ -169,6 +170,7 @@ class _Uia:
         }  # fmt: skip
         self.subtree = self._request(M.TreeScope_Subtree)
         self.single = self._request(M.TreeScope_Element)
+        self.level = self._request(M.TreeScope_Element | M.TreeScope_Children)
         self.ready = True
 
     def _request(self, scope: int) -> Any:
@@ -242,14 +244,65 @@ class _Uia:
         except Exception as exc:
             raise AccessibilityUnavailable(f"fenêtre illisible : {exc}") from exc
         budget = [max_nodes]
-        root = self.node(cached, ref, False, budget, f"p{ref[1]}")
+        root = self.node(cached, ref, False, budget, f"p{ref[1]}", root=True)
         return root or Node(ref)
 
+    def documents(self, ref: Ref, max_nodes: int) -> tuple[list[Node], list[Node]]:
+        """The web pages of a browser window and its page tabs, not read inside. Chrome only
+        publishes the page of the tab shown: the tabs behind have their name alone."""
+        found = self._documents(ref, max_nodes)
+        if not found[0] and ref[1] not in self.waited and ref[0] == "hwnd" and _page_area(int(ref[1])):
+            for _ in range(PAGE_TRIES):  # not published yet (see ``tree``); waited for once only
+                time.sleep(PAGE_WAIT_S)
+                found = self._documents(ref, max_nodes)
+                if found[0]:
+                    break
+            self.waited.add(ref[1])
+        return found
+
+    def _documents(self, ref: Ref, max_nodes: int) -> tuple[list[Node], list[Node]]:
+        documents, tabs, count = [], [], 0
+        level = [(self.element(ref), f"p{ref[1]}")]
+        while level and count < max_nodes:
+            following = []
+            for element, path in level:
+                try:
+                    children = element.BuildUpdatedCache(self.level).GetCachedChildren()
+                    length = min(children.Length, MAX_CHILDREN) if children else 0
+                except Exception as exc:  # gone meanwhile
+                    log.debug("Part of the window not read: %s", exc)
+                    continue
+                for i in range(length):
+                    child = children.GetElement(i)
+                    place = f"{path}/{i}:{self.get(child, 'type', 0)}"
+                    node = self.node(child, None, False, None, place)
+                    count += 1
+                    if node.role.startswith("document"):
+                        documents.append(node)
+                        continue
+                    if node.role == "page tab":
+                        tabs.append(node)
+                    following.append((child, place))
+            level = following
+        return documents, tabs
+
+    def document_url(self, ref: Ref) -> str:
+        """A web page's address: its value."""
+        value = self._value(ref)
+        return (value.CurrentValue or "") if value is not None else ""
+
     def node(
-        self, element: Any, ref: Ref | None, in_document: bool, budget: list[int] | None, path: str = ""
+        self,
+        element: Any,
+        ref: Ref | None,
+        in_document: bool,
+        budget: list[int] | None,
+        path: str = "",
+        root: bool = False,
     ) -> Node | None:
         """A node (with its children when ``budget``, counting the nodes read); ``path``: its
-        place in the window, its key when it has no runtime id."""
+        place in the window, its key when it has no runtime id; ``root``: asked for by itself,
+        read even off screen (the page of a minimized window)."""
         if budget is not None:
             if budget[0] <= 0:
                 return None
@@ -265,7 +318,7 @@ class _Uia:
         node.actions = self._actions(element)
         node.interfaces = [COMPONENT] + ([ACTION] if node.actions else [])
         self._text(node, element, kind)
-        if budget is None or (not node.shown and node.ref[0] != "hwnd"):
+        if budget is None or not (node.shown or root):
             return node
         try:
             children = element.GetCachedChildren()
@@ -584,6 +637,16 @@ class Accessibility:
 
     async def tree(self, ref: Ref, *, max_nodes: int = MAX_NODES) -> Node:
         return await self._call(self._uia.tree, ref, max_nodes)
+
+    async def documents(self, ref: Ref, *, max_nodes: int = 3000) -> tuple[list[Node], list[Node]]:
+        return await self._call(self._uia.documents, ref, max_nodes)
+
+    async def document_url(self, ref: Ref) -> str:
+        """The address of a web page; "" if not known (a tab behind has no page published)."""
+        try:
+            return str(await self._call(self._uia.document_url, ref))
+        except Exception:
+            return ""
 
     async def element(self, ref: Ref) -> Node:
         return await self._call(self._uia.fresh, ref)

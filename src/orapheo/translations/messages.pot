@@ -4827,11 +4827,6 @@ msgstr ""
 msgid "Application par défaut du système ({name})"
 msgstr ""
 
-#. en: Gmail (in the browser) — not yet on Windows
-#: orapheo/ui/settings.py:1946
-msgid "Gmail (dans le navigateur) — pas encore sous Windows"
-msgstr ""
-
 #. en: Gmail (in the browser)
 #: orapheo/ui/settings.py:1949
 msgid "Gmail (dans le navigateur)"

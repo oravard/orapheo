@@ -135,14 +135,7 @@ def copy(text: str) -> None:
     """Put text in the clipboard. wl-copy stays in the background to serve it: its output is not
     captured (reading it would wait for that process to end)."""
     if WINDOWS:
-        from orapheo.platform.base import PlatformError
-        from orapheo.platform.windows.clipboard import copy_text
-
-        try:
-            copy_text(text)
-        except (PlatformError, OSError) as exc:
-            raise ClipboardUnavailable(str(exc)) from exc
-        return
+        return _windows("copy_text", text)
     try:
         result = subprocess.run(
             ["wl-copy", "--type", "text/plain;charset=utf-8"],
@@ -159,13 +152,23 @@ def copy(text: str) -> None:
         raise ClipboardUnavailable(f"wl-copy : code {result.returncode}")
 
 
+def _windows(action: str, *args) -> None:
+    from orapheo.platform.base import PlatformError
+    from orapheo.platform.windows import clipboard
+
+    try:
+        getattr(clipboard, action)(*args)
+    except (PlatformError, OSError) as exc:
+        raise ClipboardUnavailable(str(exc)) from exc
+
+
 def copy_files(paths: list) -> None:
-    """Put files in the clipboard as a file manager does (a list of their addresses): pasted in
-    a web page, they come as files (Gmail attaches them). Linux only."""
+    """Put files in the clipboard as a file manager does (a list of their addresses; of their
+    paths on Windows): pasted in a web page, they come as files (Gmail attaches them)."""
     from pathlib import Path
 
     if WINDOWS:
-        raise ClipboardUnavailable("copie de fichiers pas encore possible sous Windows")
+        return _windows("copy_files", [str(Path(p).resolve()) for p in paths])
     uris = "".join(Path(p).resolve().as_uri() + "\r\n" for p in paths)
     _copy(uris.encode(), URI_LIST)
 
@@ -178,7 +181,9 @@ def restore(saved: Content) -> bool:
             copy(saved.text)
         elif saved.kind == "files":
             copy_files(saved.files)
-        elif saved.kind == "empty" and not WINDOWS:
+        elif saved.kind == "empty" and WINDOWS:
+            _windows("clear")
+        elif saved.kind == "empty":
             subprocess.run(
                 ["wl-copy", "--clear"],
                 timeout=TIMEOUT_S,
@@ -186,7 +191,7 @@ def restore(saved: Content) -> bool:
                 stderr=subprocess.DEVNULL,
             )
         else:
-            return saved.kind == "empty"
+            return False
     except (ClipboardUnavailable, OSError, subprocess.TimeoutExpired):
         return False
     return True
