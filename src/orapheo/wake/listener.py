@@ -43,7 +43,8 @@ above the room's level counts as speech, so that a request said from afar is not
 before and after, in standby or as a follow-up, is transcribed and compared with the language's
 list (« plus bas »): ``on_bare`` is given the command found (its keys are pressed); as a
 follow-up, the request's end waits for the utterance to be judged, and a command drops the
-request (it does not go to the model). Without ``on_bare`` (being measured), the commands heard
+request (it does not go to the model); misspelled by Whisper, it may be recognized by its sound
+(``bare_voice``, wake/bare_voice.py). Without ``on_bare`` (being measured), the commands heard
 are only noted in the trace. Two short
 words may sound like the name to the comparison with the user's takes (« plus bas » / « Jason »,
 seen on a laptop's microphone): the utterance is then held until Whisper has judged the alert,
@@ -73,6 +74,7 @@ from orapheo.wake.vad import FRAME, LevelGate
 
 if TYPE_CHECKING:
     from orapheo.dictation.stream import StreamingDictation
+    from orapheo.wake.bare_voice import CommandVoice
     from orapheo.wake.trace import WakeTrace
     from orapheo.wake.voice import VoiceMatcher
 
@@ -149,6 +151,7 @@ class WakeListener:
         bare: Callable[[np.ndarray], str] | None = None,
         bare_commands: tuple = (),
         on_bare: Callable[[object], None] | None = None,
+        bare_voice: CommandVoice | None = None,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
@@ -165,7 +168,8 @@ class WakeListener:
         transcription of a short utterance said alone (its ``details`` attribute, if any, gives
         Whisper's scores), compared with ``bare_commands`` (wake/bare.py); ``on_bare`` is
         given the command found (a ``BareCommand``), on the listening thread; without it, the
-        commands are only observed."""
+        commands are only observed; ``bare_voice``: the sounds of the commands recognized so far,
+        compared with an utterance whose text is not a command."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -182,6 +186,7 @@ class WakeListener:
         self._bare = bare if bare_commands else None
         self._bare_commands = tuple(bare_commands)
         self._on_bare = on_bare if self._bare is not None else None
+        self._bare_voice = bare_voice if self._bare is not None else None
         self._isolated = IsolatedUtterance()
         self.last_capture: str | None = None  # the trace's id of the capture just ended
         self._dictation: StreamingDictation | None = None
@@ -250,7 +255,7 @@ class WakeListener:
 
     def drop_voice(self) -> None:
         """The comparison is unavailable: the name is looked for by transcription."""
-        self._voice = None
+        self._voice = self._bare_voice = None  # (the same encoder)
 
     @property
     def capturing(self) -> bool:
@@ -469,7 +474,15 @@ class WakeListener:
             return
         if generation != self._generation:  # a key was pressed meanwhile
             return
-        command = bare_command(text, self._bare_commands)
+        command = written = bare_command(text, self._bare_commands)
+        distance = None
+        if command is None and self._bare_voice is not None:  # misspelled? Its sound tells
+            try:
+                command, distance = self._bare_voice.guess(audio, self._bare_commands)
+            except Exception:
+                log.exception("Command without the name not compared by its sound")
+            if generation != self._generation:
+                return
         acted = command is not None and self._on_bare is not None
         # Only shown with ``orapheo -v``, in the terminal (and in the trace with ``--wake-trace``).
         if command is None:
@@ -484,6 +497,25 @@ class WakeListener:
                 self._on_bare(command)
             except Exception:
                 log.exception("Command without the name not done")
+        self._trace_bare(audio, text, command, written is None, distance, acted, state, speech_s, level_db)
+        if written is not None and self._bare_voice is not None:
+            try:
+                self._bare_voice.learn(audio, speech_s, text, self._bare_commands)
+            except Exception:
+                log.exception("Sound of the command without the name not kept")
+
+    def _trace_bare(
+        self,
+        audio: np.ndarray,
+        text: str,
+        command,
+        by_voice: bool,
+        distance: float | None,
+        acted: bool,
+        state: str | None,
+        speech_s: float,
+        level_db: float | None,
+    ) -> None:
         if self._trace is None:
             return
         details = getattr(self._bare, "details", None) or {}
@@ -500,6 +532,8 @@ class WakeListener:
             heard=text,
             clip=audio,
             **({"acted": acted} if self._on_bare is not None else {}),
+            **({} if distance is None else {"distance": round(distance, 3)}),
+            **({"by_voice": True} if command is not None and by_voice else {}),
         )
 
     def _drop_follow_up(self) -> None:

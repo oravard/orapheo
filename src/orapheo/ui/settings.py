@@ -85,11 +85,14 @@ from orapheo.desktop.recommended import (
     chosen_app,
     recommended_installed,
 )
+from orapheo.i18n import get_rules
 from orapheo.pasted_servers import PasteError, parse_servers
 from orapheo.translations import N_, tr
 from orapheo.tts import azure, openrouter, pocket
 from orapheo.userdirs import normalize
 from orapheo.version import version_label
+
+BARE_WORDS = 4  # a command without the name longer than this lasts too long (BareOptions.max_s)
 
 LANGUAGES = [
     ("fr", "Français"),
@@ -289,7 +292,8 @@ class SettingsDialog(QDialog):
         self._tabs = tabs = QTabWidget()
         tabs.addTab(self._dictation_tab(), tr("Dictée"))
         tabs.addTab(self._engine_tab(), tr("Transcription"))
-        tabs.addTab(self._input_tab(), tr("Écoute"))
+        self._listening_page = self._input_tab()
+        tabs.addTab(self._listening_page, tr("Écoute"))
         tabs.addTab(self._llm_tab(), tr("Commandes vocales"))
         tabs.addTab(self._permissions_tab(), tr("Autorisations"))
         tabs.addTab(self._desktop_tab(), tr("Bureau"))
@@ -354,6 +358,7 @@ class SettingsDialog(QDialog):
         self.language = _combo(list(LANGUAGES))
         self.language.currentIndexChanged.connect(self._update_language_note)
         self.language.currentIndexChanged.connect(self._follow_language_voice)
+        self.language.currentIndexChanged.connect(self._update_bare_widgets)
         form.addRow(tr("Langue :"), self.language)
         self.language_note = QLabel(
             tr(
@@ -597,7 +602,7 @@ class SettingsDialog(QDialog):
             tr("Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom.")
         )
         form.addRow(tr("Suite sans le prénom :"), self.wake_follow_up)
-        self.wake_bare = QCheckBox(tr("« Plus haut », « plus bas » dits seuls, sans le prénom"))
+        self.wake_bare = QCheckBox(tr("Changer de page par quelques mots dits seuls, sans le prénom"))
         self.wake_bare.setToolTip(
             tr(
                 "Page précédente ou suivante dans la fenêtre au premier plan. Les mots doivent être "
@@ -605,12 +610,79 @@ class SettingsDialog(QDialog):
             )
         )
         form.addRow(tr("Commandes sans le prénom :"), self.wake_bare)
+        self.bare_phrases = {"pageup": QLineEdit(), "pagedown": QLineEdit()}
+        for field in self.bare_phrases.values():
+            field.setToolTip(
+                tr(
+                    "Des mots courants, deux syllabes au moins, qui ne ressemblent pas à ceux de l'autre "
+                    "commande. Plusieurs possibilités : les séparer par des virgules. Vide : les mots "
+                    "d'origine."
+                )
+            )
+            field.textChanged.connect(self._update_bare_widgets)
+        form.addRow(tr("Page précédente, dire :"), self.bare_phrases["pageup"])
+        form.addRow(tr("Page suivante, dire :"), self.bare_phrases["pagedown"])
+        self.bare_note = QLabel()
+        self.bare_note.setWordWrap(True)
+        self.bare_note.setStyleSheet("color:#e8590c")
+        form.addRow("", self.bare_note)
+        self.wake_bare.toggled.connect(self._update_bare_widgets)
+        self.wake_enabled.toggled.connect(self._update_bare_widgets)
+        self.wake_name.textChanged.connect(self._update_bare_widgets)
         for widget in (
             self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
             self.voice_record, self.wake_tone, self.wake_bare,
         ):  # fmt: skip
             self.wake_enabled.toggled.connect(widget.setEnabled)
         return page
+
+    def _bare_result(self) -> dict[str, list[str]]:
+        """The user's words per command; none where they are the language's own."""
+        from orapheo.wake.names import tokens
+
+        own = {c.keys: list(c.phrases) for c in get_rules(self.language.currentData()).bare_commands}
+        result = {}
+        for keys, field in self.bare_phrases.items():
+            phrases = [" ".join(p.split()) for p in field.text().split(",") if tokens(p)]
+            same = [tokens(p) for p in phrases] == [tokens(p) for p in own.get(keys, [])]
+            result[keys] = [] if same else phrases
+        return result
+
+    def bare_problem(self) -> tuple[bool, str]:
+        """What is wrong with the words of the commands without the name, and whether they
+        cannot be saved that way."""
+        from orapheo.wake.names import tokens
+
+        if not (self.wake_enabled.isChecked() and self.wake_bare.isChecked()):
+            return False, ""
+        result = self._bare_result()
+        own = {c.keys: c.phrases for c in get_rules(self.language.currentData()).bare_commands}
+        words = {keys: [tokens(p) for p in phrases or own.get(keys, ())] for keys, phrases in result.items()}
+        if any(w in words["pagedown"] for w in words["pageup"]):
+            return True, tr("Les deux commandes ont les mêmes mots : choisissez-en d'autres pour l'une.")
+        name = tokens(self._wake_name())
+        for phrases in result.values():
+            for phrase in phrases:
+                said = tokens(phrase)
+                if name and any(said[i : i + len(name)] == name for i in range(len(said))):
+                    return True, tr("« {phrase} » contient le prénom de l'assistant.").format(phrase=phrase)
+                if len(said) > BARE_WORDS:
+                    return False, tr(
+                        "« {phrase} » est long : au-delà d'environ une seconde de parole, ces mots ne "
+                        "seront pas reconnus."
+                    ).format(phrase=phrase)
+        return False, ""
+
+    def _update_bare_widgets(self) -> None:
+        for command in get_rules(self.language.currentData()).bare_commands:
+            if command.keys in self.bare_phrases:
+                self.bare_phrases[command.keys].setPlaceholderText(", ".join(command.phrases))
+        used = self.wake_enabled.isChecked() and self.wake_bare.isChecked()
+        for field in self.bare_phrases.values():
+            field.setEnabled(used)
+        problem = self.bare_problem()[1]
+        self.bare_note.setText(problem)
+        self.bare_note.setVisible(bool(problem))
 
     def _wake_name(self) -> str:
         return " ".join(self.wake_name.text().split()) or self._config.wake.name
@@ -1101,6 +1173,10 @@ class SettingsDialog(QDialog):
             self._tabs.setCurrentWidget(self._desktop_page)
             self._show_gmail_result(False, problem)
             self.gmail.setFocus()
+            return
+        if self.bare_problem()[0]:
+            self._tabs.setCurrentWidget(self._listening_page)
+            self.bare_phrases["pageup"].setFocus()
             return
         super().accept()
 
@@ -2141,6 +2217,10 @@ class SettingsDialog(QDialog):
         self.wake_follow_up.setValue(round(c.wake.follow_up_s))
         self.wake_tone.setChecked(c.wake.wake_tone)
         self.wake_bare.setChecked(c.wake.bare_commands == "on")
+        for keys, field in self.bare_phrases.items():
+            phrases = c.wake.bare_phrases.get(keys) or []
+            field.setText(phrases if isinstance(phrases, str) else ", ".join(phrases))
+        self._update_bare_widgets()
         self._update_voice_status()
         for widget in (
             self.wake_name, self.wake_end_finished, self.wake_end_unfinished, self.wake_follow_up,
@@ -2216,6 +2296,7 @@ class SettingsDialog(QDialog):
             c.wake.bare_commands = "on"
         elif c.wake.bare_commands == "on":  # ("observe", for measurements, kept)
             c.wake.bare_commands = "off"
+        c.wake.bare_phrases = {**c.wake.bare_phrases, **self._bare_result()}
         c.wake.end_finished_s = round(self.wake_end_finished.value(), 1)
         c.wake.end_unfinished_s = max(c.wake.end_finished_s, round(self.wake_end_unfinished.value(), 1))
         # One cue doubts: in between (kept when it already is)

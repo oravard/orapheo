@@ -8,7 +8,8 @@ import pytest
 from orapheo.audio.wav import SAMPLE_RATE
 from orapheo.i18n import get_rules
 from orapheo.wake import trace as t
-from orapheo.wake.bare import IsolatedUtterance, bare_command
+from orapheo.wake.bare import IsolatedUtterance, bare_command, user_commands
+from orapheo.wake.bare_voice import KEPT, CommandVoice
 from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions
 from orapheo.wake.vad import FRAME
 from orapheo.wake.voice import Alert
@@ -114,7 +115,7 @@ class FakeMatcher:
 class Harness:
     def __init__(
         self, tmp_path, answers, *, names=(), text=False, alerts=None, confirms=(), act=False,
-        judge=None, **options,
+        judge=None, voice=None, **options,
     ):  # fmt: skip
         self.answers = list(answers)
         self.done = []
@@ -142,6 +143,7 @@ class Harness:
             bare_commands=get_rules("fr").bare_commands,
             on_bare=(lambda command: self.done.append(command.keys)) if act else None,
             judge=judge,
+            bare_voice=voice,
         )
 
     def feed(self, *parts):
@@ -304,3 +306,111 @@ def test_statistics_of_commands_done():
     text = "\n".join(t.wake_stats(records))
     assert "Commandes sans prénom : 2 énoncés courts isolés transcrits" in text
     assert ", touches envoyées 1" in text
+
+
+# --- the user's own words, and the sound of the commands ------------------------------------
+
+
+def test_the_users_words_replace_the_languages():
+    commands = get_rules("fr").bare_commands
+    own = user_commands(commands, {"pageup": [], "pagedown": ["  descends ", "page suivante", "…"]})
+    assert [c.phrases for c in own] == [("plus haut",), ("descends", "page suivante")]
+    assert bare_command("Descends !", own).keys == "pagedown" and bare_command("Plus bas.", own) is None
+    assert user_commands(commands, {"pagedown": "descends, en bas"})[1].phrases == ("descends", "en bas")
+    assert user_commands(commands, {}) == commands
+
+
+def tone_encoder(audio):
+    """Stands for the voice encoder: each 20 ms told by its strongest frequencies."""
+    frames = audio[: len(audio) // 320 * 320].reshape(-1, 320)
+    spectrum = np.abs(np.fft.rfft(frames * np.hanning(320), axis=1)).astype(np.float32)
+    return np.concatenate([spectrum, np.full((len(frames), 1), 0.5, dtype=np.float32)], axis=1)
+
+
+def said(*tones, length=0.4):
+    """An utterance as IsolatedUtterance gives it: 0.3 s before, the words, 0.608 s after."""
+    n = int(length / len(tones) * SAMPLE_RATE)
+    words = [0.6 * np.sin(2 * np.pi * f * np.arange(n) / SAMPLE_RATE) for f in tones]
+    return np.concatenate([np.zeros(4800), *words, np.zeros(19 * FRAME)]).astype(np.float32)
+
+
+UP, DOWN, OTHER = (400, 900), (400, 2500), (3500, 5000)
+
+
+def learned(path, up=3, down=3):
+    commands = get_rules("fr").bare_commands
+    voice = CommandVoice(tone_encoder, path)
+    for _ in range(up):
+        voice.learn(said(*UP), 0.4, "Plus haut.", commands)
+    for _ in range(down):
+        voice.learn(said(*DOWN), 0.4, "plus bas", commands)
+    return voice, commands
+
+
+def test_a_command_is_recognized_by_its_sound(tmp_path):
+    voice, commands = learned(tmp_path / "takes.npz")
+    for tones, keys in ((UP, "pageup"), (DOWN, "pagedown")):
+        command, distance = voice.guess(said(*tones, length=0.44), commands)
+        assert command.keys == keys and distance < 0.2
+    command, distance = voice.guess(said(*OTHER), commands)
+    assert command is None and distance > 0.2
+
+
+def test_its_sound_needs_three_takes(tmp_path):
+    voice, commands = learned(tmp_path / "takes.npz", up=2, down=0)
+    assert voice.guess(said(*UP), commands) == (None, None)
+    voice.learn(said(*UP), 0.4, "plus haut", commands)
+    assert voice.guess(said(*UP), commands)[0].keys == "pageup"
+
+
+def test_the_sounds_are_kept_the_last_ones_only(tmp_path):
+    path = tmp_path / "data" / "takes.npz"
+    _, commands = learned(path, up=KEPT + 3)
+    again = CommandVoice(tone_encoder, path)
+    assert {p: len(t) for p, t in again.takes.items()} == {"plus haut": KEPT, "plus bas": 3}
+    assert again.guess(said(*DOWN), commands)[0].keys == "pagedown"
+    path.write_bytes(b"broken")
+    assert CommandVoice(tone_encoder, path).takes == {}
+
+
+def test_the_sounds_of_words_no_longer_used_are_forgotten(tmp_path):
+    voice, commands = learned(tmp_path / "takes.npz")
+    own = user_commands(commands, {"pagedown": ["descends"]})
+    assert voice.guess(said(*DOWN), own)[0] is None
+    voice.learn(said(*OTHER), 0.4, "Descends.", own)
+    assert set(CommandVoice(tone_encoder, voice.path).takes) == {"plus haut", "descends"}
+
+
+class FakeVoice:
+    def __init__(self, keys=None, distance=0.15):
+        self.keys, self.distance, self.lessons = keys, distance, []
+
+    def guess(self, audio, commands):
+        return next((c for c in commands if c.keys == self.keys), None), self.distance
+
+    def learn(self, audio, speech_s, text, commands):
+        self.lessons.append(text)
+
+
+def test_misspelled_but_recognized_by_its_sound(tmp_path):
+    voice = FakeVoice("pagedown")
+    h = Harness(tmp_path, ["C'est bon.", "Plus haut."], act=True, voice=voice)
+    h.feed(silence(1), speech(0.4), silence(1.5), speech(0.4), silence(1.5))
+    assert h.done == ["pagedown", "pageup"]
+    first, second = h.lines("bare")
+    assert first["by_voice"] is True and first["distance"] == 0.15 and first["acted"] is True
+    assert "by_voice" not in second and "distance" not in second
+    assert voice.lessons == ["Plus haut."]  # only what was transcribed is learned
+
+
+def test_neither_transcribed_nor_alike(tmp_path):
+    h = Harness(tmp_path, ["Merci."], act=True, voice=FakeVoice(None, 0.31))
+    h.feed(silence(1), speech(0.4), silence(1.5))
+    (line,) = h.lines("bare")
+    assert h.done == [] and line["command"] is None and line["distance"] == 0.31 and "by_voice" not in line
+
+
+def test_a_failing_comparison_changes_nothing(tmp_path):
+    h = Harness(tmp_path, ["Merci.", "Plus bas."], act=True, voice=object())  # (no such methods)
+    h.feed(silence(1), speech(0.4), silence(1.5), speech(0.4), silence(1.5))
+    assert h.done == ["pagedown"] and len(h.lines("bare")) == 2

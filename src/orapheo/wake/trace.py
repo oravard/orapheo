@@ -25,7 +25,9 @@ Lines (``kind``):
   nothing but the dictation's vocabulary (Whisper writes it on noise).
 - ``bare``: a short utterance said alone, transcribed to look for a command without the name
   (wake/bare.py): the command it is (or none), whether its keys were pressed (``acted``,
-  absent when only observed), the listening's state, its length and level, Whisper's scores.
+  absent when only observed), the listening's state, its length and level, Whisper's scores;
+  its ``distance`` to the commands heard before when Whisper wrote none (wake/bare_voice.py),
+  ``by_voice`` when that told the command.
 - ``muted``: a template set aside for the session (it sounds like the room's noise).
 
 Each line has the wall-clock ``time`` (milliseconds), to put two computers' traces side by side.
@@ -423,6 +425,9 @@ def _bare_stats(bare: list[dict[str, Any]], heard: float, speech: float) -> list
                 f"{BARE_STATES.get(s, s)} {n}" for s, n in sorted(states.items(), key=lambda kv: -kv[1])
             )
         )
+        by_voice = sum(1 for b in found if b.get("by_voice"))
+        if by_voice:
+            lines.append(f"  dont {by_voice} au son seulement (mal transcrits par Whisper)")
         lines.append(f"  durée {_spread((b.get('speech_s') for b in found), 2)} s")
         above = [
             b["level_db"] - b["floor_db"]

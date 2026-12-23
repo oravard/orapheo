@@ -480,10 +480,25 @@ class DictationService:
             dictation=self._dictation_for,
             trace=self._wake_trace,
             bare=bare,
-            bare_commands=get_rules(self.config.language).bare_commands if bare is not None else (),
+            bare_commands=self._bare_commands() if bare is not None else (),
             on_bare=self._on_bare_command if self.config.wake.bare_commands == "on" else None,
+            bare_voice=self._make_bare_voice(voice) if bare is not None else None,
         )
         return listener
+
+    def _bare_commands(self) -> tuple:
+        from orapheo.wake.bare import user_commands
+
+        return user_commands(get_rules(self.config.language).bare_commands, self.config.wake.bare_phrases)
+
+    def _make_bare_voice(self, voice):
+        """The commands without the name recognized by their sound too, with the encoder that
+        looks for the name (``voice``); None without it (not loaded for this alone: 107 MB)."""
+        if voice is None:
+            return None
+        from orapheo.wake.bare_voice import CommandVoice
+
+        return CommandVoice(voice.stream.encoder)
 
     def _make_bare(self, engine: SttEngine):
         """The transcription of a short utterance said alone, looking for a command without the

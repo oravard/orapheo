@@ -1108,3 +1108,48 @@ def test_settings_a_pasted_block_of_a_catalog_server_adds_its_card(qapp, monkeyp
     # a name of the catalog, another program: still refused
     block = '{"mcpServers": {"symbolical": {"command": "uvx", "args": ["autre-mcp"]}}}'
     assert dialog.add_pasted(block).startswith("Le nom « symbolical » est déjà pris")
+
+
+def test_the_words_of_the_commands_without_the_name(qapp, tmp_path):
+    from orapheo.config import load_config, save_config
+
+    c = Config()
+    c.wake.enabled = True
+    dialog = SettingsDialog(c, microphones=[])
+    up, down = dialog.bare_phrases["pageup"], dialog.bare_phrases["pagedown"]
+    assert not down.isEnabled() and down.placeholderText() == "plus bas"
+    assert dialog.result_config().wake == c.wake
+    dialog.wake_bare.setChecked(True)
+    assert down.isEnabled()
+    down.setText(" descends,  page  suivante, ")
+    up.setText("Plus haut")  # the language's own: nothing to save
+    result = dialog.result_config()
+    assert result.wake.bare_phrases == {"pageup": [], "pagedown": ["descends", "page suivante"]}
+    path = tmp_path / "config.toml"
+    save_config(result, path)
+    assert load_config(path).wake.bare_phrases == result.wake.bare_phrases
+    assert SettingsDialog(result, microphones=[]).bare_phrases["pagedown"].text() == "descends, page suivante"
+    down.setText("")
+    save_config(dialog.result_config(), path)  # back to the language's words
+    assert "bare_phrases" not in path.read_text() and load_config(path).wake.bare_phrases["pagedown"] == []
+
+
+def test_words_that_cannot_serve_are_refused(qapp):
+    c = Config()
+    c.wake.enabled, c.wake.bare_commands = True, "on"
+    dialog = SettingsDialog(c, microphones=[])
+    up, down = dialog.bare_phrases["pageup"], dialog.bare_phrases["pagedown"]
+    assert dialog.bare_problem() == (False, "") and dialog.bare_note.isHidden()
+    up.setText("Plus bas !")  # the other command's
+    assert dialog.bare_problem()[0] and "mêmes mots" in dialog.bare_note.text()
+    dialog.accept()
+    assert dialog.result() == 0  # still open
+    up.setText("Jason monte")
+    assert dialog.bare_problem()[0]
+    up.setText("va un peu plus haut dans la page")  # only a warning
+    assert not dialog.bare_problem()[0] and dialog.bare_note.text()
+    up.setText("monte")
+    down.setText("descends")
+    assert dialog.bare_problem() == (False, "")
+    dialog.accept()
+    assert dialog.result() == 1

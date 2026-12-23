@@ -534,11 +534,13 @@ class FakeListener:
         bare=None,
         bare_commands=(),
         on_bare=None,
+        bare_voice=None,
     ):
         self.name, self.detect, self.on_event, self.busy, self.options = name, detect, on_event, busy, options
         self.load, self.judge, self.retract = load, judge, retract
         self.voice, self.confirm, self.dictation, self.trace = voice, confirm, dictation, trace
         self.bare, self.bare_commands, self.on_bare = bare, bare_commands, on_bare
+        self.bare_voice = bare_voice
         self.last_capture = None
         self.last_start = self.last_end = None
         self.named = self.dictating = False
@@ -625,6 +627,21 @@ def test_commands_without_the_name_press_their_keys(fakes, monkeypatch, mode):
         return
     wake.on_bare(wake.bare_commands[1])
     assert pressed == ["pagedown"]
+
+
+def test_commands_without_the_name_in_the_users_words(fakes, monkeypatch):
+    import orapheo.wake.listener as listener
+
+    FakeListener.instances = []
+    monkeypatch.setattr(listener, "WakeListener", FakeListener)
+    config = Config()
+    config.wake.enabled = True
+    config.wake.bare_commands = "on"
+    config.wake.bare_phrases["pagedown"] = ["descends", "page suivante"]
+    loaded([], config)
+    (wake,) = FakeListener.instances
+    assert [c.phrases for c in wake.bare_commands] == [("plus haut",), ("descends", "page suivante")]
+    assert wake.bare_voice is None  # the name is not recorded: its encoder is not loaded
 
 
 def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):

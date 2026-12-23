@@ -12,12 +12,17 @@ the model as a request. ``"observe"`` (the first stage, kept for measurements): 
 heard are only noted in the wake trace (``orapheo journal --stats``). Measured on 21 December
 2026 (about 7 hours of standby on two computers, conversations and television in the room): no
 false alarm.
+
+The words are the language's (``LanguageRules.bare_commands``) unless the user chose others
+(``[wake.bare_phrases]``, :func:`user_commands`). A command Whisper misspells may still be
+recognized by its sound (wake/bare_voice.py).
 """
 
 from __future__ import annotations
 
 import collections
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -101,6 +106,19 @@ class IsolatedUtterance:
         self.speech_s = self._span
         self.level_db = 10.0 * float(np.log10(np.mean(self._energy) + 1e-12))
         return np.concatenate(frames)
+
+
+def user_commands(commands: tuple, phrases: Mapping[str, object]) -> tuple:
+    """``commands`` with the user's own words: ``phrases`` gives, per command (its keys), the
+    phrases replacing the language's; none: the language's are kept."""
+    out = []
+    for command in commands:
+        own = phrases.get(command.keys) or ()
+        if isinstance(own, str):  # (written by hand in config.toml)
+            own = own.split(",")
+        own = tuple(p for p in (" ".join(str(p).split()) for p in own) if tokens(p))
+        out.append(replace(command, phrases=own) if own else command)
+    return tuple(out)
 
 
 def bare_command(text: str, commands) -> object | None:

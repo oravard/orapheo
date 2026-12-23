@@ -278,6 +278,13 @@ def test_real_names_and_other_words_are_not_confirmed(heard):
         ("ouvre le dossier.", True),  # Whisper copying its prompt on noise
         ("ouvre le dossier Documents. jason, ouvre le", True),
         ("Ouvre le dossier Documents.", True),
+        # Whisper going on after the copied words (measurement day of 21 December)
+        ("ouvre le dossier. jason, ouvre le dossier.", True),
+        ("ouvre le dossier, c'est parti.", True),
+        ("ouvre le dossier et c'est du coup.", True),
+        ("ouvre le dossier Téléchargements.", True),  # checked again, kept if really said
+        ("ouvre le", True),
+        ("ouvre le navigateur.", False),
         ("ouvre", False),  # one word only
         ("ouvre la fenêtre.", False),
         ("ferme le dossier.", False),

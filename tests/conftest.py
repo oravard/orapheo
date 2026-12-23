@@ -8,7 +8,7 @@ import pytest
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/orapheo-tests"
 # Nor the compositor: the window list and window activation (desktop/wayland.py).
 os.environ["WAYLAND_DISPLAY"] = "/nonexistent/orapheo-tests-wayland"
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["QT_QPA_PLATFORM"] = "offscreen"  # forced: the desktop session may set "wayland;xcb"
 # On Windows, the window list is asked to Windows itself: kept away too (desktop/wayland.py).
 os.environ["ORAPHEO_TESTS_NO_DESKTOP"] = "1"
 

@@ -181,6 +181,7 @@ name = "Jason"
 follow_up_s = 6.0                # after an answer, a follow-up without saying the name again
 max_request_s = 45.0             # a longer hands-free request is dropped (not sent)
 bare_commands = "off"            # "on": “scroll up” / “scroll down” said alone, without the name
+# bare_phrases = { pageup = ["go up"], pagedown = ["go down"] }   # other words for these commands
 
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows: clipboard | sendinput)
@@ -326,7 +327,7 @@ Each command is recorded in `~/.local/state/orapheo/actions.jsonl` (on the compu
 
 Off by default (“Listening” tab). In standby, the assistant only waits for its name: recorded once in the user's voice (“Record my voice…”: the name said near the microphone, at the usual place and from afar), it is recognized even in the middle of a sentence and from afar, then confirmed by Whisper. A request is sent when the sentence is finished, judged by the intonation (Smart Turn) and the text, not by silence alone; speaking again within a second completes it. After an answer, a few seconds allow a follow-up without saying the name again.
 
-Commands without the name (“Commands without the name” box, “Listening” tab, off by default): “scroll up” and “scroll down”, said alone with a silence before and after, press Page Up and Page Down in the window in front, without the model. Said within a sentence, they do not count (no false alarm measured in seven hours of standby, with conversations and television in the room). Right after an answer, they take precedence over the follow-up without the name.
+Commands without the name (“Commands without the name” box, “Listening” tab, off by default): “scroll up” and “scroll down”, said alone with a silence before and after, press Page Up and Page Down in the window in front, without the model. Said within a sentence, they do not count (no false alarm measured in seven hours of standby, with conversations and television in the room). Right after an answer, they take precedence over the follow-up without the name. Their words can be chosen under the box (several per command, separated by commas). When the name is recognized in your voice, the assistant also remembers the sound of the last commands recognized (12 per phrase, on this computer, `~/.local/share/orapheo/bare-commands.npz`): from the third on, a “scroll down” misspelled by the transcription is recognized by its resemblance.
 
 Main keywords (in English): “Jason” alone (waits for the request), “Jason, dictation” / “Jason, I'm done” (streaming dictation), “never mind” (stops everything), “yes” / “no” (confirmation), “Jason, stop listening” (turns standby off; it is reopened only from the menu, or with the command key and “resume listening”), “new conversation”. The key always wins. The cheat sheet (“Jason, help”) lists them all.
 

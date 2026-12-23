@@ -117,6 +117,9 @@ class WakeConfig:
     # notes the commands heard in the wake trace (orapheo journal --stats), for measurements.
     # Both transcribe the short utterances said alone (on this computer, then forgotten).
     bare_commands: Literal["off", "observe", "on"] = "off"
+    # The words of these commands, chosen by the user (none: the language's, « plus haut »,
+    # « plus bas »); several per command are possible.
+    bare_phrases: dict[str, list[str]] = field(default_factory=lambda: {"pageup": [], "pagedown": []})
 
 
 @dataclass
