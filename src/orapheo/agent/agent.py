@@ -180,7 +180,9 @@ PLAN_RULE = (
 
 
 DOCUMENT_RULE = (
-    "\nRelire, corriger ou résumer un document : read_document (tout son texte, depuis le fichier ; le "
+    "\nUn document ouvert dans une application dont tu as les outils (LibreOffice, WordCraft) : le "
+    "lire et le corriger avec eux seuls, selon leurs consignes, pas avec les outils qui suivent. Sinon, "
+    "relire, corriger ou résumer un document : read_document (tout son texte, depuis le fichier ; le "
     "titre de sa fenêtre donne son nom). Le corriger : save_corrected_copy avec toutes les fautes "
     "trouvées (orthographe, grammaire, accords, conjugaison, ponctuation ; sans reformuler), jamais "
     "dans sa fenêtre ni en écrasant l'original ; la copie « (corrigé) » sert pour la suite (PDF, "

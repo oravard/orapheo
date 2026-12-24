@@ -34,6 +34,10 @@ The keys can be changed in the settings (“Listening” tab). The system tray i
 
 **GNOME** does not show system tray icons without an extension (Ubuntu comes with it, Fedora and Debian do not). Orapheo notices it when it starts and offers to install [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/): GNOME downloads it once you agree. Another way: `sudo dnf install gnome-shell-extension-appindicator` (or `apt`), then log out and log in again; Orapheo then offers to turn it on.
 
+GNOME does not tell either which windows are open, nor which one is in front (“correct this document”, “close that”). Orapheo offers the [Window Calls](https://extensions.gnome.org/extension/4724/window-calls/) extension in the same way. Please note: with it, the other programs of the session can also read the window titles, move the windows and close them.
+
+A GNOME extension only works with the GNOME versions it names. Orapheo checks it before installing one, and tells you after a GNOME update. Without Window Calls, it asks the applications through accessibility: the window in front is known for LibreOffice, Firefox and GNOME's applications, not for VSCodium, and it can neither switch windows nor close them.
+
 ## Installing from the beta archive
 
 This is how to install the assistant on another computer, without the repository or the development tools. The archive holds the sources, the exact versions of the libraries (those of `uv.lock`), the installer for the system and its notice; no key and no settings.

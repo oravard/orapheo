@@ -205,7 +205,8 @@ async def save_corrected_copy(
     """Enregistrer une copie corrigée d'un document à côté de l'original, nommée « nom (corrigé) » : \
 l'original n'est jamais modifié et la mise en forme (gras, titres, listes) est gardée. Pour \
 corriger les fautes ou modifier un passage d'un document : read_document, puis cet outil avec \
-toutes les corrections. Dire ensuite à l'utilisateur le nom de la copie."""
+toutes les corrections. Pas pour un document ouvert dans une application dont les outils sont \
+offerts (LibreOffice, WordCraft) : le corriger avec eux. Dire ensuite à l'utilisateur le nom de la copie."""
     target = _find(path)
     await _refuse_unsaved(target)
     items = [Correction(c.find, c.replace, c.paragraph, c.all) for c in corrections]

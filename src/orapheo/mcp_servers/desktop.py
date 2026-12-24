@@ -243,6 +243,9 @@ contenu est lisible avec read_window."""
         readable = published is not None and _published(w, published, windows) is not None
         flags.append("contenu lisible" if readable else "contenu non lisible")
         lines.append(f"- {_app_label(w)} « {w.title} » ({', '.join(flags)})")
+    if any(w.by_app for w in windows):
+        front = "" if windows[0].active else " ; celle au premier plan n'est pas connue"
+        return f"Fenêtres connues (d'autres peuvent être ouvertes{front}) :\n" + "\n".join(lines)
     return "Fenêtres ouvertes :\n" + "\n".join(lines)
 
 

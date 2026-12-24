@@ -47,7 +47,8 @@ After the installation
   1. If the script asks for it, log out and log in again (input group).
   2. Start Orapheo from the applications menu. On GNOME, it offers to install the
      AppIndicator extension: without it, GNOME does not show its icon (starting Orapheo
-     a second time then opens its settings).
+     a second time then opens its settings). It then offers the Window Calls extension:
+     without it, it knows little of the open windows and cannot switch between them.
   3. At the first start, the models are downloaded (about 2 GB in all). Internet is
      needed, and the first dictation takes a while to come.
   4. Icon in the system tray > « Settings… »:

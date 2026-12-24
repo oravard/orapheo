@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -28,6 +28,9 @@ from orapheo.desktop.applications import App, current_desktops, default_app_id, 
 from orapheo.desktop.recommended import ROLES, ROLES_BY_KEY, Role, chosen_app
 from orapheo.mcp_servers._common import OPENS, desktop_settings, launch_env
 from orapheo.userdirs import display_path, normalize
+
+if TYPE_CHECKING:
+    from orapheo.desktop.wayland import Window
 
 WINDOWS = os.name == "nt"  # launchers are Start menu entries, not .desktop files
 server = MCPServer("apps", log_level="WARNING")  # expected tool errors are not logged
@@ -495,6 +498,12 @@ def recovery_notice(title: str) -> str:
     return RECOVERY if any(t in title.lower() for t in RECOVERY_TITLES) else ""
 
 
+def _place(window: Window) -> str:
+    if window.active:
+        return " au premier plan"
+    return "" if window.by_app else " en arrière-plan"  # its application may just not tell
+
+
 def observe_opening(before: set[str] | None, name: str = "", wait_s: float = WINDOW_WAIT_S) -> str:
     """The window that opened for a file (or the one showing it, raised), told to the model."""
     from orapheo.desktop.wayland import WindowsUnavailable, list_windows
@@ -515,8 +524,7 @@ def observe_opening(before: set[str] | None, name: str = "", wait_s: float = WIN
         if window is None and new and time.monotonic() - start > 2:
             window = new[0]  # another title (a dialog, a window still being named)
         if window is not None:
-            where = "au premier plan" if window.active else "en arrière-plan"
-            return f" Fenêtre « {window.title} » ouverte {where}.{recovery_notice(window.title)}"
+            return f" Fenêtre « {window.title} » ouverte{_place(window)}.{recovery_notice(window.title)}"
         raised = [w for w in windows if w.active and key and key in normalize(w.title)]
         if raised and time.monotonic() - start > 1:  # already open: brought to the front
             return f" Déjà ouvert, au premier plan : « {raised[0].title} »."
@@ -540,6 +548,7 @@ def _observe_launch(app: App, before: set[str] | None, wait_s: float = WINDOW_WA
     if before is None:
         return ""
     stem = normalize(app.id.removesuffix(".desktop")) + " " + normalize(app.name)  # Windows: « Firefox »
+    windows: list[Window] = []
     start = time.monotonic()
     while time.monotonic() - start < wait_s:
         time.sleep(0.25)
@@ -550,11 +559,12 @@ def _observe_launch(app: App, before: set[str] | None, wait_s: float = WINDOW_WA
         new = [w for w in windows if w.id not in before]
         if new:
             window = next((w for w in new if w.active), new[0])
-            where = "au premier plan" if window.active else "en arrière-plan"
-            return f" Fenêtre « {window.title} » ouverte {where}.{recovery_notice(window.title)}"
+            return f" Fenêtre « {window.title} » ouverte{_place(window)}.{recovery_notice(window.title)}"
         mine = [w for w in windows if w.active and w.app_id and normalize(w.app_id) in stem]
         if mine and time.monotonic() - start > 2:  # single-instance program: its window raised
             return f" Fenêtre déjà ouverte, au premier plan : « {mine[0].title} »."
+    if any(w.by_app for w in windows):  # its application may just not tell
+        return ""
     return f" Aucune fenêtre apparue en {wait_s:.0f} s : le programme démarre peut-être encore."
 
 

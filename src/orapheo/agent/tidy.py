@@ -177,6 +177,8 @@ class Desktop:
                 found = wayland.list_windows()
         except (wayland.WindowsUnavailable, OSError):
             return None
+        if any(w.by_app for w in found):  # some are missing, and none could be closed
+            return None
         return [
             Seen("window", w.id, w.title, any(b in normalize(w.app_id or "") for b in BROWSERS))
             for w in found

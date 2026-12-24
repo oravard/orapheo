@@ -38,7 +38,8 @@ Après l'installation
   1. Si le script le demande, fermer la session puis la rouvrir (groupe input).
   2. Lancer Orapheo depuis le menu des applications. Sous GNOME, il propose d'installer
      l'extension AppIndicator : sans elle, GNOME n'affiche pas son icône (lancer Orapheo
-     une seconde fois ouvre alors sa configuration).
+     une seconde fois ouvre alors sa configuration). Il propose ensuite l'extension Window
+     Calls : sans elle, il connaît mal les fenêtres ouvertes et ne peut pas en changer.
   3. Au premier lancement, les modèles se téléchargent (environ 2 Go en tout). Il faut
      Internet, et la première dictée met du temps à arriver.
   4. Icône dans la barre système > « Configuration… » :

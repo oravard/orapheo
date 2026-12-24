@@ -34,6 +34,10 @@ Les touches se changent dans la configuration (onglet « Écoute »). L'icône d
 
 **GNOME** n'affiche pas les icônes de la barre système sans extension (Ubuntu la fournit, Fedora et Debian non). Orapheo le voit au lancement et propose d'installer [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) : GNOME la télécharge après votre accord. Autre moyen : `sudo dnf install gnome-shell-extension-appindicator` (ou `apt`), puis fermer et rouvrir la session ; Orapheo propose alors de l'activer.
 
+GNOME ne dit pas non plus quelles fenêtres sont ouvertes, ni laquelle est au premier plan (« corrige ce document », « ferme ça »). Orapheo propose de la même façon l'extension [Window Calls](https://extensions.gnome.org/extension/4724/window-calls/). À savoir : avec elle, les autres programmes de la session peuvent aussi lire les titres des fenêtres, les déplacer et les fermer.
+
+Une extension GNOME ne fonctionne qu'avec les versions de GNOME qu'elle annonce. Orapheo le vérifie avant de l'installer et le dit après une mise à jour de GNOME. Sans Window Calls, il se renseigne auprès des applications par l'accessibilité : la fenêtre au premier plan est connue pour LibreOffice, Firefox et les applications de GNOME, pas pour VSCodium, et il ne peut ni changer de fenêtre ni en fermer.
+
 ## Installation depuis l'archive bêta
 
 C'est la façon d'installer l'assistant sur un autre ordinateur, sans le dépôt ni les outils de développement. L'archive contient les sources, les versions exactes des bibliothèques (celles de `uv.lock`), l'installateur du système et sa notice ; aucune clé ni aucun réglage.

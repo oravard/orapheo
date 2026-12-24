@@ -14,6 +14,7 @@ import logging
 import os
 import shutil
 import time
+from collections.abc import Callable
 
 from orapheo.appdirs import state_dir
 from orapheo.translations import tr
@@ -32,8 +33,17 @@ APPEAR_TIMEOUT_S = 5.0  # from the extension's start to its watcher
 ERROR, OUT_OF_DATE = 3, 4
 
 
+INFO = "https://extensions.gnome.org/extension-info/"
+INFO_TIMEOUT_S = 5.0
+ASK_AGAIN_S = 30 * 86400.0  # an extension without a version for this GNOME: looked for again
+
+
 class TrayError(Exception):
     """The extension could not be installed or turned on; the text is for the user."""
+
+
+class NotForThisGnome(TrayError):
+    """The extension has no version for this GNOME yet (each one names those it accepts)."""
 
 
 def is_gnome() -> bool:
@@ -69,18 +79,65 @@ def tray_shown() -> bool | None:
         return None
 
 
-def installed_extension() -> str | None:
-    """The extension's id when it is installed and only needs to be turned on."""
-    for uuid in (UUID, UBUNTU_UUID):
-        info = _shell("GetExtensionInfo", "s", uuid)[0]
-        if info and int(info.get("state", ("d", 0))[1]) not in (ERROR, OUT_OF_DATE):
+def _state(uuid: str) -> int | None:
+    """The extension's state (GNOME Shell's ExtensionState); None when not installed."""
+    info = _shell("GetExtensionInfo", "s", uuid)[0]
+    return int(info.get("state", ("d", 0))[1]) if info else None
+
+
+def broken(uuid: str) -> bool:
+    """Installed, but this GNOME does not run it: updated since, most often."""
+    return _state(uuid) in (ERROR, OUT_OF_DATE)
+
+
+def shell_version() -> str:
+    """GNOME's version as extensions name it: « 50 » for 50.6, « 3.38 » before 40."""
+    shell = "org.gnome.Shell.Extensions"
+    path, properties = "/org/gnome/Shell/Extensions", "org.freedesktop.DBus.Properties"
+    full = _call(shell, path, properties, "Get", "ss", (shell, "ShellVersion"), CALL_TIMEOUT_S)[0][1]
+    parts = str(full).split(".")
+    return ".".join(parts[:2]) if parts[0] == "3" else parts[0]
+
+
+def _accepted_versions(uuid: str) -> set[str] | None:
+    """The GNOME versions the extension has a release for. None: not known (no network…).
+    Asked for all of them: with ``shell_version``, the site answers its latest release even
+    when that one refuses this GNOME."""
+    import httpx
+
+    try:
+        response = httpx.get(INFO, params={"uuid": uuid}, timeout=INFO_TIMEOUT_S, follow_redirects=True)
+        return set(response.raise_for_status().json()["shell_version_map"])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        log.info("Versions of %s not known: %r", uuid, exc)
+        return None
+
+
+def _not_for_this_gnome(version: str) -> NotForThisGnome:
+    return NotForThisGnome(
+        tr("l'extension n'a pas encore de version pour GNOME {version}").format(version=version)
+    )
+
+
+def installed_extension(*uuids: str) -> str | None:
+    """The id of the extension (the tray's by default) when it is installed and only needs to be
+    turned on."""
+    for uuid in uuids or (UUID, UBUNTU_UUID):
+        if _state(uuid) not in (None, ERROR, OUT_OF_DATE):
             return uuid
     return None
 
 
-def turn_on() -> bool:
-    """Turn the extension on, installed first when it is missing. False when the user said no in
-    GNOME's window; TrayError when it failed. Blocks until the answer: never on the GUI thread."""
+def turn_on(
+    uuids: tuple[str, ...] = (UUID, UBUNTU_UUID),
+    works: Callable[[], bool | None] | None = None,
+    silent: str = "",
+) -> bool:
+    """Turn an extension on (the tray's by default), the first of ``uuids`` installed when none
+    is there. False when the user said no in GNOME's window; NotForThisGnome when it has no
+    version for this one; TrayError when it failed, with ``silent`` when ``works`` stays false.
+    Blocks until the answer: never on the GUI thread."""
+    works = works or tray_shown
     try:
         properties = "org.freedesktop.DBus.Properties"
         shell = "org.gnome.Shell.Extensions"
@@ -90,21 +147,28 @@ def turn_on() -> bool:
         )[0][1]  # fmt: skip
         if not allowed:  # the switch for all of them: the user's choice, left alone
             raise TrayError(tr("les extensions sont désactivées dans GNOME (application « Extensions »)"))
-        if uuid := installed_extension():
+        if uuid := installed_extension(*uuids):
             done = bool(_shell("EnableExtension", "s", uuid)[0])
             if not done:
                 raise TrayError(tr("GNOME n'a pas activé l'extension"))
-        elif _shell("InstallRemoteExtension", "s", UUID, timeout=ANSWER_TIMEOUT_S)[0] == "cancelled":
-            return False
+        else:
+            version = shell_version()
+            accepted = _accepted_versions(uuids[0])
+            if accepted is not None and version not in accepted:
+                raise _not_for_this_gnome(version)
+            if _shell("InstallRemoteExtension", "s", uuids[0], timeout=ANSWER_TIMEOUT_S)[0] == "cancelled":
+                return False
+            if _state(uuids[0]) == OUT_OF_DATE:
+                raise _not_for_this_gnome(version)
     except TrayError:
         raise
     except Exception as exc:
         log.warning("GNOME extension not turned on: %r", exc)
         raise TrayError(_reason(exc)) from exc
     end = time.monotonic() + APPEAR_TIMEOUT_S
-    while not tray_shown():
+    while not works():
         if time.monotonic() > end:
-            raise TrayError(tr("l'extension est installée, mais l'icône n'apparaît pas encore"))
+            raise TrayError(silent or tr("l'extension est installée, mais l'icône n'apparaît pas encore"))
         time.sleep(0.2)
     return True
 
@@ -137,15 +201,27 @@ def by_hand() -> str:
 # --- « Ne plus demander » -------------------------------------------------------------------
 
 
-def _refused_path():
-    return state_dir() / "no-tray-offer"
+def _refused_path(offer: str = "no-tray-offer"):
+    return state_dir() / offer
 
 
-def refused() -> bool:
-    return _refused_path().exists()
+def refused(offer: str = "no-tray-offer") -> bool:
+    """The user does not want to be asked; or no version for this GNOME was found lately."""
+    path = _refused_path(offer)
+    try:
+        version = path.read_text(encoding="utf-8").strip()
+        if not version:
+            return True
+        return version == shell_version() and time.time() - path.stat().st_mtime < ASK_AGAIN_S
+    except FileNotFoundError:
+        return False
+    except Exception as exc:
+        log.info("Offer not read: %r", exc)
+        return True
 
 
-def refuse() -> None:
-    path = _refused_path()
+def refuse(offer: str = "no-tray-offer", version: str = "") -> None:
+    """``version``: only while GNOME stays at this one, and for a month."""
+    path = _refused_path(offer)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.touch()
+    path.write_text(version, encoding="utf-8")

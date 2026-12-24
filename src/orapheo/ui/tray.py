@@ -101,6 +101,7 @@ class TrayApp(QObject):
         self._tasks_window = None
         self._help = None
         self._gnome_tray = None
+        self._gnome_offered = 0  # GNOME extensions offered since the start: tray, then windows
         self._thinking = 0  # voice commands handed to the agent and not answered yet
         self.last_command = ""
         self._notifier = notifier if notifier is not None else Notifier()
@@ -452,18 +453,26 @@ class TrayApp(QObject):
             self._settings.activateWindow()
 
     def offer_gnome_tray(self) -> None:
-        """GNOME shows no tray icon by itself: offer the extension that does."""
+        """GNOME shows no tray icon by itself, and does not give the open windows: offer the
+        extensions that do, one after the other."""
         if sys.platform != "linux" or self._gnome_tray is not None:
             return
-        from orapheo.ui.gnome_tray import GnomeTrayWindow, wanted
+        from orapheo.ui.gnome_tray import GnomeTrayWindow, GnomeWindowsWindow, wanted, windows_wanted
 
-        if not wanted():
+        # each one once per start: « Plus tard » means the next start
+        if not self._gnome_offered and wanted():
+            window = GnomeTrayWindow()
+        elif self._gnome_offered < 2 and windows_wanted():
+            window = GnomeWindowsWindow()
+        else:
             return
-        self._gnome_tray = window = GnomeTrayWindow()
+        self._gnome_offered = 2 if isinstance(window, GnomeWindowsWindow) else 1
+        self._gnome_tray = window
 
         def closed(_result: int) -> None:
             self._gnome_tray = None
             window.deleteLater()
+            self.offer_gnome_tray()
 
         window.finished.connect(closed)
         window.show()

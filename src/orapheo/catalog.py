@@ -291,7 +291,9 @@ LIBREOFFICE = CatalogServer(
         ),
         "kind_advice": {
             "writer": (
-                "Document texte (Writer) : lire avec text_get_range (scope full) ; un long document : "
+                "Document texte (Writer) : le lire et le corriger ici, dans sa fenêtre (pas "
+                "read_document ni save_corrected_copy, qui prennent le fichier enregistré et font "
+                "une copie) : lire avec text_get_range (scope full) ; un long document : "
                 "nav_outline d'abord. Pour corriger le document de l'utilisateur, activer d'abord le "
                 "suivi des modifications (change_set) pour qu'il voie chaque correction et puisse "
                 "l'accepter ou la refuser, puis une correction par faute (text_apply_range avec "

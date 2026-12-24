@@ -417,8 +417,9 @@ def _linux_checks(config: Config) -> list[Check]:
             required=False,
         )
     )
-    if (tray := _tray_check()) is not None:
-        checks.append(tray)
+    for check in (_tray_check(), _windows_check()):
+        if check is not None:
+            checks.append(check)
     return checks
 
 
@@ -437,6 +438,20 @@ def _tray_check() -> Check | None:
         return Check(name, False, tr("GNOME n'affiche pas les icônes sans extension"), fix, required=False)
     fix = tr("Lancer de nouveau Orapheo ouvre sa configuration, où se trouve aussi « Quitter Orapheo ».")
     return Check(name, False, tr("ce bureau n'en affiche pas"), fix, required=False)
+
+
+def _windows_check() -> Check | None:
+    """GNOME gives its open windows (through an extension); None on another desktop."""
+    from orapheo.platform.linux import gnome_tray, gnome_windows
+
+    if not gnome_tray.is_gnome() or (known := gnome_windows.known()) is None:
+        return None
+    name = tr("Fenêtres ouvertes")
+    if known:
+        return Check(name, True, required=False)
+    fix = tr("Lancer Orapheo : il propose d'installer l'extension Window Calls.")
+    fix += "\n" + gnome_windows.by_hand()
+    return Check(name, False, tr("partiellement, par l'accessibilité"), fix, required=False)
 
 
 def _groups() -> set[str]:
