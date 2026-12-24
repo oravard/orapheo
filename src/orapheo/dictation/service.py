@@ -293,7 +293,9 @@ class DictationService:
             except OSError as exc:
                 log.warning("Control channel unavailable: %s", exc)
 
-    def stop(self) -> None:
+    def stop(self, *, keep_engine: bool = False) -> None:
+        """``keep_engine``: the dictation's model goes on with the next service; otherwise its
+        memory is freed, before another one takes its place on the card."""
         if self._control is not None:
             self._control.stop()
             self._control = None
@@ -329,6 +331,11 @@ class DictationService:
             close()
         self._injector = None
         self.set_translation("")
+        engine, self._standby_engine = self._standby_engine, None
+        if engine is not None:
+            engine.close()
+        if self.engine is not None and not keep_engine:
+            self.engine.close()
 
     # --- controls ------------------------------------------------------------------------
 

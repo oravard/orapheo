@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import threading
+from collections.abc import Iterator
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -15,6 +19,37 @@ log = logging.getLogger(__name__)
 # float16, and float32 does not fit beside the display in 4 GB (34 s a sentence on a GTX 1050 Ti,
 # 2 s in int8_float32).
 GPU_COMPUTE_TYPES = ("float16", "int8_float32", "int8", "float32")
+
+# One model loaded at a time, and none during a speed measurement (stt/speed.py): a small card
+# does not hold two.
+LOADING = threading.RLock()
+# A model too big for the card failed to load: CTranslate2 keeps what it had already taken (1.4 GB
+# seen) until a model leaves the card. The next one would load, then lack room to transcribe.
+_leftovers = False
+CLOSE_WAIT_S = 2.0  # for the end of a transcription, when closing
+
+
+@dataclass(frozen=True)
+class Gpu:
+    """What CTranslate2 can compute on here."""
+
+    present: bool  # an NVIDIA card with its driver
+    missing: tuple[str, ...] = ()  # libraries that cannot be loaded (installed without cuda)
+
+    @property
+    def usable(self) -> bool:
+        return self.present and not self.missing
+
+
+def find_gpu() -> Gpu:
+    from orapheo.stt.cuda_libs import missing_cuda_libs, preload_nvidia_libs
+
+    preload_nvidia_libs()
+    import ctranslate2
+
+    if ctranslate2.get_cuda_device_count() == 0:
+        return Gpu(False)
+    return Gpu(True, tuple(missing_cuda_libs()))
 
 
 def _gpu_compute_type() -> str:
@@ -31,14 +66,11 @@ def computes_float16() -> bool:
     """A GPU computing float16 is usable here (from Volta on): large models answer at once.
     On an older card (GTX 10xx) or the processor, large-v3-turbo takes over a second for a
     few seconds of audio (1.3 s on a GTX 1050 Ti, small 0.4 s)."""
-    from orapheo.stt.cuda_libs import missing_cuda_libs, preload_nvidia_libs
-
     try:
-        preload_nvidia_libs()
+        if not find_gpu().usable:
+            return False
         import ctranslate2
 
-        if ctranslate2.get_cuda_device_count() == 0 or missing_cuda_libs():
-            return False
         return "float16" in ctranslate2.get_supported_compute_types("cuda")
     except Exception:
         return False
@@ -63,32 +95,35 @@ class FasterWhisperEngine(SttEngine):
         self.beam_size = beam_size
         self._model = None
         self.on_gpu = False  # known once loaded
+        self._turn = threading.Condition()
+        self._running = 0  # transcriptions under way
+        self._aside = False  # the card lent to another model (set_aside)
+        self._closed = False
 
     @property
     def label(self) -> str:
         return f"{self.name}/{self.model_name}"
 
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
+
     def _resolve_device(self) -> tuple[str, str]:
         device = self.device
         if device in ("auto", "cuda"):
-            from orapheo.stt.cuda_libs import missing_cuda_libs, preload_nvidia_libs
-
-            preload_nvidia_libs()
-            import ctranslate2
-
-            has_gpu = ctranslate2.get_cuda_device_count() > 0
-            missing = missing_cuda_libs() if has_gpu else []
-            if device == "cuda" and not has_gpu:
+            gpu = find_gpu()
+            missing = ", ".join(gpu.missing)
+            if device == "cuda" and not gpu.present:
                 raise SttError("CUDA requested but no usable GPU was found")
             if device == "cuda" and missing:
-                raise SttError(f"CUDA requested but {', '.join(missing)} cannot be loaded")
+                raise SttError(f"CUDA requested but {missing} cannot be loaded")
             if missing:
                 log.warning(
                     "NVIDIA GPU found but %s cannot be loaded (installed without the cuda option?): "
                     "transcribing on the processor",
-                    ", ".join(missing),
+                    missing,
                 )
-            device = "cuda" if has_gpu and not missing else "cpu"
+            device = "cuda" if gpu.usable else "cpu"
         compute_type = self.compute_type
         if compute_type == "auto":
             compute_type = _gpu_compute_type() if device == "cuda" else "int8"
@@ -97,38 +132,119 @@ class FasterWhisperEngine(SttEngine):
     def load(self) -> None:
         if self._model is not None:
             return
+        with LOADING:
+            if self._model is None:  # not loaded by another thread meanwhile
+                self._load()
+
+    def _load(self) -> None:
+        global _leftovers
         from faster_whisper import WhisperModel
 
         device, compute_type = self._resolve_device()
         log.info("Loading %s on %s (%s)", self.model_name, device, compute_type)
         try:
             try:  # cached model: no network access at all (offline, nothing disclosed)
-                self._model = WhisperModel(
+                model = WhisperModel(
                     self.model_name, device=device, compute_type=compute_type, local_files_only=True
                 )
             except Exception as cached_exc:
                 if not _is_missing_model(cached_exc):
                     raise
                 log.info("Model %s not cached: downloading it", self.model_name)
-                self._model = WhisperModel(self.model_name, device=device, compute_type=compute_type)
+                model = WhisperModel(self.model_name, device=device, compute_type=compute_type)
+            if device == "cuda" and _leftovers:
+                model.model.unload_model(to_cpu=True)
+                model.model.load_model()
+                _leftovers = False
         except Exception as exc:  # model download / CUDA init errors
+            if device == "cuda" and "out of memory" in str(exc).lower():
+                _leftovers = True
             raise SttError(f"Could not load model {self.model_name}: {exc}") from exc
         self.on_gpu = device == "cuda"
+        self._model = model
+
+    def close(self) -> None:
+        """Free the model's memory, for good: not left to Python's garbage collection, the
+        objects of a stopped service refer to one another (the models chosen one after the
+        other stayed on the card until it was full). A transcription under way is waited for a
+        little, else it frees the model when it ends."""
+        with self._turn:
+            self._closed = True
+            self._turn.notify_all()  # those waiting for the model set aside give up
+            self._turn.wait_for(lambda: self._running == 0, timeout=CLOSE_WAIT_S)
+            if self._running == 0 and not self._aside:
+                self._free()
+
+    def _free(self) -> None:
+        model, self._model, self.on_gpu = self._model, None, False
+        if model is not None:
+            model.model.unload_model()
+
+    @contextlib.contextmanager
+    def set_aside(self) -> Iterator[None]:
+        """The card left to another model for a while: this one waits in the computer's memory
+        (0.3 s there and back), and the transcriptions asked meanwhile wait for its return."""
+        with self._turn:
+            self._aside = True
+            self._turn.wait_for(lambda: self._running == 0)
+        try:
+            if self._model is not None:
+                self._model.model.unload_model(to_cpu=True)
+            yield
+        finally:
+            with self._turn:
+                try:
+                    if self._closed:  # the service stopped meanwhile
+                        self._free()
+                    elif self._model is not None:
+                        self._model.model.load_model()
+                except Exception:
+                    log.exception(
+                        "Model %s not put back on the card: loaded again when needed", self.model_name
+                    )
+                    self._model, self.on_gpu = None, False
+                self._aside = False
+                self._turn.notify_all()
+
+    def _segments(self, audio: np.ndarray, prompt: str | None, beam_size: int, **options) -> list:
+        """Whisper's segments for ``audio``."""
+        with self._turn:
+            self._turn.wait_for(lambda: self._closed or not self._aside)
+            if self._closed:
+                raise SttError(f"Model {self.model_name} already closed")
+            self._running += 1
+        try:
+            self.load()
+            segments, _ = self._model.transcribe(
+                audio,
+                **{"language": self.language, **options},
+                beam_size=beam_size,
+                vad_filter=False,  # done upstream by the pipeline
+                condition_on_previous_text=False,
+                initial_prompt=prompt,
+            )
+            return list(segments)  # computed here, one by one
+        finally:
+            with self._turn:
+                self._running -= 1
+                if self._closed and self._running == 0:
+                    self._free()
+                self._turn.notify_all()
 
     def transcribe(
-        self, audio: np.ndarray, *, prompt: str | None = None, beam_size: int | None = None
+        self,
+        audio: np.ndarray,
+        *,
+        prompt: str | None = None,
+        beam_size: int | None = None,
+        language: str | None = None,
     ) -> str:
-        """``beam_size`` overrides the configured one (1: greedy, for the name in standby)."""
+        """``beam_size`` overrides the configured one (1: greedy, for the name in standby), and
+        ``language`` the user's (stt/speed.py's sentence)."""
         if audio.size == 0:
             return ""
-        self.load()
-        segments, _ = self._model.transcribe(
-            audio,
-            language=self.language,
-            beam_size=beam_size or self.beam_size,
-            vad_filter=False,  # done upstream by the pipeline
-            condition_on_previous_text=False,
-            initial_prompt=prompt,
+        segments = self._segments(
+            audio, prompt, beam_size or self.beam_size, language=language or self.language
         )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
@@ -138,16 +254,7 @@ class FasterWhisperEngine(SttEngine):
         prompt: about -0.8)."""
         if audio.size == 0:
             return "", float("-inf")
-        self.load()
-        segments, _ = self._model.transcribe(
-            audio,
-            language=self.language,
-            beam_size=self.beam_size,
-            vad_filter=False,
-            condition_on_previous_text=False,
-            initial_prompt=prompt,
-        )
-        segments = list(segments)
+        segments = self._segments(audio, prompt, self.beam_size)
         text = " ".join(seg.text.strip() for seg in segments).strip()
         return text, min((seg.avg_logprob for seg in segments), default=float("-inf"))
 
@@ -160,17 +267,7 @@ class FasterWhisperEngine(SttEngine):
         the segments (the wake trace)."""
         if audio.size == 0:
             return []
-        self.load()
-        segments, _ = self._model.transcribe(
-            audio,
-            language=self.language,
-            beam_size=1,
-            vad_filter=False,
-            condition_on_previous_text=False,
-            initial_prompt=prompt,
-            word_timestamps=True,
-        )
-        segments = list(segments)
+        segments = self._segments(audio, prompt, 1, word_timestamps=True)
         if details is not None:
             details["probabilities"] = [w.probability for seg in segments for w in (seg.words or [])]
             details["avg_logprob"] = min((s.avg_logprob for s in segments), default=None)
@@ -191,19 +288,14 @@ class FasterWhisperEngine(SttEngine):
         ``probability``): for the diagnostics."""
         if audio.size == 0:
             return []
-        self.load()
-        segments, _ = self._model.transcribe(
+        return self._segments(
             audio,
-            language=self.language,
-            beam_size=1,
-            vad_filter=False,
-            condition_on_previous_text=False,
-            initial_prompt=prompt,
+            prompt,
+            1,
             word_timestamps=True,
             temperature=(0.0, 0.4, 0.8),
             log_prob_threshold=None,
         )
-        return list(segments)
 
 
 def _is_missing_model(exc: Exception) -> bool:

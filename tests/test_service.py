@@ -33,6 +33,9 @@ class FakeEngine:
     def transcribe(self, audio, *, prompt=None):
         return self.text
 
+    def close(self):
+        self.closed = True
+
 
 class FakeHotkey:
     def start(self, on_start, on_finish, on_cancel, on_double_tap=None, on_other_key=None):

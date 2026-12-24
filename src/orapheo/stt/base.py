@@ -28,6 +28,9 @@ class SttEngine(ABC):
     def load(self) -> None:  # noqa: B027 - optional hook, no-op by default
         """Prepare the engine (load a model, open a connection). Optional; called once at startup."""
 
+    def close(self) -> None:  # noqa: B027 - optional hook, no-op by default
+        """Free what the engine holds (the model's memory), for good."""
+
     @abstractmethod
     def transcribe(self, audio: np.ndarray, *, prompt: str | None = None) -> str:
         """Transcribe ``audio``. ``prompt`` biases style and vocabulary (Whisper initial prompt)."""

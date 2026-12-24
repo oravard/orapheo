@@ -132,8 +132,8 @@ class FakeService:
     def start(self):
         self.started = True
 
-    def stop(self):
-        self.stopped = True
+    def stop(self, *, keep_engine=False):
+        self.stopped, self.kept_engine = True, keep_engine
 
     def set_paused(self, paused):
         self.paused = paused
@@ -230,12 +230,14 @@ def test_apply_config_saves_and_keeps_the_engine(qapp, tray):
     qapp.processEvents()
     assert first.stopped
     assert tray.service is not first and tray.service.engine is first.engine
+    assert first.kept_engine
     assert load_config(tray.config_path).dictation.vocabulary == ["Jean"]
     other = Config()
     other.stt.model = "small"
     tray.apply_config(other)
     qapp.processEvents()
     assert tray.service.engine is not first.engine
+    assert not FakeService.instances[-2].kept_engine  # its memory freed before the next one loads
 
 
 def test_failed_start_shows_error_and_can_restart(qapp, tmp_path):

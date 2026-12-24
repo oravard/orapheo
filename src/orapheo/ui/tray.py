@@ -266,7 +266,7 @@ class TrayApp(QObject):
         if self._pending is not None:  # settings changed meanwhile
             config, self._pending = self._pending, None
             engine = service.engine if error is None and engine_reusable(service.config, config) else None
-            service.stop()
+            service.stop(keep_engine=engine is not None)
             self._launch(config, engine)
             return
         if error is not None:
@@ -291,7 +291,7 @@ class TrayApp(QObject):
         if old is not None:
             if reuse_engine and engine_reusable(old.config, config):
                 engine = old.engine
-            old.stop()
+            old.stop(keep_engine=engine is not None)
             self.service = None
         self._launch(config, engine)
 
@@ -402,6 +402,7 @@ class TrayApp(QObject):
             self.config,
             on_voice_recording=self._voice_recording,
             transcribe=self._transcribe_sample,
+            running_engine=lambda: self.service.engine if self.service is not None else None,
             look_for_update=self.updater.look,
         )
         self._settings = dialog

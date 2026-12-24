@@ -47,6 +47,16 @@ class GpuState:
 
 def read_gpu_state() -> GpuState | None:
     """The NVIDIA card's state; None when unknown, or with several cards (which one computes?)."""
+    return _ask_card(_read)
+
+
+def gpu_name() -> str | None:
+    """« NVIDIA GeForce RTX 2050 »; None when unknown, or with several cards."""
+    return _ask_card(_read_name)
+
+
+def _ask_card[T](read: Callable[[ctypes.CDLL, ctypes.c_void_p], T | None]) -> T | None:
+    """``read(nvml, device)`` on the only card."""
     try:
         if sys.platform == "win32":
             nvml = ctypes.WinDLL("nvml.dll")
@@ -57,20 +67,27 @@ def read_gpu_state() -> GpuState | None:
     except (OSError, AttributeError):
         return None
     try:
-        return _read(nvml)
+        count = ctypes.c_uint()
+        if nvml.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0 or count.value != 1:
+            return None
+        device = ctypes.c_void_p()
+        if nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(device)) != 0:
+            return None
+        return read(nvml, device)
     except (OSError, AttributeError):  # an older driver without one of the functions
         return None
     finally:
         nvml.nvmlShutdown()
 
 
-def _read(nvml) -> GpuState | None:
-    count = ctypes.c_uint()
-    if nvml.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0 or count.value != 1:
+def _read_name(nvml, device: ctypes.c_void_p) -> str | None:
+    name = ctypes.create_string_buffer(96)  # NVML_DEVICE_NAME_V2_BUFFER_SIZE
+    if nvml.nvmlDeviceGetName(device, name, len(name)) != 0:
         return None
-    device = ctypes.c_void_p()
-    if nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(device)) != 0:
-        return None
+    return name.value.decode(errors="replace") or None
+
+
+def _read(nvml, device: ctypes.c_void_p) -> GpuState | None:
     clock, highest, source = ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
     reasons = ctypes.c_ulonglong()
     done = (

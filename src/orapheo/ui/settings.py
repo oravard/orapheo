@@ -7,6 +7,7 @@ import copy
 import os
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -88,7 +89,8 @@ from orapheo.desktop.recommended import (
 )
 from orapheo.i18n import get_rules
 from orapheo.pasted_servers import PasteError, parse_servers
-from orapheo.translations import N_, tr
+from orapheo.stt import SttEngine, speed
+from orapheo.translations import N_, language, tr
 from orapheo.tts import azure, openrouter, pocket
 from orapheo.userdirs import normalize
 from orapheo.version import version_label
@@ -109,6 +111,8 @@ LOCAL_MODELS = [
     ("small", N_("small — correct, utilisable sans GPU")),
     ("base", N_("base — rapide, moins précis")),
 ]
+MODEL_GB = {"large-v3-turbo": 1.6, "large-v3": 3.1, "medium": 1.5, "small": 0.5, "base": 0.1}  # downloads
+QUICK_S, SLOW_S = 1.0, 2.5  # a sentence of 5 s transcribed: at once under the first, a wait over the second
 DEVICES = [("auto", N_("Automatique")), ("cuda", N_("Carte graphique (CUDA)")), ("cpu", N_("Processeur"))]
 
 PERMISSION_LEVELS = [
@@ -137,6 +141,17 @@ _STATES = {
     "off": ("#868e96", N_("pas utilisé par l'assistant")),
     "missing": ("#868e96", N_("pas installé sur cet ordinateur")),
 }
+
+
+def _marked(ok: bool, text: str) -> str:
+    """``text`` behind a green or an orange mark."""
+    mark = "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>✘</span>"
+    return f"{mark} {_html(text)}"
+
+
+def _decimal(value: float) -> str:
+    text = f"{value:.1f}"
+    return text.replace(".", ",") if language() == "fr" else text
 
 
 def _dot(color: str) -> QIcon:
@@ -316,16 +331,19 @@ class SettingsDialog(QDialog):
         system_defaults: dict[str, str | None] | None = None,
         on_voice_recording: Callable[[bool], None] | None = None,
         transcribe: Callable[[np.ndarray], str] | None = None,
+        running_engine: Callable[[], SttEngine | None] | None = None,
         look_for_update: Callable[[Callable[[str], None]], None] | None = None,
         parent: QWidget | None = None,
     ):
         """``on_voice_recording(True/False)``: the user starts or ends recording the name or
         testing the microphone (the hands-free listening must pause meanwhile);
         ``transcribe``: the running dictation's transcription, for the microphone test;
+        ``running_engine()``: its engine, for the transcription tab's state and speed;
         ``look_for_update(reply)``: ask GitHub now, the result told by ``reply(text)``."""
         super().__init__(parent)
         self._on_voice_recording = on_voice_recording
         self._transcribe = transcribe
+        self._running_engine = running_engine or (lambda: None)
         self.setWindowTitle(tr("Orapheo — Configuration"))
         self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
@@ -341,7 +359,7 @@ class SettingsDialog(QDialog):
             return page
 
         add(self._dictation_tab(), tr("Dictée"))
-        add(self._engine_tab(), tr("Transcription"))
+        self._engine_page = add(self._engine_tab(), tr("Transcription"))
         self._listening_page = add(self._input_tab(), tr("Écoute"))
         add(self._llm_tab(), tr("Commandes vocales"))
         add(self._permissions_tab(), tr("Autorisations"))
@@ -391,6 +409,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(tabs)
         layout.addLayout(bottom)
         self._load(self._config)
+        tabs.currentChanged.connect(self._look_at_computer)
         self.microphone.currentIndexChanged.connect(self.mic_test.restart)
         self.finished.connect(self._release_tests)
         # Qt would open it on two thirds of the screen at most, whatever its pages need
@@ -479,7 +498,43 @@ class SettingsDialog(QDialog):
         self.model = _combo(list(LOCAL_MODELS))
         local_form.addRow(tr("Modèle :"), self.model)
         self.device = _combo(list(DEVICES))
-        local_form.addRow(tr("Calcul :"), self.device)
+        self.device_state = QLabel()  # what this choice gives on this computer
+        self.device_state.setWordWrap(True)
+        device_field = QWidget()
+        device_layout = QVBoxLayout(device_field)
+        device_layout.setContentsMargins(0, 0, 0, 0)
+        device_layout.setSpacing(2)
+        device_layout.addWidget(self.device)
+        device_layout.addWidget(self.device_state)
+        local_form.addRow(tr("Calcul :"), device_field)
+        self.speed_state = QLabel()
+        self.speed_state.setWordWrap(True)
+        self.measure = QPushButton()
+        self.measure.setAutoDefault(False)
+        self.measure.setToolTip(
+            tr(
+                "Charge ce modèle et lui fait transcrire une phrase de 5 secondes, avec le calcul choisi. "
+                "Les dictées faites pendant ce temps attendent la fin de la mesure."
+            )
+        )
+        self.measure.clicked.connect(self._measure_speed)
+        speed_field = QWidget()
+        speed_layout = QHBoxLayout(speed_field)
+        speed_layout.setContentsMargins(0, 0, 0, 0)
+        speed_layout.addWidget(self.speed_state, 1)
+        speed_layout.addWidget(self.measure)
+        local_form.addRow(tr("Vitesse :"), speed_field)
+        self._facts: speed.Facts | None = None  # once the tab is shown
+        self._looking = False
+        self._speeds: dict[tuple[str, bool], speed.Speed | Exception] = {}  # (model, on the card)
+        self._measuring: tuple[str, bool] | None = None
+        self._speed_signals = _SpeedSignals()
+        self._speed_signals.facts.connect(self._computer_known)
+        self._speed_signals.downloading.connect(self._speed_downloading)
+        self._speed_signals.done.connect(self._speed_measured)
+        self.model.currentIndexChanged.connect(self._update_speed)
+        self.device.currentIndexChanged.connect(self._update_speed)
+        self._update_speed()
         note = QLabel(tr("Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation."))
         note.setWordWrap(True)
         local_form.addRow("", note)
@@ -511,6 +566,167 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.engine_pages)
         layout.addStretch()
         return page
+
+    # --- the graphics card and the speed (stt/speed.py) ---
+
+    def _look_at_computer(self, *_args) -> None:
+        """The local transcription's page seen for the first time: the card looked for (in a
+        thread: CTranslate2 may have to be loaded)."""
+        if self._looking or self.engine.currentData() != "local":
+            return
+        if self._tabs.currentWidget() is not self._engine_page:
+            return
+        self._looking = True
+        models = [str(self.model.itemData(i)) for i in range(self.model.count())]
+
+        def work() -> None:
+            found = speed.facts(models)
+            with contextlib.suppress(RuntimeError):  # the window closed meanwhile
+                self._speed_signals.facts.emit(found)
+
+        threading.Thread(target=work, name="stt-facts", daemon=True).start()
+
+    def _computer_known(self, found: speed.Facts) -> None:
+        self._facts = found
+        self._update_speed()
+        # in use on the card: measured at once, half a second; elsewhere, on request
+        if self._in_use() and self._speed_key()[1]:
+            self._measure_speed()
+
+    def _speed_key(self) -> tuple[str, bool]:
+        """The model chosen, and whether the card would compute it."""
+        on_gpu = self._facts is not None and self._facts.gpu.usable and self.device.currentData() != "cpu"
+        return self.model.currentData(), on_gpu
+
+    def _in_use(self) -> bool:
+        """The running dictation already works with what is chosen."""
+        return speed.serves(self._running_engine(), *self._speed_key())
+
+    def _update_speed(self, *_args) -> None:
+        if self._facts is None:
+            self.device_state.setText(tr("Recherche de la carte graphique…"))
+            self.speed_state.clear()
+            self.measure.setText(tr("Mesurer"))
+            self.measure.setEnabled(False)
+            return
+        ok, text = self._device_text(self._facts)
+        self.device_state.setText(_marked(ok, text))
+        key = self._speed_key()
+        model = key[0]
+        if model in self._facts.downloaded:
+            self.measure.setText(tr("Mesurer"))
+        elif model in MODEL_GB:
+            self.measure.setText(
+                tr("Télécharger ({size} Go) et mesurer").format(size=_decimal(MODEL_GB[model]))
+            )
+        else:
+            self.measure.setText(tr("Télécharger et mesurer"))
+        possible = self.device.currentData() != "cuda" or self._facts.gpu.usable
+        self.measure.setEnabled(possible and self._measuring is None)
+        if key == self._measuring:
+            self.speed_state.setText(tr("Mesure en cours…"))
+        elif isinstance(self._speeds.get(key), speed.TooBig):
+            self.speed_state.clear()  # said under the calculation
+        elif key in self._speeds:
+            self.speed_state.setText(_marked(*self._speed_text(self._speeds[key])))
+        elif possible:
+            self.speed_state.setText(tr("Pas encore mesurée avec ce modèle."))
+        else:
+            self.speed_state.clear()
+
+    def _device_text(self, facts: speed.Facts) -> tuple[bool, str]:
+        """What the calculation chosen gives on this computer: (as wished, said in words)."""
+        gpu, device = facts.gpu, self.device.currentData()
+        name = facts.gpu_name or tr("carte NVIDIA")
+        if device == "cpu":
+            if gpu.usable:
+                return True, tr(
+                    "Le processeur sera utilisé. La carte graphique serait plus rapide : {name}."
+                ).format(name=name)
+            return True, tr("Le processeur sera utilisé.")
+        if gpu.usable:
+            if self._in_use():
+                return True, tr("Carte graphique utilisée en ce moment : {name}.").format(name=name)
+            if isinstance(self._speeds.get(self._speed_key()), speed.TooBig):
+                return False, tr(
+                    "La mémoire libre de la carte graphique ({name}) ne suffit pas pour ce modèle. La "
+                    "transcription ne démarrera pas : choisissez un modèle plus petit, ou « Processeur »."
+                ).format(name=name)
+            return True, tr("La carte graphique sera utilisée : {name}.").format(name=name)
+        if gpu.present:
+            problem = tr(
+                "Carte graphique trouvée ({name}), mais ses bibliothèques de calcul manquent ({missing})."
+            ).format(name=name, missing=", ".join(gpu.missing))
+        else:
+            problem = tr("Aucune carte graphique NVIDIA utilisable sur cet ordinateur.")
+        if device == "cuda":
+            end = tr("La transcription ne démarrera pas : choisissez « Automatique » ou « Processeur ».")
+        else:
+            end = tr("Le processeur sera utilisé, plus lent.")
+        return False, f"{problem} {end}"
+
+    @staticmethod
+    def _speed_text(result: speed.Speed | Exception) -> tuple[bool, str]:
+        if isinstance(result, Exception):
+            return False, tr("La mesure a échoué : {error}").format(error=result)
+        if result.on_gpu:
+            text = tr("{seconds} s sur la carte graphique pour une phrase de {audio} s : {verdict}.")
+        else:
+            text = tr("{seconds} s sur le processeur pour une phrase de {audio} s : {verdict}.")
+        if result.seconds < QUICK_S:
+            verdict = tr("rapide")
+        elif result.seconds < SLOW_S:
+            verdict = tr("un peu d'attente")
+        else:
+            verdict = tr("lent pour dicter")
+        text = text.format(
+            seconds=_decimal(max(result.seconds, 0.1)), audio=f"{result.audio_s:.0f}", verdict=verdict
+        )
+        if result.held_back:
+            text += " " + tr("La carte est bridée en ce moment (économie d'énergie) : elle peut faire mieux.")
+        return result.seconds < SLOW_S, text
+
+    def _measure_speed(self) -> None:
+        """« Mesurer »: in a thread, the choice may change meanwhile."""
+        if self._measuring is not None or self._facts is None:
+            return
+        self._measuring = key = self._speed_key()
+        device = "cuda" if key[1] else "cpu"
+        stt, running = self._config.stt, self._running_engine()
+
+        def downloading() -> None:
+            with contextlib.suppress(RuntimeError):
+                self._speed_signals.downloading.emit()
+
+        def work() -> None:
+            try:
+                result: object = speed.measure(
+                    key[0],
+                    device,
+                    compute_type=stt.compute_type,
+                    beam_size=stt.beam_size,
+                    running=running,
+                    on_download=downloading,
+                )
+            except Exception as exc:
+                result = exc
+            with contextlib.suppress(RuntimeError):  # the window closed meanwhile
+                self._speed_signals.done.emit((key, result))
+
+        self._update_speed()
+        threading.Thread(target=work, name="stt-speed", daemon=True).start()
+
+    def _speed_downloading(self) -> None:
+        if self._speed_key() == self._measuring:
+            self.speed_state.setText(tr("Téléchargement du modèle…"))
+
+    def _speed_measured(self, outcome: tuple[tuple[str, bool], speed.Speed | Exception]) -> None:
+        key, result = outcome
+        self._measuring = None
+        self._speeds[key] = result
+        if isinstance(result, speed.Speed | speed.TooBig) and self._facts is not None:
+            self._facts = replace(self._facts, downloaded=self._facts.downloaded | {key[0]})
+        self._update_speed()
 
     def _input_tab(self) -> QWidget:
         page = QWidget()
@@ -1284,8 +1500,7 @@ class SettingsDialog(QDialog):
         self._show_gmail_result(ok, text)
 
     def _show_gmail_result(self, ok: bool, text: str) -> None:
-        mark = "<span style='color:#2f9e44'>✔</span>" if ok else "<span style='color:#e8590c'>✘</span>"
-        self.gmail_result.setText(f"{mark} {_html(text)}")
+        self.gmail_result.setText(_marked(ok, text))
         self.gmail_result.show()
 
     # --- servers the user added, ours of the catalog (agent/trust.py, catalog.py) -----------
@@ -2423,6 +2638,7 @@ class SettingsDialog(QDialog):
 
     def _update_engine_page(self) -> None:
         self.engine_pages.setCurrentIndex(0 if self.engine.currentData() == "local" else 1)
+        self._look_at_computer()
         env_set = tr("La variable d'environnement {name} est définie : elle est prioritaire.")
         stored = tr("Une clé est déjà enregistrée ; laisser vide pour la conserver.")
         if os.environ.get(API_KEY_ENV):
@@ -2524,6 +2740,12 @@ class SettingsDialog(QDialog):
 
 class _EuSignals(QObject):
     done = Signal(object)  # (models asked about, each one's European servers: agent/eu.lookup_now)
+
+
+class _SpeedSignals(QObject):
+    facts = Signal(object)  # speed.Facts
+    downloading = Signal()
+    done = Signal(object)  # ((model, on the card), speed.Speed or an Exception)
 
 
 class _GmailSignals(QObject):

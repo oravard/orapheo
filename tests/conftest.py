@@ -42,6 +42,15 @@ def french_texts():
 
 
 @pytest.fixture(autouse=True)
+def no_real_graphics_card(monkeypatch):
+    """The settings window looks for this computer's card and models (stt/speed.py)."""
+    from orapheo.stt import speed
+    from orapheo.stt.local import Gpu
+
+    monkeypatch.setattr(speed, "facts", lambda models: speed.Facts(Gpu(False), None, frozenset()))
+
+
+@pytest.fixture(autouse=True)
 def nothing_opened_on_windows(monkeypatch):
     """On Windows, never open a file or a link on the real desktop (« mailto: » opened a
     « how do you want to open this » window once): a test meaning to open asks it of a fake."""
