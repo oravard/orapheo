@@ -38,6 +38,8 @@ GNOME does not tell either which windows are open, nor which one is in front (â€
 
 A GNOME extension only works with the GNOME versions it names. Orapheo checks it before installing one, and tells you after a GNOME update. Without Window Calls, it asks the applications through accessibility: the window in front is known for LibreOffice, Firefox and GNOME's applications, not for VSCodium, and it can neither switch windows nor close them.
 
+**KDE Plasma** (tried with Plasma 6.8 on Fedora) needs no extension: the icon shows, and Orapheo asks KWin, KDE's window manager, for the open windows.
+
 ## Installing from the beta archive
 
 This is how to install the assistant on another computer, without the repository or the development tools. The archive holds the sources, the exact versions of the libraries (those of `uv.lock`), the installer for the system and its notice; no key and no settings.

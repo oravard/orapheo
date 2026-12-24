@@ -4,7 +4,8 @@ Under Wayland, an application does not know reliably whether its window is in fr
 programs both claimed to be active in the accessibility tree); the compositor does. COSMIC
 publishes its windows to any client (``ext_foreign_toplevel_list_v1``, with their state
 through ``zcosmic_toplevel_info_v1``) and lets one be activated (``zcosmic_toplevel_manager_v1``).
-GNOME publishes nothing: an extension is asked (platform/linux/gnome_windows.py).
+GNOME publishes nothing: an extension is asked (platform/linux/gnome_windows.py). KDE keeps its
+protocol for its own programs: its compositor is asked by a script (platform/linux/kwin_windows.py).
 
 A minimal client of the Wayland wire protocol, written for these few messages: no library
 (pywayland would need libwayland's headers to build). Each query opens its own connection.
@@ -288,11 +289,16 @@ class _Session:
         return handle
 
 
-def _gnome(path: str | None):
-    """GNOME's way to its windows, when this is the desktop (``path``: a given compositor)."""
-    from orapheo.platform.linux import gnome_tray, gnome_windows
+def _by_desktop(path: str | None):
+    """GNOME's or KDE's own way to its windows, when this is the desktop; None elsewhere, or for
+    a given compositor (``path``)."""
+    from orapheo.platform.linux import gnome_tray, gnome_windows, kwin_windows
 
-    return gnome_windows if path is None and gnome_tray.is_gnome() else None
+    if path is not None:
+        return None
+    if gnome_tray.is_gnome():
+        return gnome_windows
+    return kwin_windows if kwin_windows.is_kde() else None
 
 
 def list_windows(path: str | None = None) -> list[Window]:
@@ -308,9 +314,9 @@ def list_windows(path: str | None = None) -> list[Window]:
         with Connection(path) as conn:
             windows = list(_Session(conn).windows.values())
     except NotOffered:
-        if (gnome := _gnome(path)) is None:
+        if (desktop := _by_desktop(path)) is None:
             raise
-        return gnome.known_windows()
+        return desktop.known_windows()
     return sorted(windows, key=lambda w: not w.active)
 
 
@@ -330,9 +336,9 @@ def activate(window_id: str, path: str | None = None) -> None:
         try:
             session = _Session(conn, manage=True)
         except NotOffered:
-            if (gnome := _gnome(path)) is None:
+            if (desktop := _by_desktop(path)) is None:
                 raise
-            gnome.activate(window_id)
+            desktop.activate(window_id)
             return
         window = next((w for w in session.windows.values() if w.id == window_id), None)
         if window is None:
@@ -349,9 +355,9 @@ def close(window_id: str, path: str | None = None) -> None:
         try:
             session = _Session(conn, manage=True)
         except NotOffered:
-            if (gnome := _gnome(path)) is None:
+            if (desktop := _by_desktop(path)) is None:
                 raise
-            gnome.close(window_id)
+            desktop.close(window_id)
             return
         window = next((w for w in session.windows.values() if w.id == window_id), None)
         if window is None:
@@ -366,7 +372,7 @@ class WindowWatcher:
     request was said. The compositor sends only what changes: nothing to do while idle.
 
     Started again after a lost connection (compositor restarted); given up on a desktop that
-    does not publish its windows (GNOME's extension answers in a few ms: asked each time)."""
+    does not publish its windows (GNOME's extension and KWin answer in a few ms: asked each time)."""
 
     RETRY_S = (1.0, 5.0, 30.0)
 

@@ -38,6 +38,8 @@ GNOME ne dit pas non plus quelles fenêtres sont ouvertes, ni laquelle est au pr
 
 Une extension GNOME ne fonctionne qu'avec les versions de GNOME qu'elle annonce. Orapheo le vérifie avant de l'installer et le dit après une mise à jour de GNOME. Sans Window Calls, il se renseigne auprès des applications par l'accessibilité : la fenêtre au premier plan est connue pour LibreOffice, Firefox et les applications de GNOME, pas pour VSCodium, et il ne peut ni changer de fenêtre ni en fermer.
 
+**KDE Plasma** (essayé avec Plasma 6.8 sur Fedora) n'a besoin d'aucune extension : l'icône s'affiche, et Orapheo demande les fenêtres ouvertes à KWin, le gestionnaire de fenêtres de KDE.
+
 ## Installation depuis l'archive bêta
 
 C'est la façon d'installer l'assistant sur un autre ordinateur, sans le dépôt ni les outils de développement. L'archive contient les sources, les versions exactes des bibliothèques (celles de `uv.lock`), l'installateur du système et sa notice ; aucune clé ni aucun réglage.

@@ -1047,6 +1047,13 @@ Décidé le 12 décembre 2026 : une version Windows 11 pour des bêta-testeurs (
     - GNOME 40 à 44 (Debian 12, Ubuntu 22.04) : la version de l'extension pour eux ne met pas les titres dans sa liste, demandés à part ; non essayé sur un vrai GNOME de ces versions ;
     - vérifié dans un GNOME 50 isolé, extension mise dans l'état « trop ancienne », quatre applications ; ✅ **validé par l'utilisateur** (24 décembre 2026, Jason, Window Calls désactivée puis proposée de nouveau) ; ⬜ GNOME 40 à 44 non essayé ;
   - ⬜ suite des essais sous GNOME.
+- 🔄 **Bureau KDE** (essais de l'utilisateur sur Jason, Fedora 44, Plasma 6.8.4, depuis le 24 décembre 2026) : icône affichée sans rien faire, LibreOffice Writer modifié, applications et mails ouverts ;
+  - **1. liste des fenêtres indisponible** (donc ni fenêtre au premier plan, ni « mets Firefox au premier plan ») : KWin réserve son protocole (`org_kde_plasma_window_management`) aux programmes de KDE. ✅ écrit : petit script donné à KWin par D-Bus (`org.kde.kwin.Scripting`), qui renvoie sa réponse puis est retiré (`platform/linux/kwin_windows.py`) ; aucune extension, rien à accepter ; liste, premier plan, passage d'une fenêtre à l'autre, fermeture ;
+    - vérifié dans un KWin 6.8 isolé et invisible : liste en 2 ms, 480 demandes de 8 programmes à la fois sans erreur, panneaux et bureau de Plasma absents de la liste, application X11 présente ; 1 604 tests ;
+    - ✅ **validé par l'utilisateur** (24 décembre 2026, Jason) ; ⬜ Plasma 5 non essayé ;
+  - **2. accessibilité** : coupée par défaut sous KDE comme ailleurs (`toolkit-accessibility` faux) ; ✅ Orapheo l'active à son lancement (« Permettre à l'assistant de lire le contenu des fenêtres », coché par défaut), vérifié avec des réglages vierges : KWrite et Dolphin déjà ouverts répondent aussitôt, Konsole, Firefox et LibreOffice lancés ensuite aussi ;
+  - ⬜ disposition du clavier choisie dans les réglages de KDE (`kxkbrc`) non lue : celle de COSMIC, sinon celle du système (`localectl`) ;
+  - ⬜ suite des essais sous KDE.
 
 ## Décisions transverses
 
