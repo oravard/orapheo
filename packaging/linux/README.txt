@@ -45,7 +45,9 @@ its settings, keys and journal (the « aivc » command becomes « orapheo »).
 After the installation
 ----------------------
   1. If the script asks for it, log out and log in again (input group).
-  2. Start Orapheo from the applications menu.
+  2. Start Orapheo from the applications menu. On GNOME, it offers to install the
+     AppIndicator extension: without it, GNOME does not show its icon (starting Orapheo
+     a second time then opens its settings).
   3. At the first start, the models are downloaded (about 2 GB in all). Internet is
      needed, and the first dictation takes a while to come.
   4. Icon in the system tray > « Settings… »:

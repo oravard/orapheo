@@ -12,6 +12,8 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import logging
+import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -54,6 +56,7 @@ PUNCTUATION_LABELS = {"dictee": N_("ponctuation dictée"), "auto": N_("ponctuati
 NOTIFY_MS = 4000
 ANSWER_MS = 10000
 TASKS_REFRESH_MS = 60000
+TRAY_CHECK_MS = 5000  # after the start: at login, GNOME's extensions may come after us
 TASK_MARGIN_S = 300  # no restart for an update when a scheduled task is due this soon
 THINKING_MS = 120000  # the « je réfléchis » notice: withdrawn at the answer, or expires
 ANIMATION_MS = 400
@@ -67,6 +70,7 @@ class _Signals(QObject):
     confirm_done = Signal(object)  # future answered or abandoned (timeout, stop)
     settings = Signal()  # settings changed by voice, from the agent
     help = Signal()  # the cheat sheet asked by voice
+    show_window = Signal(str)  # Orapheo started again: the desktop's activation token, or ""
 
 
 class TrayApp(QObject):
@@ -96,6 +100,7 @@ class TrayApp(QObject):
         self._macros_window = None
         self._tasks_window = None
         self._help = None
+        self._gnome_tray = None
         self._thinking = 0  # voice commands handed to the agent and not answered yet
         self.last_command = ""
         self._notifier = notifier if notifier is not None else Notifier()
@@ -113,6 +118,7 @@ class TrayApp(QObject):
         self._signals.confirm_done.connect(self._on_confirm_done)
         self._signals.settings.connect(self._on_settings_changed)
         self._signals.help.connect(self.open_help)
+        self._signals.show_window.connect(self._started_again)
 
         self.updater = Updater(
             lambda: self.config.update.check,
@@ -404,6 +410,7 @@ class TrayApp(QObject):
             transcribe=self._transcribe_sample,
             running_engine=lambda: self.service.engine if self.service is not None else None,
             look_for_update=self.updater.look,
+            on_quit=self.quit,
         )
         self._settings = dialog
 
@@ -429,6 +436,37 @@ class TrayApp(QObject):
 
         dialog.finished.connect(done)
         dialog.show()
+
+    def started_again(self, token: str) -> None:
+        """Orapheo started while it runs (any thread): its settings open."""
+        self._signals.show_window.emit(token)
+
+    def _started_again(self, token: str) -> None:
+        if token and sys.platform == "linux":
+            # Read by Qt when it brings the window forward, then removed. putenv: os.environ,
+            # which Qt does not clean, would keep it for the programs started later.
+            os.putenv("XDG_ACTIVATION_TOKEN", token)
+        self.open_settings()
+        if self._settings is not None:
+            self._settings.raise_()
+            self._settings.activateWindow()
+
+    def offer_gnome_tray(self) -> None:
+        """GNOME shows no tray icon by itself: offer the extension that does."""
+        if sys.platform != "linux" or self._gnome_tray is not None:
+            return
+        from orapheo.ui.gnome_tray import GnomeTrayWindow, wanted
+
+        if not wanted():
+            return
+        self._gnome_tray = window = GnomeTrayWindow()
+
+        def closed(_result: int) -> None:
+            self._gnome_tray = None
+            window.deleteLater()
+
+        window.finished.connect(closed)
+        window.show()
 
     def _warn_name_not_recorded(self, name: str) -> None:
         """A new name the user's voice is not recorded for: said, the wake is slower."""
@@ -717,17 +755,17 @@ class TrayApp(QObject):
 
 def run(config_path: Path | None = None) -> int:
     import signal
-    import sys
 
-    from PySide6.QtCore import QTimer
+    from orapheo.instance import acquire_instance_lock, ask_to_show, listen_to_show, running_pid
 
-    from orapheo.instance import acquire_instance_lock, running_pid
-
+    token = os.environ.pop("XDG_ACTIVATION_TOKEN", "")  # for one window: not for our children
     app = QApplication(sys.argv)
     app.setApplicationName("Orapheo")
     app.setDesktopFileName("orapheo")  # matches the launcher installed by ``orapheo setup``
     app.setQuitOnLastWindowClosed(False)
     if not acquire_instance_lock():
+        if ask_to_show(token):
+            return 0
         from PySide6.QtWidgets import QMessageBox
 
         message = tr("Orapheo est déjà lancé (processus {pid}).").format(pid=running_pid() or "?")
@@ -748,7 +786,13 @@ def run(config_path: Path | None = None) -> int:
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log.warning("No system tray found: the icon may not be visible")
     tray = TrayApp(config_path)
+    channel = None
+    try:
+        channel = listen_to_show(tray.started_again)
+    except OSError:
+        log.exception("Starting Orapheo again will not open its settings")
     tray.start()
+    QTimer.singleShot(TRAY_CHECK_MS, tray.offer_gnome_tray)
 
     # Ctrl+C in the terminal: Qt's event loop must wake up regularly for Python to see it.
     signal.signal(signal.SIGINT, lambda *_: tray.quit())
@@ -756,4 +800,7 @@ def run(config_path: Path | None = None) -> int:
     timer = QTimer()
     timer.start(500)
     timer.timeout.connect(lambda: None)
-    return app.exec()
+    code = app.exec()
+    if channel is not None:
+        channel.stop()
+    return code

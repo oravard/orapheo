@@ -333,17 +333,20 @@ class SettingsDialog(QDialog):
         transcribe: Callable[[np.ndarray], str] | None = None,
         running_engine: Callable[[], SttEngine | None] | None = None,
         look_for_update: Callable[[Callable[[str], None]], None] | None = None,
+        on_quit: Callable[[], None] | None = None,
         parent: QWidget | None = None,
     ):
         """``on_voice_recording(True/False)``: the user starts or ends recording the name or
         testing the microphone (the hands-free listening must pause meanwhile);
         ``transcribe``: the running dictation's transcription, for the microphone test;
         ``running_engine()``: its engine, for the transcription tab's state and speed;
-        ``look_for_update(reply)``: ask GitHub now, the result told by ``reply(text)``."""
+        ``look_for_update(reply)``: ask GitHub now, the result told by ``reply(text)``;
+        ``on_quit``: stop the assistant (the icon's menu does it, but some desktops show none)."""
         super().__init__(parent)
         self._on_voice_recording = on_voice_recording
         self._transcribe = transcribe
         self._running_engine = running_engine or (lambda: None)
+        self._on_quit = on_quit
         self.setWindowTitle(tr("Orapheo — Configuration"))
         self.setMinimumWidth(760)
         self._config = copy.deepcopy(config)
@@ -403,6 +406,12 @@ class SettingsDialog(QDialog):
             bottom.addWidget(look)
         bottom.addWidget(self.update_result)
         bottom.addStretch()
+        if on_quit is not None:
+            self.quit_button = QPushButton(tr("Quitter Orapheo"))
+            self.quit_button.setAutoDefault(False)
+            self.quit_button.setToolTip(tr("Arrêter l'assistant, et non seulement fermer cette fenêtre"))
+            self.quit_button.clicked.connect(self._quit)
+            bottom.addWidget(self.quit_button)
         bottom.addWidget(buttons)
 
         layout = QVBoxLayout(self)
@@ -415,6 +424,27 @@ class SettingsDialog(QDialog):
         # Qt would open it on two thirds of the screen at most, whatever its pages need
         room = int(self.screen().availableGeometry().height() * self.SCREEN_SHARE)
         self.resize(self.WIDTH, min(self.sizeHint().height(), room))
+
+    def _quit(self) -> None:
+        if self.confirm_quit():
+            self.reject()
+            self._on_quit()
+
+    def confirm_quit(self) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("Quitter Orapheo"))
+        box.setText(tr("Quitter Orapheo ?"))
+        box.setInformativeText(
+            tr(
+                "La dictée et les commandes vocales s'arrêtent jusqu'au prochain lancement. Les "
+                "réglages modifiés dans cette fenêtre ne sont pas enregistrés."
+            )
+        )
+        yes = box.addButton(tr("Quitter"), QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(box.addButton(tr("Annuler"), QMessageBox.ButtonRole.RejectRole))
+        box.exec()
+        return box.clickedButton() is yes
 
     def _release_tests(self, _result: int = 0) -> None:
         self.mic_test.stop()

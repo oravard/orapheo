@@ -30,7 +30,9 @@ The whole vision: [VISION.md](VISION.md).
 | Hold **right Shift**, ask, release | Voice command (“open the Downloads folder”, “turn up the volume”, “read me my last mails”) |
 | “**Jason**, …” (hands-free, off by default) | Voice command without the keyboard; “Jason, dictation” … “Jason, I'm done” to dictate; “never mind” stops everything; “yes” / “no” answers a confirmation |
 
-The keys can be changed in the settings (“Listening” tab). The system tray icon (`orapheo tray`) gives access to **Settings…**, the **Action journal…**, the **Cheat sheet…** (everything you can say), **Scheduled tasks…**, **Macros…**, **Hands-free** mode, **Answers read aloud**, **New conversation**, **Restart** and **Quit**.
+The keys can be changed in the settings (“Listening” tab). The system tray icon (`orapheo tray`) gives access to **Settings…**, the **Action journal…**, the **Cheat sheet…** (everything you can say), **Scheduled tasks…**, **Macros…**, **Hands-free** mode, **Answers read aloud**, **New conversation**, **Restart** and **Quit**. Starting Orapheo a second time opens the settings of the one already running, which also have **Quit Orapheo**.
+
+**GNOME** does not show system tray icons without an extension (Ubuntu comes with it, Fedora and Debian do not). Orapheo notices it when it starts and offers to install [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/): GNOME downloads it once you agree. Another way: `sudo dnf install gnome-shell-extension-appindicator` (or `apt`), then log out and log in again; Orapheo then offers to turn it on.
 
 ## Installing from the beta archive
 
@@ -114,7 +116,7 @@ orapheo setup                     # applications menu, start with the session, s
 
 The `tts` extra reads the answers to voice commands aloud with Kyutai's [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (MIT code, CC BY 4.0 model, CC0 voices), on the processor. It adds PyTorch (processor build, about 1 GB); the model is downloaded at the first start. Without it, the answers are only shown as notifications. Other voices, online and free, can be chosen in the settings (OpenRouter voices with the same key as the model, Azure voices with their own key).
 
-`orapheo setup` checks access to the keyboard, `/dev/uinput`, the microphone and the GPU, and gives the commands to run if something is missing (for example the udev rule for `/dev/uinput`). Options: `--no-autostart` (no start with the session), `--check-only` (checks only), `--remove` (remove the launcher and the autostart entry).
+`orapheo setup` checks access to the keyboard, `/dev/uinput`, the microphone and the GPU, and whether the desktop shows the icon, and gives the commands to run if something is missing (for example the udev rule for `/dev/uinput`). Options: `--no-autostart` (no start with the session), `--check-only` (checks only), `--remove` (remove the launcher and the autostart entry).
 
 Updating after a change in the code: `uv tool install --reinstall '.[cuda,tts]'`. Uninstalling: `orapheo setup --remove`, then `uv tool uninstall orapheo`.
 

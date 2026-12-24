@@ -1029,6 +1029,15 @@ Décidé le 12 décembre 2026 : une version Windows 11 pour des bêta-testeurs (
     - ⬜ retirer `~/orapheo-debug-start` de Jason, une fois l'assistant relancé normalement (la relance après une mise à jour reprend la ligne de commande du lancement : le fichier doit exister tant qu'il tourne par lui) ;
   - ⬜ **5. Windows** ;
 
+- 🔄 **Bureau GNOME** (essais de l'utilisateur sur Jason, Fedora 44, GNOME 50.6, depuis le 24 décembre 2026) :
+  - **1. icône absente de la barre système** : GNOME n'affiche pas les icônes (protocole StatusNotifierItem) sans extension ; Ubuntu fournit AppIndicator, Fedora non. « Tray Icons: Reloaded », présente sur Jason, est périmée et ne crée pas la zone attendue. Choix : proposer l'extension existante, pas d'extension à nous ;
+    - ✅ écrit le 24 décembre 2026 (21 tests) : `platform/linux/gnome_tray.py` et `ui/gnome_tray.py` : 5 s après le lancement, fenêtre « Installer l'extension » (GNOME la télécharge et demande l'accord, sans fermer la session) ou « Activer l'extension », « Plus tard », « Ne plus demander » (fichier `no-tray-offer` du dossier d'état) ; en cas d'échec, l'erreur de GNOME et la commande `dnf` ou `apt` ;
+    - ✅ relancer Orapheo ouvre la configuration de celui qui tourne (`instance.py`, canal `tray.sock`, `tray.json` sous Windows), sur tous les bureaux ; « Quitter Orapheo » au bas de la configuration, avec confirmation ;
+    - ✅ `orapheo setup` : vérification « Zone de notification (icône) » ; README, SPEC et notices de l'archive ;
+    - vérifié avec un faux service GNOME sur un bus isolé (installation, activation, refus, erreur de proxy) : Qt publie l'icône dès que la zone apparaît, sans relance ; relance vérifiée entre deux processus isolés de la session (service de dictée simulé) ;
+    - ✅ **validé par l'utilisateur sous GNOME** (24 décembre 2026, Jason) : extension installée par Orapheo, icône affichée, configuration ouverte en relançant Orapheo ; ⬜ relance sous Windows ;
+  - ⬜ suite des essais sous GNOME.
+
 ## Décisions transverses
 
 - **Licence** [décidé le 19 décembre 2026] : AGPL-3.0-or-later, logiciel libre sans version commerciale (fichier `LICENSE`, pyproject, archive bêta ; extension VS Code sous MIT). Règle absolue maintenue : aucune dépendance, aucun modèle ni aucune voix à usage non commercial. Contributions externes signées (DCO), sans accord de contribution (CLA).

@@ -417,7 +417,26 @@ def _linux_checks(config: Config) -> list[Check]:
             required=False,
         )
     )
+    if (tray := _tray_check()) is not None:
+        checks.append(tray)
     return checks
+
+
+def _tray_check() -> Check | None:
+    """The desktop shows tray icons (GNOME needs an extension); None outside a session."""
+    from orapheo.platform.linux import gnome_tray
+
+    if not os.environ.get("XDG_CURRENT_DESKTOP") or (shown := gnome_tray.tray_shown()) is None:
+        return None
+    name = tr("Zone de notification (icône)")
+    if shown:
+        return Check(name, True, required=False)
+    if gnome_tray.is_gnome():
+        fix = tr("Lancer Orapheo : il propose d'installer l'extension AppIndicator.")
+        fix += "\n" + gnome_tray.by_hand()
+        return Check(name, False, tr("GNOME n'affiche pas les icônes sans extension"), fix, required=False)
+    fix = tr("Lancer de nouveau Orapheo ouvre sa configuration, où se trouve aussi « Quitter Orapheo ».")
+    return Check(name, False, tr("ce bureau n'en affiche pas"), fix, required=False)
 
 
 def _groups() -> set[str]:

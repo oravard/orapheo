@@ -30,7 +30,9 @@ La vision complète : [VISION.fr.md](VISION.fr.md).
 | Tenir **Maj droite**, demander, relâcher | Commande vocale (« ouvre le dossier Téléchargements », « monte le son », « lis-moi mes derniers mails ») |
 | « **Jason**, … » (mains libres, désactivé par défaut) | Commande vocale sans clavier ; « Jason, dictée » … « Jason, c'est fini » pour dicter ; « laisse tomber » arrête tout ; « oui » / « non » répond à une confirmation |
 
-Les touches se changent dans la configuration (onglet « Écoute »). L'icône de la barre système (`orapheo tray`) donne accès à la **Configuration…**, au **Journal des actions…**, à l'**Aide-mémoire…** (tout ce que l'on peut dire), aux **Tâches programmées…**, aux **Macros…**, au mode **Mains libres**, aux **Réponses à voix haute**, à **Nouvelle conversation**, **Relancer** et **Quitter**.
+Les touches se changent dans la configuration (onglet « Écoute »). L'icône de la barre système (`orapheo tray`) donne accès à la **Configuration…**, au **Journal des actions…**, à l'**Aide-mémoire…** (tout ce que l'on peut dire), aux **Tâches programmées…**, aux **Macros…**, au mode **Mains libres**, aux **Réponses à voix haute**, à **Nouvelle conversation**, **Relancer** et **Quitter**. Lancer Orapheo une seconde fois ouvre la configuration de celui qui tourne, où se trouve aussi **Quitter Orapheo**.
+
+**GNOME** n'affiche pas les icônes de la barre système sans extension (Ubuntu la fournit, Fedora et Debian non). Orapheo le voit au lancement et propose d'installer [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/) : GNOME la télécharge après votre accord. Autre moyen : `sudo dnf install gnome-shell-extension-appindicator` (ou `apt`), puis fermer et rouvrir la session ; Orapheo propose alors de l'activer.
 
 ## Installation depuis l'archive bêta
 
@@ -114,7 +116,7 @@ orapheo setup                     # menu des applications, démarrage avec la se
 
 L'option `tts` lit à voix haute les réponses aux commandes vocales avec [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) de Kyutai (code MIT, modèle CC BY 4.0, voix « estelle » CC0), sur le processeur. Elle ajoute PyTorch (version processeur, environ 1 Go) ; le modèle se télécharge au premier lancement. Sans elle, les réponses restent affichées en notification. D'autres voix, en ligne et gratuites, se choisissent dans la configuration (voix d'OpenRouter avec la même clé que le modèle, voix Azure avec leur propre clé).
 
-`orapheo setup` vérifie l'accès au clavier, à `/dev/uinput`, au micro et au GPU, et indique les commandes à lancer s'il manque quelque chose (par exemple la règle udev pour `/dev/uinput`). Options : `--no-autostart` (pas de démarrage avec la session), `--check-only` (vérification seule), `--remove` (retirer le lanceur et le démarrage automatique).
+`orapheo setup` vérifie l'accès au clavier, à `/dev/uinput`, au micro et au GPU, ainsi que l'affichage de l'icône par le bureau, et indique les commandes à lancer s'il manque quelque chose (par exemple la règle udev pour `/dev/uinput`). Options : `--no-autostart` (pas de démarrage avec la session), `--check-only` (vérification seule), `--remove` (retirer le lanceur et le démarrage automatique).
 
 Mise à jour après une modification du code : `uv tool install --reinstall '.[cuda,tts]'`. Désinstallation : `orapheo setup --remove`, puis `uv tool uninstall orapheo`.
 
