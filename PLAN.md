@@ -82,6 +82,10 @@ Légende : ✅ fait · 🟡 réalisée en partie (version opérationnelle, compl
   - sans `nvidia-powerd` (désactivé, PC redémarré à 0 h 58) : 6 dictées en 0,6 à 0,9 s, débranchement compris (essai de l'utilisateur) ; ✅ même essai avec une veille (1 h 04, réveil sur batterie) : 7 dictées en 0,6 à 0,8 s → `nvidia-powerd` reste désactivé sur Jason ;
   - notification non vue : elle avait bien été envoyée (0 h 50 min 29 s), mais disparaissait après 10 s → elle reste maintenant à l'écran jusqu'à ce qu'on la ferme ; ⬜ à voir par l'utilisateur.
 
+- ✅ **Fenêtre de configuration lisible sur un écran bas** (retour de l'utilisateur, 24 décembre 2026, Jason en 1080 pixels de haut) : lignes coupées en deux et textes superposés (« Écoute », « Commandes vocales »). Cause : Qt ouvre une fenêtre sur les deux tiers de l'écran au plus (ici environ 750 px, pour un onglet qui en demande 1 100), et seul l'onglet « Bureau » défilait :
+  - écrit : chaque onglet défile au lieu d'être comprimé (`_TabPage` dans `ui/settings.py`) ; fenêtre ouverte à la hauteur que demandent ses onglets, 85 % de l'écran au plus, et un peu plus large (860 px) ; la molette fait défiler la page même au-dessus d'une liste ou d'un nombre, sans changer sa valeur ; liste des modèles ramenée à six lignes ; ligne « Ma voix » qui restait coupée ; un champ à corriger est amené à l'écran ;
+  - 2 tests nouveaux dans `test_ui.py` (aucun texte coupé dans une fenêtre de 450 px, molette) ; ✅ vérifié par l’utilisateur (24 décembre 2026) ; à regarder en passant sur Jarvis, où la taille change un peu.
+
 ## Étape 3 — LLM et outils (MCP) 🟡
 
 Version opérationnelle et fonctionnelle (5 décembre 2026) : commandes à la voix, outils fichiers, applications, web, mail et système, autorisations, journal, lecture et modification des fenêtres (Firefox, Writer, Gmail, Thunderbird, éditeurs de texte, VSCodium). Les points à vérifier et à ajouter sont listés en fin d'étape, à reprendre en fin de projet.

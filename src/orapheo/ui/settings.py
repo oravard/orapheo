@@ -10,9 +10,10 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -245,6 +246,46 @@ class _MasterDetail(QWidget):
         return hint
 
 
+class _WheelToPage(QObject):
+    """The wheel over a list or a number left to the page behind, instead of changing the value.
+    An object of its own: a scroll area is already the filter of its bars and its content."""
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Wheel:
+            event.ignore()  # goes on to the page
+            return True
+        return False
+
+
+class _TabPage(QScrollArea):
+    """The page of a tab: scrolled when the window is too low for it, never squeezed (Qt cuts
+    the lines of the wrapped texts first). Asks for the height its content needs at ``width``."""
+
+    def __init__(self, content: QWidget, width: int) -> None:
+        super().__init__()
+        self._width = width
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setWidget(content)
+        self._wheel = _WheelToPage(self)
+        for kind in (QComboBox, QAbstractSpinBox):
+            for field in content.findChildren(kind):
+                field.installEventFilter(self._wheel)
+
+    def sizeHint(self) -> QSize:
+        content = self.widget()
+        if content.hasHeightForWidth():
+            return QSize(self._width, content.heightForWidth(self._width))
+        return QSize(self._width, content.sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        bar = self.verticalScrollBar().sizeHint().width()
+        hint.setWidth(self.widget().minimumSizeHint().width() + bar)
+        return hint
+
+
 def _select(combo: QComboBox, value: object, label: str | None = None) -> None:
     """Select the item holding ``value``, adding it when unknown (custom value from the file)."""
     index = combo.findData(value)
@@ -263,6 +304,9 @@ def _combo(items: list[tuple[object, str]]) -> QComboBox:
 
 
 class SettingsDialog(QDialog):
+    WIDTH = 860  # when it opens
+    SCREEN_SHARE = 0.85  # of the screen's height at most: panel, dock and title bar left out
+
     def __init__(
         self,
         config: Config,
@@ -290,14 +334,19 @@ class SettingsDialog(QDialog):
         self._system_defaults = system_defaults
 
         self._tabs = tabs = QTabWidget()
-        tabs.addTab(self._dictation_tab(), tr("Dictée"))
-        tabs.addTab(self._engine_tab(), tr("Transcription"))
-        self._listening_page = self._input_tab()
-        tabs.addTab(self._listening_page, tr("Écoute"))
-        tabs.addTab(self._llm_tab(), tr("Commandes vocales"))
-        tabs.addTab(self._permissions_tab(), tr("Autorisations"))
-        tabs.addTab(self._desktop_tab(), tr("Bureau"))
-        tabs.addTab(self._servers_tab(), tr("Applications pilotées"))
+
+        def add(content: QWidget, title: str) -> _TabPage:
+            page = _TabPage(content, self.WIDTH - 30)  # the margins around the pages
+            tabs.addTab(page, title)
+            return page
+
+        add(self._dictation_tab(), tr("Dictée"))
+        add(self._engine_tab(), tr("Transcription"))
+        self._listening_page = add(self._input_tab(), tr("Écoute"))
+        add(self._llm_tab(), tr("Commandes vocales"))
+        add(self._permissions_tab(), tr("Autorisations"))
+        self._desktop_page = add(self._desktop_tab(), tr("Bureau"))
+        self._servers_page = add(self._servers_tab(), tr("Applications pilotées"))
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -344,6 +393,9 @@ class SettingsDialog(QDialog):
         self._load(self._config)
         self.microphone.currentIndexChanged.connect(self.mic_test.restart)
         self.finished.connect(self._release_tests)
+        # Qt would open it on two thirds of the screen at most, whatever its pages need
+        room = int(self.screen().availableGeometry().height() * self.SCREEN_SHARE)
+        self.resize(self.WIDTH, min(self.sizeHint().height(), room))
 
     def _release_tests(self, _result: int = 0) -> None:
         self.mic_test.stop()
@@ -555,10 +607,12 @@ class SettingsDialog(QDialog):
             )
         )
         self.voice_record.clicked.connect(self._record_voice)
-        voice_row = QHBoxLayout()
+        voice_field = QWidget()  # a layout alone in the form would get the button's height only
+        voice_row = QHBoxLayout(voice_field)
+        voice_row.setContentsMargins(0, 0, 0, 0)
         voice_row.addWidget(self.voice_status, 1)
         voice_row.addWidget(self.voice_record)
-        form.addRow(tr("Ma voix :"), voice_row)
+        form.addRow(tr("Ma voix :"), voice_field)
         self.wake_name.textChanged.connect(self._update_voice_status)
         self.wake_tone = QCheckBox(tr("Petit son quand le prénom est entendu"))
         self.wake_tone.setToolTip(
@@ -712,7 +766,7 @@ class SettingsDialog(QDialog):
         form.addRow(tr("Adresse de l'API :"), self.llm_api_base_url)
         self.llm_models = QPlainTextEdit()
         self.llm_models.setPlaceholderText(tr("Un modèle par ligne : vendor/model"))
-        self.llm_models.setMinimumHeight(80)
+        self.llm_models.setFixedHeight(115)  # six models: a longer list scrolls
         form.addRow(tr("Modèles :"), self.llm_models)
         hint = QLabel(
             tr("Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible.")
@@ -1111,13 +1165,7 @@ class SettingsDialog(QDialog):
         )
         used_layout.addWidget(self.tidy_up)
         layout.addStretch()
-        scroll = QScrollArea()  # taller than the window with a line under each choice
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(page)
-        self._desktop_page = scroll
-        return scroll
+        return page
 
     def _gmail_box(self) -> QWidget:
         """The Gmail account's address, shown when Gmail is chosen for the mail, and its check."""
@@ -1170,15 +1218,19 @@ class SettingsDialog(QDialog):
 
     def accept(self) -> None:
         if problem := self.desktop_problem():
-            self._tabs.setCurrentWidget(self._desktop_page)
             self._show_gmail_result(False, problem)
-            self.gmail.setFocus()
+            self._show_field(self._desktop_page, self.gmail)
             return
         if self.bare_problem()[0]:
-            self._tabs.setCurrentWidget(self._listening_page)
-            self.bare_phrases["pageup"].setFocus()
+            self._show_field(self._listening_page, self.bare_phrases["pageup"])
             return
         super().accept()
+
+    def _show_field(self, page: _TabPage, field: QWidget) -> None:
+        """A field to correct: its tab shown, scrolled down to it."""
+        self._tabs.setCurrentWidget(page)
+        field.setFocus()
+        page.ensureWidgetVisible(field)
 
     def check_gmail(self) -> None:
         """« Vérifier »: Gmail opened in the browser on this account (in a thread: up to 20 s)."""
@@ -1240,7 +1292,6 @@ class SettingsDialog(QDialog):
 
     def _servers_tab(self) -> QWidget:
         page = QWidget()
-        self._servers_page = page
         self._catalog_frames: dict[str, QFrame] = {}  # catalog key -> its card (« Bureau »'s links)
         layout = QVBoxLayout(page)
         intro = QLabel(

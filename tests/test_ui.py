@@ -1177,3 +1177,46 @@ def test_words_that_cannot_serve_are_refused(qapp):
     assert dialog.bare_problem() == (False, "")
     dialog.accept()
     assert dialog.result() == 1
+
+
+def test_settings_window_never_squeezed_by_a_low_screen(qapp):
+    """Laptop of the user, 24 December 2026: the window opened lower than its pages, whose lines
+    were cut or drawn over each other. It keeps within the screen, and its pages scroll."""
+    from PySide6.QtWidgets import QLabel
+
+    dialog = SettingsDialog(Config(), microphones=[], applications=[])
+    dialog.show()
+    assert dialog.height() <= dialog.screen().availableGeometry().height() * dialog.SCREEN_SHARE
+    dialog.resize(dialog.width(), 450)
+    for index in range(dialog._tabs.count()):
+        dialog._tabs.setCurrentIndex(index)
+        qapp.processEvents()
+        content = dialog._tabs.widget(index).widget()
+        assert content.height() >= content.heightForWidth(content.width())
+        for label in content.findChildren(QLabel):
+            if label.isVisible() and label.wordWrap():
+                assert label.height() >= label.heightForWidth(label.width()), label.text()
+    dialog._show_field(dialog._listening_page, dialog.bare_phrases["pageup"])  # far down its page
+    qapp.processEvents()
+    assert not dialog.bare_phrases["pageup"].visibleRegion().isEmpty()
+    dialog.close()
+
+
+def test_settings_wheel_scrolls_the_page_not_the_values(qapp):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtTest import QTest
+
+    dialog = SettingsDialog(Config(), microphones=["Built-in", "USB mic"], applications=[])
+    dialog.show()
+    dialog.resize(dialog.width(), 450)
+    page = dialog._listening_page
+    dialog._tabs.setCurrentWidget(page)
+    qapp.processEvents()
+    assert page.verticalScrollBar().value() == 0
+    combo = dialog.microphone
+    # through the window, as the mouse's: one sent to the combo is not passed on to its parents
+    middle = QPointF(combo.mapTo(dialog, combo.rect().center()))
+    QTest.wheelEvent(dialog.windowHandle(), middle, QPoint(0, -120))
+    assert combo.currentIndex() == 0
+    assert page.verticalScrollBar().value() > 0
+    dialog.close()
