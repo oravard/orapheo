@@ -69,16 +69,23 @@ def _create_linux_injector(config: Config) -> TextInjector:
     if cfg.method == "wtype":
         return WtypeInjector()
 
+    from orapheo.platform.linux.layouts import desktop_layouts, detect_layout
     from orapheo.platform.linux.uinput import UInputInjector
-    from orapheo.platform.linux.xkb import LayoutName, build_char_map, detect_layout
+    from orapheo.platform.linux.xkb import LayoutName, build_char_map
 
     try:
+        layouts = desktop_layouts()
         layout = LayoutName(cfg.xkb_layout, cfg.xkb_variant or "") if cfg.xkb_layout else detect_layout()
         try:
-            fallback: TextInjector | None = WtypeInjector()
+            fallback: TextInjector | None = None if layouts else WtypeInjector()  # refused there
         except PlatformError:
             fallback = None
-        return UInputInjector(build_char_map(layout), key_delay_s=cfg.key_delay_ms / 1000, fallback=fallback)
+        return UInputInjector(
+            build_char_map(layout),
+            key_delay_s=cfg.key_delay_ms / 1000,
+            fallback=fallback,
+            layouts=None if cfg.xkb_layout else layouts,
+        )
     except PlatformError as exc:
         if cfg.method == "uinput":
             raise

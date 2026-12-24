@@ -194,7 +194,7 @@ bare_commands = "off"            # "on": “scroll up” / “scroll down” sai
 [injection]
 method = "auto"                  # auto | uinput | wtype (Windows: clipboard | sendinput)
 key_delay_ms = 0.5               # pause between key events; at 0, characters are lost
-# xkb_layout = "fr"              # keyboard layout; unset = detected (COSMIC, localectl)
+# xkb_layout = "fr"              # keyboard layout; unset = detected (KDE, GNOME, COSMIC, localectl)
 # xkb_variant = "oss"
 
 [dictation]

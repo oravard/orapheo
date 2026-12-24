@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import logging
 import time
+import unicodedata
 from collections.abc import Callable
 
 from evdev import UInput, ecodes
 
 from orapheo.platform.base import PlatformError, TextInjector
+from orapheo.platform.linux.layouts import DesktopLayouts
 from orapheo.platform.linux.xkb import CharMap, KeyStroke
 
 log = logging.getLogger(__name__)
@@ -32,6 +34,10 @@ VIRTUAL_KEYBOARD_NAME = "Orapheo virtual keyboard"
 # keys sent before that are lost.
 DEVICE_SETTLE_S = 0.5
 
+# What Unicode does not decompose by itself
+PLAIN = {"œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "ø": "o", "Ø": "O", "€": "EUR",
+         "’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "-", "—": "-"}  # fmt: skip
+
 
 class UInputInjector(TextInjector):
     def __init__(
@@ -40,17 +46,47 @@ class UInputInjector(TextInjector):
         *,
         key_delay_s: float = 0.0005,
         fallback: TextInjector | None = None,
+        layouts: DesktopLayouts | None = None,
         device_factory: Callable[[set[int]], UInput] | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        """``fallback`` types the characters the layout cannot produce (skipped if None)."""
+        """``fallback`` types the characters the layout cannot produce (if None, their nearest
+        plain form); ``layouts``: the desktop's, to follow the one in use and borrow another."""
         self.char_map = char_map
         self.key_delay_s = key_delay_s
         self.fallback = fallback
         self._sleep = sleep
-        factory = device_factory or _create_device
-        self._device = factory(char_map.key_codes() | {ecodes.KEY_BACKSPACE, ecodes.KEY_CAPSLOCK})
+        self._layouts = layouts
+        self._factory = device_factory or _create_device
+        own = {ecodes.KEY_BACKSPACE, ecodes.KEY_CAPSLOCK} | (layouts.keys if layouts else set())
+        self._open_device(char_map.key_codes() | own)
+
+    def _open_device(self, codes: set[int]) -> None:
+        self._device = self._factory(codes)
+        self._codes = codes
         self._ready_at = time.monotonic() + DEVICE_SETTLE_S
+
+    def refresh_layout(self) -> None:
+        """Take the layout in use now, changed by the user since the last keys."""
+        if self._layouts is None:
+            return
+        try:
+            char_map = self._layouts.current()
+        except PlatformError as exc:
+            log.warning("Keyboard layout in use unknown, %s kept: %s", self.char_map.layout, exc)
+            return
+        if char_map.layout == self.char_map.layout:
+            return
+        log.info("Keyboard layout changed: %s -> %s", self.char_map.layout, char_map.layout)
+        self._allow_keys(char_map)
+        self.char_map = char_map
+
+    def _allow_keys(self, char_map: CharMap) -> None:
+        """A device's keys are fixed at its creation: another one if some are missing."""
+        if missing := char_map.key_codes() - self._codes:
+            former = self._device
+            self._open_device(self._codes | missing)
+            former.close()
 
     def close(self) -> None:
         self._device.close()
@@ -70,6 +106,27 @@ class UInputInjector(TextInjector):
     def type_text(self, text: str) -> None:
         if not text:
             return
+        self.refresh_layout()
+        other = self._layouts.better_for(text, self.char_map) if self._layouts else None
+        if other is None:
+            self._type(text)
+            return
+        own = self.char_map
+        self._allow_keys(other)
+        self._wait_until_ready()
+        try:
+            if self._layouts.use(other.layout, self._emit):
+                self.char_map = other
+            else:
+                log.warning("Keyboard layout %s not borrowed for %r", other.layout, own.missing(text))
+                self.refresh_layout()  # which one is in use after all?
+            self._type(text)
+        finally:
+            self.char_map = own
+            if not self._layouts.use(own.layout, self._emit):
+                log.warning("Keyboard layout %s could not be put back", own.layout)
+
+    def _type(self, text: str) -> None:
         self._wait_until_ready()
         caps_lock = self.caps_lock_on()
         if caps_lock:
@@ -111,9 +168,19 @@ class UInputInjector(TextInjector):
         run = "".join(chars)
         chars.clear()
         if self.fallback is None:
-            log.warning("Characters not available on layout %s, skipped: %r", self.char_map.layout, run)
+            log.warning("Characters not available on layout %s: %r", self.char_map.layout, run)
+            for char in run:
+                for stroke in self._plain_strokes(char):
+                    self._press(stroke)
             return
         self.fallback.type_text(run)
+
+    def _plain_strokes(self, char: str) -> list[KeyStroke]:
+        """« e » for « é »: better than a hole in the word. Nothing for an emoji."""
+        plain = PLAIN.get(char) or "".join(
+            c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c)
+        )
+        return [stroke for c in plain for stroke in self.char_map.strokes_for(c) or []]
 
     def _emit(self, code: int, value: int) -> None:
         self._device.write(ecodes.EV_KEY, code, value)

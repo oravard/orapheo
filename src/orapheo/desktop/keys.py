@@ -90,8 +90,9 @@ class VirtualKeyboard:
         from evdev import ecodes
 
         from orapheo.platform.linux import uinput
+        from orapheo.platform.linux.layouts import desktop_layouts, detect_layout
         from orapheo.platform.linux.wtype import WtypeInjector
-        from orapheo.platform.linux.xkb import build_char_map, detect_layout
+        from orapheo.platform.linux.xkb import build_char_map
 
         self.ecodes = ecodes
         self.named = {
@@ -106,20 +107,23 @@ class VirtualKeyboard:
                           "alt": ecodes.KEY_LEFTALT, "logo": ecodes.KEY_LEFTMETA,
                           "altgr": ecodes.KEY_RIGHTALT}  # fmt: skip
         extra = set(self.named.values()) | set(self.modifiers.values())
+        layouts = desktop_layouts()
         try:
-            fallback = WtypeInjector()
+            fallback = None if layouts else WtypeInjector()  # refused by KWin and Mutter
         except Exception:
             fallback = None
         self.injector = uinput.UInputInjector(
             build_char_map(detect_layout()),
             key_delay_s=0.002,
             fallback=fallback,
+            layouts=layouts,
             device_factory=lambda codes: uinput._create_device(codes | extra),
         )
 
     def press(self, combos: list[Combo]) -> None:
         from orapheo.platform.linux.xkb import KeyStroke
 
+        self.injector.refresh_layout()
         strokes = []
         for modifiers, symbol in combos:
             mods = tuple(self.modifiers[m] for m in modifiers)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import functools
 import logging
 import os
 import re
@@ -88,6 +89,10 @@ class CharMap:
                 return [dead, self.direct[base]]
         return None
 
+    def missing(self, text: str) -> list[str]:
+        """The characters of ``text`` this layout cannot type."""
+        return [char for char in text if self.strokes_for(char) is None]
+
     def key_codes(self) -> set[int]:
         """Every evdev key code this map may press (for the virtual device capabilities)."""
         codes = set(SPECIAL_KEYS.values())
@@ -138,6 +143,7 @@ def _load_libxkbcommon() -> ctypes.CDLL:
 XKB_MOD_INVALID = 0xFFFFFFFF
 
 
+@functools.lru_cache(maxsize=16)
 def build_char_map(name: LayoutName) -> CharMap:
     """Compute the character -> key strokes map of an XKB layout."""
     lib = _load_libxkbcommon()
@@ -274,10 +280,12 @@ def _parse_localectl(text: str) -> LayoutName | None:
     return LayoutName(layout, _first(values.get("X11 Variant", "")), values.get("X11 Model", ""))
 
 
-def detect_layout() -> LayoutName:
-    """Best guess of the user's keyboard layout (COSMIC settings, then system settings)."""
+def session_layout() -> LayoutName:
+    """Best guess of the session's keyboard layout (COSMIC settings, then system settings); KDE's
+    and GNOME's own settings come before (:mod:`orapheo.platform.linux.layouts`)."""
     cosmic = COSMIC_XKB_CONFIG.expanduser()
-    if cosmic.is_file():
+    desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
+    if not {"kde", "gnome"} & set(desktops) and cosmic.is_file():  # left there by another session
         try:
             if found := _parse_cosmic(cosmic.read_text(encoding="utf-8")):
                 return found

@@ -363,7 +363,8 @@ def _llm_key_check(config: Config) -> Check:
 
 def _linux_checks(config: Config) -> list[Check]:
     from orapheo.platform.linux.evdev_hotkey import list_keyboards
-    from orapheo.platform.linux.xkb import LayoutName, detect_layout
+    from orapheo.platform.linux.layouts import detect_layout
+    from orapheo.platform.linux.xkb import LayoutName
 
     group_fix = (
         tr("Ajouter l'utilisateur au groupe input, puis fermer et rouvrir la session :") + "\n"

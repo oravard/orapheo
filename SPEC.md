@@ -172,7 +172,7 @@ Autres moteurs locaux envisageables plus tard : `whisper.cpp`, Parakeet TDT v3.
 
 | Plateforme | Mécanismes | Remarques |
 |---|---|---|
-| Linux (Wayland et X11) | **Clavier virtuel uinput** (par défaut), wtype en secours | uinput demande les droits sur `/dev/uinput` (règle udev, groupe `input`) et la disposition du clavier, détectée automatiquement (XKB). 0,5 ms entre événements. Le verrouillage des majuscules est neutralisé pendant la saisie puis rétabli. wtype ne fonctionne pas sous KWin, pose problème avec Electron et ses touches de modification sont ignorées sous COSMIC |
+| Linux (Wayland et X11) | **Clavier virtuel uinput** (par défaut), wtype en secours | uinput demande les droits sur `/dev/uinput` (règle udev, groupe `input`) et la disposition du clavier, détectée automatiquement (XKB ; sous KDE et GNOME, celle en service, suivie quand l'utilisateur en change, une autre des siennes étant empruntée le temps de taper un caractère absent). 0,5 ms entre événements. Le verrouillage des majuscules est neutralisé pendant la saisie puis rétabli. wtype ne fonctionne ni sous KWin ni sous Mutter, pose problème avec Electron et ses touches de modification sont ignorées sous COSMIC |
 | Windows | API `SendInput` | |
 | Secours | Presse-papiers + simulation de Ctrl+V | Quand aucun mécanisme direct n'est disponible |
 
