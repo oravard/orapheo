@@ -27,9 +27,12 @@ class Notifier:
         # D-Bus: the tray's messages (Qt, Windows notifications) from the start.
         self.failed = sys.platform == "win32"
 
-    def show(self, summary: str, body: str = "", *, timeout_ms: int = 60000) -> concurrent.futures.Future:
-        """Show a notification; the future gives its id (0 when it could not be shown)."""
-        return self._executor.submit(self._notify, summary, body, timeout_ms)
+    def show(
+        self, summary: str, body: str = "", *, timeout_ms: int = 60000, lasting: bool = False
+    ) -> concurrent.futures.Future:
+        """Show a notification; the future gives its id (0 when it could not be shown).
+        ``lasting``: it stays until the user closes it, whatever ``timeout_ms``."""
+        return self._executor.submit(self._notify, summary, body, timeout_ms, lasting)
 
     def close(self, shown: concurrent.futures.Future) -> None:
         """Withdraw a notification given by :meth:`show` (queued after it: never too early)."""
@@ -62,12 +65,14 @@ class Notifier:
         message = new_method_call(address, method, signature, body)
         return self._connection.send_and_get_reply(message, timeout=CALL_TIMEOUT_S)
 
-    def _notify(self, summary: str, body: str, timeout_ms: int) -> int:
+    def _notify(self, summary: str, body: str, timeout_ms: int, lasting: bool = False) -> int:
         hints = {
-            "transient": ("b", True),  # not kept in the notification history
-            "urgency": ("y", 0),
+            "transient": ("b", not lasting),  # not kept in the notification history
+            "urgency": ("y", 2 if lasting else 0),  # critical: never expires
             "desktop-entry": ("s", "orapheo"),
         }
+        if lasting:
+            timeout_ms = 0
         try:
             reply = self._call(
                 "Notify", "susssasa{sv}i", (APP_NAME, 0, APP_ICON, summary, body, [], hints, timeout_ms)

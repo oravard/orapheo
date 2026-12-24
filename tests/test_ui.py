@@ -42,7 +42,7 @@ class FakeNotifier:
         self.shown: list[tuple[str, str]] = []
         self.closed: list[int] = []
 
-    def show(self, summary, body="", *, timeout_ms=0):
+    def show(self, summary, body="", *, timeout_ms=0, lasting=False):
         import concurrent.futures
 
         self.shown.append((summary, body))
@@ -306,6 +306,31 @@ def test_thinking_notices_follow_each_request(qapp, tray, monkeypatch):
     assert shown[-1][:2] == ("Je réfléchis…", "« c »")
     tray.quit()
     assert tray._notifier.closed == [2, 1]  # what was still shown is withdrawn
+
+
+def test_lasting_notice_does_not_vanish(qapp, tray, monkeypatch):
+    messages = []
+    monkeypatch.setattr(tray.tray, "showMessage", lambda *args: messages.append(args))
+    notice = Status(Stage.NOTICE, raw="Transcription ralentie", message="Carte.", lasting=True)
+    tray.service.on_status(notice)
+    assert tray._notifier.shown == [("Transcription ralentie", "Carte.")] and not messages
+    tray._notifier.failed = True  # no notification daemon: a tray message instead
+    tray.service.on_status(notice)
+    assert messages[0][:2] == ("Transcription ralentie", "Carte.")
+
+
+def test_lasting_notification_sent_as_critical(monkeypatch):
+    from types import SimpleNamespace
+
+    from orapheo.ui import notify
+
+    notifier, calls = notify.Notifier(), []
+    monkeypatch.setattr(notifier, "_call", lambda *a: calls.append(a) or SimpleNamespace(body=[1]))
+    notifier._notify("a", "b", 4000, True)
+    notifier._notify("a", "b", 4000)
+    (*_, hints, timeout), (*_, usual, usual_timeout) = calls[0][2], calls[1][2]
+    assert timeout == 0 and hints["urgency"] == ("y", 2) and hints["transient"] == ("b", False)
+    assert usual_timeout == 4000 and usual["urgency"] == ("y", 0)
 
 
 def test_thinking_icon_is_animated(qapp, tray):

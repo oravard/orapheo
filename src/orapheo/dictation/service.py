@@ -43,6 +43,7 @@ from orapheo.dictation.postprocess import DictationFormatter, Punctuation
 from orapheo.dictation.timings import TimingLog
 from orapheo.i18n import get_rules
 from orapheo.stt.base import SttEngine
+from orapheo.stt.gpu_state import GpuWatch, has_powerd
 from orapheo.wake.names import is_phrase, name_prompt
 
 if TYPE_CHECKING:
@@ -194,6 +195,7 @@ class DictationService:
         self._command_hotkey = None
         self._injector = None
         self._timings: TimingLog | None = None
+        self._gpu_watch = GpuWatch()  # a laptop's card left in its low-power state
         self._paused = threading.Event()
         self._lock = threading.Lock()
         self._capture: bool | None = None  # current capture: True = command, False = dictation
@@ -1255,6 +1257,7 @@ class DictationService:
         if self._timings is not None:
             self._timings.record(status)
         self.on_status(status)
+        self._check_gpu(status)
         for watch in list(self._watchers):
             watch(
                 {
@@ -1274,6 +1277,23 @@ class DictationService:
                 log.info("Nothing understood in a follow-up: back to standby")
             else:
                 self._not_understood()
+
+    def _check_gpu(self, status: Status) -> None:
+        """Say when transcription is slow because the graphics card is held back."""
+        if status.stage not in (Stage.TYPED, Stage.REQUEST) or not getattr(self.engine, "on_gpu", False):
+            return
+        if not self._gpu_watch.transcribed(status.stt_s):
+            return
+        log.warning("The GPU stays in its low-power state although plugged in")
+        if has_powerd():
+            advice = tr(
+                "Dans un terminal : sudo systemctl restart nvidia-powerd. Si cela ne suffit pas, "
+                "redémarrez l'ordinateur."
+            )
+        else:
+            advice = tr("Redémarrez l'ordinateur pour la débloquer.")
+        message = tr("La carte graphique est restée en mode économie d'énergie.") + " " + advice
+        self.on_status(Status(Stage.NOTICE, raw=tr("Transcription ralentie"), message=message, lasting=True))
 
     def _trace_result(self, status: Status) -> None:
         """What the transcription made of a hands-free request, for the wake trace."""

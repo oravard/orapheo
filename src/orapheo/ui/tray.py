@@ -545,6 +545,9 @@ class TrayApp(QObject):
 
     def _on_status(self, status: Status) -> None:
         if status.stage is Stage.NOTICE:  # a scheduled task: the state of the icon stays
+            if status.lasting and not self._notifier.failed:
+                self._notifier.show(status.raw, status.message, lasting=True)
+                return
             icon = make_icon(TrayState.READY)
             self.tray.showMessage(status.raw or "Orapheo", status.message or status.text, icon, ANSWER_MS)
             self._tasks_changed()

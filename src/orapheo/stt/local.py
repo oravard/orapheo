@@ -62,6 +62,7 @@ class FasterWhisperEngine(SttEngine):
         self.compute_type = compute_type
         self.beam_size = beam_size
         self._model = None
+        self.on_gpu = False  # known once loaded
 
     @property
     def label(self) -> str:
@@ -112,6 +113,7 @@ class FasterWhisperEngine(SttEngine):
                 self._model = WhisperModel(self.model_name, device=device, compute_type=compute_type)
         except Exception as exc:  # model download / CUDA init errors
             raise SttError(f"Could not load model {self.model_name}: {exc}") from exc
+        self.on_gpu = device == "cuda"
 
     def transcribe(
         self, audio: np.ndarray, *, prompt: str | None = None, beam_size: int | None = None

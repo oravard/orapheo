@@ -72,6 +72,7 @@ class Status:
     type_s: float = 0.0  # erasing and typing
     command: bool = False  # a voice command for the agent, not a dictation
     wake: bool = False  # captured in hands-free mode (after the name), not with a key
+    lasting: bool = False  # a notice kept on screen until the user closes it
     ticket: Ticket | None = field(default=None, repr=False, compare=False)  # may be taken back
 
 
