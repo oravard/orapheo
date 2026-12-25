@@ -324,3 +324,35 @@ def test_nothing_looked_for_with_the_cloud(qapp, monkeypatch):
     pick(dialog.engine, "local")
     assert dialog._looking
     dialog.deleteLater()
+
+
+def test_brief_transcription_on_a_short_window(monkeypatch):
+    """The sound padded to the window asked for, one greedy pass, the scores as faster-whisper's."""
+    from types import SimpleNamespace
+
+    import ctranslate2
+    import faster_whisper.tokenizer
+
+    seen = {}
+
+    def generate(encoded, prompts, **options):
+        seen.update(prompts=prompts, options=options)
+        return [SimpleNamespace(sequences_ids=[[7, 8, 9]], scores=[-0.4], no_speech_prob=0.02)]
+
+    tokenizer = SimpleNamespace(sot_sequence=[1, 2, 3], no_timestamps=4, decode=lambda ids: " Plus bas.")
+    monkeypatch.setattr(faster_whisper.tokenizer, "Tokenizer", lambda *a, **kw: tokenizer)
+    monkeypatch.setattr(ctranslate2.StorageView, "from_array", lambda a: seen.update(shape=a.shape) or a)
+    engine = FasterWhisperEngine()
+    engine._model = SimpleNamespace(
+        hf_tokenizer=None,
+        feature_extractor=lambda audio, padding: np.ones((128, len(audio) // 160), dtype=np.float32),
+        model=SimpleNamespace(is_multilingual=True, encode=lambda f: f, generate=generate),
+    )
+    details = {}
+    text = engine.transcribe_brief(np.zeros(16000, dtype=np.float32), window_s=15.0, details=details)
+    assert text == "Plus bas." and seen["shape"] == (1, 128, 1500)
+    assert seen["prompts"] == [[1, 2, 3, 4]] and seen["options"]["beam_size"] == 1
+    assert details == {"avg_logprob": pytest.approx(-0.3), "no_speech_prob": 0.02}
+    engine.transcribe_brief(np.zeros(16000, dtype=np.float32))
+    assert seen["shape"] == (1, 128, 3000)
+    assert engine.transcribe_brief(np.zeros(0, dtype=np.float32)) == ""

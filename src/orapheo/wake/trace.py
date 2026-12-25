@@ -27,7 +27,9 @@ Lines (``kind``):
   (wake/bare.py): the command it is (or none), whether its keys were pressed (``acted``,
   absent when only observed), the listening's state, its length and level, Whisper's scores;
   its ``distance`` to the commands heard before when Whisper wrote none (wake/bare_voice.py),
-  ``by_voice`` when that told the command.
+  ``by_voice`` when that told the command; the transcription's time (``stt_s``); for a command
+  done, the silence before its keys (``after_s``: the delay felt), ``alerted`` (first taken for
+  the name) and ``cut_short`` (speech again within the 0.6 s after it: a sentence, maybe).
 - ``muted``: a template set aside for the session (it sounds like the room's noise).
 
 Each line has the wall-clock ``time`` (milliseconds), to put two computers' traces side by side.
@@ -428,6 +430,13 @@ def _bare_stats(bare: list[dict[str, Any]], heard: float, speech: float) -> list
         by_voice = sum(1 for b in found if b.get("by_voice"))
         if by_voice:
             lines.append(f"  dont {by_voice} au son seulement (mal transcrits par Whisper)")
+        delays = [b["after_s"] for b in found if b.get("after_s") is not None]
+        if delays:
+            cut = sum(1 for b in found if b.get("cut_short"))
+            lines.append(
+                f"  silence avant les touches {_spread(delays, 2)} s"
+                + (f" ; suivies aussitôt de parole {cut}" if cut else "")
+            )
         lines.append(f"  durée {_spread((b.get('speech_s') for b in found), 2)} s")
         above = [
             b["level_db"] - b["floor_db"]

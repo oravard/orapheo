@@ -26,6 +26,7 @@ LOADING = threading.RLock()
 # A model too big for the card failed to load: CTranslate2 keeps what it had already taken (1.4 GB
 # seen) until a model leaves the card. The next one would load, then lack room to transcribe.
 _leftovers = False
+BRIEF_TOKENS = 40  # transcribe_brief: the prompt and a few words, not an endless repetition
 CLOSE_WAIT_S = 2.0  # for the end of a transcription, when closing
 
 
@@ -206,8 +207,9 @@ class FasterWhisperEngine(SttEngine):
                 self._aside = False
                 self._turn.notify_all()
 
-    def _segments(self, audio: np.ndarray, prompt: str | None, beam_size: int, **options) -> list:
-        """Whisper's segments for ``audio``."""
+    @contextlib.contextmanager
+    def _in_use(self) -> Iterator[None]:
+        """The model loaded, and neither freed nor set aside meanwhile."""
         with self._turn:
             self._turn.wait_for(lambda: self._closed or not self._aside)
             if self._closed:
@@ -215,6 +217,17 @@ class FasterWhisperEngine(SttEngine):
             self._running += 1
         try:
             self.load()
+            yield
+        finally:
+            with self._turn:
+                self._running -= 1
+                if self._closed and self._running == 0:
+                    self._free()
+                self._turn.notify_all()
+
+    def _segments(self, audio: np.ndarray, prompt: str | None, beam_size: int, **options) -> list:
+        """Whisper's segments for ``audio``."""
+        with self._in_use():
             segments, _ = self._model.transcribe(
                 audio,
                 **{"language": self.language, **options},
@@ -224,12 +237,42 @@ class FasterWhisperEngine(SttEngine):
                 initial_prompt=prompt,
             )
             return list(segments)  # computed here, one by one
-        finally:
-            with self._turn:
-                self._running -= 1
-                if self._closed and self._running == 0:
-                    self._free()
-                self._turn.notify_all()
+
+    def transcribe_brief(
+        self, audio: np.ndarray, *, window_s: float = 30.0, details: dict | None = None
+    ) -> str:
+        """A few words, in one greedy pass without prompt (the commands without the name,
+        wake/bare.py). Whisper computes a 30 s window however short the sound, nearly all of its
+        time; a shorter ``window_s`` is that much quicker (15 s: 5 times on an RTX 2050) but
+        hears a little less well, and may write the words several times. ``details`` receives
+        the scores, as in :meth:`transcribe_words`."""
+        if audio.size == 0:
+            return ""
+        import ctranslate2
+        from faster_whisper.tokenizer import Tokenizer
+
+        with self._in_use():
+            model = self._model
+            frames = round(window_s * 100)
+            mel = model.feature_extractor(audio, padding=0)[:, :frames]
+            mel = np.pad(mel, ((0, 0), (0, frames - mel.shape[1]))).astype(np.float32)
+            tokenizer = Tokenizer(
+                model.hf_tokenizer, model.model.is_multilingual, task="transcribe", language=self.language
+            )
+            result = model.model.generate(
+                model.model.encode(ctranslate2.StorageView.from_array(np.ascontiguousarray(mel[None]))),
+                [[*tokenizer.sot_sequence, tokenizer.no_timestamps]],
+                beam_size=1,
+                max_length=BRIEF_TOKENS,
+                return_scores=True,
+                return_no_speech_prob=True,
+            )[0]
+            tokens = result.sequences_ids[0]
+            text = tokenizer.decode(tokens).strip()
+        if details is not None:
+            details["avg_logprob"] = result.scores[0] * len(tokens) / (len(tokens) + 1)
+            details["no_speech_prob"] = result.no_speech_prob
+        return text
 
     def transcribe(
         self,

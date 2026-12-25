@@ -8,7 +8,13 @@ import pytest
 from orapheo.audio.wav import SAMPLE_RATE
 from orapheo.i18n import get_rules
 from orapheo.wake import trace as t
-from orapheo.wake.bare import IsolatedUtterance, bare_command, user_commands
+from orapheo.wake.bare import (
+    EarlyTranscription,
+    IsolatedUtterance,
+    bare_command,
+    user_commands,
+    without_repeats,
+)
 from orapheo.wake.bare_voice import KEPT, CommandVoice
 from orapheo.wake.listener import WakeEvent, WakeListener, WakeOptions
 from orapheo.wake.vad import FRAME
@@ -115,7 +121,7 @@ class FakeMatcher:
 class Harness:
     def __init__(
         self, tmp_path, answers, *, names=(), text=False, alerts=None, confirms=(), act=False,
-        judge=None, voice=None, **options,
+        judge=None, voice=None, early=None, **options,
     ):  # fmt: skip
         self.answers = list(answers)
         self.done = []
@@ -125,8 +131,9 @@ class Harness:
         self.events = []
         self.trace = t.WakeTrace(tmp_path / "wake.jsonl", text=text, sound_dir=tmp_path / "sounds")
 
-        def bare(audio):
+        def bare(audio, wanted):
             self.heard.append(len(audio) / SAMPLE_RATE)
+            self.wanted = wanted
             bare.details = {"words": 2, "avg_logprob": -0.2, "no_speech_prob": 0.01}
             return self.answers.pop(0)
 
@@ -144,6 +151,7 @@ class Harness:
             on_bare=(lambda command: self.done.append(command.keys)) if act else None,
             judge=judge,
             bare_voice=voice,
+            early=early or EarlyTranscription(run=lambda work: work()),  # (written at once)
         )
 
     def feed(self, *parts):
@@ -264,6 +272,98 @@ def test_done_when_refused_as_the_name(tmp_path):
     assert h.done == ["pageup"] and h.events == []
 
 
+def test_done_before_the_silence_is_over(tmp_path):
+    voice = FakeVoice()
+    h = Harness(tmp_path, ["Plus bas."], act=True, voice=voice)
+    h.feed(silence(1), speech(0.6), silence(0.26))
+    assert len(h.heard) == 1 and h.done == []  # transcribed, not done yet
+    h.feed(silence(0.1))
+    assert h.done == ["pagedown"] and h.lines("bare") == []
+    h.feed(silence(0.4))
+    (line,) = h.lines("bare")  # once: noted at the end of the silence, its sound learned
+    assert h.done == ["pagedown"] and voice.lessons == ["Plus bas."] and len(h.heard) == 1
+    assert line["acted"] is True and line["after_s"] == pytest.approx(0.32, abs=0.05)
+    assert "cut_short" not in line and "alerted" not in line
+
+
+def test_words_going_on_make_the_early_transcription_void(tmp_path):
+    h = Harness(tmp_path, ["Plus bas.", "Plus bas dans la page."], act=True)
+    h.feed(silence(1), speech(0.4), silence(0.26))
+    assert h.wanted()
+    h.feed(speech(0.4))
+    assert not h.wanted()
+    h.feed(silence(1))
+    assert h.done == [] and len(h.heard) == 2 and h.lines("bare")[0]["command"] is None
+
+
+def test_speech_again_right_after_the_command_is_noted(tmp_path):
+    voice = FakeVoice()
+    h = Harness(tmp_path, ["Plus bas."], act=True, voice=voice)
+    h.feed(silence(1), speech(0.4), silence(0.4), speech(2), silence(1))
+    (line,) = h.lines("bare")
+    assert h.done == ["pagedown"] and line["cut_short"] is True and voice.lessons == []
+
+
+def test_the_same_command_again_at_once(tmp_path):
+    h = Harness(tmp_path, ["Plus bas.", "Plus bas."], act=True)
+    h.feed(silence(1), speech(0.4), silence(0.4), speech(0.4), silence(1))
+    assert h.done == ["pagedown", "pagedown"] and len(h.lines("bare")) == 2
+
+
+def test_a_slow_transcription_does_not_stop_the_listening(tmp_path):
+    waiting = []
+    early = EarlyTranscription(run=waiting.append)
+    h = Harness(tmp_path, ["Plus bas."], act=True, early=early)
+    h.feed(silence(1), speech(0.4), silence(0.5))
+    assert len(waiting) == 1 and h.done == []  # still being transcribed
+    waiting.pop()()
+    h.feed(silence(0.04))
+    assert h.done == ["pagedown"]
+
+
+def test_not_done_after_a_key(tmp_path):
+    h = Harness(tmp_path, ["Plus bas."], act=True)
+    h.feed(silence(1), speech(0.4), silence(0.26))
+    h.listener.reset()
+    assert not h.wanted()
+    h.feed(silence(1))
+    assert h.done == []
+
+
+def test_a_failing_early_transcription_changes_nothing_else(tmp_path):
+    h = Harness(tmp_path, [], act=True)  # (no answer: an error)
+    h.feed(silence(1), speech(0.4), silence(1))
+    assert h.done == [] and h.lines("bare") == []
+    h.answers.append("Plus bas.")
+    h.feed(speech(0.4), silence(1))
+    assert h.done == ["pagedown"]
+
+
+@pytest.mark.parametrize("alert_at", [1.6, 2.1])  # (before the command is done, or after)
+def test_a_command_is_not_the_name(tmp_path, alert_at):
+    """« Descends » alerted as « Jason »: Whisper is not asked for the name."""
+    alerts = [(alert_at, 0.5)] if alert_at < 2 else [(1.59, 0.5)]
+    h = Harness(tmp_path, ["Plus bas."], act=True, alerts=alerts, confirms=[])
+    if alert_at > 2:  # the comparison tells it late (it runs every 0.5 s)
+        late, h.listener._voice.alerts = h.listener._voice.alerts, []
+        h.feed(silence(1), speech(0.6), silence(0.45))
+        h.listener._voice.alerts = late
+        h.feed(silence(2))
+    else:
+        h.feed(silence(1), speech(0.6), silence(2))
+    assert h.done == ["pagedown"] and h.events == [] and h.lines("alert") == []
+    assert h.lines("bare")[0].get("alerted", False) is (alert_at < 2)
+
+
+@pytest.mark.parametrize(
+    ("text", "once"),
+    [("Plus bas. Plus bas. Plus bas.", "plus bas"), ("Monte Monte", "monte"), ("Plus bas.", "Plus bas."),
+     ("plus plus bas", "plus plus bas"), ("", "")],
+)  # fmt: skip
+def test_words_written_several_times(text, once):
+    assert without_repeats(text) == once
+
+
 def test_as_a_follow_up_it_is_not_a_request(tmp_path):
     """The end of the request judged after 0.3 s of silence (Smart Turn), before the utterance
     is said alone (0.6 s): the request waits, then is dropped; nothing goes to the model."""
@@ -299,13 +399,14 @@ def test_observed_only_the_follow_up_request_is_not_held(tmp_path):
 def test_statistics_of_commands_done():
     records = [
         {"time": "2026-12-21T08:10:00.000", "kind": "bare", "id": "r-1", "command": "pagedown",
-         "state": "follow_up", "speech_s": 0.6, "acted": True},
+         "state": "follow_up", "speech_s": 0.6, "acted": True, "after_s": 0.42, "cut_short": True},
         {"time": "2026-12-21T08:11:00.000", "kind": "bare", "id": "r-2", "command": None,
          "state": "standby", "speech_s": 0.5, "acted": False},
     ]  # fmt: skip
     text = "\n".join(t.wake_stats(records))
     assert "Commandes sans prénom : 2 énoncés courts isolés transcrits" in text
     assert ", touches envoyées 1" in text
+    assert "silence avant les touches médiane 0.42 (0.42 à 0.42) s ; suivies aussitôt de parole 1" in text
 
 
 # --- the user's own words, and the sound of the commands ------------------------------------

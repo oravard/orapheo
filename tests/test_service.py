@@ -647,6 +647,31 @@ def test_commands_without_the_name_in_the_users_words(fakes, monkeypatch):
     assert wake.bare_voice is None  # the name is not recorded: its encoder is not loaded
 
 
+def test_commands_without_the_name_looked_for_quickly_then_wholly():
+    """Whisper on a window cut short, then on its whole window if it wrote no command (unless the
+    speaker went on meanwhile)."""
+    from orapheo.stt.local import FasterWhisperEngine
+
+    service = DictationService(Config(), lambda status: None)
+    service.config.wake.bare_commands = "on"
+    engine, written, windows = FasterWhisperEngine(), [], []
+
+    def brief(audio, *, window_s=30.0, details=None):
+        windows.append(window_s)
+        details.update(avg_logprob=-0.21234, no_speech_prob=0.0)
+        return written.pop(0)
+
+    engine.transcribe_brief = brief
+    bare, audio = service._make_bare(engine), np.zeros(16000, dtype=np.float32)
+    written[:] = ["Plus bas. Plus bas."]
+    assert bare(audio) == "plus bas" and windows == [15.0]
+    assert bare.details == {"words": 4, "avg_logprob": -0.212, "no_speech_prob": 0.0}
+    written[:] = ["Cuba.", "Plus bas."]
+    assert bare(audio) == "Plus bas." and windows == [15.0, 15.0, 30.0]
+    written[:] = ["Cuba."]
+    assert bare(audio, lambda: False) == "Cuba." and len(windows) == 4
+
+
 def test_hands_free_request_goes_to_the_agent(hands_free, fakes, tones, speakers):
     from orapheo.wake.listener import WakeEvent
 

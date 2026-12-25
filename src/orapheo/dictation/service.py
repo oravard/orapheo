@@ -513,26 +513,30 @@ class DictationService:
 
     def _make_bare(self, engine: SttEngine):
         """The transcription of a short utterance said alone, looking for a command without the
-        name (wake/bare.py), or None when they are off. No prompt: an example command would be
-        written on noise (its echo)."""
+        name (wake/bare.py), or None when they are off: Whisper on a window cut short, much
+        quicker, then on its whole window when it wrote no command. No prompt: an example command
+        would be written on noise (its echo)."""
         if self.config.wake.bare_commands not in ("observe", "on"):
             return None
         from orapheo.stt.local import FasterWhisperEngine
+        from orapheo.wake.bare import SHORT_WINDOW_S, bare_command, without_repeats
 
-        def bare(audio) -> str:
+        commands = self._bare_commands()
+
+        def brief(audio, **options) -> str:
+            scores: dict = {}
+            text = engine.transcribe_brief(audio, details=scores, **options)
+            bare.details = {"words": len(text.split()), **{k: round(v, 3) for k, v in scores.items()}}
+            return text
+
+        def bare(audio, wanted=lambda: True) -> str:
             bare.details = None
             if not isinstance(engine, FasterWhisperEngine):
                 return engine.transcribe(audio)
-            scores: dict = {}
-            words = engine.transcribe_words(audio, details=scores)
-            bare.details = {
-                "words": len(words),
-                "avg_logprob": None if scores.get("avg_logprob") is None else round(scores["avg_logprob"], 3),
-                "no_speech_prob": None
-                if scores.get("no_speech_prob") is None
-                else round(scores["no_speech_prob"], 3),
-            }
-            return "".join(word for word, _, _ in words).strip()
+            text = without_repeats(brief(audio, window_s=SHORT_WINDOW_S))
+            if bare_command(text, commands) is not None or not wanted():
+                return text
+            return brief(audio)
 
         bare.details = None
         return bare

@@ -45,10 +45,11 @@ list (« plus bas »): ``on_bare`` is given the command found (its keys are pres
 follow-up, the request's end waits for the utterance to be judged, and a command drops the
 request (it does not go to the model); misspelled by Whisper, it may be recognized by its sound
 (``bare_voice``, wake/bare_voice.py). Without ``on_bare`` (being measured), the commands heard
-are only noted in the trace. Two short
-words may sound like the name to the comparison with the user's takes (« plus bas » / « Jason »,
-seen on a laptop's microphone): the utterance is then held until Whisper has judged the alert,
-and looked at only if the name was not heard.
+are only noted in the trace. The transcription starts in the background early in the silence, and
+the command is done as soon as it is written (``_bare_early``). Two short words may sound like
+the name to the comparison with the user's takes (« plus bas » / « Jason », seen on a laptop's
+microphone): a command written drops the alert; other words are held until Whisper has judged
+it, and compared by their sound only if the name was not heard.
 
 Nothing is analysed while the assistant speaks: its own voice must not wake it. Durations are
 counted in audio time (samples received), which keeps the logic testable without a clock.
@@ -60,6 +61,7 @@ import collections
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -68,7 +70,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from orapheo.audio.wav import SAMPLE_RATE, StreamResampler
-from orapheo.wake.bare import IsolatedUtterance, bare_command
+from orapheo.wake.bare import EarlyTranscription, Heard, IsolatedUtterance, bare_command, transcribed
 from orapheo.wake.names import starts_with_name, strip_name
 from orapheo.wake.vad import FRAME, LevelGate
 
@@ -128,6 +130,18 @@ class WakeOptions:
     background_every_s: float = 15.0  # ... compared every so many seconds of them
 
 
+@dataclass
+class Said:
+    """A short utterance said alone (wake/bare.py)."""
+
+    audio: np.ndarray
+    state: str | None  # the listening's, at its start
+    speech_s: float
+    level_db: float | None
+    until: float  # when its last words ended (audio time)
+    heard: Heard | None = None  # once transcribed
+
+
 EventCallback = Callable[[WakeEvent, "np.ndarray | None"], None]
 
 
@@ -148,10 +162,11 @@ class WakeListener:
         confirm: Callable[[np.ndarray, float], str | None] | None = None,
         dictation: Callable[[str], StreamingDictation | None] | None = None,
         trace: WakeTrace | None = None,
-        bare: Callable[[np.ndarray], str] | None = None,
+        bare: Callable[[np.ndarray, Callable[[], bool]], str] | None = None,
         bare_commands: tuple = (),
         on_bare: Callable[[object], None] | None = None,
         bare_voice: CommandVoice | None = None,
+        early: EarlyTranscription | None = None,
     ) -> None:
         """``detect`` transcribes the start of an utterance; ``vad`` gives the speech probability
         of each frame (default: :class:`StreamingVad`); ``busy`` is true while the assistant
@@ -165,11 +180,13 @@ class WakeListener:
         tells what Whisper heard (for ``trace``). ``dictation``: given what the judge heard at a
         pause of a request, the streaming dictation it starts, or None. ``trace``: the alerts,
         captures and listening time noted for the statistics (wake/trace.py). ``bare``: the
-        transcription of a short utterance said alone (its ``details`` attribute, if any, gives
-        Whisper's scores), compared with ``bare_commands`` (wake/bare.py); ``on_bare`` is
-        given the command found (a ``BareCommand``), on the listening thread; without it, the
-        commands are only observed; ``bare_voice``: the sounds of the commands recognized so far,
-        compared with an utterance whose text is not a command."""
+        transcription of a short utterance said alone (its second argument tells whether it is
+        still wanted, the speaker having not gone on; its ``details`` attribute, if any, gives
+        Whisper's scores; called in the background too: ``early``), compared with
+        ``bare_commands`` (wake/bare.py); ``on_bare`` is given the command found (a
+        ``BareCommand``), on the listening thread; without it, the commands are only observed;
+        ``bare_voice``: the sounds of the commands recognized so far, compared with an
+        utterance whose text is not a command."""
         self.name = name
         self.detect = detect
         self.on_event = on_event
@@ -188,6 +205,9 @@ class WakeListener:
         self._on_bare = on_bare if self._bare is not None else None
         self._bare_voice = bare_voice if self._bare is not None else None
         self._isolated = IsolatedUtterance()
+        self._early = early or EarlyTranscription()
+        # The command done before the silence after it was over: noted when it is.
+        self._bare_done: tuple[Said, object, dict] | None = None
         self.last_capture: str | None = None  # the trace's id of the capture just ended
         self._dictation: StreamingDictation | None = None
         self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
@@ -356,9 +376,9 @@ class WakeListener:
         self._last_voice = -1e9
         self._last_sound = -1e9  # last frame of speech, even faint (from afar)
         self._isolated.reset()
-        # A command without the name heard during a name alert: looked at once the alert is
-        # refused (audio, state, speech length, level).
-        self._bare_held: tuple[np.ndarray, str | None, float, float | None] | None = None
+        # Short words said during a name alert, no command: compared once the alert is refused.
+        self._bare_held: Said | None = None
+        self._not_name_until = -1e9  # a command was done: what was said before is not the name
         if self._voice is not None:
             self._voice.reset()
 
@@ -453,87 +473,150 @@ class WakeListener:
         return "follow_up" if self._follow_until is not None else "standby"
 
     def _bare_frame(self, frame: np.ndarray) -> None:
-        audio = self._isolated.push(frame, self._speaking, self._bare_state())
+        isolated, began = self._isolated, time.monotonic()
+        audio = isolated.push(frame, self._speaking, self._bare_state())
+        if self._bare_done is not None and (audio is not None or not isolated.done):
+            self._bare_finish(audio)
+            if audio is not None:
+                return
         if audio is None:
+            if self._on_bare is not None and not isolated.done:
+                self._bare_early(began)
             return
-        isolated = self._isolated
-        heard = (audio, isolated.state, isolated.speech_s, isolated.level_db)
-        if self._alert is not None:  # the name, maybe: Whisper judges it first
-            self._bare_held = heard
-            return
-        self._bare_examine(*heard)
-
-    def _bare_examine(
-        self, audio: np.ndarray, state: str | None, speech_s: float, level_db: float | None
-    ) -> None:
-        generation = self._generation
+        said = self._said(audio)
         try:
-            text = self._bare(audio)
+            said.heard = self._early.result(isolated.words)  # (else transcribed below)
         except Exception:
             log.exception("Command without the name not transcribed")
             return
+        command = bare_command(said.heard.text, self._bare_commands) if said.heard else None
+        if self._alert is not None and command is None:  # the name, maybe: Whisper judges it first
+            self._bare_held = said
+            return
+        self._bare_examine(said, began)
+
+    def _said(self, audio: np.ndarray, heard: Heard | None = None) -> Said:
+        i = self._isolated
+        return Said(audio, i.state, i.speech_s, i.level_db, self._time - i.silence_s, heard)
+
+    def _bare_early(self, began: float) -> None:
+        """The words transcribed in the background before the silence after them is over, and
+        the command done as soon as it is written."""
+        isolated, early, o = self._isolated, self._early, self._isolated.options
+        words = isolated.words
+        if early.key != words:
+            if isolated.quiet_for(o.early_s) and not early.running:
+                generation, audio = self._generation, isolated.so_far()
+
+                def wanted() -> bool:
+                    return isolated.words == words and self._generation == generation
+
+                early.start(words, lambda: transcribed(self._bare, audio, wanted))
+            return
+        if early.running or not isolated.quiet_for(o.act_s):
+            return
+        try:
+            heard = early.result(words)
+        except Exception:
+            return  # (reported at the end of the silence)
+        command = bare_command(heard.text, self._bare_commands)
+        if command is None:
+            return
+        audio = isolated.so_far()
+        said = self._said(audio, heard)
+        isolated.done = True
+        self._bare_done = (said, command, self._bare_do(said, command, began))
+
+    def _bare_do(self, said: Said, command, began: float) -> dict:
+        """The command done; what the trace tells of it. The silence before it is the delay the
+        user feels (``began``: when its last frame was taken)."""
+        alerted = self._alert is not None
+        self._alert, self._bare_held = None, None  # not the name...
+        self._not_name_until = self._time  # ... even if the comparison finds it later
+        log.info("Command without the name: « %s » -> %s", said.heard.text, command.keys)
+        if self._capture is not None and self._kind == "follow_up":
+            self._drop_follow_up()
+        delay = self._time - said.until + time.monotonic() - began
+        try:
+            self._on_bare(command)
+        except Exception:
+            log.exception("Command without the name not done")
+        return {"acted": True, "after_s": round(delay, 2), **({"alerted": True} if alerted else {})}
+
+    def _bare_finish(self, audio: np.ndarray | None) -> None:
+        """The silence after a command already done is over (``audio``: the whole utterance), or
+        was cut short (None: speech again, a key…): noted, and its sound learned."""
+        (said, command, fields), self._bare_done = self._bare_done, None
+        if audio is None:
+            fields["cut_short"] = True
+        else:
+            said.audio = audio
+        self._trace_bare(said, command, fields)
+        if audio is not None:
+            self._bare_learn(said)
+
+    def _bare_learn(self, said: Said) -> None:
+        if self._bare_voice is None:
+            return
+        try:
+            self._bare_voice.learn(said.audio, said.speech_s, said.heard.text, self._bare_commands)
+        except Exception:
+            log.exception("Sound of the command without the name not kept")
+
+    def _bare_examine(self, said: Said, began: float) -> None:
+        generation = self._generation
+        if said.heard is None:
+            self._early.wait()  # (older words: one transcription at a time)
+            try:
+                said.heard = transcribed(self._bare, said.audio, lambda: True)
+            except Exception:
+                log.exception("Command without the name not transcribed")
+                return
         if generation != self._generation:  # a key was pressed meanwhile
             return
+        text = said.heard.text
         command = written = bare_command(text, self._bare_commands)
-        distance = None
+        fields: dict = {}
         if command is None and self._bare_voice is not None:  # misspelled? Its sound tells
             try:
-                command, distance = self._bare_voice.guess(audio, self._bare_commands)
+                command, distance = self._bare_voice.guess(said.audio, self._bare_commands)
+                if distance is not None:
+                    fields["distance"] = round(distance, 3)
             except Exception:
                 log.exception("Command without the name not compared by its sound")
             if generation != self._generation:
                 return
-        acted = command is not None and self._on_bare is not None
+            if command is not None:
+                fields["by_voice"] = True
         # Only shown with ``orapheo -v``, in the terminal (and in the trace with ``--wake-trace``).
         if command is None:
             log.info("Short utterance said alone, not a command: « %s »", text)
-        elif not acted:
+        elif self._on_bare is None:
             log.info("Command without the name heard (observed only): « %s » -> %s", text, command.keys)
-        else:
-            log.info("Command without the name: « %s » -> %s", text, command.keys)
-            if self._capture is not None and self._kind == "follow_up":
-                self._drop_follow_up()
-            try:
-                self._on_bare(command)
-            except Exception:
-                log.exception("Command without the name not done")
-        self._trace_bare(audio, text, command, written is None, distance, acted, state, speech_s, level_db)
-        if written is not None and self._bare_voice is not None:
-            try:
-                self._bare_voice.learn(audio, speech_s, text, self._bare_commands)
-            except Exception:
-                log.exception("Sound of the command without the name not kept")
+        if self._on_bare is not None:
+            fields |= {"acted": False} if command is None else self._bare_do(said, command, began)
+        self._trace_bare(said, command, fields)
+        if written is not None:
+            self._bare_learn(said)
 
-    def _trace_bare(
-        self,
-        audio: np.ndarray,
-        text: str,
-        command,
-        by_voice: bool,
-        distance: float | None,
-        acted: bool,
-        state: str | None,
-        speech_s: float,
-        level_db: float | None,
-    ) -> None:
+    def _trace_bare(self, said: Said, command, fields: dict) -> None:
         if self._trace is None:
             return
-        details = getattr(self._bare, "details", None) or {}
+        details = said.heard.details
         self._trace.bare(
             self._trace.new_id(),
             command=command.keys if command is not None else None,
-            state=state,
-            speech_s=round(speech_s, 2),
-            level_db=None if level_db is None else round(level_db, 1),
+            state=said.state,
+            speech_s=round(said.speech_s, 2),
+            level_db=None if said.level_db is None else round(said.level_db, 1),
             floor_db=None if self._loud.floor is None else round(self._loud.floor, 1),
             words=details.get("words"),
             avg_logprob=details.get("avg_logprob"),
             no_speech_prob=details.get("no_speech_prob"),
-            heard=text,
-            clip=audio,
-            **({"acted": acted} if self._on_bare is not None else {}),
-            **({} if distance is None else {"distance": round(distance, 3)}),
-            **({"by_voice": True} if command is not None and by_voice else {}),
+            stt_s=details.get("stt_s"),
+            heard=said.heard.text,
+            clip=said.audio,
+            **fields,
         )
 
     def _drop_follow_up(self) -> None:
@@ -568,6 +651,7 @@ class WakeListener:
             self._capture is None and self._answer_to is None and self._follow_until is None
             and self._sent is None
         )  # fmt: skip
+        alerts = [a for a in alerts if self._time - a.end_ago > self._not_name_until]
         if alerts and standby and self._alert is None:
             best = min(alerts, key=lambda a: a.score)
             start, end = self._time - best.start_ago, self._time - best.end_ago
@@ -634,7 +718,7 @@ class WakeListener:
         if text is None:
             log.info("Name alert not confirmed (%.2f)", score)
             if held is not None:  # « plus bas », taken for the name
-                self._bare_examine(*held)
+                self._bare_examine(held, time.monotonic())
             return
         log.info("Name heard (%.2f): « %s »", score, text)
         frames, _ = self._since(start - o.name_pad_s)
