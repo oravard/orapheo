@@ -357,6 +357,15 @@ class Accessibility:
         (done,) = await self.call(ref, EDITABLE_TEXT, "DeleteText", "ii", (start, end))
         return bool(done)
 
+    async def extents(self, ref: Ref) -> tuple[int, int, int, int] | None:
+        """Its place in its window (x, y, width, height), as its application counts it
+        (desktop/badges.py); None if it does not say."""
+        try:
+            (box,) = await self.call(ref, COMPONENT, "GetExtents", "u", (1,))  # 1: in the window
+        except Exception:
+            return None
+        return tuple(box)
+
     async def grab_focus(self, ref: Ref) -> bool:
         (done,) = await self.call(ref, COMPONENT, "GrabFocus")
         return bool(done)

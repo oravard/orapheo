@@ -78,8 +78,9 @@ def _extension() -> Iterator[_Extension]:
         raise WindowsUnavailable(f"GNOME did not give its windows: {exc!r}") from exc
 
 
-def list_windows() -> list[Window]:
-    """The open windows, the one in front first. NotOffered without the extension."""
+def list_windows(*, placed: bool = False) -> list[Window]:
+    """The open windows, the one in front first. NotOffered without the extension. ``placed``:
+    where they are too (one more question for the one in front)."""
     windows = []
     with _extension() as extension:
         for found in json.loads(extension.call("List")):
@@ -94,11 +95,14 @@ def list_windows() -> list[Window]:
                 window.states.add(FULLSCREEN)
             windows.append(window)
         for window in windows:
-            if window.active:
+            if window.active and not placed:
                 continue
             with contextlib.suppress(WindowsUnavailable):  # closed meanwhile
-                if json.loads(extension.call("Details", int(window.id))).get("minimized"):
+                details = json.loads(extension.call("Details", int(window.id)))
+                if details.get("minimized"):
                     window.states.add(MINIMIZED)
+                if all(isinstance(details.get(k), int | float) for k in ("x", "y", "width", "height")):
+                    window.frame = (details["x"], details["y"], details["width"], details["height"])
     return sorted(windows, key=lambda w: not w.active)
 
 
@@ -109,10 +113,11 @@ def _title(extension: _Extension, window_id: int) -> str:
         return ""
 
 
-def known_windows() -> list[Window]:
-    """The windows given by the extension, else those the applications tell."""
+def known_windows(*, placed: bool = False) -> list[Window]:
+    """The windows given by the extension, else those the applications tell (their place then
+    unknown)."""
     try:
-        return list_windows()
+        return list_windows(placed=placed)
     except NotOffered:
         if found := windows_by_apps():
             return found

@@ -99,6 +99,9 @@ TOOL_LABELS = {
     "read_window": N_("lecture de fenêtre"),
     "focus_window": N_("passage à la fenêtre"),
     "act": N_("action dans une fenêtre"),
+    "show_numbers": N_("numéros affichés"),
+    "hide_numbers": N_("numéros enlevés"),
+    "click_number": N_("clic sur un numéro"),
     "press_keys": N_("touches"),
     "type_text": N_("texte tapé"),
     "dictate": N_("dictée"),
@@ -147,7 +150,7 @@ def to_record(result: AgentResult, when: datetime | None = None) -> dict[str, An
         entry["duration_s"] = round(action.duration_s, 3)
         if not entry["server"]:
             del entry["server"]  # the agent's own tools: plan, macros
-        del entry["for_session"]  # the question's buttons
+        del entry["for_session"], entry["by_click"]  # the question's buttons
         for key in ("why", "fallback", "heard"):  # only for a question
             if not entry[key]:
                 del entry[key]
@@ -407,6 +410,10 @@ def action_label(action: Action | dict[str, Any]) -> str:
                 text=text, find=args["find"], field=field
             )
         return tr("{verb} « {label} »").format(verb=tr(verb), label=args["label"])
+    if a["tool"] == "click_number" and args.get("number"):
+        if args.get("action") == "ouvrir":
+            return tr("ouvrir le numéro {number}").format(number=args["number"])
+        return tr("cliquer sur le numéro {number}").format(number=args["number"])
     if a["tool"] == "press_keys" and args.get("keys"):
         where = tr(" dans « {window} »").format(window=args["window"]) if args.get("window") else ""
         return tr("appuyer sur « {keys} »").format(keys=args["keys"]) + where
@@ -481,6 +488,17 @@ PERMISSION_VERBS = {
 }  # fmt: skip
 
 
+# What cannot be undone in a window (desktop/irreversible.py): {element} is the button's real
+# name, or the keys
+IRREVERSIBLE_VERBS = {
+    "send": N_("envoyer ou publier, avec « {element} »"),
+    "delete": N_("supprimer, avec « {element} »"),
+    "lose": N_("perdre les modifications non enregistrées, avec « {element} »"),
+    "pay": N_("payer ou commander, avec « {element} »"),
+    "sign": N_("signer, avec « {element} »"),
+}
+
+
 def action_request(action: Action | dict[str, Any]) -> str:
     """What the action will do, for the confirmation (« fermer « COSMIC Files » »,
     « mettre à la corbeille « ~/a.txt » »): built from the action, never from the model's
@@ -488,15 +506,19 @@ def action_request(action: Action | dict[str, Any]) -> str:
     a = action if isinstance(action, dict) else asdict(action)
     args = a.get("arguments") or {}
     tool = a["tool"]
+    if args.get("irreversible") in IRREVERSIBLE_VERBS:  # built by the agent, from the real element
+        what = tr(IRREVERSIBLE_VERBS[args["irreversible"]]).format(element=args.get("element") or "?")
+        where = tr(" dans « {window} »").format(window=args["window"]) if args.get("window") else ""
+        return what + where + (f" : « {args['message']} »" if args.get("message") else "")
     if tool == PLAN_TOOL and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        plan = Plan.of_lines([str(step) for step in args["steps"]]).spoken()
         if args.get("need"):  # a step needs it: the whole plan is asked
             return tr("{need} (pour : {plan})").format(need=args["need"], plan=plan)
         if args.get("macro"):
             return tr("lancer la macro « {name} » : {plan}").format(name=args["macro"], plan=plan)
         return tr("suivre ce plan : {plan}").format(plan=plan)
     if tool == "save_macro" and args.get("name") and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        plan = Plan.of_lines([str(step) for step in args["steps"]]).spoken()
         verb = (
             tr("remplacer la macro « {name} » par")
             if args.get("replaces")
@@ -504,7 +526,7 @@ def action_request(action: Action | dict[str, Any]) -> str:
         )
         return f"{verb.format(name=args['name'])} {plan}"
     if tool == "save_quick_command" and args.get("name") and args.get("steps"):
-        plan = Plan([str(step) for step in args["steps"]]).spoken()
+        plan = Plan.of_lines([str(step) for step in args["steps"]]).spoken()
         verb = (
             tr("remplacer la commande rapide « {name} » par")
             if args.get("replaces")

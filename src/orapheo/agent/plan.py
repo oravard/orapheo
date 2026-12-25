@@ -21,9 +21,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from orapheo.agent import conditions
 from orapheo.agent.permissions import ALWAYS_CONFIRM
 from orapheo.agent.tools import Tool
 from orapheo.translations import tr
+from orapheo.userdirs import normalize
 
 PLAN_TOOL = "plan_steps"
 STEP_TOOL = "step_done"
@@ -35,6 +37,7 @@ MAX_STEPS = 12
 PLAN_STILL_CONFIRMS = ALWAYS_CONFIRM | {"signal_process", "power_action"}
 
 DONE, FAILED, SKIPPED = "fait", "échec", "sans objet"
+YES, NO, UNKNOWN = "oui", "non", "inconnu"  # the answer to a condition
 
 # The end of a macro: the user wrote its steps and knows what it does; telling them again made
 # long answers read aloud (« Macro terminée : la page… aucun nouveau bug, donc pas de mail… »,
@@ -124,6 +127,12 @@ STEP_SPEC = Tool(
                 "description": "true : étape inutile ici (condition non remplie, but déjà atteint) : ni "
                 "faite ni échouée",
             },
+            "condition": {
+                "type": "string",
+                "enum": ["oui", "non", "inconnu"],
+                "description": "Seulement pour une étape « condition » d'une macro : la réponse, d'après ce "
+                "que tu as lu ; inconnu : impossible à vérifier",
+            },
             "note": {
                 "type": "string",
                 "description": "Résultat utile pour la suite (fichier créé…), ou la raison de l'échec",
@@ -147,11 +156,67 @@ class Plan:
     approved: bool = False  # the user said yes to the plan: its confirmations are given
     refused: bool = False
     reminded: bool = False  # an answer was sent back once for the steps left
+    # The steps the user said yes to, or wrote (a macro): unlike ``steps``, never the model's alone
+    # when it plans again during the request
+    agreed: list[str] = field(default_factory=list)
     macro: str = ""  # the user's macro these steps come from: answered briefly (MACRO_ANSWER)
+    # A macro's conditions (agent/conditions.py), by step number from 1: those each step is under,
+    # and the answers the model gave
+    under: dict[int, tuple[tuple[int, bool], ...]] = field(default_factory=dict)
+    conditions: frozenset[int] = frozenset()
+    answers: dict[int, str] = field(default_factory=dict)  # YES, NO or UNKNOWN
+    lines: list[str] = field(default_factory=list)  # as the user wrote them
 
     def __post_init__(self) -> None:
         self.status = self.status or [""] * len(self.steps)
         self.notes = self.notes or [""] * len(self.steps)
+        self.lines = self.lines or list(self.steps)
+
+    @classmethod
+    def of_lines(cls, lines: list[str], **options: Any) -> Plan:
+        """The plan of a macro: its lines « SI », « SINON » and « FIN SI » tell which steps are
+        under a condition, itself a step the model answers."""
+        steps = conditions.parse(lines)
+        return cls(
+            [s.text for s in steps],
+            under={i: s.under for i, s in enumerate(steps, 1) if s.under},
+            conditions=frozenset(i for i, s in enumerate(steps, 1) if s.condition),
+            lines=list(lines),
+            **options,
+        )
+
+    def waits_for(self, n: int) -> int | None:
+        """The condition to answer before step ``n`` is known to be done or not."""
+        return next((c for c, _ in self.under.get(n, ()) if c not in self.answers), None)
+
+    def set_aside_by(self, n: int) -> int | None:
+        """The condition leaving step ``n`` out, by its answer."""
+        for c, when in self.under.get(n, ()):
+            if c in self.answers and self.answers[c] != (YES if when else NO):
+                return c
+        return None
+
+    def reached(self) -> list[str]:
+        """The steps that are really to be done as far as is known: those under a condition only
+        once it is answered their way. What they announce (sending, saving…) holds for them."""
+        return [
+            s
+            for i, s in enumerate(self.steps, 1)
+            if i not in self.conditions and self.waits_for(i) is None and self.set_aside_by(i) is None
+        ]
+
+    def announced(self) -> list[str]:
+        """What the user agreed to, or wrote: under a condition, only once it is answered."""
+        return self.reached() if self.conditions and self.agreed else self.agreed
+
+    def told(self, n: int) -> str:
+        """Step ``n``, as told to the model when its turn comes."""
+        if n not in self.conditions:
+            return self.steps[n - 1]
+        return (
+            f"condition à vérifier : « {self.steps[n - 1]} » ? Regarde, puis step_done avec step={n} et "
+            "condition = oui, non ou inconnu ; ne fais rien de ce qui en dépend avant"
+        )
 
     @property
     def left(self) -> list[int]:
@@ -171,11 +236,24 @@ class Plan:
     def listing(self) -> str:
         """« 1. ouvrir le document (fait) ; 2. corriger… »."""
         marks = {DONE: " (fait)", FAILED: " (impossible)", SKIPPED: " (sans objet)"}
-        return " ; ".join(f"{i}. {s}{marks.get(self.status[i - 1], '')}" for i, s in enumerate(self.steps, 1))
+        shown = []
+        for i, s in enumerate(self.steps, 1):
+            if i in self.conditions:
+                answer = f" ({self.answers[i]})" if i in self.answers else ""
+                s, mark = f"condition : {s} ?{answer}", ""
+            else:
+                mark = marks.get(self.status[i - 1], "")
+            if self.under.get(i) and not self.status[i - 1]:
+                c, when = self.under[i][-1]
+                s = f"[seulement si {c} = {YES if when else NO}] {s}"
+            shown.append(f"{i}. {s}{mark}")
+        return " ; ".join(shown)
 
     def spoken(self, most: int = 0) -> str:
         """For the confirmation: « ouvrir le document, corriger…, puis l'envoyer à Gérard ».
         ``most``: no more steps said than this, the others counted (« et 3 autres étapes »)."""
+        if self.conditions:  # said in full: what is done in each case must be heard
+            return conditions.spoken(self.lines)
         steps = [s.rstrip(" .") for s in self.steps]
         if most and len(steps) > most + 1:
             return ", ".join(steps[:most]) + tr(", et {count} autres étapes").format(count=len(steps) - most)
@@ -187,14 +265,14 @@ class Plan:
             return ""
         current = self.left[0]
         return (
-            f"\n\n[Plan : étape {current}/{len(self.steps)} : {self.steps[current - 1]}. "
+            f"\n\n[Plan : étape {current}/{len(self.steps)} : {self.told(current)}. "
             f"Étapes : {self.listing()}. Appeler step_done à la fin de chaque étape, dans l'ordre, "
             "avec l'outil de l'étape suivante.]"
         )
 
     def unfinished(self) -> str:
         """Sent back once when the model answers with steps left."""
-        left = " ; ".join(f"{i}. {self.steps[i - 1]}" for i in self.left)
+        left = " ; ".join(f"{i}. {self.told(i)}" for i in self.left)
         answer = (
             f"puis réponds. {MACRO_ANSWER}"
             if self.macro
@@ -210,7 +288,16 @@ class Plan:
     def final(self) -> str:
         """Said to the model once every step is marked."""
         if self.macro:
-            return f"Toutes les étapes de la macro sont terminées : réponds à l'utilisateur. {MACRO_ANSWER}"
+            unknown = [self.steps[c - 1] for c in sorted(self.answers) if self.answers[c] == UNKNOWN]
+            told = "".join(
+                f" Dis-lui que tu n'as pas pu vérifier « {what} » et que rien de ce qui en dépend n'a "
+                "été fait."
+                for what in unknown
+            )
+            return (
+                "Toutes les étapes de la macro sont terminées : réponds à l'utilisateur. "
+                f"{MACRO_ANSWER}{told}"
+            )
         return (
             "Toutes les étapes sont terminées : réponds à l'utilisateur (ce qui a été fait, fichiers et "
             "dossiers créés avec leur nom, ce qui a échoué)."
@@ -234,6 +321,37 @@ def new_plan(arguments: dict[str, Any]) -> Plan | str:
     return Plan(steps, changes=bool(arguments.get("changes", True)))
 
 
+NOT_MARKED = "Rien noté"  # starts the answer to a step_done that changed nothing
+
+
+def answer_condition(plan: Plan, n: int, arguments: dict[str, Any]) -> str:
+    """The model's answer to a condition: the steps of the other side are left out here, and
+    those of both sides when it could not be checked."""
+    given = normalize(str(arguments.get("condition") or "")).strip(" .")
+    if n in plan.answers:
+        return f"{NOT_MARKED} : la condition {n} a déjà sa réponse ({plan.answers[n]})."
+    answer = {"oui": YES, "yes": YES, "true": YES, "non": NO, "no": NO, "false": NO, "inconnu": UNKNOWN}.get(
+        given, UNKNOWN if given or arguments.get("ok") is False else ""
+    )
+    if not answer:
+        return (
+            f"{NOT_MARKED} : l'étape {n} est une condition (« {plan.steps[n - 1]} » ?). Rappelle step_done "
+            f"avec step={n} et condition = oui, non ou inconnu, d'après ce que tu as lu."
+        )
+    plan.answers[n] = answer
+    note = str(arguments.get("note") or "")
+    plan.status[n - 1], plan.notes[n - 1] = DONE, f"{answer} : {note}" if note else answer
+    aside = [i for i in plan.left if plan.set_aside_by(i) == n]
+    for i in aside:
+        plan.status[i - 1] = SKIPPED
+    said = f"Condition {n} : {answer}."
+    if answer == UNKNOWN:
+        said += " Aucune étape qui en dépend n'est à faire, dans un sens ni dans l'autre."
+    if aside:
+        said += f" Étapes écartées, à ne pas faire : {', '.join(map(str, aside))}."
+    return said
+
+
 def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
     if plan is None:
         return "Aucun plan en cours : step_done ne sert qu'après plan_steps."
@@ -243,6 +361,13 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
         return "Numéro d'étape manquant (step)."
     if not 1 <= n <= len(plan.steps):
         return f"Pas d'étape n° {n} : le plan en a {len(plan.steps)}."
+    if (c := plan.set_aside_by(n)) is not None:
+        return f"{NOT_MARKED} : l'étape {n} est écartée par la condition {c} ; ne la fais pas."
+    if (c := plan.waits_for(n)) is not None:
+        return f"{NOT_MARKED} : l'étape {n} dépend de l'étape {c}, {plan.told(c)}."
+    if n in plan.conditions:
+        said = answer_condition(plan, n, arguments)
+        return said if said.startswith(NOT_MARKED) else f"{said} {_following(plan)}"
     skipped = arguments.get("skipped") is True
     ok = skipped or arguments.get("ok", True) is not False
     earlier = [i for i in plan.left if i < n]
@@ -261,7 +386,10 @@ def mark_step(plan: Plan | None, arguments: dict[str, Any]) -> str:
             "(condition non remplie, but déjà atteint), la renoter avec skipped=true : elle n'est alors "
             "pas un échec."
         )
+    return f"{said} {_following(plan)}"
+
+
+def _following(plan: Plan) -> str:
     if plan.finished:
-        return f"{said} {plan.final()}"
-    following = plan.left[0]
-    return f"{said} Suite : étape {following} : {plan.steps[following - 1]}."
+        return plan.final()
+    return f"Suite : étape {plan.left[0]} : {plan.told(plan.left[0])}."

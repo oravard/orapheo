@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -541,7 +542,9 @@ def test_builtin_tools_declare_their_risk():
         "list_windows": False,
         "read_window": False,
         "focus_window": False,
+        **dict.fromkeys(("show_numbers", "hide_numbers"), False),
         "act": True,
+        "click_number": True,
         "get_selection": False,
         "get_clipboard": False,
         "copy_to_clipboard": False,
@@ -552,7 +555,9 @@ def test_builtin_tools_declare_their_risk():
     }
     for platform in availability.NOT_PORTED:  # names of real tools: a typo would hide nothing
         assert availability.hidden_tools(platform) <= set(expected) | {"press_keys", "type_text"}
-    assert tools == expected  # on Windows too: every tool ported
+    if sys.platform != "linux":  # numbers on the screen: not tried on Windows yet (PLAN 3.41)
+        expected = {k: v for k, v in expected.items() if not k.endswith(("_number", "_numbers"))}
+    assert tools == expected  # on Windows too: the others are ported
 
 
 def test_paths_whose_separators_were_lost(home):

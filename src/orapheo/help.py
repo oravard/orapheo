@@ -105,7 +105,11 @@ class HelpCatalog:
         ]
         self._macros_section = next((e.section for e in rules.help_entries if e.needs == "macros"), "")
         self.capabilities = [c for c in rules.help_capabilities if available is None or available(c.tools)]
-        self.quick = [p.example for p in rules.quick_phrases if p.example] if quick else []
+        self.quick = [
+            p.example
+            for p in rules.quick_phrases
+            if quick and p.example and (not p.tool or available is None or available((p.tool,)))
+        ]
         self.own_quick = list(own_quick) if quick else []
         self.own_macros = list(own_macros) if macros else []
         self._lead_ins = sorted((tokens(p) for p in rules.help_lead_ins), key=len, reverse=True)

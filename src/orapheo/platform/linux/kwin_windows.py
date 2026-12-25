@@ -45,6 +45,8 @@ if (ACTION === "list") {
             active: w.active,
             minimized: w.minimized,
             fullscreen: w.fullScreen,
+            frame: w.clientGeometry &&
+                ["x", "y", "width", "height"].map(side => Number(w.clientGeometry[side])),
         })));
 } else {
     const found = windows.find(w => String(w.internalId) === WINDOW);
@@ -140,8 +142,9 @@ def _ask(connection: Any, folder: Path, action: str, window_id: str) -> str:
         path.unlink(missing_ok=True)
 
 
-def known_windows() -> list[Window]:
-    """The open windows, the one in front first."""
+def known_windows(*, placed: bool = False) -> list[Window]:
+    """The open windows, the one in front first; where they are comes at no cost (``placed``
+    changes nothing)."""
     windows = []
     for found in json.loads(_run("list")):
         if found["app"] in NOT_WINDOWS:
@@ -149,6 +152,7 @@ def known_windows() -> list[Window]:
         window = Window(id=found["id"], title=SAME_NAME.sub("", found["title"]), app_id=found["app"])
         states = {ACTIVATED: "active", MINIMIZED: "minimized", FULLSCREEN: "fullscreen"}
         window.states = {state for state, key in states.items() if found.get(key)}
+        window.frame = tuple(found["frame"]) if found.get("frame") else None
         windows.append(window)
     return sorted(windows, key=lambda w: not w.active)
 

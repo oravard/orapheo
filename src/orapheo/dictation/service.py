@@ -126,7 +126,7 @@ def _confirm_sentence(rules, action, label: str) -> str:
 
     args = action.arguments or {}
     if action.tool == PLAN_TOOL and args.get("steps"):
-        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
+        plan = Plan.of_lines(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         if args.get("need"):
             return rules.plan_need_question.format(need=args["need"], plan=plan)
         if args.get("macro"):
@@ -135,18 +135,19 @@ def _confirm_sentence(rules, action, label: str) -> str:
             return rules.macro_question.format(name=args["macro"], values=said)
         return rules.plan_question.format(plan=plan)
     if action.tool == "save_macro" and args.get("name") and args.get("steps"):
-        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
+        plan = Plan.of_lines(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         asked = rules.macro_replace_question if args.get("replaces") else rules.macro_save_question
         return asked.format(name=args["name"], plan=plan)
     if action.tool == "save_quick_command" and args.get("name") and args.get("steps"):
-        plan = Plan(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
+        plan = Plan.of_lines(_steps_for_speech(args["steps"])).spoken(SPOKEN_STEPS)
         asked = rules.quick_replace_question if args.get("replaces") else rules.quick_save_question
         return asked.format(name=args["name"], plan=plan)
     if action.tool == "delete_macro" and args.get("name") and args.get("quick"):
         return rules.quick_delete_question.format(name=args["name"])
     if action.tool == "delete_macro" and args.get("name"):
         return rules.macro_delete_question.format(name=args["name"])
-    return rules.confirm_question.format(action=label[:1].upper() + label[1:])
+    asked = rules.click_question if action.by_click else rules.confirm_question
+    return asked.format(action=label[:1].upper() + label[1:])
 
 
 def make_formatter(config: Config) -> DictationFormatter:
@@ -155,6 +156,7 @@ def make_formatter(config: Config) -> DictationFormatter:
         config.language,
         d.punctuation,
         d.vocabulary,
+        replacements=d.replacements,
         nonbreaking_spaces=d.nonbreaking_spaces,
         typographic_apostrophe=d.typographic_apostrophe,
     )
@@ -1604,11 +1606,17 @@ class DictationService:
 
     def _answer(self, question: Question, text: str, *, sure: bool = True) -> None:
         """A spoken answer: yes, no, or asked once more; never a yes by default, nor when
-        Whisper is unsure of it (``sure``: a no needs no such care)."""
+        Whisper is unsure of it (``sure``: a no needs no such care). To pay or sign, only a no
+        is taken: the window stays open for a click (another person, or a video, may say yes)."""
         from orapheo.wake.names import answer_kind
 
         rules = get_rules(self.config.language)
         kind = answer_kind(text, rules, self.config.wake.name)
+        if kind != "no" and getattr(question.action, "by_click", False):
+            question.tries += 1
+            if question.tries < ANSWER_TRIES:
+                self._ask(question, rules.click_needed)
+            return
         if kind == "yes" and not sure:
             log.info("Unsure yes: asked again")
             kind = None

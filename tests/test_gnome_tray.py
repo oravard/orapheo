@@ -260,7 +260,8 @@ class FakeWindowCalls:
         self.calls.append((method, *window))
         if method == "Details" and window == (4,):
             raise wayland.WindowsUnavailable("this window is closed")
-        return json.dumps({"minimized": True}) if method == "Details" else None
+        details = {"minimized": True, "x": 5, "y": 30, "width": 640, "height": 480}
+        return json.dumps(details) if method == "Details" else None
 
 
 class FakeAccessibility:
@@ -325,6 +326,11 @@ def test_windows_given_by_the_extension(window_calls):
 
 
 @linux_only
+def test_where_the_windows_are(window_calls):
+    front = wayland.list_windows(placed=True)[0]
+    assert front.active and front.frame == (5, 30, 640, 480)
+
+
 def test_windows_brought_forward_and_closed(window_calls):
     wayland.activate("1")
     wayland.close("3")

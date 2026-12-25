@@ -136,6 +136,8 @@ class InjectionConfig:
 class DictationConfig:
     punctuation: Literal["dictee", "auto"] = "dictee"
     vocabulary: list[str] = field(default_factory=list)  # names/terms to bias the transcription
+    # « heard = written »: typed instead of these words, exactly as given (dictation/postprocess.py)
+    replacements: list[str] = field(default_factory=list)
     nonbreaking_spaces: bool = True  # French typography: no-break spaces before ; : ! ? and inside « »
     typographic_apostrophe: bool = True  # ’ instead of '
     # Translated dictation: the dictated text translated into this language (« en », « de »…) by
@@ -286,6 +288,9 @@ class PermissionsConfig:
             "power_action": "confirm",
         }
     )
+    # In a window, a click or keys that send, delete or lose unsaved changes: asked each time,
+    # even with every action allowed. Paying and signing always are (desktop/irreversible.py).
+    confirm_irreversible: bool = True
 
 
 # Languages the assistant is made for: voice commands, prompts and interface (i18n/, locale/)

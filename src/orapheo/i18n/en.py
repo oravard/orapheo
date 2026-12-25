@@ -212,6 +212,10 @@ HELP_ENTRIES = (
               answer="Say for example: when I say prepare the lab, create the folder lab and open the "
               "assignment. Or, right after a request: remember that as a macro called prepare the lab.",
               needs="macros"),
+    HelpEntry(_MACROS, "… if the page shows « … », do …, otherwise …", "in a macro: steps under a condition",
+              "macro + condition|otherwise|else",
+              answer="When making the macro, say the condition with if and otherwise: for example, open the "
+              "page, if it shows a new message tell me, otherwise close it.", needs="macros"),
     HelpEntry(_MACROS, "Remember that as a macro « … »", "the request just made",
               "macro + remember|memoriz|sav|keep|record|again|previous|last|just",
               answer="Right after a request, say: remember that as a macro called, "
@@ -262,6 +266,8 @@ HELP_CAPABILITIES = (
     HelpCapability("windows", ("What is the open document about?", "Click on Send",
                                "Switch to the Firefox window"),
                    ("read_window", "act", "focus_window")),
+    HelpCapability("pointing at the screen", ("Show the numbers", "Click 12", "Open 12",
+                                              "Hide the numbers"), ("show_numbers",)),
     HelpCapability("selection", ("Translate the selection into French", "Fix the mistakes in the selection",
                                  "Copy your answer to the clipboard"),
                    ("get_selection", "replace_selection", "copy_to_clipboard")),
@@ -315,6 +321,28 @@ _OPENV = "open|show"
 _LAUNCH = "open|launch|start|run"
 _SOUND = "(the sound|the volume|the audio|sound|volume)"
 _COMPUTER = "the computer|my computer|the pc|my pc|the machine|my machine"
+_NUMBER = "[number] {number}"
+
+
+def _number_words() -> dict[str, int]:
+    """1 to 999, folded, hyphens as spaces: « twenty one », « a hundred and five »."""
+    units = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+             "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+             "nineteen")  # fmt: skip
+    small = {word: n for n, word in enumerate(units) if word}
+    tens = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+    for ten, word in enumerate(tens, 2):
+        small[word] = 10 * ten
+        small |= {f"{word} {units[n]}": 10 * ten + n for n in range(1, 10)}
+    words = dict(small)
+    for n in range(1, 10):
+        for hundred in (f"{units[n]} hundred", *(("a hundred", "hundred") if n == 1 else ())):
+            words[hundred] = 100 * n
+            for word, value in small.items():
+                words[f"{hundred} {word}"] = words[f"{hundred} and {word}"] = 100 * n + value
+    return words
+
+
 QUICK_PHRASES = (
     QuickPhrase(("what time is it", "what's the time", "what is the time", "tell me the time",
                  "do you have the time", "what time is it now", "the time"),
@@ -341,6 +369,15 @@ QUICK_PHRASES = (
                  "sleep mode", "go to sleep"),
                 "tool", "power_action", {"action": "suspend"}, "I'm putting the computer to sleep.",
                 example="Put the computer to sleep"),
+    QuickPhrase(("show|display|put [the|all the] numbers [on the screen|on screen|on the buttons]",),
+                "tool", "show_numbers", {}, "Here are the numbers.", example="Show the numbers"),
+    QuickPhrase(("hide|remove|clear|close [the|those|these] numbers",),
+                "tool", "hide_numbers", {}, "Numbers hidden.", example="Hide the numbers"),
+    QuickPhrase((f"click|press|tap [on] [the] {_NUMBER}", f"select|choose [the] {_NUMBER}"),
+                "number", "click_number", {}, "Clicking {name}.", example="Click 12"),
+    QuickPhrase((f"{_OPENV} [the] {_NUMBER}", f"double click [on] [the] {_NUMBER}"),
+                "number", "click_number", {"action": "ouvrir"}, "Opening {name}.",
+                example="Open 12"),
     QuickPhrase((f"{_OPENV}|{_LAUNCH} [the|my] folder {{folder}}",
                  f"{_OPENV}|{_LAUNCH} [the|my] {{folder}} folder",
                  "go to [the|my] folder {folder}", "go to [the|my] {folder} folder",
@@ -455,6 +492,8 @@ RULES = LanguageRules(
     macro_save_question="I'm saving the macro “{name}”: {plan}. All right?",
     macro_replace_question="I'm replacing the macro “{name}” with: {plan}. All right?",
     macro_delete_question="I'm deleting the macro “{name}”. All right?",
+    click_question="{action}: to allow it, click Allow in the window. Or say no.",
+    click_needed="I can't take a spoken yes for this: click Allow in the window, or say no.",
     confirm_again="Sorry, I didn't get that: yes or no?",
     confirm_not_understood="I didn't understand, so I won't do it.",
     confirm_nothing_heard="I didn't hear anything, so I'm not doing it. You can answer in the window.",
@@ -524,6 +563,7 @@ RULES = LanguageRules(
     quick_home_name="the home folder",
     quick_time="It is {time}.",
     quick_date="Today is {date}.",
+    number_words=_number_words(),
     spoken_time=_time,
     spoken_date=_date,
     quick_refused="All right, I won't.",

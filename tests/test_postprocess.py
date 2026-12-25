@@ -327,3 +327,22 @@ def test_request_of_vocabulary_alone_is_the_prompt_copied_back():
     assert f.clean_request("Ouvre le projet Orapheo.") == "Ouvre le projet Orapheo."
     assert f.clean_request("DeepSeek ?") == ""
     assert DictationFormatter("fr").clean_request("Orapheo.") == "Orapheo."
+
+
+def test_replacements_of_the_user():
+    lines = ["gite hub = GitHub", "gite = gîte", "mon mail = jean@example.org", "cdt = cordialement",
+             "genre =", "le point final = la fin", "sans signe égal"]  # fmt: skip
+
+    def said(raw, **kw):
+        return plain(fmt(raw, replacements=lines, **kw))
+
+    assert said("ouvre Gite Hub point") == "Ouvre GitHub."  # the longest first
+    assert said("mon mail virgule c'est mon mail") == "jean@example.org, c'est jean@example.org"
+    assert said("cdt") == "Cordialement"  # an ordinary word starts the sentence
+    assert said("c'est genre fini") == "C'est fini"
+    assert said("voilà le point final") == "Voilà la fin"  # before the spoken punctuation
+    assert said("Le gite, le Gite Hub.", punctuation="auto") == "Le gîte, le GitHub."
+    assert said("un gîte") == "Un gîte" and said("sans signe égal") == "Sans signe égal"
+    # what is written is never taken for a command
+    assert plain(fmt("fini stop", replacements=["stop = point"])) == "Fini point"
+    assert DictationFormatter(replacements=lines).clean_request("ouvre gite hub") == "ouvre gite hub"

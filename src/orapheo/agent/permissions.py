@@ -118,6 +118,16 @@ GLOBAL_REASONS = {
         "perdu (onglet Autorisations, « Demander avant d'éteindre… »)."
     ),
 }
+# A click or keys that cannot be undone (desktop/irreversible.py), whatever the model's level
+IRREVERSIBLE_REASON = N_(
+    "Ce qui envoie, supprime ou fait perdre des modifications dans une fenêtre est demandé à chaque "
+    "fois, pour tous les modèles (onglet Autorisations, « Demander avant d'envoyer ou de supprimer "
+    "dans une fenêtre »)."
+)
+PAYING_REASON = N_(
+    "Payer ou signer est toujours demandé, quels que soient les réglages, et ne s'autorise que dans "
+    "cette fenêtre : un « oui » entendu pourrait venir d'une autre personne ou d'une vidéo."
+)
 ALWAYS_REASON = N_(
     "Changer de modèle ou ses autorisations est toujours demandé, quels que soient les réglages."
 )

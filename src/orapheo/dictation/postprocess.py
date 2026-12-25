@@ -1,6 +1,7 @@
 """Post-processing of transcriptions into the text to type.
 
 - known hallucinations removed, hesitations dropped;
+- the user's replacements (« gite hub = GitHub »);
 - "dictee" mode: Whisper's punctuation is discarded and spoken punctuation ("virgule",
   "point à la ligne"…) is converted, unless the context shows an ordinary word ("sur ce point");
 - "auto" mode: Whisper's punctuation is kept;
@@ -114,6 +115,7 @@ class _Item:
     text: str
     symbol: bool = False
     keep_case: bool = False  # vocabulary term: casing is never changed
+    fixed: bool = False  # written by a replacement: never a command nor a spoken symbol
 
     @property
     def low(self) -> str:
@@ -127,6 +129,7 @@ class DictationFormatter:
         punctuation: Punctuation = "dictee",
         vocabulary: Iterable[str] = (),
         *,
+        replacements: Iterable[str] = (),
         nonbreaking_spaces: bool = True,
         typographic_apostrophe: bool = True,
         clock: Callable[[], float] = time.monotonic,
@@ -143,6 +146,7 @@ class DictationFormatter:
         self._vocab = sorted(
             (([w.lower() for w in t.split()], t.split()) for t in self.vocabulary), key=lambda v: -len(v[0])
         )
+        self._replacements = sorted(parse_replacements(replacements).items(), key=lambda r: -len(r[0]))
         self._hallucinations = {_normalize(h) for h in self.rules.hallucinations}
         # Vocabulary terms as normalized words, longest first: a request made of them alone
         # is Whisper copying the end of its prompt on a noise (« Orapheo, DeepSeek. »).
@@ -241,6 +245,8 @@ class DictationFormatter:
         if found := self._mode_command_at_end(tokens):  # applies from the next dictation
             pending, tokens = found
 
+        tokens = self._replaced(tokens)
+
         view = _ContextView(self._context)
         items = self._convert(tokens, view)
         items = self._apply_vocabulary(self._apply_elisions(_dedupe(items)))
@@ -336,6 +342,25 @@ class DictationFormatter:
         deleted = self._context[len(view.text) :]
         self._context = (view.text + typed)[-MAX_CONTEXT_CHARS:]
         self._history = [*self._history, (deleted, typed)][-MAX_UNDO:]
+
+    def _replaced(self, tokens: list[_Item]) -> list[_Item]:
+        """The user's replacements, the longest first."""
+        if not self._replacements:
+            return tokens
+        out: list[_Item] = []
+        i = 0
+        while i < len(tokens):
+            found = next(((h, w) for h, w in self._replacements if _phrase_at(tokens, i, h)), None)
+            if found is None:
+                out.append(tokens[i])
+                i += 1
+                continue
+            heard, written = found
+            if written:  # ordinary words take the capital of a sentence, a name or an address does not
+                plain = all(c.isalpha() or c in " '-" for c in written) and written == written.lower()
+                out.append(_Item(written, keep_case=not plain, fixed=True))
+            i += len(heard)
+        return out
 
     # --- tokens -> items --------------------------------------------------------------
 
@@ -554,6 +579,18 @@ def _normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+def parse_replacements(lines: Iterable[str]) -> dict[tuple[str, ...], str]:
+    """« heard = written » lines: the words heard (lowercase, no punctuation) -> what is typed,
+    nothing when the right side is empty. A line without « = » or without words is left out."""
+    found = {}
+    for line in lines:
+        heard, equals, written = line.partition("=")
+        words = tuple(_normalize(heard).split())
+        if equals and words:
+            found[words] = written.strip()
+    return found
+
+
 def _tokenize(text: str, *, keep_punctuation: bool) -> list[_Item]:
     """Words, plus Whisper's punctuation as symbols when kept."""
     text = text.replace("’", "'").replace("...", "…")
@@ -585,7 +622,8 @@ def _tokenize(text: str, *, keep_punctuation: bool) -> list[_Item]:
 def _phrase_at(tokens: list[_Item], i: int, phrase: tuple[str, ...]) -> bool:
     if i + len(phrase) > len(tokens):
         return False
-    return all(not t.symbol and t.low == w for t, w in zip(tokens[i : i + len(phrase)], phrase, strict=True))
+    window = tokens[i : i + len(phrase)]
+    return all(not (t.symbol or t.fixed) and t.low == w for t, w in zip(window, phrase, strict=True))
 
 
 def _context_at(tokens: list[_Item], i: int, pattern: tuple[str, ...]) -> bool:

@@ -200,6 +200,7 @@ key_delay_ms = 0.5               # pause between key events; at 0, characters ar
 [dictation]
 punctuation = "dictee"           # dictee (said) | auto
 vocabulary = ["Orapheo", "pytest", "Jean"]  # terms and proper names, with their case
+replacements = ["gite hub = GitHub"]  # words heard = words typed instead
 nonbreaking_spaces = true        # French typography: no-break spaces before ; : ! ? % and inside « »
 typographic_apostrophe = true    # ’ instead of '
 translate_to = ""                # dictation translated by the model before it is typed ("en"…)
@@ -257,6 +258,7 @@ A command (right Shift key, the name, or `orapheo ask "…"`) goes to the langua
 | `session` | `session_info`, `lock_screen`, `volume`, `keep_awake`, `power_action` ⚠, `cancel_power_action` | session, screen lock, volume, keep the computer awake, shut down or suspend (and cancel it) |
 | `desktop` | `list_windows`, `focus_window`, `read_window` | open windows; bring a window to the front; read its content (buttons, fields, links, texts, numbered; a whole web page) |
 | `desktop` | `act` ⚠, `press_keys` ⚠, `type_text` ⚠ | click, fill in, tick an element of the last window read; replace, delete or insert a passage of a document; keys or text in the right window |
+| `desktop` | `show_numbers`, `hide_numbers`, `click_number` ⚠ | a number on everything that can be clicked in the window in front; click the one you say (Linux) |
 | `desktop` | `get_selection`, `replace_selection` ⚠, `get_clipboard`, `copy_to_clipboard` | selected text (“correct this”, “translate this”) and clipboard |
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (Thunderbird address books), received messages, attachments |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | new message or reply filled in in the mail application; send it |
@@ -270,7 +272,8 @@ Projects are looked for in `~/workspace`, `~/projets`, `~/dev`… or in `ORAPHEO
 ### Quick commands, macros and scheduled tasks
 
 - **Quick commands**: frequent, unambiguous requests (the time, the date, locking the screen, the sound, suspend, opening a folder, starting or closing an application) are recognized on the computer and done without the model: immediate answer, no request used up, works offline. When in doubt, the request goes to the model. More can be added: “remember that as a quick command”.
-- **Macros**: “when I say ‘prepare the lab’, create the folder, copy the template and open the assignment”. The macro is turned once into a sequence of steps, shown for approval, then replayed at its phrase. Listed, changed and deleted by voice or in the “Macros…” window.
+- **Numbers on the screen** (Linux): “show the numbers” puts a number on every button, link or field of the window in front; “click 12”, “open 12” (double click), “hide the numbers”. Nothing is sent to the model. The numbers go away after the click, as soon as the window changes or scrolls, or after a minute. A click that would send, delete or pay is asked first, as always. No effect in COSMIC's own applications, which do not describe their windows; under GNOME, the Window Calls extension is needed.
+- **Macros**: “when I say ‘prepare the lab’, create the folder, copy the template and open the assignment”. The macro is turned once into a sequence of steps, shown for approval, then replayed at its phrase. A step can depend on a condition: “open the bugs page, if it shows a new bug send a mail to…, otherwise lock the screen”; when the assistant cannot check the condition, it does neither and tells you. Listed, changed and deleted by voice or in the “Macros…” window.
 - **Scheduled tasks**: “remind me in 10 minutes to take out the laundry”, “in 20 minutes, close Firefox”, “tell me at each new mail”, “every day at 8:30, check…”. Kept across restarts (a reminder missed is told at startup), listed and cancelled by voice or in the “Scheduled tasks…” window. A repeated task only calls read-only tools.
 - **Tidy desktop**: what a request opened only to get there (a search tab, a page read) is closed at its end; what the user wanted to see stays open.
 
@@ -318,6 +321,8 @@ categories = { web = "allow" }   # per tool server: web, files, documents, apps,
 tools = { trash_path = "deny" }  # per tool: the most precise wins
 ```
 
+**What cannot be undone is always asked**: when a click or a key in a window would send, publish, delete or discard changes, the assistant asks first, even for a model allowed everything, unless a step of the approved plan or of your macro announces it. The “Ask before sending or deleting in a window” box (`confirm_irreversible = false`) removes the question; paying and signing are asked in every case, and only a click allows them: a spoken “yes” is not enough. The assistant goes by the name of the button: a button with a misleading name, or Enter in a chat application, escapes it.
+
 A pattern is accepted as a model name (`"nvidia/*"`). Whatever the model, the tools that change files stay in the home folder, do not touch hidden files and folders and overwrite nothing (the old content of a changed file is kept).
 
 ### Action journal
@@ -329,6 +334,7 @@ Each command is recorded in `~/.local/state/orapheo/actions.jsonl` (on the compu
 - **Dictation**: nothing leaves the computer, except with an online transcription engine.
 - **Hands-free**: the name is recognized on the computer; what is heard in standby is forgotten at once, nothing is kept or sent.
 - **Voice commands**: the text of the request, the title of the window in front and **the results of the tools** (paths found, content of a window read, of a mail…) are sent to the model's provider. The model gets neither the user's name nor the computer's (the home folder is written `~`, titles are masked); titles of tabs not shown are not sent, password fields are never read, nor the programs of `never_read` (password managers); some pages (Pronote) are read only for their buttons. With OpenRouter, “European servers when the model has some” (“Voice commands” tab) has such a model run in Europe (Claude at Google or Amazon, Mistral; about 10 % dearer); the others (NVIDIA's free models) are used as before, and the request still goes through OpenRouter, in the United States. OpenRouter's own European address (`eu.openrouter.ai`) is only for its Business and Enterprise plans.
+- **Booby-trapped texts**: a page or a mail can hold orders meant for the assistant. The model is told not to follow them and to report them; no model is infallible at this, hence the confirmations above.
 - **Online voices** (OpenRouter, Azure): the text of the answers is sent to the chosen service; the local voice (Pocket TTS) sends nothing.
 
 ## Hands-free mode
@@ -368,6 +374,7 @@ The context tells the command from the ordinary word: “sur ce point virgule”
 Editing commands:
 
 - “efface le dernier mot”, “efface la phrase”: act on what was just dictated, including during the previous dictation;
+- replacements (“Dictation” tab): “git hub = GitHub” types GitHub instead of the words heard;
 - “annule”, said alone: undoes the last dictation;
 - “ponctuation automatique” / “ponctuation dictée”: switches mode, said alone or within a dictation. Said at the start, the change applies at once (the recording is transcribed again, about 0.4 s more); said at the end, it applies to the next dictation.
 

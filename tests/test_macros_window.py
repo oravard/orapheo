@@ -210,3 +210,33 @@ def test_the_file_opens_in_the_text_editor(window, monkeypatch):
     window.open_file()
     assert [Path(p) for p in opened] == [window.book.path]
     assert window.book.path.read_text(encoding="utf-8").startswith("# Macros de l'assistant vocal")
+
+
+def indents(win):
+    return [lab.parentWidget().layout().contentsMargins().left() > 0 for lab in win.steps.labels]
+
+
+def test_steps_under_a_condition(window):
+    window.new_macro()
+    window.name_edit.setText("regarde les bugs")
+    window.steps.edits[0].setText("ouvrir la page")
+    window.steps._focus(0)
+    window.condition_button.click()
+    assert window.steps.steps() == ["ouvrir la page", "SI ", "", "SINON", "", "FIN SI"]
+    assert window.steps.current == 1 and "sans condition" in window.message.text()
+    window.steps.edits[1].setText("SI la page affiche un bug")
+    window.steps.edits[2].setText("envoyer un mail")
+    window.steps._focus(5)
+    window.steps.add_after()
+    window.steps.edits[6].setText("fermer l'onglet")
+    assert indents(window) == [False, False, True, False, True, False, False]
+    # as the plan counts them
+    assert [lab.text() for lab in window.steps.labels] == ["1.", "2.", "3.", "", "4.", "", "5."]
+    window.steps.edits[5].setText("FIN")
+    assert "sans « FIN SI »" in window.message.text() and not window.save_button.isEnabled()
+    window.steps.edits[5].setText("FIN SI")
+    assert window.save()
+    assert MacroBook(window.book.path).get("regarde les bugs").steps == [
+        "ouvrir la page", "SI la page affiche un bug", "envoyer un mail", "SINON", "FIN SI",
+        "fermer l'onglet",
+    ]  # fmt: skip

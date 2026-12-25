@@ -49,6 +49,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from orapheo.appdirs import replace_file, state_dir
+from orapheo.desktop.irreversible import of_call
 from orapheo.mcp_servers._common import OPENS, READ_ONLY, REMARK
 
 if TYPE_CHECKING:
@@ -832,7 +833,9 @@ class Scheduler:
             action.decision = DENIED
             action.result = "Outil interdit au modèle en cours : tâche arrêtée."
         else:
-            outcome = await hub.call(task.tool, task.arguments)
+            # keys that cannot be undone (Ctrl+Entrée): agreed to when the task was made
+            agreed = of_call(task.tool, task.arguments)
+            outcome = await hub.call(task.tool, task.arguments, **({"confirmed": agreed} if agreed else {}))
             action.result, action.ok = outcome.text, not outcome.is_error
         action.duration_s = time.perf_counter() - start
         if self.journal is not None:

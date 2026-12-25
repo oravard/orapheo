@@ -20,11 +20,11 @@ import time
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from orapheo.desktop import clipboard, wayland
+from orapheo.desktop import badges, clipboard, irreversible, wayland
 from orapheo.desktop import keys as keyboard
 from orapheo.desktop.atspi import (
     ACTION,
@@ -507,6 +507,7 @@ async def act(
         Literal["apres", "avant"], Field(description="Pour inserer : après ou avant le passage find")
     ] = "apres",
     submit: Annotated[bool, Field(description="Pour saisir : valider ensuite avec Entrée")] = False,
+    ctx: Context = None,
 ) -> str:
     """Agir sur un élément d'une fenêtre lue avec read_window, désigné par son numéro et son nom. \
 Le résultat dit ce qui a changé dans la fenêtre (éléments apparus avec leurs numéros, disparus) \
@@ -547,6 +548,9 @@ après une ligne avec un texte qui commence par un saut de ligne."""
                     )
             if _never_read(reading.app, reading.title):
                 raise ToolError(f"action dans « {reading.title} » interdite par la configuration")
+            pressed = action in ("cliquer", "ouvrir")
+            if pressed and (problem := await _undoable_problem(a11y, node, reading, ctx)):
+                raise ToolError(problem)
             before = _window_ids()
             if action in ("remplacer", "inserer"):
                 done, acted = await _edit(a11y, node, action, text, find, position, reading), True
@@ -586,6 +590,97 @@ async def _by_label(
         if len(named) == 1:
             return last_read, named[0], numbers.by_ref[named[0].ref]
     return None
+
+
+def _confirmed(ctx: Context | None) -> str:
+    """The kind of irreversible action the user agreed to for this call (agent/agent.py)."""
+    try:
+        meta = ctx.request_context.meta if ctx is not None else None
+    except (AttributeError, ValueError):
+        return ""
+    return str((meta or {}).get(irreversible.CONFIRMED_META) or "")
+
+
+async def _undoable_problem(a11y: Accessibility, node: Node, reading: Reading, ctx: Context | None) -> str:
+    """Why a click is not made: it cannot be undone (« Envoyer », « Payer », the « OK » of a
+    « Supprimer définitivement ? » box) and the user has not agreed yet; "" to make it. Judged
+    on the element's real name, not on the one the model gives."""
+    name = clean(node.name) or clean(node.text)[:200]
+    kind, message = irreversible.of_label(name), ""
+    if not kind and irreversible.is_answer(name):
+        with contextlib.suppress(Exception):  # unreadable now: the name alone decides
+            message = _box_text(await a11y.tree(reading.ref), node.ref)
+        kind = irreversible.of_question(message)
+    if kind and _confirmed(ctx) != kind:
+        return irreversible.refusal(irreversible.Irreversible(kind, name, reading.title, message[:200]))
+    return ""
+
+
+BOX_ROLES = {"dialog", "alert", "alert dialog", "option pane"}
+MAX_BOX_TEXT = 1000  # a longer one is a page or a form, not a question
+
+
+def _box_text(root: Node, ref: Ref) -> str:
+    """The text of the smallest dialog box holding the element ``ref``; "" outside of one."""
+
+    def path(node: Node) -> list[Node]:
+        if node.ref == ref:
+            return [node]
+        for child in node.children:
+            if below := path(child):
+                return [node, *below]
+        return []
+
+    box = next((n for n in reversed(path(root)) if n.role in BOX_ROLES), None)
+    if box is None:
+        return ""
+    said: list[str] = []
+
+    def gather(node: Node) -> None:
+        if node.role in INTERACTIVE:  # its buttons and fields: « Annuler », « Supprimer »
+            return
+        said.extend(t for t in (clean(node.name), clean(node.text)) if t and t not in said)
+        for child in node.children:
+            gather(child)
+
+    gather(box)
+    text = " ".join(said)
+    return text if len(text) <= MAX_BOX_TEXT else ""
+
+
+async def _check_keys(keys: str, active: Window | None, ctx: Context | None) -> None:
+    """The same for keys: Ctrl+Enter, Shift+Delete, and Enter or Space on a focused button
+    (« Envoyer » refused by the user must not be pressed with the keyboard instead)."""
+    try:
+        combos = keyboard.parse(keys)
+    except keyboard.KeyNameError:
+        return  # said by press
+    kind = irreversible.of_keys(combos)
+    if kind:
+        if _confirmed(ctx) != kind:
+            found = irreversible.Irreversible(kind, keys, active.title if active else "")
+            raise ToolError(irreversible.refusal(found))
+        return
+    if combos[0] not in (([], "Return"), ([], "space")) or active is None:
+        return
+    if not desktop_settings().read_windows:
+        return
+    focused = None
+    with contextlib.suppress(Exception):  # an unreadable window: nothing known of its focus
+        async with Accessibility() as a11y:
+            published = _published(active, await a11y.windows(), _compositor_windows() or [])
+            if published is not None and not _never_read(published.app, active.title):
+                root = await a11y.tree(published.ref)
+                focused = next((n for n in _walk(root) if n.has(FOCUSED) and n.role in PRESSED_BY_KEY), None)
+                if focused is not None:
+                    reading = Reading(published.ref, published.app, active.title, "", Numbers())
+                    problem = await _undoable_problem(a11y, focused, reading, ctx)
+    if focused is not None and problem:
+        raise ToolError(problem)
+
+
+# Focused, these are pressed by Enter or Space
+PRESSED_BY_KEY = {"push button", "button", "link", "menu item", "toggle button"}
 
 
 def _shown_name(node: Node) -> str:
@@ -969,6 +1064,7 @@ async def press_keys(
     window: Annotated[
         str | None, Field(description="Fenêtre à mettre d'abord au premier plan ; si absent, celle qui y est")
     ] = None,
+    ctx: Context = None,
 ) -> str:
     """Appuyer sur des touches du clavier dans la fenêtre au premier plan (raccourcis, validation)."""
     target = None
@@ -981,6 +1077,7 @@ async def press_keys(
     active = next((w for w in windows or [] if w.active), None)
     if target is not None and (active is None or active.id != target.id):
         raise ToolError(f"la fenêtre « {target.title} » n'est pas au premier plan : touches non envoyées")
+    await _check_keys(keys, active, ctx)
     before = _window_ids()
     try:
         await asyncio.to_thread(keyboard.press, keys)
@@ -1030,6 +1127,173 @@ d'un document lu, act (remplacer, inserer)."""
         raise ToolError(f"texte non tapé : {exc}") from exc
     where = f" dans « {active.title} »" if active else ""
     return f"Texte tapé{where} ({len(text)} caractères)."
+
+
+# --- numbers on the screen --------------------------------------------------------------------
+
+NUMBERS_S = 60.0  # shown at most
+FOLLOW_S = 0.5  # between two looks at the window: gone or scrolled, its numbers would lie
+MAX_FOLLOWED = 30  # elements looked at each time
+# Numbers just taken off can still be said: the user was speaking (« clique 12 ») or answering a
+# confirmation. The element is designated, not its place: a click cannot fall on another one.
+STILL_VALID_S = 10.0
+
+
+@dataclass
+class ShownNumbers:
+    """The numbers on the window in front."""
+
+    ref: Ref
+    app: str
+    title: str
+    window_id: str
+    frame: badges.Box
+    badges: dict[int, badges.Badge]
+    overlay: badges.Overlay
+    hidden_at: float | None = None
+    follower: asyncio.Task | None = None
+
+    def hide(self) -> None:
+        self.overlay.hide()
+        if self.hidden_at is None:
+            self.hidden_at = time.monotonic()
+
+
+shown_numbers: ShownNumbers | None = None
+
+
+def _placed_windows() -> list[Window]:
+    """The open windows and where they are on the screen."""
+    try:
+        return wayland.list_windows(placed=True)
+    except (WindowsUnavailable, OSError) as exc:
+        log.debug("No window list: %s", exc)
+        return []
+
+
+@_masked
+async def show_numbers() -> str:
+    """Afficher un numéro sur chaque élément cliquable de la fenêtre au premier plan, pour que \
+l'utilisateur désigne ce qu'il voit : il dira « clique 12 ». Seulement s'il le demande (« montre \
+les numéros ») : pour agir toi-même, read_window et act."""
+    global shown_numbers
+    if shown_numbers is not None:
+        shown_numbers.hide()
+        shown_numbers = None
+    windows = await asyncio.to_thread(_placed_windows)
+    try:
+        async with Accessibility() as a11y:
+            title, app, _active, ref, window_id = _target(windows, await a11y.windows(), None)
+            if _never_read(app, title):
+                raise ToolError(f"action dans « {title} » interdite par la configuration")
+            frame = next((w.frame for w in windows if w.id == window_id), None)
+            if frame is None:
+                raise ToolError(
+                    "le bureau ne dit pas où est la fenêtre : sous GNOME, il faut l'extension Window Calls "
+                    "(configuration d'Orapheo, onglet Bureau)"
+                )
+            root = await a11y.tree(ref)
+            if _size(root) <= 2:  # Chromium, Electron: the tree is built on the first reading
+                await asyncio.sleep(LAZY_WAIT_S)
+                root = await a11y.tree(ref)
+            found = await badges.badges_of(a11y, root, frame)
+    except AccessibilityUnavailable as exc:
+        raise ToolError(f"lecture des fenêtres indisponible : {exc}") from exc
+    if not found:
+        raise ToolError(f"rien à numéroter dans la fenêtre « {title} » : aucun élément cliquable trouvé")
+    overlay = badges.Overlay()
+    try:
+        await overlay.show(found)
+    except badges.OverlayUnavailable as exc:
+        raise ToolError(f"numéros non affichés : {exc}") from exc
+    shown = ShownNumbers(ref, app, title, window_id or "", frame, {b.number: b for b in found}, overlay)
+    shown.follower = asyncio.create_task(_follow_numbers(shown))
+    shown_numbers = shown
+    return f"{len(found)} numéros affichés."
+
+
+async def _follow_numbers(shown: ShownNumbers) -> None:
+    """Take the numbers off as soon as they no longer say the truth."""
+    step = max(len(shown.badges) // MAX_FOLLOWED, 1)
+    refs = [b.node.ref for b in list(shown.badges.values())[::step]]
+    until = time.monotonic() + NUMBERS_S
+    try:
+        async with Accessibility() as a11y:
+            before = [await a11y.extents(ref) for ref in refs]
+            while time.monotonic() < until and shown.hidden_at is None:
+                await asyncio.sleep(FOLLOW_S)
+                windows = await asyncio.to_thread(_placed_windows)
+                front = next((w for w in windows if w.active), None)
+                if front is None or front.id != shown.window_id or front.frame != shown.frame:
+                    break
+                if await badges.moved(a11y, refs, before):
+                    break
+    except Exception:  # no longer known: better no number than a wrong one
+        log.debug("Numbers no longer followed", exc_info=True)
+    finally:
+        shown.hide()
+
+
+def hide_numbers() -> str:
+    """Enlever les numéros affichés par show_numbers."""
+    global shown_numbers
+    if shown_numbers is None or shown_numbers.hidden_at is not None:
+        return "Aucun numéro affiché."
+    shown_numbers.hide()
+    shown_numbers = None
+    return "Numéros enlevés."
+
+
+@_masked
+async def click_number(
+    number: Annotated[int, Field(description="Numéro dit par l'utilisateur, affiché par show_numbers")],
+    action: Annotated[
+        Literal["cliquer", "ouvrir"],
+        Field(description="cliquer (dans un champ : y mettre le curseur) ; ouvrir, comme un double-clic"),
+    ] = "cliquer",
+    ctx: Context = None,
+) -> str:
+    """Cliquer sur l'élément portant ce numéro à l'écran, quand l'utilisateur le dit (« clique 12 »). \
+Ces numéros ne sont pas ceux de read_window. Pour écrire ensuite dans un champ : type_text."""
+    shown, agreed = shown_numbers, bool(_confirmed(ctx))
+    late = shown is not None and shown.hidden_at is not None and not agreed
+    if shown is None or (late and time.monotonic() - shown.hidden_at > STILL_VALID_S):
+        raise ToolError(
+            "aucun numéro affiché à l'écran : l'utilisateur doit d'abord dire « montre les numéros »"
+        )
+    badge = shown.badges.get(number)
+    if badge is None:
+        raise ToolError(f"pas de numéro {number} à l'écran : ils vont de 1 à {len(shown.badges)}")
+    try:
+        async with Accessibility() as a11y:
+            try:
+                node = await a11y.element(badge.node.ref)
+            except (AccessibilityUnavailable, RuntimeError, TimeoutError):
+                node = None
+            if node is None or (node.role, clean(node.name)) != (badge.node.role, clean(badge.node.name)):
+                shown.hide()
+                raise ToolError(f"l'élément {number} a changé : montrer à nouveau les numéros")
+            reading = Reading(shown.ref, shown.app, shown.title, "", Numbers(), window_id=shown.window_id)
+            if problem := await _undoable_problem(a11y, node, reading, ctx):
+                raise ToolError(problem)
+            shown.hide()
+            await _click_or_focus(a11y, node, action, reading)
+    except AccessibilityUnavailable as exc:
+        raise ToolError(f"action impossible : {exc}") from exc
+    return f"{'Ouvert' if action == 'ouvrir' else 'Cliqué sur'} le numéro {number}."
+
+
+async def _click_or_focus(a11y: Accessibility, node: Node, action: str, reading: Reading) -> None:
+    """A field takes the cursor (its own action often means Enter), and so does what has no
+    action (Qt's list items). Neither the name nor the content is said: the result is kept in the
+    recent exchanges, sent to the model later, and the user did not ask for a reading."""
+    has_action = ACTION in node.interfaces and _default_action(node.actions) is not None
+    if action == "ouvrir" or (has_action and not badges.editable(node)):
+        await _do(a11y, node, action, None, False, reading)
+        return
+    await _bring_to_front(reading)
+    if await _focus(a11y, node) is None:
+        raise ToolError("cet élément n'a pas réagi")
 
 
 # --- selection and clipboard ------------------------------------------------------------------
@@ -1344,6 +1608,10 @@ le colle où il veut."""
 if desktop_settings().read_windows:  # otherwise not offered to the model at all
     server.tool(annotations=READ_ONLY)(read_window)
     server.tool(annotations=DESTRUCTIVE)(act)
+    if sys.platform == "linux":  # not tried on Windows yet
+        server.tool(annotations=OPENS)(show_numbers)
+        server.tool(annotations=OPENS)(hide_numbers)
+        server.tool(annotations=DESTRUCTIVE)(click_number)
 if keyboard.available():
     server.tool(annotations=DESTRUCTIVE)(press_keys)
     server.tool(annotations=DESTRUCTIVE)(type_text)

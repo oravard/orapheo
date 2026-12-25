@@ -79,6 +79,7 @@ def test_settings_roundtrip_keeps_custom_values(qapp):
     c.audio.input_device = "Razer"  # not among the detected microphones
     c.hotkey.dictation_key = "KEY_F13"
     c.dictation.vocabulary = ["Orapheo", "Jean"]
+    c.dictation.replacements = ["gite hub = GitHub"]
     dialog = SettingsDialog(c, microphones=["Built-in"])
     assert dialog.result_config() == c
     assert dialog.new_api_key() is None
@@ -439,6 +440,9 @@ def test_settings_always_asked_and_stricter_fallbacks(qapp):
     r = dialog.result_config()
     assert r.permissions.tools["power_action"] == "allow"
     assert r.permissions.tools["signal_process"] == "confirm"
+    assert dialog.confirm_irreversible.isChecked() and r.permissions.confirm_irreversible
+    dialog.confirm_irreversible.setChecked(False)
+    assert not dialog.result_config().permissions.confirm_irreversible
 
 
 def test_confirm_dialog_says_why_and_hides_the_session_button_when_it_holds_once(qapp):

@@ -72,116 +72,158 @@ msgid "Prêt : Orapheo est dans {menu} (ou : orapheo tray)."
 msgstr ""
 
 #. en: Searching your whole home folder is asked when the request does not say so, even for a model allowed everything: the names of your files are sent to the model.
-#: orapheo/agent/agent.py:381
+#: orapheo/agent/agent.py:404
 msgid ""
 "Chercher dans tout votre dossier personnel est demandé quand la demande ne le dit pas, même pour un modèle autorisé à tout : les noms de vos fichiers sont envoyés au modèle."
 msgstr ""
 
 #. en: Moving to the trash a file that existed before the request is asked even in an approved plan.
-#: orapheo/agent/agent.py:385
+#: orapheo/agent/agent.py:408
 msgid ""
 "Mettre à la corbeille un fichier qui existait avant la demande est demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: Asked even in an approved plan.
-#: orapheo/agent/agent.py:388
+#: orapheo/agent/agent.py:411
 msgid "Demandé même dans un plan approuvé."
 msgstr ""
 
 #. en: A step of the plan failed: each change is asked again.
-#: orapheo/agent/agent.py:389
+#: orapheo/agent/agent.py:412
 msgid ""
 "Une étape du plan a échoué : chaque modification est de nouveau demandée."
 msgstr ""
 
 #. en: Scheduled action: asked every time (“for the session” holds for this time only).
-#: orapheo/agent/agent.py:390
+#: orapheo/agent/agent.py:413
 msgid ""
 "Action programmée : demandée à chaque fois (« pour la session » vaut pour cette fois)."
 msgstr ""
 
 #. en: This plan includes actions that the model {model} would do with confirmation: a single question for the whole plan.
-#: orapheo/agent/agent.py:391
+#: orapheo/agent/agent.py:414
 #, python-brace-format
 msgid ""
 "Ce plan comprend des actions que le modèle {model} ferait avec confirmation : une seule question pour tout le plan."
 msgstr ""
 
 #. en: The plan did not say it would change anything: a single question, now, for all its steps.
-#: orapheo/agent/agent.py:395
+#: orapheo/agent/agent.py:418
 msgid ""
 "Le plan ne disait pas qu'il modifierait quelque chose : une seule question, maintenant, pour toutes ses étapes."
 msgstr ""
 
 #. en: Saving, replacing or deleting a macro or a quick command is always asked.
-#: orapheo/agent/agent.py:399
+#: orapheo/agent/agent.py:422
 msgid ""
 "Enregistrer, remplacer ou supprimer une macro ou une commande rapide est toujours demandé."
 msgstr ""
 
 #. en: Quick command, with the permissions of the main model.
-#: orapheo/agent/agent.py:400
+#: orapheo/agent/agent.py:424
 msgid "Commande rapide, avec les autorisations du modèle principal."
 msgstr ""
 
 #. en: withdrawn or no longer free
-#: orapheo/agent/agent.py:402
+#: orapheo/agent/agent.py:426
 msgid "retiré ou plus gratuit"
 msgstr ""
 
 #. en: too busy
-#: orapheo/agent/agent.py:402
+#: orapheo/agent/agent.py:426
 msgid "trop sollicité"
 msgstr ""
 
 #. en: Request cancelled on the way.
-#: orapheo/agent/agent.py:939
+#: orapheo/agent/agent.py:971
 msgid "Demande annulée en cours de route."
 msgstr ""
 
 #. en: , set aside for an hour
-#: orapheo/agent/agent.py:715
+#: orapheo/agent/agent.py:747
 msgid ", mis de côté pour une heure"
 msgstr ""
 
 #. en: ; it would have done it without asking
-#: orapheo/agent/agent.py:1356
+#: orapheo/agent/agent.py:1414
 msgid " ; lui l'aurait fait sans demander"
 msgstr ""
 
 #. en: unreachable
-#: orapheo/agent/agent.py:712
+#: orapheo/agent/agent.py:744
 msgid "injoignable"
 msgstr ""
 
 #. en: the main model {model} did not answer
-#: orapheo/agent/agent.py:1351
+#: orapheo/agent/agent.py:1409
 #, python-brace-format
 msgid "le modèle principal {model} n'a pas répondu"
 msgstr ""
 
 #. en: tool unavailable: {tools}.
-#: orapheo/agent/agent.py:909
+#: orapheo/agent/agent.py:941
 #, python-brace-format
 msgid "outil indisponible : {tools}."
 msgstr ""
 
 #. en: HTTP error {code}
-#: orapheo/agent/agent.py:709
+#: orapheo/agent/agent.py:741
 #, python-brace-format
 msgid "erreur HTTP {code}"
 msgstr ""
 
 #. en: No answer from the model after {count} exchange(s).
-#: orapheo/agent/agent.py:849
+#: orapheo/agent/agent.py:881
 #, python-brace-format
 msgid "Pas de réponse du modèle après {count} échange(s)."
 msgstr ""
 
 #. en: Fallback model: {said}.
-#: orapheo/agent/agent.py:1357
+#: orapheo/agent/agent.py:1415
 #, python-brace-format
 msgid "Modèle de secours : {said}."
+msgstr ""
+
+#. en: IF
+#: orapheo/agent/conditions.py:31
+msgid "SI"
+msgstr ""
+
+#. en: ELSE
+#: orapheo/agent/conditions.py:31
+msgid "SINON"
+msgstr ""
+
+#. en: END IF
+#: orapheo/agent/conditions.py:31
+msgid "FIN SI"
+msgstr ""
+
+#. en: ; then, in all cases: 
+#: orapheo/agent/conditions.py:167
+msgid " ; ensuite, dans tous les cas : "
+msgstr ""
+
+#. en: if {condition}: {steps}
+#: orapheo/agent/conditions.py:175
+#, python-brace-format
+msgid "si {condition} : {steps}"
+msgstr ""
+
+#. en: ; otherwise: {steps}
+#: orapheo/agent/conditions.py:179
+#, python-brace-format
+msgid " ; sinon : {steps}"
+msgstr ""
+
+#. en: , then 
+#: orapheo/agent/conditions.py:166 orapheo/agent/plan.py:260
+msgid ", puis "
+msgstr ""
+
+#. en: nothing
+#: orapheo/agent/conditions.py:176
+msgid "rien"
 msgstr ""
 
 #. en: Forgotten: new conversation.
@@ -220,7 +262,7 @@ msgid "appel invalide"
 msgstr ""
 
 #. en: scheduled task
-#: orapheo/agent/journal.py:51 orapheo/agent/journal.py:127
+#: orapheo/agent/journal.py:51 orapheo/agent/journal.py:130
 msgid "tâche programmée"
 msgstr ""
 
@@ -454,792 +496,861 @@ msgstr ""
 msgid "action dans une fenêtre"
 msgstr ""
 
-#. en: keys
+#. en: numbers shown
 #: orapheo/agent/journal.py:102
+msgid "numéros affichés"
+msgstr ""
+
+#. en: numbers hidden
+#: orapheo/agent/journal.py:103
+msgid "numéros enlevés"
+msgstr ""
+
+#. en: click on a number
+#: orapheo/agent/journal.py:104
+msgid "clic sur un numéro"
+msgstr ""
+
+#. en: keys
+#: orapheo/agent/journal.py:105
 msgid "touches"
 msgstr ""
 
 #. en: typed text
-#: orapheo/agent/journal.py:103
+#: orapheo/agent/journal.py:106
 msgid "texte tapé"
 msgstr ""
 
 #. en: dictation
-#: orapheo/agent/journal.py:104
+#: orapheo/agent/journal.py:107
 msgid "dictée"
 msgstr ""
 
 #. en: reading the selection
-#: orapheo/agent/journal.py:105
+#: orapheo/agent/journal.py:108
 msgid "lecture de la sélection"
 msgstr ""
 
 #. en: replacing the selection
-#: orapheo/agent/journal.py:106
+#: orapheo/agent/journal.py:109
 msgid "remplacement de la sélection"
 msgstr ""
 
 #. en: reading the clipboard
-#: orapheo/agent/journal.py:107
+#: orapheo/agent/journal.py:110
 msgid "lecture du presse-papiers"
 msgstr ""
 
 #. en: copy to the clipboard
-#: orapheo/agent/journal.py:108
+#: orapheo/agent/journal.py:111
 msgid "copie dans le presse-papiers"
 msgstr ""
 
 #. en: contact search
-#: orapheo/agent/journal.py:109
+#: orapheo/agent/journal.py:112
 msgid "recherche de contact"
 msgstr ""
 
 #. en: writing a message
-#: orapheo/agent/journal.py:110
+#: orapheo/agent/journal.py:113
 msgid "rédaction de message"
 msgstr ""
 
 #. en: sending a message
-#: orapheo/agent/journal.py:111
+#: orapheo/agent/journal.py:114
 msgid "envoi de message"
 msgstr ""
 
 #. en: sending the message being written
-#: orapheo/agent/journal.py:112
+#: orapheo/agent/journal.py:115
 msgid "envoi du message en cours de rédaction"
 msgstr ""
 
 #. en: reading a document
-#: orapheo/agent/journal.py:113
+#: orapheo/agent/journal.py:116
 msgid "lecture de document"
 msgstr ""
 
 #. en: corrected copy
-#: orapheo/agent/journal.py:114
+#: orapheo/agent/journal.py:117
 msgid "copie corrigée"
 msgstr ""
 
 #. en: PDF creation
-#: orapheo/agent/journal.py:115
+#: orapheo/agent/journal.py:118
 msgid "création de PDF"
 msgstr ""
 
 #. en: plan
-#: orapheo/agent/journal.py:116
+#: orapheo/agent/journal.py:119
 msgid "plan"
 msgstr ""
 
 #. en: plan step
-#: orapheo/agent/journal.py:117
+#: orapheo/agent/journal.py:120
 msgid "étape du plan"
 msgstr ""
 
 #. en: macro
-#: orapheo/agent/journal.py:118
+#: orapheo/agent/journal.py:121
 msgid "macro"
 msgstr ""
 
 #. en: saving a macro
-#: orapheo/agent/journal.py:119
+#: orapheo/agent/journal.py:122
 msgid "enregistrement de macro"
 msgstr ""
 
 #. en: list of macros
-#: orapheo/agent/journal.py:120
+#: orapheo/agent/journal.py:123
 msgid "liste des macros"
 msgstr ""
 
 #. en: deleting a macro
-#: orapheo/agent/journal.py:121
+#: orapheo/agent/journal.py:124
 msgid "suppression de macro"
 msgstr ""
 
 #. en: list of received messages
-#: orapheo/agent/journal.py:122
+#: orapheo/agent/journal.py:125
 msgid "liste des messages reçus"
 msgstr ""
 
 #. en: reading a message
-#: orapheo/agent/journal.py:123
+#: orapheo/agent/journal.py:126
 msgid "lecture de message"
 msgstr ""
 
 #. en: reply to a message
-#: orapheo/agent/journal.py:124
+#: orapheo/agent/journal.py:127
 msgid "réponse à un message"
 msgstr ""
 
 #. en: saving an attachment
-#: orapheo/agent/journal.py:125
+#: orapheo/agent/journal.py:128
 msgid "enregistrement de pièce jointe"
 msgstr ""
 
 #. en: scheduled reminder
-#: orapheo/agent/journal.py:126
+#: orapheo/agent/journal.py:129
 msgid "rappel programmé"
 msgstr ""
 
 #. en: scheduled request
-#: orapheo/agent/journal.py:128
+#: orapheo/agent/journal.py:131
 msgid "demande programmée"
 msgstr ""
 
 #. en: list of scheduled tasks
-#: orapheo/agent/journal.py:129
+#: orapheo/agent/journal.py:132
 msgid "liste des tâches programmées"
 msgstr ""
 
 #. en: cancelling a scheduled task
-#: orapheo/agent/journal.py:130
+#: orapheo/agent/journal.py:133
 msgid "annulation de tâche programmée"
 msgstr ""
 
 #. en: click on
-#: orapheo/agent/journal.py:133
+#: orapheo/agent/journal.py:136
 msgid "cliquer sur"
 msgstr ""
 
 #. en: type
-#: orapheo/agent/journal.py:133
+#: orapheo/agent/journal.py:136
 msgid "saisir"
 msgstr ""
 
 #. en: replace
-#: orapheo/agent/journal.py:133
+#: orapheo/agent/journal.py:136
 msgid "remplacer"
 msgstr ""
 
 #. en: insert
-#: orapheo/agent/journal.py:134
+#: orapheo/agent/journal.py:137
 msgid "insérer"
 msgstr ""
 
 #. en: tick
-#: orapheo/agent/journal.py:135
+#: orapheo/agent/journal.py:138
 msgid "cocher"
 msgstr ""
 
 #. en: untick
-#: orapheo/agent/journal.py:135
+#: orapheo/agent/journal.py:138
 msgid "décocher"
 msgstr ""
 
 #. en: open
-#: orapheo/agent/journal.py:457
+#: orapheo/agent/journal.py:464
 msgid "ouvrir"
 msgstr ""
 
 #. en: start
-#: orapheo/agent/journal.py:457
+#: orapheo/agent/journal.py:464
 msgid "lancer"
 msgstr ""
 
 #. en: open the project
-#: orapheo/agent/journal.py:457
+#: orapheo/agent/journal.py:464
 msgid "ouvrir le projet"
 msgstr ""
 
 #. en: switch to the window
-#: orapheo/agent/journal.py:458
+#: orapheo/agent/journal.py:465
 msgid "passer à la fenêtre"
 msgstr ""
 
 #. en: read the window
-#: orapheo/agent/journal.py:458
+#: orapheo/agent/journal.py:465
 msgid "lire la fenêtre"
 msgstr ""
 
 #. en: write a message to
-#: orapheo/agent/journal.py:459
+#: orapheo/agent/journal.py:466
 msgid "écrire un message à"
 msgstr ""
 
 #. en: search the web for
-#: orapheo/agent/journal.py:459
+#: orapheo/agent/journal.py:466
 msgid "chercher sur le web"
 msgstr ""
 
 #. en: send a message to
-#: orapheo/agent/journal.py:460
+#: orapheo/agent/journal.py:467
 msgid "envoyer un message à"
 msgstr ""
 
 #. en: create the PDF of
-#: orapheo/agent/journal.py:460
+#: orapheo/agent/journal.py:467
 msgid "créer le PDF de"
 msgstr ""
 
 #. en: save a corrected copy of
-#: orapheo/agent/journal.py:461
+#: orapheo/agent/journal.py:468
 msgid "enregistrer une copie corrigée de"
 msgstr ""
 
 #. en: read the document
-#: orapheo/agent/journal.py:461
+#: orapheo/agent/journal.py:468
 msgid "lire le document"
 msgstr ""
 
 #. en: search for the files
-#: orapheo/agent/journal.py:462
+#: orapheo/agent/journal.py:469
 msgid "chercher les fichiers"
 msgstr ""
 
 #. en: stop
-#: orapheo/agent/journal.py:466
+#: orapheo/agent/journal.py:473
 msgid "arrêter"
 msgstr ""
 
 #. en: force-stop
-#: orapheo/agent/journal.py:467
+#: orapheo/agent/journal.py:474
 msgid "forcer l'arrêt de"
 msgstr ""
 
 #. en: suspend
-#: orapheo/agent/journal.py:468
+#: orapheo/agent/journal.py:475
 msgid "suspendre"
 msgstr ""
 
 #. en: resume
-#: orapheo/agent/journal.py:469
+#: orapheo/agent/journal.py:476
 msgid "reprendre"
 msgstr ""
 
 #. en: put the computer to sleep
-#: orapheo/agent/journal.py:472
+#: orapheo/agent/journal.py:479
 msgid "mettre l'ordinateur en veille"
 msgstr ""
 
 #. en: hibernate the computer
-#: orapheo/agent/journal.py:473
+#: orapheo/agent/journal.py:480
 msgid "mettre l'ordinateur en veille prolongée"
 msgstr ""
 
 #. en: shut down the computer
-#: orapheo/agent/journal.py:474
+#: orapheo/agent/journal.py:481
 msgid "éteindre l'ordinateur"
 msgstr ""
 
 #. en: restart the computer
-#: orapheo/agent/journal.py:474
+#: orapheo/agent/journal.py:481
 msgid "redémarrer l'ordinateur"
 msgstr ""
 
 #. en: log out
-#: orapheo/agent/journal.py:475
+#: orapheo/agent/journal.py:482
 msgid "fermer la session"
 msgstr ""
 
 #. en: allow without confirmation
-#: orapheo/agent/journal.py:479
+#: orapheo/agent/journal.py:486
 msgid "autoriser sans confirmation"
 msgstr ""
 
 #. en: ask for confirmation for
-#: orapheo/agent/journal.py:479
+#: orapheo/agent/journal.py:486
 msgid "demander confirmation pour"
 msgstr ""
 
 #. en: forbid
-#: orapheo/agent/journal.py:480
+#: orapheo/agent/journal.py:487
 msgid "interdire"
 msgstr ""
 
+#. en: send or publish, with “{element}”
+#: orapheo/agent/journal.py:494
+#, python-brace-format
+msgid "envoyer ou publier, avec « {element} »"
+msgstr ""
+
+#. en: delete, with “{element}”
+#: orapheo/agent/journal.py:495
+#, python-brace-format
+msgid "supprimer, avec « {element} »"
+msgstr ""
+
+#. en: lose the unsaved changes, with “{element}”
+#: orapheo/agent/journal.py:496
+#, python-brace-format
+msgid "perdre les modifications non enregistrées, avec « {element} »"
+msgstr ""
+
+#. en: pay or place an order, with “{element}”
+#: orapheo/agent/journal.py:497
+#, python-brace-format
+msgid "payer ou commander, avec « {element} »"
+msgstr ""
+
+#. en: sign, with “{element}”
+#: orapheo/agent/journal.py:498
+#, python-brace-format
+msgid "signer, avec « {element} »"
+msgstr ""
+
 #. en: close “{window}”
-#: orapheo/agent/journal.py:438
+#: orapheo/agent/journal.py:445
 #, python-brace-format
 msgid "fermer « {window} »"
 msgstr ""
 
 #. en: close the window in front
-#: orapheo/agent/journal.py:438
+#: orapheo/agent/journal.py:445
 msgid "fermer la fenêtre au premier plan"
 msgstr ""
 
 #. en: quit “{window}”
-#: orapheo/agent/journal.py:439
+#: orapheo/agent/journal.py:446
 #, python-brace-format
 msgid "quitter « {window} »"
 msgstr ""
 
 #. en: quit the application in front
-#: orapheo/agent/journal.py:439
+#: orapheo/agent/journal.py:446
 msgid "quitter l'application au premier plan"
 msgstr ""
 
 #. en: close the current tab or document in “{window}”
-#: orapheo/agent/journal.py:440
+#: orapheo/agent/journal.py:447
 #, python-brace-format
 msgid "fermer l'onglet ou le document en cours dans « {window} »"
 msgstr ""
 
 #. en: close the current tab or document
-#: orapheo/agent/journal.py:441
+#: orapheo/agent/journal.py:448
 msgid "fermer l'onglet ou le document en cours"
 msgstr ""
 
 #. en: save in “{window}”
-#: orapheo/agent/journal.py:442
+#: orapheo/agent/journal.py:449
 #, python-brace-format
 msgid "enregistrer dans « {window} »"
 msgstr ""
 
 #. en: save
-#: orapheo/agent/journal.py:442
+#: orapheo/agent/journal.py:449
 msgid "enregistrer"
 msgstr ""
 
 #. en: save under another name in “{window}”
-#: orapheo/agent/journal.py:443
+#: orapheo/agent/journal.py:450
 #, python-brace-format
 msgid "enregistrer sous un autre nom dans « {window} »"
 msgstr ""
 
 #. en: save under another name
-#: orapheo/agent/journal.py:444
+#: orapheo/agent/journal.py:451
 msgid "enregistrer sous un autre nom"
 msgstr ""
 
 #. en: print from “{window}”
-#: orapheo/agent/journal.py:445
+#: orapheo/agent/journal.py:452
 #, python-brace-format
 msgid "imprimer depuis « {window} »"
 msgstr ""
 
 #. en: print
-#: orapheo/agent/journal.py:445
+#: orapheo/agent/journal.py:452
 msgid "imprimer"
 msgstr ""
 
 #. en: undo the last change in “{window}”
-#: orapheo/agent/journal.py:446
+#: orapheo/agent/journal.py:453
 #, python-brace-format
 msgid "annuler la dernière modification dans « {window} »"
 msgstr ""
 
 #. en: undo the last change
-#: orapheo/agent/journal.py:447
+#: orapheo/agent/journal.py:454
 msgid "annuler la dernière modification"
 msgstr ""
 
 #. en: select everything in “{window}”
-#: orapheo/agent/journal.py:448
+#: orapheo/agent/journal.py:455
 #, python-brace-format
 msgid "tout sélectionner dans « {window} »"
 msgstr ""
 
 #. en: select everything
-#: orapheo/agent/journal.py:448
+#: orapheo/agent/journal.py:455
 msgid "tout sélectionner"
 msgstr ""
 
 #. en: cut the selection in “{window}”
-#: orapheo/agent/journal.py:449
+#: orapheo/agent/journal.py:456
 #, python-brace-format
 msgid "couper la sélection dans « {window} »"
 msgstr ""
 
 #. en: cut the selection
-#: orapheo/agent/journal.py:449
+#: orapheo/agent/journal.py:456
 msgid "couper la sélection"
 msgstr ""
 
 #. en: paste in “{window}”
-#: orapheo/agent/journal.py:450
+#: orapheo/agent/journal.py:457
 #, python-brace-format
 msgid "coller dans « {window} »"
 msgstr ""
 
 #. en: paste
-#: orapheo/agent/journal.py:450
+#: orapheo/agent/journal.py:457
 msgid "coller"
 msgstr ""
 
 #. en: confirm in “{window}”
-#: orapheo/agent/journal.py:451
+#: orapheo/agent/journal.py:458
 #, python-brace-format
 msgid "valider dans « {window} »"
 msgstr ""
 
 #. en: confirm
-#: orapheo/agent/journal.py:451
+#: orapheo/agent/journal.py:458
 msgid "valider"
 msgstr ""
 
 #. en: delete the selection in “{window}”
-#: orapheo/agent/journal.py:452
+#: orapheo/agent/journal.py:459
 #, python-brace-format
 msgid "supprimer la sélection dans « {window} »"
 msgstr ""
 
 #. en: delete the selection
-#: orapheo/agent/journal.py:452
+#: orapheo/agent/journal.py:459
 msgid "supprimer la sélection"
 msgstr ""
 
 #. en: permanently delete the selection in “{window}”
-#: orapheo/agent/journal.py:453
+#: orapheo/agent/journal.py:460
 #, python-brace-format
 msgid "supprimer définitivement la sélection dans « {window} »"
 msgstr ""
 
 #. en: permanently delete the selection
-#: orapheo/agent/journal.py:454
+#: orapheo/agent/journal.py:461
 msgid "supprimer définitivement la sélection"
 msgstr ""
 
 #. en: save the editor's active file
-#: orapheo/agent/journal.py:550
+#: orapheo/agent/journal.py:572
 msgid "enregistrer le fichier actif de l'éditeur"
 msgstr ""
 
 #. en: No action done.
-#: orapheo/agent/journal.py:610 orapheo/agent/journal.py:644
+#: orapheo/agent/journal.py:632 orapheo/agent/journal.py:666
 msgid "Aucune action effectuée."
 msgstr ""
 
 #. en: {count} tokens sent
-#: orapheo/agent/journal.py:316
+#: orapheo/agent/journal.py:319
 #, python-brace-format
 msgid "{count} jetons envoyés"
 msgstr ""
 
 #. en: , {count} received
-#: orapheo/agent/journal.py:319
+#: orapheo/agent/journal.py:322
 #, python-brace-format
 msgid ", {count} reçus"
 msgstr ""
 
 #. en: , free
-#: orapheo/agent/journal.py:326
+#: orapheo/agent/journal.py:329
 msgid ", gratuit"
 msgstr ""
 
 #. en: replace the macro “{name}” with
-#: orapheo/agent/journal.py:501
+#: orapheo/agent/journal.py:523
 #, python-brace-format
 msgid "remplacer la macro « {name} » par"
 msgstr ""
 
 #. en: save the macro “{name}”:
-#: orapheo/agent/journal.py:503
+#: orapheo/agent/journal.py:525
 #, python-brace-format
 msgid "enregistrer la macro « {name} » :"
 msgstr ""
 
 #. en: replace the quick command “{name}” with
-#: orapheo/agent/journal.py:509
+#: orapheo/agent/journal.py:531
 #, python-brace-format
 msgid "remplacer la commande rapide « {name} » par"
 msgstr ""
 
 #. en: save the quick command “{name}”:
-#: orapheo/agent/journal.py:511
+#: orapheo/agent/journal.py:533
 #, python-brace-format
 msgid "enregistrer la commande rapide « {name} » :"
 msgstr ""
 
 #. en: files
-#: orapheo/agent/journal.py:527
+#: orapheo/agent/journal.py:549
 msgid "des fichiers"
 msgstr ""
 
 #. en:  the risky actions of the current model
-#: orapheo/agent/journal.py:554
+#: orapheo/agent/journal.py:576
 msgid " les actions à risque du modèle en cours"
 msgstr ""
 
 #. en: send the message being written
-#: orapheo/agent/journal.py:556
+#: orapheo/agent/journal.py:578
 msgid "envoyer le message en cours de rédaction"
 msgstr ""
 
 #. en: replace the text of
-#: orapheo/agent/journal.py:566
+#: orapheo/agent/journal.py:588
 msgid "remplacer le texte de"
 msgstr ""
 
 #. en: add text at the end of
-#: orapheo/agent/journal.py:566
+#: orapheo/agent/journal.py:588
 msgid "ajouter du texte à la fin de"
 msgstr ""
 
 #. en: Request cancelled.
-#: orapheo/agent/journal.py:636 orapheo/dictation/service.py:991
+#: orapheo/agent/journal.py:658 orapheo/dictation/service.py:993
 msgid "Demande annulée."
 msgstr ""
 
 #. en:  (including {count} cached)
-#: orapheo/agent/journal.py:318
+#: orapheo/agent/journal.py:321
 #, python-brace-format
 msgid " (dont {count} en cache)"
 msgstr ""
 
 #. en:  (including {count} for reasoning)
-#: orapheo/agent/journal.py:321
+#: orapheo/agent/journal.py:324
 #, python-brace-format
 msgid " (dont {count} de réflexion)"
 msgstr ""
 
 #. en: , {count} tools offered
-#: orapheo/agent/journal.py:324
+#: orapheo/agent/journal.py:327
 #, python-brace-format
 msgid ", {count} outils offerts"
 msgstr ""
 
 #. en:  and confirm
-#: orapheo/agent/journal.py:389
+#: orapheo/agent/journal.py:392
 msgid " et valider"
 msgstr ""
 
 #. en: {verb} “{label}”
-#: orapheo/agent/journal.py:409
+#: orapheo/agent/journal.py:412
 #, python-brace-format
 msgid "{verb} « {label} »"
 msgstr ""
 
+#. en: click number {number}
+#: orapheo/agent/journal.py:416
+#, python-brace-format
+msgid "cliquer sur le numéro {number}"
+msgstr ""
+
 #. en: {label}: all
-#: orapheo/agent/journal.py:425
+#: orapheo/agent/journal.py:432
 #, python-brace-format
 msgid "{label} : toutes"
 msgstr ""
 
 #. en: {label} “{target}” with {app}
-#: orapheo/agent/journal.py:427
+#: orapheo/agent/journal.py:434
 #, python-brace-format
 msgid "{label} « {target} » avec {app}"
 msgstr ""
 
 #. en: {label} “{target}”
-#: orapheo/agent/journal.py:431
+#: orapheo/agent/journal.py:438
 #, python-brace-format
 msgid "{label} « {target} »"
 msgstr ""
 
 #. en: follow this plan: {plan}
-#: orapheo/agent/journal.py:497
+#: orapheo/agent/journal.py:519
 #, python-brace-format
 msgid "suivre ce plan : {plan}"
 msgstr ""
 
 #. en: delete the quick command “{name}”
-#: orapheo/agent/journal.py:515
+#: orapheo/agent/journal.py:537
 #, python-brace-format
 msgid "supprimer la commande rapide « {name} »"
 msgstr ""
 
 #. en: delete the macro “{name}”
-#: orapheo/agent/journal.py:517
+#: orapheo/agent/journal.py:539
 #, python-brace-format
 msgid "supprimer la macro « {name} »"
 msgstr ""
 
 #. en: run the macro “{name}”
-#: orapheo/agent/journal.py:519
+#: orapheo/agent/journal.py:541
 #, python-brace-format
 msgid "lancer la macro « {name} »"
 msgstr ""
 
 #. en: search for “{what}” in the whole home folder
-#: orapheo/agent/journal.py:528
+#: orapheo/agent/journal.py:550
 #, python-brace-format
 msgid "chercher « {what} » dans tout le dossier personnel"
 msgstr ""
 
 #. en: move “{path}” to the trash
-#: orapheo/agent/journal.py:530
+#: orapheo/agent/journal.py:552
 #, python-brace-format
 msgid "mettre à la corbeille « {path} »"
 msgstr ""
 
 #. en: send a signal to
-#: orapheo/agent/journal.py:532
+#: orapheo/agent/journal.py:554
 msgid "envoyer un signal à"
 msgstr ""
 
 #. en: {verb} “{target}”
-#: orapheo/agent/journal.py:536
+#: orapheo/agent/journal.py:558
 #, python-brace-format
 msgid "{verb} « {target} »"
 msgstr ""
 
 #. en: apply in the editor the proposed change no. {number}
-#: orapheo/agent/journal.py:546
+#: orapheo/agent/journal.py:568
 #, python-brace-format
 msgid "appliquer dans l'éditeur la modification proposée n° {number}"
 msgstr ""
 
 #. en: use language model no. {number}
-#: orapheo/agent/journal.py:552
+#: orapheo/agent/journal.py:574
 #, python-brace-format
 msgid "utiliser le modèle de langage n° {number}"
 msgstr ""
 
 #. en: copy “{source}” to “{destination}”
-#: orapheo/agent/journal.py:560
+#: orapheo/agent/journal.py:582
 #, python-brace-format
 msgid "copier « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: create the folder “{path}”
-#: orapheo/agent/journal.py:564
+#: orapheo/agent/journal.py:586
 #, python-brace-format
 msgid "créer le dossier « {path} »"
 msgstr ""
 
 #. en: {verb} “{path}”
-#: orapheo/agent/journal.py:567
+#: orapheo/agent/journal.py:589
 #, python-brace-format
 msgid "{verb} « {path} »"
 msgstr ""
 
 #. en: move “{source}” to “{destination}”
-#: orapheo/agent/journal.py:574
+#: orapheo/agent/journal.py:596
 #, python-brace-format
 msgid "déplacer « {source} » vers « {destination} »"
 msgstr ""
 
 #. en: done
-#: orapheo/agent/journal.py:604
+#: orapheo/agent/journal.py:626
 msgid "fait"
 msgstr ""
 
 #. en: failed
-#: orapheo/agent/journal.py:604
+#: orapheo/agent/journal.py:626
 msgid "échec"
 msgstr ""
 
 #. en: {done} action(s) done out of {count} requested.
-#: orapheo/agent/journal.py:613
+#: orapheo/agent/journal.py:635
 #, python-brace-format
 msgid "{done} action(s) effectuée(s) sur {count} demandée(s)."
 msgstr ""
 
 #. en: , cost {cost} $
-#: orapheo/agent/journal.py:326
+#: orapheo/agent/journal.py:329
 #, python-brace-format
 msgid ", coût {cost} $"
 msgstr ""
 
 #. en: delete “{find}” in “{field}”
-#: orapheo/agent/journal.py:392
+#: orapheo/agent/journal.py:395
 #, python-brace-format
 msgid "supprimer « {find} » dans « {field} »"
 msgstr ""
 
 #. en: replace “{find}” with “{text}” in “{field}”
-#: orapheo/agent/journal.py:396
+#: orapheo/agent/journal.py:399
 #, python-brace-format
 msgid "remplacer « {find} » par « {text} » dans « {field} »"
 msgstr ""
 
 #. en: insert “{text}” after “{find}” in “{field}”
-#: orapheo/agent/journal.py:406
+#: orapheo/agent/journal.py:409
 #, python-brace-format
 msgid "insérer « {text} » après « {find} » dans « {field} »"
 msgstr ""
 
+#. en: open number {number}
+#: orapheo/agent/journal.py:415
+#, python-brace-format
+msgid "ouvrir le numéro {number}"
+msgstr ""
+
 #. en:  in “{window}”
-#: orapheo/agent/journal.py:411 orapheo/agent/journal.py:416
+#: orapheo/agent/journal.py:418 orapheo/agent/journal.py:423 orapheo/agent/journal.py:511
 #, python-brace-format
 msgid " dans « {window} »"
 msgstr ""
 
 #. en: press “{keys}”
-#: orapheo/agent/journal.py:412
+#: orapheo/agent/journal.py:419
 #, python-brace-format
 msgid "appuyer sur « {keys} »"
 msgstr ""
 
 #. en: type “{text}”
-#: orapheo/agent/journal.py:417
+#: orapheo/agent/journal.py:424
 #, python-brace-format
 msgid "taper « {text} »"
 msgstr ""
 
 #. en: {label} no. {number}
-#: orapheo/agent/journal.py:424
+#: orapheo/agent/journal.py:431
 #, python-brace-format
 msgid "{label} n° {number}"
 msgstr ""
 
 #. en: {need} (for: {plan})
-#: orapheo/agent/journal.py:494
+#: orapheo/agent/journal.py:516
 #, python-brace-format
 msgid "{need} (pour : {plan})"
 msgstr ""
 
 #. en: run the macro “{name}”: {plan}
-#: orapheo/agent/journal.py:496
+#: orapheo/agent/journal.py:518
 #, python-brace-format
 msgid "lancer la macro « {name} » : {plan}"
 msgstr ""
 
 #. en: {verb} the process {target}
-#: orapheo/agent/journal.py:535
+#: orapheo/agent/journal.py:557
 #, python-brace-format
 msgid "{verb} le processus {target}"
 msgstr ""
 
 #. en:  in {minutes} min
-#: orapheo/agent/journal.py:542
+#: orapheo/agent/journal.py:564
 #, python-brace-format
 msgid " dans {minutes} min"
 msgstr ""
 
 #. en: save “{file}” in the editor
-#: orapheo/agent/journal.py:549
+#: orapheo/agent/journal.py:571
 #, python-brace-format
 msgid "enregistrer « {file} » dans l'éditeur"
 msgstr ""
 
 #. en: rename “{source}” to “{name}”
-#: orapheo/agent/journal.py:573
+#: orapheo/agent/journal.py:595
 #, python-brace-format
 msgid "renommer « {source} » en « {name} »"
 msgstr ""
 
 #. en: (no answer)
-#: orapheo/agent/journal.py:639
+#: orapheo/agent/journal.py:661
 msgid "(pas de réponse)"
 msgstr ""
 
 #. en: … and {count} more (see the journal)
-#: orapheo/agent/journal.py:649
+#: orapheo/agent/journal.py:671
 #, python-brace-format
 msgid "… et {count} autre(s) (voir le journal)"
 msgstr ""
 
 #. en: type “{text}” in “{field}”
-#: orapheo/agent/journal.py:390
+#: orapheo/agent/journal.py:393
 #, python-brace-format
 msgid "saisir « {text} » dans « {field} »"
 msgstr ""
 
 #. en: insert “{text}” at the end of “{field}”
-#: orapheo/agent/journal.py:401
+#: orapheo/agent/journal.py:404
 #, python-brace-format
 msgid "insérer « {text} » à la fin de « {field} »"
 msgstr ""
 
 #. en: insert “{text}” before “{find}” in “{field}”
-#: orapheo/agent/journal.py:403
+#: orapheo/agent/journal.py:406
 #, python-brace-format
 msgid "insérer « {text} » avant « {find} » dans « {field} »"
 msgstr ""
 
 #. en:  “{window}”
-#: orapheo/agent/journal.py:557
+#: orapheo/agent/journal.py:579
 #, python-brace-format
 msgid " « {window} »"
 msgstr ""
 
 #. en: create the file
-#: orapheo/agent/journal.py:568
+#: orapheo/agent/journal.py:590
 msgid "créer le fichier"
 msgstr ""
 
+#. en: Anything that sends, deletes or loses changes in a window is asked every time, for all models (Permissions tab, “Ask before sending or deleting in a window”).
+#: orapheo/agent/permissions.py:122
+msgid ""
+"Ce qui envoie, supprime ou fait perdre des modifications dans une fenêtre est demandé à chaque fois, pour tous les modèles (onglet Autorisations, « Demander avant d'envoyer ou de supprimer dans une fenêtre »)."
+msgstr ""
+
+#. en: Paying or signing is always asked, whatever the settings, and can only be allowed in this window: a “yes” it hears could come from someone else or from a video.
+#: orapheo/agent/permissions.py:127
+msgid ""
+"Payer ou signer est toujours demandé, quels que soient les réglages, et ne s'autorise que dans cette fenêtre : un « oui » entendu pourrait venir d'une autre personne ou d'une vidéo."
+msgstr ""
+
 #. en: Changing the model or its permissions is always asked, whatever the settings.
-#: orapheo/agent/permissions.py:121
+#: orapheo/agent/permissions.py:131
 msgid ""
 "Changer de modèle ou ses autorisations est toujours demandé, quels que soient les réglages."
 msgstr ""
@@ -1279,71 +1390,66 @@ msgid ""
 msgstr ""
 
 #. en: The model {model} has no setting of its own: its safe actions are done with confirmation, as for models not listed (Permissions tab).
-#: orapheo/agent/permissions.py:160
+#: orapheo/agent/permissions.py:170
 #, python-brace-format
 msgid ""
 "Le modèle {model} n'a pas de réglage à lui : ses actions sans risque sont avec confirmation, comme pour les modèles non listés (onglet Autorisations)."
 msgstr ""
 
 #. en: The tool {tool} is set to “with confirmation” for every model (section [permissions.tools] of the configuration file).
-#: orapheo/agent/permissions.py:133
+#: orapheo/agent/permissions.py:143
 #, python-brace-format
 msgid ""
 "L'outil {tool} est réglé « avec confirmation » pour tous les modèles (section [permissions.tools] du fichier de configuration)."
 msgstr ""
 
 #. en: The model {model} is set to “with confirmation” for the tool {tool} (configuration file).
-#: orapheo/agent/permissions.py:138
+#: orapheo/agent/permissions.py:148
 #, python-brace-format
 msgid ""
 "Le modèle {model} est réglé « avec confirmation » pour l'outil {tool} (fichier de configuration)."
 msgstr ""
 
 #. en: The model {model} is set to “with confirmation” for the “{category}” tools (configuration file).
-#: orapheo/agent/permissions.py:143
+#: orapheo/agent/permissions.py:153
 #, python-brace-format
 msgid ""
 "Le modèle {model} est réglé « avec confirmation » pour les outils « {category} » (fichier de configuration)."
 msgstr ""
 
 #. en: The model {model} does its safe actions with confirmation (Permissions tab).
-#: orapheo/agent/permissions.py:152
+#: orapheo/agent/permissions.py:162
 #, python-brace-format
 msgid ""
 "Le modèle {model} fait ses actions sans risque avec confirmation (onglet Autorisations)."
 msgstr ""
 
 #. en: The model {model} has no setting of its own: its risky actions are done with confirmation, as for models not listed (Permissions tab).
-#: orapheo/agent/permissions.py:156
+#: orapheo/agent/permissions.py:166
 #, python-brace-format
 msgid ""
 "Le modèle {model} n'a pas de réglage à lui : ses actions à risque sont avec confirmation, comme pour les modèles non listés (onglet Autorisations)."
 msgstr ""
 
 #. en: The model {model} does its risky actions with confirmation (Permissions tab).
-#: orapheo/agent/permissions.py:149
+#: orapheo/agent/permissions.py:159
 #, python-brace-format
 msgid ""
 "Le modèle {model} fait ses actions à risque avec confirmation (onglet Autorisations)."
 msgstr ""
 
 #. en: risky
-#: orapheo/agent/permissions.py:189
+#: orapheo/agent/permissions.py:199
 msgid "à risque"
 msgstr ""
 
 #. en: safe
-#: orapheo/agent/permissions.py:189
+#: orapheo/agent/permissions.py:199
 msgid "sans risque"
 msgstr ""
 
-#. en: , then 
-#: orapheo/agent/plan.py:182
-msgid ", puis "
-msgstr ""
-
 #. en: , and {count} more steps
-#: orapheo/agent/plan.py:181
+#: orapheo/agent/plan.py:259
 #, python-brace-format
 msgid ", et {count} autres étapes"
 msgstr ""
@@ -1354,276 +1460,276 @@ msgid "Commandes vocales arrêtées."
 msgstr ""
 
 #. en: Monday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "lundi"
 msgstr ""
 
 #. en: Tuesday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "mardi"
 msgstr ""
 
 #. en: Wednesday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "mercredi"
 msgstr ""
 
 #. en: Thursday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "jeudi"
 msgstr ""
 
 #. en: Friday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "vendredi"
 msgstr ""
 
 #. en: Saturday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "samedi"
 msgstr ""
 
 #. en: Sunday
-#: orapheo/agent/tasks.py:82
+#: orapheo/agent/tasks.py:83
 msgid "dimanche"
 msgstr ""
 
 #. en: announces the result
-#: orapheo/agent/tasks.py:87
+#: orapheo/agent/tasks.py:88
 msgid "annonce le résultat"
 msgstr ""
 
 #. en: tells at the first change of the result
-#: orapheo/agent/tasks.py:88
+#: orapheo/agent/tasks.py:89
 msgid "prévient au premier changement du résultat"
 msgstr ""
 
 #. en: tells at the first new item
-#: orapheo/agent/tasks.py:89
+#: orapheo/agent/tasks.py:90
 msgid "prévient à la première nouveauté"
 msgstr ""
 
 #. en: tells when the result contains “{text}”
-#: orapheo/agent/tasks.py:90
+#: orapheo/agent/tasks.py:91
 #, python-brace-format
 msgid "prévient quand le résultat contient « {text} »"
 msgstr ""
 
 #. en: tells when the result no longer contains “{text}”
-#: orapheo/agent/tasks.py:91
+#: orapheo/agent/tasks.py:92
 #, python-brace-format
 msgid "prévient quand le résultat ne contient plus « {text} »"
 msgstr ""
 
 #. en: tells at each change of the result
-#: orapheo/agent/tasks.py:94
+#: orapheo/agent/tasks.py:95
 msgid "prévient à chaque changement du résultat"
 msgstr ""
 
 #. en: tells at each new item
-#: orapheo/agent/tasks.py:94
+#: orapheo/agent/tasks.py:95
 msgid "prévient à chaque nouveauté"
 msgstr ""
 
 #. en: computer asleep or off at that time: done when it wakes up
-#: orapheo/agent/tasks.py:285
+#: orapheo/agent/tasks.py:286
 msgid "PC en veille ou éteint à ce moment-là : faite à son réveil"
 msgstr ""
 
 #. en: computer asleep or off at that time: skipped
-#: orapheo/agent/tasks.py:286
+#: orapheo/agent/tasks.py:287
 msgid "PC en veille ou éteint à cette heure-là : sautée"
 msgstr ""
 
 #. en: computer asleep or off at that time: done when it wakes up within the hour, otherwise skipped
-#: orapheo/agent/tasks.py:287
+#: orapheo/agent/tasks.py:288
 msgid ""
 "PC en veille ou éteint à cette heure-là : faite au réveil dans l'heure, sinon sautée"
 msgstr ""
 
 #. en: computer asleep or off at that time: done when it wakes up the same day, otherwise skipped
-#: orapheo/agent/tasks.py:288
+#: orapheo/agent/tasks.py:289
 msgid ""
 "PC en veille ou éteint à cette heure-là : faite au réveil dans la journée, sinon sautée"
 msgstr ""
 
 #. en: every day
-#: orapheo/agent/tasks.py:259
+#: orapheo/agent/tasks.py:260
 msgid "tous les jours"
 msgstr ""
 
 #. en: on weekdays
-#: orapheo/agent/tasks.py:261
+#: orapheo/agent/tasks.py:262
 msgid "en semaine"
 msgstr ""
 
 #. en: at weekends
-#: orapheo/agent/tasks.py:263
+#: orapheo/agent/tasks.py:264
 msgid "le week-end"
 msgstr ""
 
 #. en: every minute
-#: orapheo/agent/tasks.py:322
+#: orapheo/agent/tasks.py:323
 msgid "chaque minute"
 msgstr ""
 
 #. en: every hour
-#: orapheo/agent/tasks.py:324
+#: orapheo/agent/tasks.py:325
 msgid "chaque heure"
 msgstr ""
 
 #. en: as soon as possible
-#: orapheo/agent/tasks.py:389
+#: orapheo/agent/tasks.py:390
 msgid "dès que possible"
 msgstr ""
 
 #. en: Reminder
-#: orapheo/agent/tasks.py:411 orapheo/agent/tasks.py:762
+#: orapheo/agent/tasks.py:412 orapheo/agent/tasks.py:763
 msgid "Rappel"
 msgstr ""
 
 #. en: Request
-#: orapheo/agent/tasks.py:413
+#: orapheo/agent/tasks.py:414
 msgid "Demande"
 msgstr ""
 
 #. en: Action
-#: orapheo/agent/tasks.py:415
+#: orapheo/agent/tasks.py:416
 msgid "Action"
 msgstr ""
 
 #. en: Check
-#: orapheo/agent/tasks.py:416
+#: orapheo/agent/tasks.py:417
 msgid "Vérification"
 msgstr ""
 
 #. en: Watch
-#: orapheo/agent/tasks.py:416
+#: orapheo/agent/tasks.py:417
 msgid "Surveillance"
 msgstr ""
 
 #. en: {first} and {last}
-#: orapheo/agent/tasks.py:268 orapheo/agent/tasks.py:279 orapheo/vscode_ext.py:265
+#: orapheo/agent/tasks.py:269 orapheo/agent/tasks.py:280 orapheo/vscode_ext.py:265
 #, python-brace-format
 msgid "{first} et {last}"
 msgstr ""
 
 #. en: {days} at {hours}
-#: orapheo/agent/tasks.py:281
+#: orapheo/agent/tasks.py:282
 #, python-brace-format
 msgid "{days} à {hours}"
 msgstr ""
 
 #. en: on {month}/{day} at {hour}
-#: orapheo/agent/tasks.py:307 orapheo/agent/tasks.py:383
+#: orapheo/agent/tasks.py:308 orapheo/agent/tasks.py:384
 #, python-brace-format
 msgid "le {day}/{month} à {hour}"
 msgstr ""
 
 #. en: every {duration}
-#: orapheo/agent/tasks.py:325
+#: orapheo/agent/tasks.py:326
 #, python-brace-format
 msgid "toutes les {duration}"
 msgstr ""
 
 #. en: {weekday} {month}/{day} at {hour}
-#: orapheo/agent/tasks.py:396
+#: orapheo/agent/tasks.py:397
 #, python-brace-format
 msgid "{weekday} {day}/{month} à {hour}"
 msgstr ""
 
 #. en: When
-#: orapheo/agent/tasks.py:458
+#: orapheo/agent/tasks.py:459
 msgid "Quand"
 msgstr ""
 
 #. en: Created
-#: orapheo/agent/tasks.py:473
+#: orapheo/agent/tasks.py:474
 msgid "Créée"
 msgstr ""
 
 #. en: every {day}
-#: orapheo/agent/tasks.py:266
+#: orapheo/agent/tasks.py:267
 #, python-brace-format
 msgid "chaque {day}"
 msgstr ""
 
 #. en: {day}
-#: orapheo/agent/tasks.py:267
+#: orapheo/agent/tasks.py:268
 #, python-brace-format
 msgid "le {day}"
 msgstr ""
 
 #. en: {days} around {hour}
-#: orapheo/agent/tasks.py:275
+#: orapheo/agent/tasks.py:276
 #, python-brace-format
 msgid "{days} vers {hour}"
 msgstr ""
 
 #. en: tomorrow at {hour}
-#: orapheo/agent/tasks.py:306 orapheo/agent/tasks.py:395
+#: orapheo/agent/tasks.py:307 orapheo/agent/tasks.py:396
 #, python-brace-format
 msgid "demain à {hour}"
 msgstr ""
 
 #. en: {count} minutes
-#: orapheo/agent/tasks.py:316
+#: orapheo/agent/tasks.py:317
 #, python-brace-format
 msgid "{count} minutes"
 msgstr ""
 
 #. en: {count} minute
-#: orapheo/agent/tasks.py:316
+#: orapheo/agent/tasks.py:317
 #, python-brace-format
 msgid "{count} minute"
 msgstr ""
 
 #. en: reminder “{text}”
-#: orapheo/agent/tasks.py:345
+#: orapheo/agent/tasks.py:346
 #, python-brace-format
 msgid "rappel « {text} »"
 msgstr ""
 
 #. en: at {hour}
-#: orapheo/agent/tasks.py:371
+#: orapheo/agent/tasks.py:372
 #, python-brace-format
 msgid "à {hour}"
 msgstr ""
 
 #. en: today at {hour}
-#: orapheo/agent/tasks.py:380 orapheo/agent/tasks.py:393
+#: orapheo/agent/tasks.py:381 orapheo/agent/tasks.py:394
 #, python-brace-format
 msgid "aujourd'hui à {hour}"
 msgstr ""
 
 #. en: yesterday at {hour}
-#: orapheo/agent/tasks.py:382
+#: orapheo/agent/tasks.py:383
 #, python-brace-format
 msgid "hier à {hour}"
 msgstr ""
 
 #. en: What it does
-#: orapheo/agent/tasks.py:446 orapheo/agent/tasks.py:449 orapheo/agent/tasks.py:452
+#: orapheo/agent/tasks.py:447 orapheo/agent/tasks.py:450 orapheo/agent/tasks.py:453
 msgid "Ce qu'elle fait"
 msgstr ""
 
 #. en: Next time
-#: orapheo/agent/tasks.py:460
+#: orapheo/agent/tasks.py:461
 msgid "Prochaine fois"
 msgstr ""
 
 #. en: End
-#: orapheo/agent/tasks.py:470
+#: orapheo/agent/tasks.py:471
 msgid "Fin"
 msgstr ""
 
 #. en: Catching up
-#: orapheo/agent/tasks.py:472
+#: orapheo/agent/tasks.py:473
 msgid "Rattrapage"
 msgstr ""
 
 #. en: {count} time
-#: orapheo/agent/tasks.py:475
+#: orapheo/agent/tasks.py:476
 #, python-brace-format
 msgid "{count} fois"
 msgid_plural "{count} fois"
@@ -1631,117 +1737,117 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. en: Already done
-#: orapheo/agent/tasks.py:478 orapheo/agent/tasks.py:480
+#: orapheo/agent/tasks.py:479 orapheo/agent/tasks.py:481
 msgid "Déjà faite"
 msgstr ""
 
 #. en: Failures in a row
-#: orapheo/agent/tasks.py:482
+#: orapheo/agent/tasks.py:483
 msgid "Échecs de suite"
 msgstr ""
 
 #. en: at {time}
-#: orapheo/agent/tasks.py:541 orapheo/agent/tasks.py:463
+#: orapheo/agent/tasks.py:542 orapheo/agent/tasks.py:464
 #, python-brace-format
 msgid "à {time}"
 msgstr ""
 
 #. en: later
-#: orapheo/agent/tasks.py:556
+#: orapheo/agent/tasks.py:557
 msgid "plus tard"
 msgstr ""
 
 #. en: Task finished
-#: orapheo/agent/tasks.py:741
+#: orapheo/agent/tasks.py:742
 msgid "Tâche terminée"
 msgstr ""
 
 #. en: Task missed
-#: orapheo/agent/tasks.py:783
+#: orapheo/agent/tasks.py:784
 msgid "Tâche manquée"
 msgstr ""
 
 #. en: Task stopped
-#: orapheo/agent/tasks.py:823
+#: orapheo/agent/tasks.py:824
 msgid "Tâche arrêtée"
 msgstr ""
 
 #. en: Task no. {id}
-#: orapheo/agent/tasks.py:841
+#: orapheo/agent/tasks.py:844
 #, python-brace-format
 msgid "Tâche n° {id}"
 msgstr ""
 
 #. en: {count} hours
-#: orapheo/agent/tasks.py:315
+#: orapheo/agent/tasks.py:316
 #, python-brace-format
 msgid "{count} heures"
 msgstr ""
 
 #. en: {count} hour
-#: orapheo/agent/tasks.py:315
+#: orapheo/agent/tasks.py:316
 #, python-brace-format
 msgid "{count} heure"
 msgstr ""
 
 #. en: until {time}
-#: orapheo/agent/tasks.py:335
+#: orapheo/agent/tasks.py:336
 #, python-brace-format
 msgid "jusqu'à {time}"
 msgstr ""
 
 #. en: ({count} more times)
-#: orapheo/agent/tasks.py:337
+#: orapheo/agent/tasks.py:338
 #, python-brace-format
 msgid "(encore {count} fois)"
 msgstr ""
 
 #. en: request “{text}”
-#: orapheo/agent/tasks.py:347
+#: orapheo/agent/tasks.py:348
 #, python-brace-format
 msgid "demande « {text} »"
 msgstr ""
 
 #. en: Makes the request “{text}” again through the model
-#: orapheo/agent/tasks.py:448
+#: orapheo/agent/tasks.py:449
 #, python-brace-format
 msgid "Refait la demande « {text} » par le modèle"
 msgstr ""
 
 #. en: What it says
-#: orapheo/agent/tasks.py:455
+#: orapheo/agent/tasks.py:456
 msgid "Ce qu'elle dit"
 msgstr ""
 
 #. en: {runs}, the last one {time}
-#: orapheo/agent/tasks.py:477
+#: orapheo/agent/tasks.py:478
 #, python-brace-format
 msgid "{runs}, la dernière {time}"
 msgstr ""
 
 #. en: not yet
-#: orapheo/agent/tasks.py:480
+#: orapheo/agent/tasks.py:481
 msgid "pas encore"
 msgstr ""
 
 #. en: Task stopped.
-#: orapheo/agent/tasks.py:849
+#: orapheo/agent/tasks.py:852
 msgid "Tâche arrêtée."
 msgstr ""
 
 #. en: Says “{text}”
-#: orapheo/agent/tasks.py:446
+#: orapheo/agent/tasks.py:447
 #, python-brace-format
 msgid "Dit « {text} »"
 msgstr ""
 
 #. en: Message
-#: orapheo/agent/tasks.py:457
+#: orapheo/agent/tasks.py:458
 msgid "Message"
 msgstr ""
 
 #. en: after {count} more time
-#: orapheo/agent/tasks.py:466
+#: orapheo/agent/tasks.py:467
 #, python-brace-format
 msgid "après encore {count} fois"
 msgid_plural "après encore {count} fois"
@@ -1749,54 +1855,54 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. en: none, until it is cancelled
-#: orapheo/agent/tasks.py:470
+#: orapheo/agent/tasks.py:471
 msgid "aucune, jusqu'à son annulation"
 msgstr ""
 
 #. en: in {duration}
-#: orapheo/agent/tasks.py:544
+#: orapheo/agent/tasks.py:545
 #, python-brace-format
 msgid "dans {duration}"
 msgstr ""
 
 #. en: {when}, then {every}
-#: orapheo/agent/tasks.py:548
+#: orapheo/agent/tasks.py:549
 #, python-brace-format
 msgid "{when}, puis {every}"
 msgstr ""
 
 #. en: End of the task: {task}.
-#: orapheo/agent/tasks.py:742
+#: orapheo/agent/tasks.py:743
 #, python-brace-format
 msgid "Fin de la tâche : {task}."
 msgstr ""
 
 #. en: Reminder planned at {time}: {text}
-#: orapheo/agent/tasks.py:759
+#: orapheo/agent/tasks.py:760
 #, python-brace-format
 msgid "Rappel prévu à {time} : {text}"
 msgstr ""
 
 #. en: Planned {time}, the computer was asleep or off: {task}.
-#: orapheo/agent/tasks.py:784
+#: orapheo/agent/tasks.py:785
 #, python-brace-format
 msgid "Prévue {time}, le PC était en veille ou éteint : {task}."
 msgstr ""
 
 #. en: Tool {tool} unavailable: {task}.
-#: orapheo/agent/tasks.py:824
+#: orapheo/agent/tasks.py:825
 #, python-brace-format
 msgid "Outil {tool} indisponible : {task}."
 msgstr ""
 
 #. en: at {hours}
-#: orapheo/agent/tasks.py:555
+#: orapheo/agent/tasks.py:556
 #, python-brace-format
 msgid "à {hours}"
 msgstr ""
 
 #. en: Failed: {error}
-#: orapheo/agent/tasks.py:851 orapheo/ui/gnome_tray.py:156 orapheo/ui/update.py:267
+#: orapheo/agent/tasks.py:854 orapheo/ui/gnome_tray.py:156 orapheo/ui/update.py:267
 #, python-brace-format
 msgid "Échec : {error}"
 msgstr ""
@@ -2341,206 +2447,206 @@ msgid "Fichiers de GNOME (Nautilus)"
 msgstr ""
 
 #. en: last dictation undone
-#: orapheo/dictation/postprocess.py:302
+#: orapheo/dictation/postprocess.py:308
 msgid "dernière dictée annulée"
 msgstr ""
 
 #. en: automatic punctuation
-#: orapheo/dictation/postprocess.py:305 orapheo/ui/tray.py:55
+#: orapheo/dictation/postprocess.py:311 orapheo/ui/tray.py:55
 msgid "ponctuation automatique"
 msgstr ""
 
 #. en: spoken punctuation
-#: orapheo/dictation/postprocess.py:308 orapheo/ui/tray.py:55
+#: orapheo/dictation/postprocess.py:314 orapheo/ui/tray.py:55
 msgid "ponctuation dictée"
 msgstr ""
 
 #. en: not translated: the model did not answer
-#: orapheo/dictation/postprocess.py:272
+#: orapheo/dictation/postprocess.py:278
 msgid "non traduit : le modèle n'a pas répondu"
 msgstr ""
 
 #. en: nothing to undo
-#: orapheo/dictation/postprocess.py:299
+#: orapheo/dictation/postprocess.py:305
 msgid "rien à annuler"
 msgstr ""
 
 #. en: Voice commands are not available.
-#: orapheo/dictation/service.py:400
+#: orapheo/dictation/service.py:402
 msgid "Les commandes vocales ne sont pas disponibles."
 msgstr ""
 
 #. en: Dictation finished.
-#: orapheo/dictation/service.py:610 orapheo/dictation/service.py:614
+#: orapheo/dictation/service.py:612 orapheo/dictation/service.py:616
 msgid "Dictée terminée."
 msgstr ""
 
 #. en: Dictation dropped: the current sentence was not typed.
-#: orapheo/dictation/service.py:611
+#: orapheo/dictation/service.py:613
 msgid "Dictée abandonnée : la phrase en cours n'a pas été tapée."
 msgstr ""
 
 #. en: Dictation finished: nobody was speaking any more.
-#: orapheo/dictation/service.py:612
+#: orapheo/dictation/service.py:614
 msgid "Dictée terminée : plus personne ne parlait."
 msgstr ""
 
 #. en: Dictation finished (key).
-#: orapheo/dictation/service.py:613
+#: orapheo/dictation/service.py:615
 msgid "Dictée terminée (touche)."
 msgstr ""
 
 #. en: Microphone closed: I no longer listen for my name. To start again: the icon's menu, or the command key and “start listening”.
-#: orapheo/dictation/service.py:1010
+#: orapheo/dictation/service.py:1012
 msgid ""
 "Micro fermé : je n'écoute plus mon prénom. Pour reprendre : menu de l'icône, ou la touche des commandes et « reprends l'écoute »."
 msgstr ""
 
 #. en: In a terminal: sudo systemctl restart nvidia-powerd. If that is not enough, restart the computer.
-#: orapheo/dictation/service.py:1296
+#: orapheo/dictation/service.py:1298
 msgid ""
 "Dans un terminal : sudo systemctl restart nvidia-powerd. Si cela ne suffit pas, redémarrez l'ordinateur."
 msgstr ""
 
 #. en: Restart the computer to free it.
-#: orapheo/dictation/service.py:1301
+#: orapheo/dictation/service.py:1303
 msgid "Redémarrez l'ordinateur pour la débloquer."
 msgstr ""
 
 #. en: answer to the question
-#: orapheo/dictation/service.py:1469
+#: orapheo/dictation/service.py:1471
 msgid "réponse à la question"
 msgstr ""
 
 #. en: transcription not ready yet
-#: orapheo/dictation/service.py:380
+#: orapheo/dictation/service.py:382
 msgid "transcription pas encore prête"
 msgstr ""
 
 #. en: Dictating. To finish: “{name}, I'm done”.
-#: orapheo/dictation/service.py:553
+#: orapheo/dictation/service.py:555
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Dictating. To finish: press {key}.
-#: orapheo/dictation/service.py:667
+#: orapheo/dictation/service.py:669
 #, python-brace-format
 msgid "Dictée en cours. Pour finir : un appui sur {key}."
 msgstr ""
 
 #. en: Dictating for the current command. To finish: “{name}, I'm done”.
-#: orapheo/dictation/service.py:754
+#: orapheo/dictation/service.py:756
 #, python-brace-format
 msgid ""
 "Dictée pour la commande en cours. Pour finir : « {name}, c'est fini »."
 msgstr ""
 
 #. en: Cheat sheet opened.
-#: orapheo/dictation/service.py:1065
+#: orapheo/dictation/service.py:1067
 msgid "Aide-mémoire ouvert."
 msgstr ""
 
 #. en: The graphics card stayed in its power-saving mode.
-#: orapheo/dictation/service.py:1302
+#: orapheo/dictation/service.py:1304
 msgid "La carte graphique est restée en mode économie d'énergie."
 msgstr ""
 
 #. en: nothing heard
-#: orapheo/dictation/service.py:1579
+#: orapheo/dictation/service.py:1581
 msgid "rien entendu"
 msgstr ""
 
 #. en: Dictation finished: the command goes on.
-#: orapheo/dictation/service.py:764
+#: orapheo/dictation/service.py:766
 msgid "Dictée terminée : la commande continue."
 msgstr ""
 
 #. en: {count} requests cancelled.
-#: orapheo/dictation/service.py:989
+#: orapheo/dictation/service.py:991
 #, python-brace-format
 msgid "{count} demandes annulées."
 msgstr ""
 
 #. en: Reading stopped.
-#: orapheo/dictation/service.py:993
+#: orapheo/dictation/service.py:995
 msgid "Lecture interrompue."
 msgstr ""
 
 #. en: Nothing was under way.
-#: orapheo/dictation/service.py:993
+#: orapheo/dictation/service.py:995
 msgid "Rien n'était en cours."
 msgstr ""
 
 #. en: Listening again: say “{name}” followed by your request.
-#: orapheo/dictation/service.py:1022
+#: orapheo/dictation/service.py:1024
 #, python-brace-format
 msgid "J'écoute de nouveau : dites « {name} » suivi de votre demande."
 msgstr ""
 
 #. en: Cheat sheet
-#: orapheo/dictation/service.py:1082
+#: orapheo/dictation/service.py:1084
 msgid "Aide-mémoire"
 msgstr ""
 
 #. en: Tool servers waiting
-#: orapheo/dictation/service.py:1137
+#: orapheo/dictation/service.py:1139
 msgid "Serveurs d'outils en attente"
 msgstr ""
 
 #. en: voice commands are not running
-#: orapheo/dictation/service.py:1192
+#: orapheo/dictation/service.py:1194
 msgid "les commandes vocales ne sont pas actives"
 msgstr ""
 
 #. en: Transcription slowed down
-#: orapheo/dictation/service.py:1303
+#: orapheo/dictation/service.py:1305
 msgid "Transcription ralentie"
 msgstr ""
 
 #. en: I'm listening. Say {name} when you need me.
-#: orapheo/dictation/service.py:1025
+#: orapheo/dictation/service.py:1027
 #, python-brace-format
 msgid "Je vous écoute. Dites {name} quand vous avez besoin de moi."
 msgstr ""
 
 #. en: command key
-#: orapheo/dictation/service.py:1473
+#: orapheo/dictation/service.py:1475
 msgid "touche de commande"
 msgstr ""
 
 #. en: dropped
-#: orapheo/dictation/service.py:1653
+#: orapheo/dictation/service.py:1661
 msgid "abandonnée"
 msgstr ""
 
 #. en: Continuous dictation needs Whisper on this computer.
-#: orapheo/dictation/service.py:647
+#: orapheo/dictation/service.py:649
 msgid "La dictée en continu demande Whisper sur cet ordinateur."
 msgstr ""
 
 #. en: The command could not be handled: {error}
-#: orapheo/dictation/service.py:1457
+#: orapheo/dictation/service.py:1459
 #, python-brace-format
 msgid "La commande n'a pas pu être traitée : {error}"
 msgstr ""
 
 #. en: These tool servers wait for your approval before being started: {names}. {where}.
-#: orapheo/dictation/service.py:1133
+#: orapheo/dictation/service.py:1135
 #, python-brace-format
 msgid ""
 "Ces serveurs d’outils attendent votre accord avant d'être lancés : {names}. {where}."
 msgstr ""
 
 #. en: This tool server waits for your approval before being started: {names}. {where}.
-#: orapheo/dictation/service.py:1135
+#: orapheo/dictation/service.py:1137
 #, python-brace-format
 msgid ""
 "Ce serveur d’outils attend votre accord avant d'être lancé : {names}. {where}."
 msgstr ""
 
 #. en: Microphone unavailable: {error}
-#: orapheo/dictation/service.py:662 orapheo/ui/voice.py:165
+#: orapheo/dictation/service.py:664 orapheo/ui/voice.py:165
 #, python-brace-format
 msgid "Micro indisponible : {error}"
 msgstr ""
@@ -2596,23 +2702,23 @@ msgid "Clé API du LLM (commandes vocales)"
 msgstr ""
 
 #. en: System tray (icon)
-#: orapheo/install.py:432
+#: orapheo/install.py:433
 msgid "Zone de notification (icône)"
 msgstr ""
 
 #. en: Starting Orapheo again opens its settings, which also have “Quit Orapheo”.
-#: orapheo/install.py:439
+#: orapheo/install.py:440
 msgid ""
 "Lancer de nouveau Orapheo ouvre sa configuration, où se trouve aussi « Quitter Orapheo »."
 msgstr ""
 
 #. en: Open windows
-#: orapheo/install.py:449
+#: orapheo/install.py:450
 msgid "Fenêtres ouvertes"
 msgstr ""
 
 #. en: Start Orapheo: it offers to install the Window Calls extension.
-#: orapheo/install.py:452
+#: orapheo/install.py:453
 msgid "Lancer Orapheo : il propose d'installer l'extension Window Calls."
 msgstr ""
 
@@ -2622,33 +2728,33 @@ msgid "Installer la règle udev d'Orapheo :"
 msgstr ""
 
 #. en: Add the user to the input group, then log out and log in again:
-#: orapheo/install.py:369
+#: orapheo/install.py:370
 msgid ""
 "Ajouter l'utilisateur au groupe input, puis fermer et rouvrir la session :"
 msgstr ""
 
 #. en: Start Orapheo: it offers to install the AppIndicator extension.
-#: orapheo/install.py:436
+#: orapheo/install.py:437
 msgid "Lancer Orapheo : il propose d'installer l'extension AppIndicator."
 msgstr ""
 
 #. en: this desktop shows none
-#: orapheo/install.py:440
+#: orapheo/install.py:441
 msgid "ce bureau n'en affiche pas"
 msgstr ""
 
 #. en: partly, through accessibility
-#: orapheo/install.py:454
+#: orapheo/install.py:455
 msgid "partiellement, par l'accessibilité"
 msgstr ""
 
 #. en: GPU (local transcription)
-#: orapheo/install.py:522 orapheo/install.py:511 orapheo/install.py:520
+#: orapheo/install.py:523 orapheo/install.py:512 orapheo/install.py:521
 msgid "GPU (transcription locale)"
 msgstr ""
 
 #. en: Install with the cuda option (uv tool install '.[cuda]'), or choose the cloud engine
-#: orapheo/install.py:525
+#: orapheo/install.py:526
 msgid ""
 "Installer avec l'option cuda (uv tool install '.[cuda]'), ou choisir le moteur cloud"
 msgstr ""
@@ -2671,38 +2777,38 @@ msgid "aucune clé : les commandes vocales ne fonctionneront pas"
 msgstr ""
 
 #. en: Reading the keyboard (shortcut)
-#: orapheo/install.py:376
+#: orapheo/install.py:377
 msgid "Lecture du clavier (raccourci)"
 msgstr ""
 
 #. en: Keyboard layout
-#: orapheo/install.py:409
+#: orapheo/install.py:410
 msgid "Disposition du clavier"
 msgstr ""
 
 #. en: wtype (fallback typing)
-#: orapheo/install.py:413
+#: orapheo/install.py:414
 msgid "wtype (saisie de secours)"
 msgstr ""
 
 #. en: GNOME does not show the icons without an extension
-#: orapheo/install.py:438
+#: orapheo/install.py:439
 msgid "GNOME n'affiche pas les icônes sans extension"
 msgstr ""
 
 #. en: Microphone
-#: orapheo/install.py:482 orapheo/install.py:480 orapheo/install.py:493
+#: orapheo/install.py:483 orapheo/install.py:481 orapheo/install.py:494
 msgid "Micro"
 msgstr ""
 
 #. en: Reinstall with the cuda option: uv tool install --reinstall '.[cuda,tts]'
-#: orapheo/install.py:516
+#: orapheo/install.py:517
 msgid ""
 "Réinstaller avec l'option cuda : uv tool install --reinstall '.[cuda,tts]'"
 msgstr ""
 
 #. en: no CUDA GPU: transcription on the processor, much slower
-#: orapheo/install.py:524
+#: orapheo/install.py:525
 msgid ""
 "aucun GPU CUDA : transcription sur le processeur, nettement plus lente"
 msgstr ""
@@ -2714,56 +2820,56 @@ msgid "Outils de {name}"
 msgstr ""
 
 #. en: no readable keyboard in /dev/input
-#: orapheo/install.py:378
+#: orapheo/install.py:379
 msgid "aucun clavier lisible dans /dev/input"
 msgstr ""
 
 #. en: Virtual keyboard /dev/uinput (typing)
-#: orapheo/install.py:389 orapheo/install.py:395 orapheo/install.py:402
+#: orapheo/install.py:390 orapheo/install.py:396 orapheo/install.py:403
 msgid "Clavier virtuel /dev/uinput (saisie)"
 msgstr ""
 
 #. en: no write access
-#: orapheo/install.py:389
+#: orapheo/install.py:390
 msgid "pas d'accès en écriture"
 msgstr ""
 
 #. en: {layout} (configured)
-#: orapheo/install.py:406
+#: orapheo/install.py:407
 #, python-brace-format
 msgid "{layout} (configurée)"
 msgstr ""
 
 #. en: {layout} (detected)
-#: orapheo/install.py:408
+#: orapheo/install.py:409
 #, python-brace-format
 msgid "{layout} (détectée)"
 msgstr ""
 
 #. en: missing
-#: orapheo/install.py:415
+#: orapheo/install.py:416
 msgid "absent"
 msgstr ""
 
 #. en: Optional: sudo dnf install wtype (characters missing from the layout)
-#: orapheo/install.py:416
+#: orapheo/install.py:417
 msgid ""
 "Facultatif : sudo dnf install wtype (caractères absents de la disposition)"
 msgstr ""
 
 #. en: Check that the microphone is plugged in, and in Settings > Privacy & security > Microphone, the microphone access of desktop apps (over SSH, no microphone is visible)
-#: orapheo/install.py:485
+#: orapheo/install.py:486
 msgid ""
 "Vérifier le branchement du micro, et dans Paramètres > Confidentialité et sécurité > Microphone, l'accès au micro des applications de bureau (par SSH, aucun micro n'est visible)"
 msgstr ""
 
 #. en: Check PipeWire / PulseAudio and that the microphone is plugged in
-#: orapheo/install.py:491
+#: orapheo/install.py:492
 msgid "Vérifier PipeWire / PulseAudio et le branchement du micro"
 msgstr ""
 
 #. en: waiting for your approval: {why}
-#: orapheo/install.py:303 orapheo/ui/settings.py:1826
+#: orapheo/install.py:303 orapheo/ui/settings.py:1847
 #, python-brace-format
 msgid "en attente de votre accord : {why}"
 msgstr ""
@@ -2775,19 +2881,19 @@ msgid "Orapheo ne peut pas démarrer : {problem}."
 msgstr ""
 
 #. en: Choose a microphone in the settings window (orapheo devices for the list)
-#: orapheo/install.py:478
+#: orapheo/install.py:479
 msgid ""
 "Choisir un micro dans la fenêtre de configuration (orapheo devices pour la liste)"
 msgstr ""
 
 #. en: {name} (default)
-#: orapheo/install.py:482
+#: orapheo/install.py:483
 #, python-brace-format
 msgid "{name} (par défaut)"
 msgstr ""
 
 #. en: {count} CUDA GPU, but not found: {missing}: transcription on the processor
-#: orapheo/install.py:513
+#: orapheo/install.py:514
 #, python-brace-format
 msgid ""
 "{count} GPU CUDA, mais introuvable(s) : {missing} : transcription sur le processeur"
@@ -2807,24 +2913,24 @@ msgid "{name} piloté par ses outils ({plugin}) ; {ready}"
 msgstr ""
 
 #. en: access granted by another program's rule ({rules})
-#: orapheo/install.py:397
+#: orapheo/install.py:398
 #, python-brace-format
 msgid "accès accordé par une règle d'un autre logiciel ({rules})"
 msgstr ""
 
 #. en: So as not to depend on it if that program is uninstalled.
-#: orapheo/install.py:398
+#: orapheo/install.py:399
 msgid "Pour ne plus en dépendre si ce logiciel est désinstallé."
 msgstr ""
 
 #. en: no microphone matches {name}
-#: orapheo/install.py:477
+#: orapheo/install.py:478
 #, python-brace-format
 msgid "aucun micro ne correspond à {name}"
 msgstr ""
 
 #. en: Add…
-#: orapheo/install.py:299 orapheo/ui/settings.py:1953
+#: orapheo/install.py:299 orapheo/ui/settings.py:1974
 msgid "Ajouter…"
 msgstr ""
 
@@ -2852,7 +2958,7 @@ msgid "extension Nelson {version} installée dans LibreOffice"
 msgstr ""
 
 #. en: Another way: install it from {page}
-#: orapheo/platform/linux/gnome_tray.py:198 orapheo/platform/linux/gnome_windows.py:200
+#: orapheo/platform/linux/gnome_tray.py:198 orapheo/platform/linux/gnome_windows.py:205
 #, python-brace-format
 msgid "Autre moyen : l'installer depuis {page}"
 msgstr ""
@@ -2887,7 +2993,7 @@ msgid "l'extension est installée, mais l'icône n'apparaît pas encore"
 msgstr ""
 
 #. en: the extension is installed, but does not answer yet: log out and back in
-#: orapheo/platform/linux/gnome_windows.py:195
+#: orapheo/platform/linux/gnome_windows.py:200
 msgid ""
 "l'extension est installée, mais ne répond pas encore : fermer et rouvrir la session"
 msgstr ""
@@ -3260,7 +3366,7 @@ msgid "Demandé par le modèle {model} (outil {tool})."
 msgstr ""
 
 #. en: Refuse
-#: orapheo/ui/confirm.py:74 orapheo/ui/settings.py:1914
+#: orapheo/ui/confirm.py:74 orapheo/ui/settings.py:1935
 msgid "Refuser"
 msgstr ""
 
@@ -3569,320 +3675,331 @@ msgid "Entendu : {heard}"
 msgstr ""
 
 #. en: (new macro)
-#: orapheo/ui/macros.py:53
+#: orapheo/ui/macros.py:54
 msgid "(nouvelle macro)"
 msgstr ""
 
 #. en: e.g. create the folder “~/Documents/Lab {number}”
-#: orapheo/ui/macros.py:95
+#: orapheo/ui/macros.py:98
 #, python-brace-format
 msgid "ex. créer le dossier « ~/Documents/TP {numéro} »"
 msgstr ""
 
 #. en: Orapheo — Macros and quick commands
-#: orapheo/ui/macros.py:172
+#: orapheo/ui/macros.py:205
 msgid "Orapheo — Macros et commandes rapides"
 msgstr ""
 
 #. en: New
-#: orapheo/ui/macros.py:183
+#: orapheo/ui/macros.py:216
 msgid "Nouvelle"
 msgstr ""
 
 #. en: Duplicate
-#: orapheo/ui/macros.py:184
+#: orapheo/ui/macros.py:217
 msgid "Dupliquer"
 msgstr ""
 
 #. en: Delete
-#: orapheo/ui/macros.py:185 orapheo/ui/macros.py:656 orapheo/ui/settings.py:1164
+#: orapheo/ui/macros.py:218 orapheo/ui/macros.py:698 orapheo/ui/settings.py:1177
 msgid "Supprimer"
 msgstr ""
 
 #. en: e.g. prepare the lab
-#: orapheo/ui/macros.py:197
+#: orapheo/ui/macros.py:230
 msgid "ex. prépare le TP"
 msgstr ""
 
 #. en: What changes from one time to the next is written between braces: {number}. A whole sentence said afterwards goes at the end of the name: “ask Paul {question}”.
-#: orapheo/ui/macros.py:201
+#: orapheo/ui/macros.py:234
 #, python-brace-format
 msgid ""
 "Ce qui change d'une fois à l'autre s'écrit entre accolades : {numéro}. Une phrase entière dite à la suite se met à la fin du nom : « demande à Paul {question} »."
 msgstr ""
 
 #. en: + Add
-#: orapheo/ui/macros.py:214
+#: orapheo/ui/macros.py:247
 msgid "+ Ajouter"
 msgstr ""
 
+#. en: + Condition
+#: orapheo/ui/macros.py:250
+msgid "+ Condition"
+msgstr ""
+
+#. en: Adds IF, ELSE and END IF: the steps placed between these lines are only done if the answer allows it. Remove ELSE if nothing is to be done otherwise.
+#: orapheo/ui/macros.py:252
+msgid ""
+"Ajoute SI, SINON et FIN SI : les étapes placées entre ces lignes ne se font que si la réponse le permet. Retirer SINON si rien n'est à faire dans l'autre cas."
+msgstr ""
+
 #. en: Insert a path…
-#: orapheo/ui/macros.py:223
+#: orapheo/ui/macros.py:264
 msgid "Insérer un chemin…"
 msgstr ""
 
 #. en: Insert {parameter}
-#: orapheo/ui/macros.py:230
+#: orapheo/ui/macros.py:271
 #, python-brace-format
 msgid "Insérer {paramètre}"
 msgstr ""
 
 #. en: In the imperative and precise: folders, files, recipients.
-#: orapheo/ui/macros.py:238
+#: orapheo/ui/macros.py:279
 msgid "À l'infinitif et précises : dossiers, fichiers, destinataires."
 msgstr ""
 
 #. en: It creates, changes, sends or deletes something
-#: orapheo/ui/macros.py:241
+#: orapheo/ui/macros.py:282
 msgid "Elle crée, modifie, envoie ou supprime quelque chose"
 msgstr ""
 
 #. en: A confirmation is then asked when it starts.
-#: orapheo/ui/macros.py:243
+#: orapheo/ui/macros.py:284
 msgid "Une confirmation est alors demandée au lancement."
 msgstr ""
 
 #. en: Discard the changes
-#: orapheo/ui/macros.py:271 orapheo/ui/macros.py:698
+#: orapheo/ui/macros.py:312 orapheo/ui/macros.py:740
 msgid "Annuler les modifications"
 msgstr ""
 
 #. en: Save
-#: orapheo/ui/macros.py:272 orapheo/ui/macros.py:699 orapheo/ui/settings.py:375
+#: orapheo/ui/macros.py:313 orapheo/ui/macros.py:741 orapheo/ui/settings.py:375
 msgid "Enregistrer"
 msgstr ""
 
 #. en: Open the file…
-#: orapheo/ui/macros.py:273 orapheo/ui/macros.py:700
+#: orapheo/ui/macros.py:314 orapheo/ui/macros.py:742
 msgid "Ouvrir le fichier…"
 msgstr ""
 
 #. en: Macros
-#: orapheo/ui/macros.py:290
+#: orapheo/ui/macros.py:331
 msgid "Macros"
 msgstr ""
 
 #. en: Quick commands
-#: orapheo/ui/macros.py:291
+#: orapheo/ui/macros.py:332
 msgid "Commandes rapides"
 msgstr ""
 
 #. en: Macro changed
-#: orapheo/ui/macros.py:317
+#: orapheo/ui/macros.py:358
 msgid "Macro modifiée"
 msgstr ""
 
 #. en: New parameter
-#: orapheo/ui/macros.py:341
+#: orapheo/ui/macros.py:382
 msgid "Nouveau paramètre"
 msgstr ""
 
 #. en: Name of the parameter (e.g. number, question):
-#: orapheo/ui/macros.py:341
+#: orapheo/ui/macros.py:382
 msgid "Nom du paramètre (ex. numéro, question) :"
 msgstr ""
 
 #. en: A quick command does these calls again as they are, at once and without the model. To change them, make the request again then say “remember that as a quick command” under the same name.
-#: orapheo/ui/macros.py:673
+#: orapheo/ui/macros.py:715
 msgid ""
 "Une commande rapide refait ces appels tels quels, tout de suite et sans le modèle. Pour les changer, refaites la demande puis dites « retiens ça comme commande rapide » sous le même nom."
 msgstr ""
 
 #. en: Up
-#: orapheo/ui/macros.py:217
+#: orapheo/ui/macros.py:258
 msgid "Monter"
 msgstr ""
 
 #. en: Down
-#: orapheo/ui/macros.py:218
+#: orapheo/ui/macros.py:259
 msgid "Descendre"
 msgstr ""
 
 #. en: Remove
-#: orapheo/ui/macros.py:219 orapheo/ui/settings.py:1906
+#: orapheo/ui/macros.py:260 orapheo/ui/settings.py:1927
 msgid "Retirer"
 msgstr ""
 
 #. en: <b>Sentence that starts it</b>
-#: orapheo/ui/macros.py:249 orapheo/ui/macros.py:684
+#: orapheo/ui/macros.py:290 orapheo/ui/macros.py:726
 msgid "<b>Phrase qui la lance</b>"
 msgstr ""
 
 #. en: <b>Steps</b>
-#: orapheo/ui/macros.py:254
+#: orapheo/ui/macros.py:295
 msgid "<b>Étapes</b>"
 msgstr ""
 
 #. en: Delete the quick command
-#: orapheo/ui/macros.py:328
+#: orapheo/ui/macros.py:369
 msgid "Supprimer la commande rapide"
 msgstr ""
 
 #. en: Delete the macro
-#: orapheo/ui/macros.py:328
+#: orapheo/ui/macros.py:369
 msgid "Supprimer la macro"
 msgstr ""
 
 #. en: Choose a folder
-#: orapheo/ui/macros.py:347
+#: orapheo/ui/macros.py:388
 msgid "Choisir un dossier"
 msgstr ""
 
 #. en: Choose a file
-#: orapheo/ui/macros.py:348
+#: orapheo/ui/macros.py:389
 msgid "Choisir un fichier"
 msgstr ""
 
 #. en: Parameters: none
-#: orapheo/ui/macros.py:485
+#: orapheo/ui/macros.py:526
 msgid "Paramètres : aucun"
 msgstr ""
 
 #. en: {name} (copy)
-#: orapheo/ui/macros.py:572
+#: orapheo/ui/macros.py:614
 #, python-brace-format
 msgid "{name} (copie)"
 msgstr ""
 
 #. en: <b>What it does</b>
-#: orapheo/ui/macros.py:687
+#: orapheo/ui/macros.py:729
 msgid "<b>Ce qu'elle fait</b>"
 msgstr ""
 
 #. en: No quick command saved yet.
-#: orapheo/ui/macros.py:875
+#: orapheo/ui/macros.py:917
 msgid "Aucune commande rapide enregistrée pour l'instant."
 msgstr ""
 
 #. en: The macros file in the text editor: {path}
-#: orapheo/ui/macros.py:275
+#: orapheo/ui/macros.py:316
 #, python-brace-format
 msgid "Le fichier des macros dans l'éditeur de texte : {path}"
 msgstr ""
 
 #. en: Save the changes to “{name}”?
-#: orapheo/ui/macros.py:318
+#: orapheo/ui/macros.py:359
 #, python-brace-format
 msgid "Enregistrer les modifications de « {name} » ?"
 msgstr ""
 
 #. en: Unreadable macros file, to be fixed by hand: {problem}
-#: orapheo/ui/macros.py:467
+#: orapheo/ui/macros.py:508
 #, python-brace-format
 msgid "Fichier des macros illisible, à corriger à la main : {problem}"
 msgstr ""
 
 #. en: Parameters: 
-#: orapheo/ui/macros.py:485
+#: orapheo/ui/macros.py:526
 msgid "Paramètres : "
 msgstr ""
 
 #. en: No macro: “New” to create one.
-#: orapheo/ui/macros.py:495
+#: orapheo/ui/macros.py:537
 msgid "Aucune macro : « Nouvelle » pour en créer une."
 msgstr ""
 
 #. en: The quick commands file in the text editor: {path}
-#: orapheo/ui/macros.py:702
+#: orapheo/ui/macros.py:744
 #, python-brace-format
 msgid "Le fichier des commandes rapides dans l'éditeur de texte : {path}"
 msgstr ""
 
 #. en: Unreadable quick commands file, to be fixed by hand: {problem}
-#: orapheo/ui/macros.py:806
+#: orapheo/ui/macros.py:848
 #, python-brace-format
 msgid ""
 "Fichier des commandes rapides illisible, à corriger à la main : {problem}"
 msgstr ""
 
 #. en: Another quick command is already called “{name}”.
-#: orapheo/ui/macros.py:814
+#: orapheo/ui/macros.py:856
 #, python-brace-format
 msgid "Une autre commande rapide s'appelle déjà « {name} »."
 msgstr ""
 
 #. en: A macro is already called “{name}”.
-#: orapheo/ui/macros.py:816
+#: orapheo/ui/macros.py:858
 #, python-brace-format
 msgid "Une macro s'appelle déjà « {name} »."
 msgstr ""
 
 #. en: No quick command. After a request, say “remember that as a quick command”.
-#: orapheo/ui/macros.py:829
+#: orapheo/ui/macros.py:871
 msgid ""
 "Aucune commande rapide. Après une demande, dites « retiens ça comme commande rapide »."
 msgstr ""
 
 #. en: A file…
-#: orapheo/ui/macros.py:226
+#: orapheo/ui/macros.py:267
 msgid "Un fichier…"
 msgstr ""
 
 #. en: A folder…
-#: orapheo/ui/macros.py:227
+#: orapheo/ui/macros.py:268
 msgid "Un dossier…"
 msgstr ""
 
 #. en: Delete the quick command “{name}”?
-#: orapheo/ui/macros.py:330
+#: orapheo/ui/macros.py:371
 #, python-brace-format
 msgid "Supprimer la commande rapide « {name} » ?"
 msgstr ""
 
 #. en: Delete the macro “{name}”?
-#: orapheo/ui/macros.py:332
+#: orapheo/ui/macros.py:373
 #, python-brace-format
 msgid "Supprimer la macro « {name} » ?"
 msgstr ""
 
 #. en: Another macro is already called “{name}”.
-#: orapheo/ui/macros.py:478
+#: orapheo/ui/macros.py:519
 #, python-brace-format
 msgid "Une autre macro s'appelle déjà « {name} »."
 msgstr ""
 
 #. en: Unsaved changes.
-#: orapheo/ui/macros.py:498 orapheo/ui/macros.py:833
+#: orapheo/ui/macros.py:540 orapheo/ui/macros.py:875
 msgid "Modifications non enregistrées."
 msgstr ""
 
 #. en: New parameter…
-#: orapheo/ui/macros.py:544
+#: orapheo/ui/macros.py:586
 msgid "Nouveau paramètre…"
 msgstr ""
 
 #. en: Macro “{name}” saved.
-#: orapheo/ui/macros.py:618
+#: orapheo/ui/macros.py:660
 #, python-brace-format
 msgid "Macro « {name} » enregistrée."
 msgstr ""
 
 #. en: Quick command “{name}” saved.
-#: orapheo/ui/macros.py:855
+#: orapheo/ui/macros.py:897
 #, python-brace-format
 msgid "Commande rapide « {name} » enregistrée."
 msgstr ""
 
 #. en: Macro not deleted: {error}
-#: orapheo/ui/macros.py:586
+#: orapheo/ui/macros.py:628
 #, python-brace-format
 msgid "Macro non supprimée : {error}"
 msgstr ""
 
 #. en: Macro not saved: {error}
-#: orapheo/ui/macros.py:609
+#: orapheo/ui/macros.py:651
 #, python-brace-format
 msgid "Macro non enregistrée : {error}"
 msgstr ""
 
 #. en: Quick command not saved: {error}
-#: orapheo/ui/macros.py:848
+#: orapheo/ui/macros.py:890
 #, python-brace-format
 msgid "Commande rapide non enregistrée : {error}"
 msgstr ""
 
 #. en: Quick command not deleted: {error}
-#: orapheo/ui/macros.py:865
+#: orapheo/ui/macros.py:907
 #, python-brace-format
 msgid "Commande rapide non supprimée : {error}"
 msgstr ""
@@ -3948,14 +4065,14 @@ msgid "pas installé sur cet ordinateur"
 msgstr ""
 
 #. en: The environment variable {name} is set: it takes precedence.
-#: orapheo/ui/settings.py:2672 orapheo/ui/settings.py:2716
+#: orapheo/ui/settings.py:2697 orapheo/ui/settings.py:2741
 #, python-brace-format
 msgid ""
 "La variable d'environnement {name} est définie : elle est prioritaire."
 msgstr ""
 
 #. en: A key is already saved; leave empty to keep it.
-#: orapheo/ui/settings.py:2673 orapheo/ui/settings.py:2720
+#: orapheo/ui/settings.py:2698 orapheo/ui/settings.py:2745
 msgid "Une clé est déjà enregistrée ; laisser vide pour la conserver."
 msgstr ""
 
@@ -3995,7 +4112,7 @@ msgid "Applications pilotées"
 msgstr ""
 
 #. en: Cancel
-#: orapheo/ui/settings.py:376 orapheo/ui/settings.py:1671 orapheo/ui/settings.py:2054
+#: orapheo/ui/settings.py:376 orapheo/ui/settings.py:1692 orapheo/ui/settings.py:2075
 msgid "Annuler"
 msgstr ""
 
@@ -4100,664 +4217,691 @@ msgid ""
 "Noms propres et termes techniques : la transcription les reconnaît mieux et les écrit ainsi."
 msgstr ""
 
+#. en: git hub = GitHub
+#: orapheo/ui/settings.py:515
+msgid "gite hub = GitHub"
+msgstr ""
+
+#. en: Replacements:
+#: orapheo/ui/settings.py:517
+msgid "Remplacements :"
+msgstr ""
+
+#. en: One per line, “words heard = words wanted”: for a word always transcribed wrongly, or an abbreviation to expand. What is on the right is typed as it is, in dictation only.
+#: orapheo/ui/settings.py:519
+msgid ""
+"Un par ligne, « mots entendus = mots voulus » : pour un mot toujours mal transcrit, ou une abréviation à développer. Ce qui est à droite est tapé tel quel, en dictée seulement."
+msgstr ""
+
 #. en: Engine:
-#: orapheo/ui/settings.py:523
+#: orapheo/ui/settings.py:536
 msgid "Moteur :"
 msgstr ""
 
 #. en: Model:
-#: orapheo/ui/settings.py:529 orapheo/ui/settings.py:577
+#: orapheo/ui/settings.py:542 orapheo/ui/settings.py:590
 msgid "Modèle :"
 msgstr ""
 
 #. en: Computing:
-#: orapheo/ui/settings.py:539
+#: orapheo/ui/settings.py:552
 msgid "Calcul :"
 msgstr ""
 
 #. en: Loads this model and has it transcribe a 5-second sentence, computed where chosen. Dictations made meanwhile wait for the end of the measurement.
-#: orapheo/ui/settings.py:545
+#: orapheo/ui/settings.py:558
 msgid ""
 "Charge ce modèle et lui fait transcrire une phrase de 5 secondes, avec le calcul choisi. Les dictées faites pendant ce temps attendent la fin de la mesure."
 msgstr ""
 
 #. en: Speed:
-#: orapheo/ui/settings.py:556
+#: orapheo/ui/settings.py:569
 msgid "Vitesse :"
 msgstr ""
 
 #. en: Offline and private. The model is downloaded the first time it is used.
-#: orapheo/ui/settings.py:568
+#: orapheo/ui/settings.py:581
 msgid ""
 "Hors ligne et confidentiel. Le modèle est téléchargé à la première utilisation."
 msgstr ""
 
 #. en: API address:
-#: orapheo/ui/settings.py:575 orapheo/ui/settings.py:1012
+#: orapheo/ui/settings.py:588 orapheo/ui/settings.py:1025
 msgid "Adresse de l'API :"
 msgstr ""
 
 #. en: API key:
-#: orapheo/ui/settings.py:580 orapheo/ui/settings.py:1047
+#: orapheo/ui/settings.py:593 orapheo/ui/settings.py:1060
 msgid "Clé API :"
 msgstr ""
 
 #. en: Example: Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). The audio is sent to the service; silences are removed before sending.
-#: orapheo/ui/settings.py:585
+#: orapheo/ui/settings.py:598
 msgid ""
 "Exemple : Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo). L'audio est envoyé au service ; les silences sont retirés avant l'envoi."
 msgstr ""
 
 #. en: NVIDIA card
-#: orapheo/ui/settings.py:670
+#: orapheo/ui/settings.py:683
 msgid "carte NVIDIA"
 msgstr ""
 
 #. en: No usable NVIDIA graphics card on this computer.
-#: orapheo/ui/settings.py:691
+#: orapheo/ui/settings.py:704
 msgid "Aucune carte graphique NVIDIA utilisable sur cet ordinateur."
 msgstr ""
 
 #. en: Transcription will not start: choose “Automatic” or “Processor”.
-#: orapheo/ui/settings.py:693
+#: orapheo/ui/settings.py:706
 msgid ""
 "La transcription ne démarrera pas : choisissez « Automatique » ou « Processeur »."
 msgstr ""
 
 #. en: The processor will be used, which is slower.
-#: orapheo/ui/settings.py:695
+#: orapheo/ui/settings.py:708
 msgid "Le processeur sera utilisé, plus lent."
 msgstr ""
 
 #. en: {seconds} s on the graphics card for a {audio} s sentence: {verdict}.
-#: orapheo/ui/settings.py:703
+#: orapheo/ui/settings.py:716
 #, python-brace-format
 msgid ""
 "{seconds} s sur la carte graphique pour une phrase de {audio} s : {verdict}."
 msgstr ""
 
 #. en: {seconds} s on the processor for a {audio} s sentence: {verdict}.
-#: orapheo/ui/settings.py:705
+#: orapheo/ui/settings.py:718
 #, python-brace-format
 msgid ""
 "{seconds} s sur le processeur pour une phrase de {audio} s : {verdict}."
 msgstr ""
 
 #. en: fast
-#: orapheo/ui/settings.py:707
+#: orapheo/ui/settings.py:720
 msgid "rapide"
 msgstr ""
 
 #. en: System's default microphone
-#: orapheo/ui/settings.py:765
+#: orapheo/ui/settings.py:778
 msgid "Micro par défaut du système"
 msgstr ""
 
 #. en: Microphone:
-#: orapheo/ui/settings.py:768
+#: orapheo/ui/settings.py:781
 msgid "Micro :"
 msgstr ""
 
 #. en: Keep the microphone open while dictation is active
-#: orapheo/ui/settings.py:778
+#: orapheo/ui/settings.py:791
 msgid "Garder le micro ouvert tant que la dictée est active"
 msgstr ""
 
 #. en: Avoids losing the start of sentences while the microphone wakes up, and catches the half second before the key is pressed. This sound stays in memory, overwritten continuously; nothing is recorded outside dictation. When paused, the microphone is closed.
-#: orapheo/ui/settings.py:780
+#: orapheo/ui/settings.py:793
 msgid ""
 "Évite de perdre le début des phrases pendant que le micro se réveille, et capte la demi-seconde précédant l'appui sur la touche. Ce son reste en mémoire, écrasé en continu ; rien n'est enregistré hors dictée. En pause, le micro est fermé."
 msgstr ""
 
 #. en: Detect…
-#: orapheo/ui/settings.py:789 orapheo/ui/settings.py:801
+#: orapheo/ui/settings.py:802 orapheo/ui/settings.py:814
 msgid "Détecter…"
 msgstr ""
 
 #. en: Dictation key:
-#: orapheo/ui/settings.py:795
+#: orapheo/ui/settings.py:808
 msgid "Touche de dictée :"
 msgstr ""
 
 #. en: Hold the key while you speak, release it to type the text.
-#: orapheo/ui/settings.py:796
+#: orapheo/ui/settings.py:809
 msgid ""
 "Maintenir la touche pendant que vous parlez, la relâcher pour taper le texte."
 msgstr ""
 
 #. en: Command key:
-#: orapheo/ui/settings.py:807
+#: orapheo/ui/settings.py:820
 msgid "Touche des commandes :"
 msgstr ""
 
 #. en: Hold the key and say a command (“open the project…”, “search for…”): it is handed to the language model, the answer shows as a notification.
-#: orapheo/ui/settings.py:809
+#: orapheo/ui/settings.py:822
 msgid ""
 "Maintenir la touche et dire une commande (« ouvre le projet… », « cherche… ») : elle est confiée au modèle de langage, la réponse s'affiche en notification."
 msgstr ""
 
 #. en:  s
-#: orapheo/ui/settings.py:821
+#: orapheo/ui/settings.py:834
 msgid " s"
 msgstr ""
 
 #. en: Minimal press:
-#: orapheo/ui/settings.py:822
+#: orapheo/ui/settings.py:835
 msgid "Appui minimal :"
 msgstr ""
 
 #. en: <b>Hands-free</b>
-#: orapheo/ui/settings.py:824
+#: orapheo/ui/settings.py:837
 msgid "<b>Mains libres</b>"
 msgstr ""
 
 #. en: Wake the assistant by saying its name
-#: orapheo/ui/settings.py:826
+#: orapheo/ui/settings.py:839
 msgid "Réveiller l'assistant en disant son prénom"
 msgstr ""
 
 #. en: The microphone stays open. In standby, the sound is compared with your voice saying the name (once recorded); otherwise, the start of each sentence heard is transcribed on this computer to look for the name. Nothing is kept or sent until the name has been said.
-#: orapheo/ui/settings.py:828
+#: orapheo/ui/settings.py:841
 msgid ""
 "Le micro reste ouvert. En veille, le son est comparé à votre voix disant le prénom (une fois enregistrée) ; sinon, le début de chaque phrase entendue est transcrit sur cet ordinateur pour y chercher le prénom. Rien n'est conservé ni envoyé tant que le prénom n'a pas été dit."
 msgstr ""
 
 #. en: Two or three well-marked syllables, not a common word. Examples: Jason, Poseidon, Jarvis.
-#: orapheo/ui/settings.py:839
+#: orapheo/ui/settings.py:852
 msgid ""
 "Deux ou trois syllabes bien marquées, qui ne soient pas un mot courant. Exemples : Jason, Poséidon, Orphéus."
 msgstr ""
 
 #. en: Assistant's name:
-#: orapheo/ui/settings.py:844
+#: orapheo/ui/settings.py:857
 msgid "Prénom de l'assistant :"
 msgstr ""
 
 #. en: Record my voice…
-#: orapheo/ui/settings.py:847
+#: orapheo/ui/settings.py:860
 msgid "Enregistrer ma voix…"
 msgstr ""
 
 #. en: Say the name five times close to the microphone, from your usual place and from afar, then read a sentence: the name is then recognised in your voice, even in the middle of a sentence or from afar, without transcribing conversations.
-#: orapheo/ui/settings.py:849
+#: orapheo/ui/settings.py:862
 msgid ""
 "Dire le prénom cinq fois près du micro, à votre place habituelle et de loin, puis lire une phrase : le prénom est ensuite reconnu à votre voix, même au milieu d'une phrase ou de loin, sans transcrire les conversations."
 msgstr ""
 
 #. en: My voice:
-#: orapheo/ui/settings.py:861
+#: orapheo/ui/settings.py:874
 msgid "Ma voix :"
 msgstr ""
 
 #. en: A short sound when the name is heard
-#: orapheo/ui/settings.py:863
+#: orapheo/ui/settings.py:876
 msgid "Petit son quand le prénom est entendu"
 msgstr ""
 
 #. en: With recognition in your voice, about a second after the name.
-#: orapheo/ui/settings.py:865
+#: orapheo/ui/settings.py:878
 msgid ""
 "Avec la reconnaissance à votre voix, environ une seconde après le prénom."
 msgstr ""
 
 #. en: “Jason, open the browser”: the request leaves when the sentence is finished (the voice falling, the last word); a pause in the middle (“um…”, “to tell him that…”) leaves time to think, and speaking again right after it is sent completes the request. “Jason, stop listening” closes the microphone; the command key and “start listening”, or this menu, open it again. A dictation or command key always comes first.
-#: orapheo/ui/settings.py:869
+#: orapheo/ui/settings.py:882
 msgid ""
 "« Jason, ouvre le navigateur » : la demande part quand la phrase est finie (voix qui retombe, dernier mot) ; une pause au milieu (« euh… », « pour lui dire que… ») laisse le temps de réfléchir, et reprendre la parole juste après l'envoi complète la demande. « Jason, arrête d'écouter » ferme le micro ; la touche des commandes et « reprends l'écoute », ou ce menu, le rouvrent. Une touche de dictée ou de commande l'emporte toujours."
 msgstr ""
 
 #. en:  s of silence
-#: orapheo/ui/settings.py:885 orapheo/ui/settings.py:892
+#: orapheo/ui/settings.py:898 orapheo/ui/settings.py:905
 msgid " s de silence"
 msgstr ""
 
 #. en: When the intonation and the last word say the sentence is finished.
-#: orapheo/ui/settings.py:886
+#: orapheo/ui/settings.py:899
 msgid "Quand l'intonation et le dernier mot disent la phrase finie."
 msgstr ""
 
 #. en: Sentence finished, sent after:
-#: orapheo/ui/settings.py:887
+#: orapheo/ui/settings.py:900
 msgid "Phrase finie, envoi après :"
 msgstr ""
 
 #. en: When the voice stays suspended and the sentence stops on “um”, “of”, “to”…
-#: orapheo/ui/settings.py:894
+#: orapheo/ui/settings.py:907
 msgid ""
 "Quand la voix reste suspendue et que la phrase s'arrête sur « euh », « de », « pour »…"
 msgstr ""
 
 #. en: Sentence left hanging, up to:
-#: orapheo/ui/settings.py:896
+#: orapheo/ui/settings.py:909
 msgid "Phrase en suspens, jusqu'à :"
 msgstr ""
 
 #. en:  s after the answer
-#: orapheo/ui/settings.py:899
+#: orapheo/ui/settings.py:912
 msgid " s après la réponse"
 msgstr ""
 
 #. en: never
-#: orapheo/ui/settings.py:900 orapheo/ui/settings.py:1107
+#: orapheo/ui/settings.py:913 orapheo/ui/settings.py:1120
 msgid "jamais"
 msgstr ""
 
 #. en: During this time, a new request may follow without saying the name again.
-#: orapheo/ui/settings.py:902
+#: orapheo/ui/settings.py:915
 msgid ""
 "Pendant ce temps, une nouvelle demande peut suivre sans redire le prénom."
 msgstr ""
 
 #. en: Follow-up without the name:
-#: orapheo/ui/settings.py:904
+#: orapheo/ui/settings.py:917
 msgid "Suite sans le prénom :"
 msgstr ""
 
 #. en: Change pages with a few words said alone, without the name
-#: orapheo/ui/settings.py:905
+#: orapheo/ui/settings.py:918
 msgid "Changer de page par quelques mots dits seuls, sans le prénom"
 msgstr ""
 
 #. en: Page Up or Page Down in the window in front. The words must be said alone, with a silence before and after: within a sentence, they do not count.
-#: orapheo/ui/settings.py:907
+#: orapheo/ui/settings.py:920
 msgid ""
 "Page précédente ou suivante dans la fenêtre au premier plan. Les mots doivent être dits seuls, avec un silence avant et après : dans une phrase, ils ne comptent pas."
 msgstr ""
 
 #. en: Commands without the name:
-#: orapheo/ui/settings.py:912
+#: orapheo/ui/settings.py:925
 msgid "Commandes sans le prénom :"
 msgstr ""
 
 #. en: Page Up, say:
-#: orapheo/ui/settings.py:923
+#: orapheo/ui/settings.py:936
 msgid "Page précédente, dire :"
 msgstr ""
 
 #. en: Page Down, say:
-#: orapheo/ui/settings.py:924
+#: orapheo/ui/settings.py:937
 msgid "Page suivante, dire :"
 msgstr ""
 
 #. en: One model per line: vendor/model
-#: orapheo/ui/settings.py:1014
+#: orapheo/ui/settings.py:1027
 msgid "Un modèle par ligne : vendor/model"
 msgstr ""
 
 #. en: Models:
-#: orapheo/ui/settings.py:1016
+#: orapheo/ui/settings.py:1029
 msgid "Modèles :"
 msgstr ""
 
 #. en: Tried in order: the next one answers when a model is saturated or unavailable.
-#: orapheo/ui/settings.py:1018
+#: orapheo/ui/settings.py:1031
 msgid ""
 "Essayés dans l'ordre : le suivant répond quand un modèle est saturé ou indisponible."
 msgstr ""
 
 #. en: European servers when the model has some (OpenRouter)
-#: orapheo/ui/settings.py:1022
+#: orapheo/ui/settings.py:1035
 msgid "Serveurs européens quand le modèle en a (OpenRouter)"
 msgstr ""
 
 #. en: The model then runs in Europe (at Google or Amazon for Claude), a little dearer (+10% for Claude Haiku). A model without a European server (NVIDIA's free models) is used as before. The request still goes through OpenRouter, in the United States.
-#: orapheo/ui/settings.py:1024
+#: orapheo/ui/settings.py:1037
 #, python-format
 msgid ""
 "Le modèle tourne alors en Europe (chez Google ou Amazon pour Claude), un peu plus cher (+10 % pour Claude Haiku). Un modèle sans serveur européen (les modèles gratuits de NVIDIA) est utilisé comme avant. La demande passe toujours par OpenRouter, aux États-Unis."
 msgstr ""
 
 #. en: Exchanges at most:
-#: orapheo/ui/settings.py:1053
+#: orapheo/ui/settings.py:1066
 msgid "Échanges au plus :"
 msgstr ""
 
 #. en: none (each request on its own)
-#: orapheo/ui/settings.py:1056
+#: orapheo/ui/settings.py:1069
 msgid "aucune (chaque demande seule)"
 msgstr ""
 
 #. en: The last requests, their answers and a summary of the actions are given to the model so that it understands the next one (“yes”, “open it”…).
-#: orapheo/ui/settings.py:1058
+#: orapheo/ui/settings.py:1071
 msgid ""
 "Les dernières demandes, leurs réponses et un résumé des actions sont transmis au modèle pour qu'il comprenne la suivante (« oui », « ouvre-le »…)."
 msgstr ""
 
 #. en: Previous requests given:
-#: orapheo/ui/settings.py:1063
+#: orapheo/ui/settings.py:1076
 msgid "Demandes précédentes transmises :"
 msgstr ""
 
 #. en:  min without a request
-#: orapheo/ui/settings.py:1066
+#: orapheo/ui/settings.py:1079
 msgid " min sans demande"
 msgstr ""
 
 #. en: Forget the conversation after:
-#: orapheo/ui/settings.py:1067
+#: orapheo/ui/settings.py:1080
 msgid "Oublier la conversation après :"
 msgstr ""
 
 #. en: Read the answers aloud
-#: orapheo/ui/settings.py:1068
+#: orapheo/ui/settings.py:1081
 msgid "Lire les réponses à voix haute"
 msgstr ""
 
 #. en: Pocket TTS speech synthesis (Kyutai), on this computer's processor. The reading stops as soon as a dictation or command key is pressed.
-#: orapheo/ui/settings.py:1070
+#: orapheo/ui/settings.py:1083
 msgid ""
 "Synthèse vocale Pocket TTS (Kyutai), sur le processeur de cet ordinateur. La lecture s'arrête dès qu'on appuie sur une touche de dictée ou de commande."
 msgstr ""
 
 #. en: “Online” voices: speech synthesis by OpenRouter (with the language model's key) or by Azure Speech (Microsoft), more natural; the text of the answers is sent to the service. Pocket TTS reads the answer if the online voice does not respond.
-#: orapheo/ui/settings.py:1078
+#: orapheo/ui/settings.py:1091
 msgid ""
 "Voix « en ligne » : synthèse par OpenRouter (avec la clé du modèle de langage) ou par Azure Speech (Microsoft), plus naturelle ; le texte des réponses est envoyé au service. Pocket TTS lit la réponse si la voix en ligne ne répond pas."
 msgstr ""
 
 #. en: Voice:
-#: orapheo/ui/settings.py:1084
+#: orapheo/ui/settings.py:1097
 msgid "Voix :"
 msgstr ""
 
 #. en: e.g. westeurope
-#: orapheo/ui/settings.py:1093
+#: orapheo/ui/settings.py:1106
 msgid "ex. francecentral"
 msgstr ""
 
 #. en: Azure Speech region:
-#: orapheo/ui/settings.py:1094
+#: orapheo/ui/settings.py:1107
 msgid "Région Azure Speech :"
 msgstr ""
 
 #. en: Azure Speech key:
-#: orapheo/ui/settings.py:1097
+#: orapheo/ui/settings.py:1110
 msgid "Clé Azure Speech :"
 msgstr ""
 
 #. en:  s without an answer
-#: orapheo/ui/settings.py:1106
+#: orapheo/ui/settings.py:1119
 msgid " s sans réponse"
 msgstr ""
 
 #. en: A short sentence (“Let me see…”, “One moment…”) said when the answer is late, so you know the request is under way. Meanwhile, a “Thinking…” notification recalls the request understood.
-#: orapheo/ui/settings.py:1109
+#: orapheo/ui/settings.py:1122
 msgid ""
 "Une courte phrase (« Voyons voir… », « Un instant… ») dite quand la réponse tarde, pour savoir que la demande est en cours. Pendant ce temps, une notification « Je réfléchis… » rappelle la demande comprise."
 msgstr ""
 
 #. en: Waiting sentence after:
-#: orapheo/ui/settings.py:1115
+#: orapheo/ui/settings.py:1128
 msgid "Phrase d'attente après :"
 msgstr ""
 
 #. en: By default: OpenRouter and its free models (https://openrouter.ai/api/v1). The transcribed command and the tools' results (file names…) are sent to the model's provider; the action journal stays on this computer.
-#: orapheo/ui/settings.py:1118
+#: orapheo/ui/settings.py:1131
 msgid ""
 "Par défaut : OpenRouter et ses modèles gratuits (https://openrouter.ai/api/v1). La commande transcrite et les résultats des outils (noms de fichiers…) sont envoyés au fournisseur du modèle ; le journal des actions reste sur cet ordinateur."
 msgstr ""
 
 #. en: Safe tools: search, opening, starting applications. Risky tools: moving, moving to the trash… Permissions are checked at each call, for the model asking.
-#: orapheo/ui/settings.py:1132
+#: orapheo/ui/settings.py:1145
 msgid ""
 "Outils sans risque : recherche, ouverture, lancement d'applications. Outils à risque : déplacement, mise à la corbeille… Les autorisations sont vérifiées à chaque appel, pour le modèle qui le demande."
 msgstr ""
 
 #. en: Models not listed, safe tools:
-#: orapheo/ui/settings.py:1144
+#: orapheo/ui/settings.py:1157
 msgid "Modèles non listés, outils sans risque :"
 msgstr ""
 
 #. en: Models not listed, risky tools:
-#: orapheo/ui/settings.py:1145
+#: orapheo/ui/settings.py:1158
 msgid "Modèles non listés, outils à risque :"
 msgstr ""
 
 #. en: Add a model
-#: orapheo/ui/settings.py:1161
+#: orapheo/ui/settings.py:1174
 msgid "Ajouter un modèle"
 msgstr ""
 
 #. en: The supplied profiles cannot be removed (choose “forbidden” instead). Settings per category or per tool: section [permissions] of the configuration file.
-#: orapheo/ui/settings.py:1173
+#: orapheo/ui/settings.py:1186
 msgid ""
 "Les profils fournis ne se suppriment pas (choisir « interdit » à la place). Réglages par catégorie ou par outil : section [permissions] du fichier de configuration."
 msgstr ""
 
 #. en: <b>Always asked, for every model</b> (even those allowed risky actions):
-#: orapheo/ui/settings.py:1190
+#: orapheo/ui/settings.py:1203
 msgid ""
 "<b>Toujours demandé, pour tous les modèles</b> (même ceux dont les actions à risque sont autorisées) :"
 msgstr ""
 
 #. en: Ask before shutting down, restarting or logging out
-#: orapheo/ui/settings.py:1197
+#: orapheo/ui/settings.py:1210
 msgid "Demander avant d'éteindre, de redémarrer ou de fermer la session"
 msgstr ""
 
 #. en: Open programs are closed: unsaved work may be lost. Sleep, which closes nothing, follows the model's setting.
-#: orapheo/ui/settings.py:1199
+#: orapheo/ui/settings.py:1212
 msgid ""
 "Les programmes ouverts sont fermés : du travail non enregistré peut être perdu. La mise en veille, qui ne ferme rien, suit le réglage du modèle."
 msgstr ""
 
 #. en: Ask before stopping a program
-#: orapheo/ui/settings.py:1205
+#: orapheo/ui/settings.py:1218
 msgid "Demander avant d'arrêter un programme"
 msgstr ""
 
 #. en: Unsaved work may be lost.
-#: orapheo/ui/settings.py:1206
+#: orapheo/ui/settings.py:1219
 msgid "Du travail non enregistré peut être perdu."
 msgstr ""
 
+#. en: Ask before sending or deleting in a window
+#: orapheo/ui/settings.py:1221
+msgid "Demander avant d'envoyer ou de supprimer dans une fenêtre"
+msgstr ""
+
+#. en: A click or keys that send, publish, delete or close without saving. Paying and signing are always asked, even with this box unchecked.
+#: orapheo/ui/settings.py:1223
+msgid ""
+"Un clic ou des touches qui envoient, publient, suppriment ou ferment sans enregistrer. Payer et signer sont toujours demandés, même sans cette case."
+msgstr ""
+
 #. en: Looking for each model's European servers…
-#: orapheo/ui/settings.py:1225
+#: orapheo/ui/settings.py:1246
 msgid "Recherche des serveurs européens de chaque modèle…"
 msgstr ""
 
 #. en: What the assistant can read
-#: orapheo/ui/settings.py:1284
+#: orapheo/ui/settings.py:1305
 msgid "Ce que l'assistant peut lire"
 msgstr ""
 
 #. en: Let the assistant read the content of windows
-#: orapheo/ui/settings.py:1287
+#: orapheo/ui/settings.py:1308
 msgid "Permettre à l'assistant de lire le contenu des fenêtres"
 msgstr ""
 
 #. en: Turns on the session's accessibility (like a screen reader): programs started afterwards describe their windows (buttons, fields, texts). The assistant thus sees the result of its actions.
-#: orapheo/ui/settings.py:1289
+#: orapheo/ui/settings.py:1310
 msgid ""
 "Active l'accessibilité de la session (comme un lecteur d'écran) : les programmes démarrés ensuite décrivent leurs fenêtres (boutons, champs, textes). L'assistant voit ainsi le résultat de ses actions."
 msgstr ""
 
 #. en: Ask before reading a window
-#: orapheo/ui/settings.py:1297
+#: orapheo/ui/settings.py:1318
 msgid "Demander avant de lire une fenêtre"
 msgstr ""
 
 #. en: The content read is sent to the model's provider. “Allow for the session” avoids answering for each reading.
-#: orapheo/ui/settings.py:1299
+#: orapheo/ui/settings.py:1320
 msgid ""
 "Le contenu lu est envoyé au fournisseur du modèle. « Autoriser pour la session » évite de répondre à chaque lecture."
 msgstr ""
 
 #. en: Ask before reading the clipboard
-#: orapheo/ui/settings.py:1305
+#: orapheo/ui/settings.py:1326
 msgid "Demander avant de lire le presse-papiers"
 msgstr ""
 
 #. en: It may hold a copied password: those the password manager marks as secret (KeePassXC) are never read.
-#: orapheo/ui/settings.py:1307
+#: orapheo/ui/settings.py:1328
 msgid ""
 "Il peut contenir un mot de passe copié : ceux que le gestionnaire de mots de passe marque comme secrets (KeePassXC) ne sont jamais lus."
 msgstr ""
 
 #. en: Do not send the titles of hidden tabs
-#: orapheo/ui/settings.py:1312
+#: orapheo/ui/settings.py:1333
 msgid "Ne pas transmettre les titres des onglets non affichés"
 msgstr ""
 
 #. en: Program names, separated by commas (password managers…)
-#: orapheo/ui/settings.py:1316
+#: orapheo/ui/settings.py:1337
 msgid ""
 "Noms de programmes, séparés par des virgules (gestionnaires de mots de passe…)"
 msgstr ""
 
 #. en: Programs never read:
-#: orapheo/ui/settings.py:1318
+#: orapheo/ui/settings.py:1339
 msgid "Programmes jamais lus :"
 msgstr ""
 
 #. en: Words of the page's or window's title, separated by commas (e.g. pronote). The assistant reads only their buttons, links and fields to click on them: no texts, tables or values (pupils' data…). A link's name is still read.
-#: orapheo/ui/settings.py:1321
+#: orapheo/ui/settings.py:1342
 msgid ""
 "Mots du titre de la page ou de la fenêtre, séparés par des virgules (ex. : pronote). L'assistant n'en lit que les boutons, liens et champs pour y cliquer : ni textes, ni tableaux, ni valeurs (données d'élèves…). Le nom d'un lien reste lu."
 msgstr ""
 
 #. en: Pages read without their text:
-#: orapheo/ui/settings.py:1327
+#: orapheo/ui/settings.py:1348
 msgid "Pages lues sans leur texte :"
 msgstr ""
 
 #. en: Attach the window in front to each request
-#: orapheo/ui/settings.py:1329
+#: orapheo/ui/settings.py:1350
 msgid "Joindre à chaque demande la fenêtre au premier plan"
 msgstr ""
 
 #. en: The program and the title of the active window go with the request: “close this”, “save” or “summarize this page” are understood without looking for the window. The title is sent to the model's provider (user and computer names masked; only the program's name for programs never read); the window's content, never.
-#: orapheo/ui/settings.py:1331
+#: orapheo/ui/settings.py:1352
 msgid ""
 "Le programme et le titre de la fenêtre active accompagnent la demande : « ferme ça », « enregistre » ou « résume cette page » sont compris sans chercher la fenêtre. Le titre est envoyé au fournisseur du modèle (noms de l'utilisateur et de l'ordinateur masqués ; seul le nom du programme pour les programmes jamais lus) ; le contenu de la fenêtre, jamais."
 msgstr ""
 
 #. en: Applications used
-#: orapheo/ui/settings.py:1343
+#: orapheo/ui/settings.py:1364
 msgid "Applications utilisées"
 msgstr ""
 
 #. en: For generic requests (“open the browser”, “a spreadsheet”…) and the documents of each kind. The recommended free software describes its windows: the assistant reads them and acts in them. With others it can often only launch them (COSMIC's applications, and often those based on Chromium or Electron). Some also have their own tools for the assistant (“Controlled applications” tab): it then drives them more reliably than through their windows. Under each choice: what the assistant does with it.
-#: orapheo/ui/settings.py:1347
+#: orapheo/ui/settings.py:1368
 msgid ""
 "Pour les demandes génériques (« ouvre le navigateur », « un tableur »…) et les documents de chaque sorte. Les logiciels libres recommandés décrivent leurs fenêtres : l'assistant les lit et agit dedans. Avec les autres, il peut souvent seulement les lancer (applications de COSMIC, et souvent celles basées sur Chromium ou Electron). Certains ont aussi leurs propres outils pour l'assistant (onglet « Applications pilotées ») : il les pilote alors plus sûrement que par leurs fenêtres. Sous chaque choix : ce que l'assistant en fait."
 msgstr ""
 
 #. en: At the end of a request, close what only served to do it
-#: orapheo/ui/settings.py:1403
+#: orapheo/ui/settings.py:1424
 msgid "Refermer à la fin d'une demande ce qui n'a servi qu'à la faire"
 msgstr ""
 
 #. en: A search's tab, a page read by a macro, a file opened to write in it: closed when the request is finished. What you want to see (“open…”) stays open, as does everything open before the request, what you changed meanwhile and what asks to be saved.
-#: orapheo/ui/settings.py:1405
+#: orapheo/ui/settings.py:1426
 msgid ""
 "L'onglet d'une recherche, une page lue par une macro, un fichier ouvert pour y écrire : refermés quand la demande est finie. Ce que vous voulez voir (« ouvre… ») reste ouvert, comme tout ce qui était ouvert avant la demande, ce que vous avez changé entre-temps et ce qui demande d'enregistrer."
 msgstr ""
 
 #. en: account address, e.g. name@gmail.com
-#: orapheo/ui/settings.py:1423
+#: orapheo/ui/settings.py:1444
 msgid "adresse du compte, ex. : nom@gmail.com"
 msgstr ""
 
 #. en: To read, send and answer mails with Gmail in the browser rather than with a mail application. The browser must keep this account signed in: the assistant never knows or types your password. It reads the Gmail page (senders, subjects, texts sent to the model as with Thunderbird); a Gmail tab is opened if there is none. For now only with Gmail in French and the assistant in French.
-#: orapheo/ui/settings.py:1425
+#: orapheo/ui/settings.py:1446
 msgid ""
 "Pour lire, envoyer et répondre aux mails avec Gmail dans le navigateur plutôt qu'avec une application de messagerie. Le navigateur doit garder ce compte connecté : l'assistant ne connaît ni ne tape jamais votre mot de passe. Il lit la page de Gmail (expéditeurs, objets, textes envoyés au modèle comme avec Thunderbird) ; un onglet Gmail est ouvert s'il n'y en a pas."
 msgstr ""
 
 #. en: Check
-#: orapheo/ui/settings.py:1435
+#: orapheo/ui/settings.py:1456
 msgid "Vérifier"
 msgstr ""
 
 #. en: Opens Gmail in the browser (unless it is already open) and checks that this account is signed in, as the assistant will do for your mail.
-#: orapheo/ui/settings.py:1438
+#: orapheo/ui/settings.py:1459
 msgid ""
 "Ouvre Gmail dans le navigateur (s'il n'y est pas déjà) et vérifie que ce compte y est connecté, comme l'assistant le fera pour vos mails."
 msgstr ""
 
 #. en: Gmail as mail: give the account's address (e.g. name@gmail.com).
-#: orapheo/ui/settings.py:1462
+#: orapheo/ui/settings.py:1483
 msgid "Messagerie Gmail : donnez l'adresse du compte (ex. : nom@gmail.com)."
 msgstr ""
 
 #. en: Software the assistant drives through its own tools (its tool server, MCP), more reliably than through its windows. Each server is a program from another publisher, acting with your rights: the assistant starts it or connects to it only with your approval, asked again if its command or tools change.
-#: orapheo/ui/settings.py:1543
+#: orapheo/ui/settings.py:1564
 msgid ""
 "Logiciels que l'assistant pilote par leurs propres outils (leur serveur d'outils, MCP), plus sûrement que par leurs fenêtres. Chaque serveur est un programme d'un autre éditeur, qui agit avec vos droits : l'assistant ne le lance ou ne s'y connecte qu'avec votre accord, redemandé si sa commande ou ses outils changent."
 msgstr ""
 
 #. en: None for now.
-#: orapheo/ui/settings.py:1573
+#: orapheo/ui/settings.py:1594
 msgid "Aucun pour l'instant."
 msgstr ""
 
 #. en: Add a server (JSON block)…
-#: orapheo/ui/settings.py:1575
+#: orapheo/ui/settings.py:1596
 msgid "Ajouter un serveur (bloc JSON)…"
 msgstr ""
 
 #. en: For a server the catalog does not know: paste the JSON block given by its documentation (“mcpServers”…).
-#: orapheo/ui/settings.py:1578
+#: orapheo/ui/settings.py:1599
 msgid ""
 "Pour un serveur que le catalogue ne connaît pas : collez le bloc JSON que donne sa documentation (« mcpServers »…)."
 msgstr ""
 
 #. en: Add a tool server
-#: orapheo/ui/settings.py:1631
+#: orapheo/ui/settings.py:1652
 msgid "Ajouter un serveur d'outils"
 msgstr ""
 
 #. en: Paste the JSON block given by the server's documentation (“mcpServers”…): a server started by a command, or reached at an address (“url”: http:// on this computer only, otherwise https://). Its variables and headers (API keys, token) are kept in your configuration file, readable by you only. Your approval will be asked before any start or connection.
-#: orapheo/ui/settings.py:1635
+#: orapheo/ui/settings.py:1656
 msgid ""
 "Collez le bloc JSON que donne la documentation du serveur (« mcpServers »…) : un serveur lancé par une commande, ou joint à une adresse (« url » : http:// sur cet ordinateur seulement, sinon https://). Ses variables et en-têtes (clés d'API, jeton) sont gardés dans votre fichier de configuration, lisible par vous seul. Votre accord sera demandé avant tout lancement ou toute connexion."
 msgstr ""
 
 #. en: e.g.: Calc spreadsheet: read and change the spreadsheets
-#: orapheo/ui/settings.py:1653
+#: orapheo/ui/settings.py:1674
 msgid "ex. : tableur Calc : lire et modifier les feuilles de calcul"
 msgstr ""
 
 #. en: A line told to the assistant so that it knows when to use it (otherwise: “tools of the application <name>”).
-#: orapheo/ui/settings.py:1655
+#: orapheo/ui/settings.py:1676
 msgid ""
 "Une ligne dite à l'assistant pour qu'il sache quand s'en servir (sinon : « outils de l'application <nom> »)."
 msgstr ""
 
 #. en: What is it for?
-#: orapheo/ui/settings.py:1660
+#: orapheo/ui/settings.py:1681
 msgid "À quoi sert-il ?"
 msgstr ""
 
 #. en: Add
-#: orapheo/ui/settings.py:1670
+#: orapheo/ui/settings.py:1691
 msgid "Ajouter"
 msgstr ""
 
 #. en: I trust it
-#: orapheo/ui/settings.py:2053
+#: orapheo/ui/settings.py:2074
 msgid "J'ai confiance"
 msgstr ""
 
 #. en: “Offered”: the assistant may use it. “Read only”: called without asking you for confirmation; tick it only for a tool that changes nothing (read, list, look). What the server says of its tools is shown, but the assistant does not take its word for it: a tool not ticked “read only” stays confirmed according to your permissions, and the files it replaces are kept.
-#: orapheo/ui/settings.py:2147
+#: orapheo/ui/settings.py:2168
 msgid ""
 "« Proposé » : l'assistant peut s'en servir. « Lecture seule » : appelé sans vous demander confirmation ; ne le cochez que pour un outil qui ne modifie rien (lire, lister, regarder). Ce que le serveur dit de ses outils est indiqué, mais l'assistant ne le croit pas sur parole : un outil non coché « lecture seule » reste confirmé selon vos autorisations, et les fichiers qu'il remplace sont gardés."
 msgstr ""
 
 #. en: none
-#: orapheo/ui/settings.py:2214
+#: orapheo/ui/settings.py:2235
 msgid "aucune"
 msgstr ""
 
 #. en: No application for this use.
-#: orapheo/ui/settings.py:2288
+#: orapheo/ui/settings.py:2309
 msgid "Aucune application pour cet usage."
 msgstr ""
 
 #. en: Choosing the key
-#: orapheo/ui/settings.py:2796
+#: orapheo/ui/settings.py:2821
 msgid "Choix de la touche"
 msgstr ""
 
@@ -4777,266 +4921,266 @@ msgid "Arrêter l'assistant, et non seulement fermer cette fenêtre"
 msgstr ""
 
 #. en: Looking for the graphics card…
-#: orapheo/ui/settings.py:637
+#: orapheo/ui/settings.py:650
 msgid "Recherche de la carte graphique…"
 msgstr ""
 
 #. en: Measure
-#: orapheo/ui/settings.py:639 orapheo/ui/settings.py:647
+#: orapheo/ui/settings.py:652 orapheo/ui/settings.py:660
 msgid "Mesurer"
 msgstr ""
 
 #. en: Measuring…
-#: orapheo/ui/settings.py:657
+#: orapheo/ui/settings.py:670
 msgid "Mesure en cours…"
 msgstr ""
 
 #. en: The processor will be used.
-#: orapheo/ui/settings.py:676
+#: orapheo/ui/settings.py:689
 msgid "Le processeur sera utilisé."
 msgstr ""
 
 #. en: a short wait
-#: orapheo/ui/settings.py:709
+#: orapheo/ui/settings.py:722
 msgid "un peu d'attente"
 msgstr ""
 
 #. en: slow for dictation
-#: orapheo/ui/settings.py:711
+#: orapheo/ui/settings.py:724
 msgid "lent pour dicter"
 msgstr ""
 
 #. en: The card is held back at the moment (power saving): it can do better.
-#: orapheo/ui/settings.py:716
+#: orapheo/ui/settings.py:729
 msgid ""
 "La carte est bridée en ce moment (économie d'énergie) : elle peut faire mieux."
 msgstr ""
 
 #. en: Downloading the model…
-#: orapheo/ui/settings.py:751
+#: orapheo/ui/settings.py:764
 msgid "Téléchargement du modèle…"
 msgstr ""
 
 #. en: Common words, at least two syllables, unlike those of the other command. Several possibilities: separate them with commas. Empty: the original words.
-#: orapheo/ui/settings.py:916
+#: orapheo/ui/settings.py:929
 msgid ""
 "Des mots courants, deux syllabes au moins, qui ne ressemblent pas à ceux de l'autre commande. Plusieurs possibilités : les séparer par des virgules. Vide : les mots d'origine."
 msgstr ""
 
 #. en: Both commands have the same words: choose others for one of them.
-#: orapheo/ui/settings.py:962
+#: orapheo/ui/settings.py:975
 msgid ""
 "Les deux commandes ont les mêmes mots : choisissez-en d'autres pour l'une."
 msgstr ""
 
 #. en: Model (pattern possible: vendor/*)
-#: orapheo/ui/settings.py:1150
+#: orapheo/ui/settings.py:1163
 msgid "Modèle (motif possible : vendor/*)"
 msgstr ""
 
 #. en: Safe
-#: orapheo/ui/settings.py:1150
+#: orapheo/ui/settings.py:1163
 msgid "Sans risque"
 msgstr ""
 
 #. en: Risky
-#: orapheo/ui/settings.py:1150
+#: orapheo/ui/settings.py:1163
 msgid "À risque"
 msgstr ""
 
 #. en: No effect: only with OpenRouter's address.
-#: orapheo/ui/settings.py:1223
+#: orapheo/ui/settings.py:1244
 msgid "Sans effet : seulement avec l'adresse d'OpenRouter."
 msgstr ""
 
 #. en: Invalid address.
-#: orapheo/ui/settings.py:1485
+#: orapheo/ui/settings.py:1506
 msgid "Adresse invalide."
 msgstr ""
 
 #. en: The check reads Gmail's page: first tick “Allow the assistant to read the content of windows” (at the top of this tab).
-#: orapheo/ui/settings.py:1490
+#: orapheo/ui/settings.py:1511
 msgid ""
 "La vérification lit la page de Gmail : cochez d'abord « Permettre à l'assistant de lire le contenu des fenêtres » (en haut de cet onglet)."
 msgstr ""
 
 #. en: Checking… Gmail opens in the browser unless it is already open.
-#: orapheo/ui/settings.py:1498
+#: orapheo/ui/settings.py:1519
 msgid "Vérification… Gmail s'ouvre dans le navigateur s'il n'y est pas déjà."
 msgstr ""
 
 #. en: Gmail opens on this account in the browser.
-#: orapheo/ui/settings.py:1528
+#: orapheo/ui/settings.py:1549
 msgid "Gmail s'ouvre sur ce compte dans le navigateur."
 msgstr ""
 
 #. en: The assistant's catalog
-#: orapheo/ui/settings.py:1559
+#: orapheo/ui/settings.py:1580
 msgid "Catalogue de l'assistant"
 msgstr ""
 
 #. en: Free software the assistant knows how to drive. Those not installed on this computer are greyed out: install them for it to use them.
-#: orapheo/ui/settings.py:1560
+#: orapheo/ui/settings.py:1581
 msgid ""
 "Des logiciels libres que l'assistant sait piloter. Ceux qui ne sont pas installés sur cet ordinateur sont grisés : installez-les pour qu'il s'en serve."
 msgstr ""
 
 #. en: Servers you added
-#: orapheo/ui/settings.py:1568
+#: orapheo/ui/settings.py:1589
 msgid "Serveurs que vous avez ajoutés"
 msgstr ""
 
 #. en: For software the catalog does not know: paste the JSON block given by its server's documentation (button below), or write it in the [[mcp.servers]] section of the configuration file.
-#: orapheo/ui/settings.py:1569
+#: orapheo/ui/settings.py:1590
 msgid ""
 "Pour un logiciel que le catalogue ne connaît pas : collez le bloc JSON que donne la documentation de son serveur (bouton ci-dessous), ou écrivez-le dans la section [[mcp.servers]] du fichier de configuration."
 msgstr ""
 
 #. en: Not installed on this computer.
-#: orapheo/ui/settings.py:1763
+#: orapheo/ui/settings.py:1784
 msgid "Pas installé sur cet ordinateur."
 msgstr ""
 
 #. en: ✔ approved (when saved)
-#: orapheo/ui/settings.py:1811
+#: orapheo/ui/settings.py:1832
 msgid "✔ approuvé (à l'enregistrement)"
 msgstr ""
 
 #. en: refused (when saved): neither started nor offered
-#: orapheo/ui/settings.py:1813
+#: orapheo/ui/settings.py:1834
 msgid "refusé (à l'enregistrement) : ni lancé, ni proposé"
 msgstr ""
 
 #. en: approval withdrawn (when saved)
-#: orapheo/ui/settings.py:1815
+#: orapheo/ui/settings.py:1836
 msgid "accord retiré (à l'enregistrement)"
 msgstr ""
 
 #. en: deleted (when saved)
-#: orapheo/ui/settings.py:1817
+#: orapheo/ui/settings.py:1838
 msgid "supprimé (à l'enregistrement)"
 msgstr ""
 
 #. en: refused: neither started nor offered
-#: orapheo/ui/settings.py:1823
+#: orapheo/ui/settings.py:1844
 msgid "refusé : ni lancé, ni proposé"
 msgstr ""
 
 #. en: waiting for your approval: not started
-#: orapheo/ui/settings.py:1825
+#: orapheo/ui/settings.py:1846
 msgid "en attente de votre accord : pas lancé"
 msgstr ""
 
 #. en:  (when saved)
-#: orapheo/ui/settings.py:1877
+#: orapheo/ui/settings.py:1898
 msgid " (à l'enregistrement)"
 msgstr ""
 
 #. en: Choose its tools…
-#: orapheo/ui/settings.py:1895
+#: orapheo/ui/settings.py:1916
 msgid "Choisir ses outils…"
 msgstr ""
 
 #. en: Those the assistant may use, and those that only read (without confirmation).
-#: orapheo/ui/settings.py:1897
+#: orapheo/ui/settings.py:1918
 msgid ""
 "Ceux que l'assistant peut utiliser, et ceux qui ne font que lire (sans confirmation)."
 msgstr ""
 
 #. en: Undo this choice
-#: orapheo/ui/settings.py:1900 orapheo/ui/settings.py:1951
+#: orapheo/ui/settings.py:1921 orapheo/ui/settings.py:1972
 msgid "Annuler ce choix"
 msgstr ""
 
 #. en: Removed from the configuration file (when saved), your approval forgotten.
-#: orapheo/ui/settings.py:1923
+#: orapheo/ui/settings.py:1944
 msgid ""
 "Retiré du fichier de configuration (à l'enregistrement), votre accord oublié."
 msgstr ""
 
 #. en: Its address changed
-#: orapheo/ui/settings.py:2020
+#: orapheo/ui/settings.py:2041
 msgid "Son adresse a changé"
 msgstr ""
 
 #. en: Its command changed
-#: orapheo/ui/settings.py:2020
+#: orapheo/ui/settings.py:2041
 msgid "Sa commande a changé"
 msgstr ""
 
 #. en: Offered
-#: orapheo/ui/settings.py:2159
+#: orapheo/ui/settings.py:2180
 msgid "Proposé"
 msgstr ""
 
 #. en: Read only
-#: orapheo/ui/settings.py:2159
+#: orapheo/ui/settings.py:2180
 msgid "Lecture seule"
 msgstr ""
 
 #. en: Tool
-#: orapheo/ui/settings.py:2159
+#: orapheo/ui/settings.py:2180
 msgid "Outil"
 msgstr ""
 
 #. en: It says
-#: orapheo/ui/settings.py:2159
+#: orapheo/ui/settings.py:2180
 msgid "Selon lui"
 msgstr ""
 
 #. en: What it does
-#: orapheo/ui/settings.py:2159
+#: orapheo/ui/settings.py:2180
 msgid "Ce qu'il fait"
 msgstr ""
 
 #. en: Offer all
-#: orapheo/ui/settings.py:2182
+#: orapheo/ui/settings.py:2203
 msgid "Tout proposer"
 msgstr ""
 
 #. en: Offer none
-#: orapheo/ui/settings.py:2183
+#: orapheo/ui/settings.py:2204
 msgid "Ne rien proposer"
 msgstr ""
 
 #. en: Gmail (in the browser)
-#: orapheo/ui/settings.py:2241
+#: orapheo/ui/settings.py:2262
 msgid "Gmail (dans le navigateur)"
 msgstr ""
 
 #. en: The assistant reads its windows and acts in them.
-#: orapheo/ui/settings.py:2298
+#: orapheo/ui/settings.py:2319
 msgid "L'assistant lit ses fenêtres et agit dedans."
 msgstr ""
 
 #. en: Add them…
-#: orapheo/ui/settings.py:2375
+#: orapheo/ui/settings.py:2396
 msgid "Les ajouter…"
 msgstr ""
 
 #. en: No key saved.
-#: orapheo/ui/settings.py:2679
+#: orapheo/ui/settings.py:2704
 msgid "Aucune clé enregistrée."
 msgstr ""
 
 #. en: No key saved: voice commands will not work.
-#: orapheo/ui/settings.py:2686
+#: orapheo/ui/settings.py:2711
 msgid "Aucune clé enregistrée : les commandes vocales ne fonctionneront pas."
 msgstr ""
 
 #. en: The language model does not go through OpenRouter: this voice reads with its key, so it will not work (Pocket TTS will read the answers).
-#: orapheo/ui/settings.py:2700
+#: orapheo/ui/settings.py:2725
 msgid ""
 "Le modèle de langage ne passe pas par OpenRouter : cette voix lit avec sa clé, elle ne marchera pas (Pocket TTS lira les réponses)."
 msgstr ""
 
 #. en: No key saved: needed for the online voices (Azure).
-#: orapheo/ui/settings.py:2722
+#: orapheo/ui/settings.py:2747
 msgid "Aucune clé enregistrée : nécessaire pour les voix en ligne (Azure)."
 msgstr ""
 
 #. en:  Free Speech resource (F0 tier, 500,000 characters a month); the text of the answers is sent to Microsoft.
-#: orapheo/ui/settings.py:2725
+#: orapheo/ui/settings.py:2750
 msgid ""
 " Ressource Speech gratuite (niveau F0, 500 000 caractères par mois) ; le texte des réponses est envoyé à Microsoft."
 msgstr ""
@@ -5048,96 +5192,96 @@ msgid "Version {version}"
 msgstr ""
 
 #. en: Local, on this computer
-#: orapheo/ui/settings.py:520
+#: orapheo/ui/settings.py:533
 msgid "Local, sur cet ordinateur"
 msgstr ""
 
 #. en: Cloud (OpenAI-compatible API)
-#: orapheo/ui/settings.py:520
+#: orapheo/ui/settings.py:533
 msgid "Cloud (API compatible OpenAI)"
 msgstr ""
 
 #. en: Download and measure
-#: orapheo/ui/settings.py:653
+#: orapheo/ui/settings.py:666
 msgid "Télécharger et mesurer"
 msgstr ""
 
 #. en: Graphics card found ({name}), but its computing libraries are missing ({missing}).
-#: orapheo/ui/settings.py:687
+#: orapheo/ui/settings.py:700
 #, python-brace-format
 msgid ""
 "Carte graphique trouvée ({name}), mais ses bibliothèques de calcul manquent ({missing})."
 msgstr ""
 
 #. en: None (commands off)
-#: orapheo/ui/settings.py:800
+#: orapheo/ui/settings.py:813
 msgid "Aucune (commandes désactivées)"
 msgstr ""
 
 #. en: Gmail account:
-#: orapheo/ui/settings.py:1378
+#: orapheo/ui/settings.py:1399
 msgid "Compte Gmail :"
 msgstr ""
 
 #. en: The browser is not signed in to this account: sign in to Gmail in the browser, then check again.
-#: orapheo/ui/settings.py:1513
+#: orapheo/ui/settings.py:1534
 msgid ""
 "Le navigateur n'est pas connecté à ce compte : connectez-vous à Gmail dans le navigateur, puis vérifiez de nouveau."
 msgstr ""
 
 #. en: ✔ approved
-#: orapheo/ui/settings.py:1821
+#: orapheo/ui/settings.py:1842
 msgid "✔ approuvé"
 msgstr ""
 
 #. en: Variables: 
-#: orapheo/ui/settings.py:1863
+#: orapheo/ui/settings.py:1884
 msgid "Variables : "
 msgstr ""
 
 #. en: Headers: 
-#: orapheo/ui/settings.py:1865
+#: orapheo/ui/settings.py:1886
 msgid "En-têtes : "
 msgstr ""
 
 #. en: Tools: {offered} offered out of {count}
-#: orapheo/ui/settings.py:1873
+#: orapheo/ui/settings.py:1894
 #, python-brace-format
 msgid "Outils : {offered} proposés sur {count}"
 msgstr ""
 
 #. en: <b>{name}</b> is installed: the assistant can drive it through its own tools ({what}).
-#: orapheo/ui/settings.py:1936
+#: orapheo/ui/settings.py:1957
 #, python-brace-format
 msgid ""
 "<b>{name}</b> est installé : l'assistant peut le piloter par ses propres outils ({what})."
 msgstr ""
 
 #. en: Tool server: {origin}; a separate program, not supplied with the assistant.
-#: orapheo/ui/settings.py:1939
+#: orapheo/ui/settings.py:1960
 #, python-brace-format
 msgid ""
 "Serveur d'outils : {origin} ; un programme à part, pas fourni avec l'assistant."
 msgstr ""
 
 #. en: Not offered to the assistant.
-#: orapheo/ui/settings.py:1948
+#: orapheo/ui/settings.py:1969
 msgid "Pas proposé à l'assistant."
 msgstr ""
 
 #. en: Do not offer
-#: orapheo/ui/settings.py:1957
+#: orapheo/ui/settings.py:1978
 msgid "Ne pas proposer"
 msgstr ""
 
 #. en: The assistant will no longer say it can be added; adding it is still possible here.
-#: orapheo/ui/settings.py:1959
+#: orapheo/ui/settings.py:1980
 msgid ""
 "L'assistant ne dira plus qu'il peut être ajouté ; l'ajout reste possible ici."
 msgstr ""
 
 #. en: The assistant will connect to the server at this address:\n\n    {url}\n\nIt is a program already running (often started by an application, like an extension), which receives what the assistant asks of it and can act with the rights of whoever started it. Accept only if you know where it comes from and you trust it.\n\nYour approval holds for all its tools. Those that can change something stay confirmed according to your permissions, and the files it replaces are kept. If its address or its tools change, your approval will be asked again.
-#: orapheo/ui/settings.py:1984
+#: orapheo/ui/settings.py:2005
 #, python-brace-format
 msgid ""
 "L'assistant se connectera au serveur de cette adresse :\n"
@@ -5150,7 +5294,7 @@ msgid ""
 msgstr ""
 
 #. en: The assistant will start this program with your rights:\n\n    {command}\n\nA program started this way can read and change your files and use the network, even before the assistant uses its tools. Accept only if you know where it comes from and you trust it.\n\nYour approval holds for all its tools. Those that can change something stay confirmed according to your permissions, and the files it replaces are kept. If its command or its tools change, your approval will be asked again.
-#: orapheo/ui/settings.py:1995
+#: orapheo/ui/settings.py:2016
 #, python-brace-format
 msgid ""
 "L'assistant lancera ce programme avec vos droits :\n"
@@ -5163,43 +5307,43 @@ msgid ""
 msgstr ""
 
 #. en: Trust “{name}”?
-#: orapheo/ui/settings.py:2049
+#: orapheo/ui/settings.py:2070
 #, python-brace-format
 msgid "Faire confiance à « {name} » ?"
 msgstr ""
 
 #. en: Tools of “{name}”
-#: orapheo/ui/settings.py:2143
+#: orapheo/ui/settings.py:2164
 #, python-brace-format
 msgid "Outils de « {name} »"
 msgstr ""
 
 #. en: System's default application ({name})
-#: orapheo/ui/settings.py:2227
+#: orapheo/ui/settings.py:2248
 #, python-brace-format
 msgid "Application par défaut du système ({name})"
 msgstr ""
 
 #. en: Show
-#: orapheo/ui/settings.py:2368 orapheo/ui/settings.py:2354 orapheo/ui/settings.py:2363
+#: orapheo/ui/settings.py:2389 orapheo/ui/settings.py:2375 orapheo/ui/settings.py:2384
 msgid "Voir"
 msgstr ""
 
 #. en: {name} has its own tools for the assistant, which would drive it more reliably.
-#: orapheo/ui/settings.py:2372
+#: orapheo/ui/settings.py:2393
 #, python-brace-format
 msgid ""
 "{name} a ses propres outils pour l'assistant, qui le piloterait plus sûrement."
 msgstr ""
 
 #. en: Read with the language model's OpenRouter key: nothing to create. The text of the answers is sent to OpenRouter and to the voice's provider (Fish Audio or HeyGen). Free voice, quota not published: if it is refused, Pocket TTS reads the answer.
-#: orapheo/ui/settings.py:2708
+#: orapheo/ui/settings.py:2733
 msgid ""
 "Lue avec la clé OpenRouter du modèle de langage : rien à créer. Le texte des réponses est envoyé à OpenRouter et au fournisseur de la voix (Fish Audio ou HeyGen). Voix gratuite, quota non publié : si elle est refusée, Pocket TTS lit la réponse."
 msgstr ""
 
 #. en: Press the key to use…\n({seconds} s)
-#: orapheo/ui/settings.py:2803
+#: orapheo/ui/settings.py:2828
 #, python-brace-format
 msgid ""
 "Appuyez sur la touche à utiliser…\n"
@@ -5207,115 +5351,115 @@ msgid ""
 msgstr ""
 
 #. en: No key detected.
-#: orapheo/ui/settings.py:2830
+#: orapheo/ui/settings.py:2855
 msgid "Aucune touche détectée."
 msgstr ""
 
 #. en: The graphics card will be used: {name}.
-#: orapheo/ui/settings.py:685
+#: orapheo/ui/settings.py:698
 #, python-brace-format
 msgid "La carte graphique sera utilisée : {name}."
 msgstr ""
 
 #. en: The measurement failed: {error}
-#: orapheo/ui/settings.py:701
+#: orapheo/ui/settings.py:714
 #, python-brace-format
 msgid "La mesure a échoué : {error}"
 msgstr ""
 
 #. en: In Europe: {models}.
-#: orapheo/ui/settings.py:1242
+#: orapheo/ui/settings.py:1263
 #, python-brace-format
 msgid "En Europe : {models}."
 msgstr ""
 
 #. en: No European server, used as before: {models}.
-#: orapheo/ui/settings.py:1245
+#: orapheo/ui/settings.py:1266
 #, python-brace-format
 msgid "Sans serveur européen, utilisés comme avant : {models}."
 msgstr ""
 
 #. en: No answer from OpenRouter for: {models} (used as before if it does not answer).
-#: orapheo/ui/settings.py:1251
+#: orapheo/ui/settings.py:1272
 #, python-brace-format
 msgid ""
 "Pas de réponse d'OpenRouter pour : {models} (utilisés comme avant s'il ne répond pas)."
 msgstr ""
 
 #. en: Fallback models more restricted than the main model {model}: {listed}. When one of them answers in its place, it asks for confirmation more often, and the question says so.
-#: orapheo/ui/settings.py:1274
+#: orapheo/ui/settings.py:1295
 #, python-brace-format
 msgid ""
 "Modèles de secours plus restreints que le modèle principal {model} : {listed}. Quand l'un d'eux répond à sa place, il demande plus souvent confirmation, et la question le dit."
 msgstr ""
 
 #. en: {label}:
-#: orapheo/ui/settings.py:1376 orapheo/ui/tasks.py:201
+#: orapheo/ui/settings.py:1397 orapheo/ui/tasks.py:201
 #, python-brace-format
 msgid "{label} :"
 msgstr ""
 
 #. en: Work in the window of {name} (experimental)
-#: orapheo/ui/settings.py:1386
+#: orapheo/ui/settings.py:1407
 #, python-brace-format
 msgid "Travailler dans la fenêtre de {name} (expérimental)"
 msgstr ""
 
 #. en: The assistant opens the document in a window of {name} and changes it before your eyes; you save it yourself (Ctrl+S). Hands-free, or if you ask, it saves a copy of it in {folder}. The windows of {name} you open yourself can be driven too: the assistant adds two variables to your session (CRAFT_FLAGS, CRAFT_MCP_DIR; on Linux, from the next session), removed if you untick this. Experimental: relies on the “AI agents” feature of the Craft apps, still hidden in ArtCraft Launcher. Unticked, the assistant works without a window.
-#: orapheo/ui/settings.py:1389
+#: orapheo/ui/settings.py:1410
 #, python-brace-format
 msgid ""
 "L'assistant ouvre le document dans une fenêtre de {name} et le modifie sous vos yeux ; vous l'enregistrez vous-même (Ctrl+S). En mains libres, ou si vous le demandez, il en enregistre une copie dans {folder}. Les fenêtres de {name} que vous ouvrez vous-même deviennent pilotables aussi : l'assistant ajoute deux variables à votre session (CRAFT_FLAGS, CRAFT_MCP_DIR ; sous Linux, à partir de la prochaine session), retirées si vous décochez. Expérimental : s'appuie sur la fonction « agents IA » des apps Craft, encore cachée dans ArtCraft Launcher. Décoché, l'assistant travaille sans fenêtre."
 msgstr ""
 
 #. en: Account signed in in the browser: {name}.
-#: orapheo/ui/settings.py:1526
+#: orapheo/ui/settings.py:1547
 #, python-brace-format
 msgid "Compte connecté dans le navigateur : {name}."
 msgstr ""
 
 #. en: Choose it as {role}
-#: orapheo/ui/settings.py:1798
+#: orapheo/ui/settings.py:1819
 #, python-brace-format
 msgid "Le choisir comme {role}"
 msgstr ""
 
 #. en: The {role} requests and its documents will go to {name}.
-#: orapheo/ui/settings.py:1800
+#: orapheo/ui/settings.py:1821
 #, python-brace-format
 msgid "Les demandes de {role} et ses documents iront à {name}."
 msgstr ""
 
 #. en: From the assistant's catalog: {origin}
-#: orapheo/ui/settings.py:1859
+#: orapheo/ui/settings.py:1880
 #, python-brace-format
 msgid "Du catalogue de l'assistant : {origin}"
 msgstr ""
 
 #. en: , including {safe} read only (called without confirmation)
-#: orapheo/ui/settings.py:1875
+#: orapheo/ui/settings.py:1896
 #, python-brace-format
 msgid ", dont {safe} en lecture seule (appelés sans confirmation)"
 msgstr ""
 
 #. en: Its tools will be listed here after its first start, to choose them.
-#: orapheo/ui/settings.py:1881
+#: orapheo/ui/settings.py:1902
 msgid ""
 "Ses outils seront listés ici après son premier lancement, pour les choisir."
 msgstr ""
 
 #. en: I trust it…
-#: orapheo/ui/settings.py:1903 orapheo/ui/settings.py:1910
+#: orapheo/ui/settings.py:1924 orapheo/ui/settings.py:1931
 msgid "J'ai confiance…"
 msgstr ""
 
 #. en: Withdraw my approval
-#: orapheo/ui/settings.py:1908
+#: orapheo/ui/settings.py:1929
 msgid "Retirer mon accord"
 msgstr ""
 
 #. en: Add the tools of {name}, from the assistant's catalog: {origin}. Tried with the assistant in this version, this program is not supplied with it.\n\n
-#: orapheo/ui/settings.py:2007
+#: orapheo/ui/settings.py:2028
 #, python-brace-format
 msgid ""
 "Ajouter les outils de {name}, du catalogue de l'assistant : {origin}. Essayé avec l'assistant dans cette version, ce programme n'est pas fourni avec lui.\n"
@@ -5323,12 +5467,12 @@ msgid ""
 msgstr ""
 
 #. en:  since your approval.
-#: orapheo/ui/settings.py:2021
+#: orapheo/ui/settings.py:2042
 msgid " depuis votre accord."
 msgstr ""
 
 #. en: Its tools changed since your approval ({changes}): an update, or a program changing what it tells the assistant. What these tools say is in the details.\n\n
-#: orapheo/ui/settings.py:2025
+#: orapheo/ui/settings.py:2046
 #, python-brace-format
 msgid ""
 "Ses outils ont changé depuis votre accord ({changes}) : une mise à jour, ou un programme qui change ce qu'il dit à l'assistant. Ce que disent ces outils est dans les détails.\n"
@@ -5336,37 +5480,37 @@ msgid ""
 msgstr ""
 
 #. en: {name} (recommended)
-#: orapheo/ui/settings.py:2217
+#: orapheo/ui/settings.py:2238
 #, python-brace-format
 msgid "{name} (recommandée)"
 msgstr ""
 
 #. en: The assistant reads, sends and answers mail in Gmail, opened in the browser ({browser}); “open the mail” opens Gmail.
-#: orapheo/ui/settings.py:2279
+#: orapheo/ui/settings.py:2300
 #, python-brace-format
 msgid ""
 "L'assistant lit, envoie et répond aux mails dans Gmail, ouvert dans le navigateur ({browser}) ; « ouvre la messagerie » ouvre Gmail."
 msgstr ""
 
 #. en: It reads, sends and answers mail with Thunderbird.
-#: orapheo/ui/settings.py:2320
+#: orapheo/ui/settings.py:2341
 msgid "Il lit, envoie et répond aux mails avec Thunderbird."
 msgstr ""
 
 #. en: {name} is driven through its own tools.
-#: orapheo/ui/settings.py:2367
+#: orapheo/ui/settings.py:2388
 #, python-brace-format
 msgid "{name} est piloté par ses propres outils."
 msgstr ""
 
 #. en: Chosen in the “Desktop” tab: {roles}.
-#: orapheo/ui/settings.py:2408
+#: orapheo/ui/settings.py:2429
 #, python-brace-format
 msgid "Choisi dans l'onglet « Bureau » : {roles}."
 msgstr ""
 
 #. en: Cannot read the keyboard:\n{error}
-#: orapheo/ui/settings.py:2828
+#: orapheo/ui/settings.py:2853
 #, python-brace-format
 msgid ""
 "Impossible de lire le clavier :\n"
@@ -5379,134 +5523,134 @@ msgid "Recherche…"
 msgstr ""
 
 #. en: Download ({size} GB) and measure
-#: orapheo/ui/settings.py:650
+#: orapheo/ui/settings.py:663
 #, python-brace-format
 msgid "Télécharger ({size} Go) et mesurer"
 msgstr ""
 
 #. en: Not measured yet with this model.
-#: orapheo/ui/settings.py:663
+#: orapheo/ui/settings.py:676
 msgid "Pas encore mesurée avec ce modèle."
 msgstr ""
 
 #. en: The processor will be used. The graphics card would be faster: {name}.
-#: orapheo/ui/settings.py:673
+#: orapheo/ui/settings.py:686
 #, python-brace-format
 msgid ""
 "Le processeur sera utilisé. La carte graphique serait plus rapide : {name}."
 msgstr ""
 
 #. en: Graphics card in use right now: {name}.
-#: orapheo/ui/settings.py:679
+#: orapheo/ui/settings.py:692
 #, python-brace-format
 msgid "Carte graphique utilisée en ce moment : {name}."
 msgstr ""
 
 #. en: The free memory of the graphics card ({name}) is not enough for this model. Transcription will not start: choose a smaller model, or “Processor”.
-#: orapheo/ui/settings.py:681
+#: orapheo/ui/settings.py:694
 #, python-brace-format
 msgid ""
 "La mémoire libre de la carte graphique ({name}) ne suffit pas pour ce modèle. La transcription ne démarrera pas : choisissez un modèle plus petit, ou « Processeur »."
 msgstr ""
 
 #. en: Free software, to install from {where}.
-#: orapheo/ui/settings.py:1765
+#: orapheo/ui/settings.py:1786
 #, python-brace-format
 msgid "Logiciel libre, à installer depuis {where}."
 msgstr ""
 
 #. en: Tool server: {origin}.
-#: orapheo/ui/settings.py:1787
+#: orapheo/ui/settings.py:1808
 #, python-brace-format
 msgid "Serveur d'outils : {origin}."
 msgstr ""
 
 #. en: To change it: “Desktop” tab, {role}.
-#: orapheo/ui/settings.py:1793
+#: orapheo/ui/settings.py:1814
 #, python-brace-format
 msgid "Pour en changer : onglet « Bureau », {role}."
 msgstr ""
 
 #. en: ✔ approved on {date}
-#: orapheo/ui/settings.py:1821
+#: orapheo/ui/settings.py:1842
 #, python-brace-format
 msgid "✔ approuvé le {date}"
 msgstr ""
 
 #. en: Neither started nor offered, and no longer reported; approval is still possible here.
-#: orapheo/ui/settings.py:1916
+#: orapheo/ui/settings.py:1937
 msgid "Ni lancé ni proposé, et plus signalé ; l'accord reste possible ici."
 msgstr ""
 
 #. en: {name}, by default
-#: orapheo/ui/settings.py:2219
+#: orapheo/ui/settings.py:2240
 #, python-brace-format
 msgid "{name}, par défaut"
 msgstr ""
 
 #. en: {name}, by default — recommended: {other}, not installed
-#: orapheo/ui/settings.py:2222
+#: orapheo/ui/settings.py:2243
 #, python-brace-format
 msgid "{name}, par défaut — recommandée : {other}, non installée"
 msgstr ""
 
 #. en: {name} — driven by its own tools
-#: orapheo/ui/settings.py:2247
+#: orapheo/ui/settings.py:2268
 #, python-brace-format
 msgid "{name} — piloté par ses propres outils"
 msgstr ""
 
 #. en: none
-#: orapheo/ui/settings.py:2282
+#: orapheo/ui/settings.py:2303
 msgid "aucun"
 msgstr ""
 
 #. en: Recommended: {name}, to install.
-#: orapheo/ui/settings.py:2290 orapheo/ui/settings.py:2334
+#: orapheo/ui/settings.py:2311 orapheo/ui/settings.py:2355
 #, python-brace-format
 msgid "Recommandée : {name}, à installer."
 msgstr ""
 
 #. en: {name}: the assistant launches it, but may not read its windows.
-#: orapheo/ui/settings.py:2330
+#: orapheo/ui/settings.py:2351
 #, python-brace-format
 msgid ""
 "{name} : l'assistant la lance, mais ne lit peut-être pas ses fenêtres."
 msgstr ""
 
 #. en: {name}'s tools are added, awaiting your approval.
-#: orapheo/ui/settings.py:2351
+#: orapheo/ui/settings.py:2372
 #, python-brace-format
 msgid "Les outils de {name} sont ajoutés, en attente de votre accord."
 msgstr ""
 
 #. en: The tools of {name} are added, but: {plugin}.
-#: orapheo/ui/settings.py:2360
+#: orapheo/ui/settings.py:2381
 #, python-brace-format
 msgid "Les outils de {name} sont ajoutés, mais : {plugin}."
 msgstr ""
 
 #. en: “{phrase}” contains the assistant's name.
-#: orapheo/ui/settings.py:968
+#: orapheo/ui/settings.py:981
 #, python-brace-format
 msgid "« {phrase} » contient le prénom de l'assistant."
 msgstr ""
 
 #. en: “{phrase}” is long: beyond about one second of speech, these words will not be recognized.
-#: orapheo/ui/settings.py:970
+#: orapheo/ui/settings.py:983
 #, python-brace-format
 msgid ""
 "« {phrase} » est long : au-delà d'environ une seconde de parole, ces mots ne seront pas reconnus."
 msgstr ""
 
 #. en: To do: {what}.
-#: orapheo/ui/settings.py:1890
+#: orapheo/ui/settings.py:1911
 #, python-brace-format
 msgid "À faire : {what}."
 msgstr ""
 
 #. en: The assistant reads and sends mail only with Thunderbird or Gmail: {name} will only be launched.
-#: orapheo/ui/settings.py:2324
+#: orapheo/ui/settings.py:2345
 #, python-brace-format
 msgid ""
 "L'assistant ne lit et n'envoie les mails qu'avec Thunderbird ou Gmail : {name} sera seulement lancée."

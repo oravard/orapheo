@@ -28,6 +28,7 @@ from orapheo.agent.file_guard import FileGuard
 from orapheo.agent.remote import Link, LinkError, url_problem
 from orapheo.agent.trust import NOT_ADDED, REFUSED, WHERE, TrustStore, listing_entry, tool_print
 from orapheo.config import McpConfig
+from orapheo.desktop.irreversible import CONFIRMED_META
 
 log = logging.getLogger(__name__)
 
@@ -513,9 +514,12 @@ class ToolHub:
     def get(self, name: str) -> Tool | None:
         return next((t for t in self.tools if t.name == name), None)
 
-    async def call(self, name: str, arguments: dict[str, Any], *, request: str | None = None) -> ToolResult:
+    async def call(
+        self, name: str, arguments: dict[str, Any], *, request: str | None = None, confirmed: str = ""
+    ) -> ToolResult:
         """``request``: identifies the user's request the call belongs to, given to the server in
-        the call's metadata (``REQUEST_META``): the web server reuses its tab within a request."""
+        the call's metadata (``REQUEST_META``): the web server reuses its tab within a request.
+        ``confirmed``: the kind of irreversible action the user agreed to (desktop/irreversible.py)."""
         server = self._by_tool.get(name)
         if server is None:
             return ToolResult(f"Outil inconnu : {name}", is_error=True)
@@ -542,6 +546,8 @@ class ToolHub:
         try:
             with guard or nullcontext(), anyio.fail_after(timeout):
                 meta = {REQUEST_META: request} if request else None
+                if confirmed and server == "desktop":  # ours only
+                    meta = {**(meta or {}), CONFIRMED_META: confirmed}
                 if server in self._links:
                     result = await self._remote_call(server, tool, arguments, meta)
                 else:

@@ -123,6 +123,15 @@ def test_windows_listed(kwin):
     assert wayland.front_window().id == wayland.active_window_id() == "{2}"
 
 
+def test_where_the_windows_are(kwin, monkeypatch):
+    """Without the title bar KWin draws (clientGeometry), for the numbers on the screen."""
+    placed = [WINDOWS[0], {**WINDOWS[1], "frame": [10, 40.5, 800, 600]}]
+    monkeypatch.setattr(f"{__name__}.WINDOWS", placed)
+    front, other = wayland.list_windows(placed=True)
+    assert front.frame == (10, 40.5, 800, 600) and other.frame is None
+    assert "clientGeometry" in kwin.scripts[0]
+
+
 def test_title_of_the_application_kept(kwin):
     assert kwin_windows.SAME_NAME.sub("", "Liste <b> <12>") == "Liste <b>"
     assert kwin_windows.SAME_NAME.sub("", "si a <3> alors") == "si a <3> alors"

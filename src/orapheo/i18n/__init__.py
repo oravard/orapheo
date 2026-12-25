@@ -88,10 +88,12 @@ class QuickPhrase:
     ``patterns``: the request as said, once the lead-ins are taken off (« est-ce que tu
     peux… », courtesy words); words are folded (no accents, lower case), alternatives joined by
     « | », optional words between brackets (``[le|mon]``), and at most one hole between braces,
-    whose kind is the ``action``: ``{application}``, ``{dossier}``, ``{fenetre}``.
+    whose kind is the ``action``: ``{application}``, ``{dossier}``, ``{fenetre}``; ``{numero}`` only
+    takes a number, in figures or in words (``number_words``).
 
     ``action``: "time", "date" (answered here), "tool" (``tool`` with ``arguments``), "app"
-    (launch_app), "folder" (open_path), "close" (the only window of an application closed).
+    (launch_app), "folder" (open_path), "close" (the only window of an application closed),
+    "number" (``tool`` with ``arguments`` and the ``number`` said).
     ``answer``: what is said, ``{name}`` being what the hole designates; empty: the tool's
     result. ``example``: shown in the cheat sheet.
     """
@@ -175,6 +177,9 @@ class LanguageRules:
     macro_save_question: str = "I save the macro “{name}”: {plan}. All right?"
     macro_replace_question: str = "I replace the macro “{name}” with: {plan}. All right?"
     macro_delete_question: str = "I delete the macro “{name}”. All right?"
+    # Allowed by a click only (paying, signing): what is asked, and said to a spoken yes
+    click_question: str = "{action}: to allow it, click Allow in the window. Or say no."
+    click_needed: str = "I can't take a spoken yes for this: click Allow in the window, or say no."
     confirm_again: str = ""
     confirm_not_understood: str = ""
     confirm_nothing_heard: str = ""
@@ -217,6 +222,8 @@ class LanguageRules:
     quick_time: str = "It is {time}."
     quick_date: str = "Today is {date}."
     # The time and the date as said: (hour, minute) and (weekday 0-6, day, month 1-12, year)
+    # Numbers in words, folded (« vingt et un » -> 21), for the quick paths
+    number_words: dict[str, int] = field(default_factory=dict)
     spoken_time: Callable[[int, int], str] = lambda hour, minute: f"{hour}:{minute:02d}"
     spoken_date: Callable[[int, int, int, int], str] = lambda weekday, day, month, year: (
         f"{year}-{month:02d}-{day:02d}"

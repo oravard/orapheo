@@ -332,6 +332,10 @@ HELP_ENTRIES = (
               answer="Dites par exemple : quand je dis prépare le TP, crée le dossier TP et ouvre le sujet. "
               "Ou, juste après une demande : retiens ça comme macro sous le nom prépare le TP.",
               needs="macros"),
+    HelpEntry(_MACROS, "… si la page affiche « … », fais …, sinon …", "dans une macro : étape sous condition",
+              "macro + condition|sinon",
+              answer="En créant la macro, dites la condition avec si et sinon : par exemple, ouvre la page, "
+              "si elle affiche un nouveau message préviens-moi, sinon ferme-la.", needs="macros"),
     HelpEntry(_MACROS, "Retiens ça comme macro « … »", "la demande qui vient d'être faite",
               "macro + retien|memoris|enregistr|sauv|gard|refai|precedent|derniere|vien|venon",
               answer="Juste après une demande, dites : retiens ça comme macro sous le nom, "
@@ -382,6 +386,8 @@ HELP_CAPABILITIES = (
     HelpCapability("fenêtres", ("De quoi parle le document ouvert ?", "Clique sur Envoyer",
                                 "Passe à la fenêtre de Firefox"),
                    ("read_window", "act", "focus_window")),
+    HelpCapability("désigner à l'écran", ("Montre les numéros", "Clique 12", "Ouvre le 12",
+                                          "Cache les numéros"), ("show_numbers",)),
     HelpCapability("sélection", ("Traduis la sélection en anglais", "Corrige les fautes de la sélection",
                                  "Copie ta réponse dans le presse-papiers"),
                    ("get_selection", "replace_selection", "copy_to_clipboard")),
@@ -442,6 +448,32 @@ _LAUNCH = "lance|lancer|lances|lancez|demarre|demarrer|demarres|demarrez"
 _GO = "va|vas|aller|allez"
 _SOUND = "(le son|le volume)"
 _COMPUTER = "l'ordinateur|l'ordi|le pc|la machine|mon ordinateur|mon pc|ma machine"
+_NUMBER = "[numero|n|no] {numero}"
+
+
+def _number_words() -> dict[str, int]:
+    """1 to 999, folded, hyphens as spaces: « vingt et un », « soixante douze » (« septante deux »
+    too), « deux cent cinq »."""
+    units = ("", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
+             "douze", "treize", "quatorze", "quinze", "seize", "dix sept", "dix huit",
+             "dix neuf")  # fmt: skip
+    small = {word: n for n, word in enumerate(units) if word}
+    tens = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60, "septante": 70,
+            "huitante": 80, "octante": 80, "nonante": 90}  # fmt: skip
+    for word, ten in tens.items():
+        small[word] = ten
+        for n in range(1, 20 if word == "soixante" else 10):
+            small[f"{word} {'et ' if n in (1, 11) else ''}{units[n]}"] = ten + n
+    small |= {"quatre vingt": 80, "quatre vingts": 80}
+    small |= {f"quatre vingt {units[n]}": 80 + n for n in range(1, 20)}
+    words = dict(small)
+    for n in range(1, 10):
+        hundred = "cent" if n == 1 else f"{units[n]} cent"
+        words |= {hundred: 100 * n, f"{hundred}s": 100 * n}
+        words |= {f"{hundred} {word}": 100 * n + value for word, value in small.items()}
+    return words
+
+
 QUICK_PHRASES = (
     QuickPhrase(("quelle heure est il", "quelle heure il est", "il est quelle heure", "tu as l'heure",
                  "t'as l'heure", "donne moi l'heure", "dis moi l'heure", "dis moi quelle heure il est"),
@@ -470,6 +502,20 @@ QUICK_PHRASES = (
                  "mets|mettre|met|mettez en veille [" + _COMPUTER + "]", "mise en veille"),
                 "tool", "power_action", {"action": "suspend"}, "Je mets l'ordinateur en veille.",
                 example="Mets l'ordinateur en veille"),
+    QuickPhrase(("montre|montrer|montres|montrez|affiche|afficher|affiches|affichez|mets|mettre|met "
+                 "[les|des] numeros [a l'ecran|sur l'ecran|des boutons]",),
+                "tool", "show_numbers", {}, example="Montre les numéros"),
+    QuickPhrase(("cache|cacher|caches|cachez|masque|masquer|enleve|enlever|enlevez|retire|retirer|efface|"
+                 "effacer|ferme|fermer [les|ces] numeros",),
+                "tool", "hide_numbers", {}, example="Cache les numéros"),
+    QuickPhrase((f"clique|cliquer|cliques|cliquez|clic|clics|click [sur] [le|la] {_NUMBER}",
+                 f"appuie|appuyer|appuies|appuyez sur [le|la] {_NUMBER}",
+                 f"selectionne|selectionner|choisis|choisir [le|la] {_NUMBER}"),
+                "number", "click_number", {}, "Je clique sur le {name}.", example="Clique 12"),
+    QuickPhrase((f"{_OPEN} [le|la] {_NUMBER}",
+                 f"double [clique|cliquer|cliques|cliquez|clic|click] [sur] [le|la] {_NUMBER}"),
+                "number", "click_number", {"action": "ouvrir"}, "J'ouvre le {name}.",
+                example="Ouvre le 12"),
     QuickPhrase((f"{_OPEN}|{_LAUNCH} [le|mon] dossier {{dossier}}",
                  f"{_GO} dans [le|mon] dossier {{dossier}}", f"{_OPEN} mes {{dossier}}"),
                 "folder", answer="J'ouvre {name}.", example="Ouvre le dossier Documents"),
@@ -578,6 +624,9 @@ RULES = LanguageRules(
     macro_save_question="J'enregistre la macro « {name} » : {plan}. D'accord ?",
     macro_replace_question="Je remplace la macro « {name} » par : {plan}. D'accord ?",
     macro_delete_question="Je supprime la macro « {name} ». D'accord ?",
+    click_question="{action} : pour l'autoriser, cliquez sur Autoriser dans la fenêtre. Ou dites non.",
+    click_needed="Pour cela, un oui à la voix ne suffit pas : cliquez sur Autoriser dans la fenêtre, "
+    "ou dites non.",
     confirm_again="Je n'ai pas compris : oui ou non ?",
     confirm_not_understood="Je n'ai pas compris : je ne le fais pas.",
     confirm_nothing_heard="Je n'ai rien entendu : je ne fais rien. Vous pouvez répondre dans la fenêtre.",
@@ -642,6 +691,7 @@ RULES = LanguageRules(
     quick_home_name="le dossier personnel",
     quick_time="Il est {time}.",
     quick_date="Nous sommes le {date}.",
+    number_words=_number_words(),
     spoken_time=_time,
     spoken_date=_date,
     quick_refused="D'accord, je ne le fais pas.",

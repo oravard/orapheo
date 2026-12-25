@@ -823,6 +823,53 @@ def form(screen, monkeypatch):
     return types.SimpleNamespace(root=root, name=name, accept=accept, ok=ok, windows=windows)
 
 
+def agreed(kind):
+    """The call's context, once the user said yes to that kind of action."""
+    meta = {"orapheo/confirmed": kind}
+    return types.SimpleNamespace(request_context=types.SimpleNamespace(meta=meta))
+
+
+def test_what_cannot_be_undone_waits_for_the_user(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    f.ok.name = "Envoyer le formulaire"
+    # the element's real name counts, not the part of it the model gives
+    with pytest.raises(ToolError, match="irréversible"):
+        asyncio.run(screen.act(4, "formulaire"))
+    with pytest.raises(ToolError, match="irréversible"):
+        asyncio.run(screen.act(4, "Envoyer", ctx=agreed("delete")))  # agreed to something else
+    assert FakeAccessibility.done == []
+    assert "Cliqué" in asyncio.run(screen.act(4, "Envoyer", ctx=agreed("send")))
+
+
+def test_the_ok_of_a_box_does_what_its_question_says(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    question = node("label", "Supprimer définitivement ces fichiers ?", actions=())
+    f.ok.name = "OK"
+    f.root.children.insert(0, question)
+    assert "Cliqué" in asyncio.run(screen.act(4, "OK"))  # a window, not a box
+    f.root.role = "dialog"
+    with pytest.raises(ToolError, match=r'"kind": "delete".*Supprimer définitivement ces fichiers'):
+        asyncio.run(screen.act(4, "OK"))
+    question.name = "La copie est terminée."
+    assert "Cliqué" in asyncio.run(screen.act(4, "OK"))
+
+
+def test_keys_that_cannot_be_undone_wait_for_the_user(screen, monkeypatch):
+    f = form(screen, monkeypatch)
+    pressed = []
+    monkeypatch.setattr(screen.keyboard, "press", pressed.append)
+    f.ok.name = "Envoyer"
+    asyncio.run(screen.press_keys("Entrée"))  # the button does not have the focus
+    f.ok.states |= 1 << FOCUSED
+    for keys in ("Entrée", "Espace", "ctrl+Entrée", "maj+Suppr"):
+        with pytest.raises(ToolError, match="irréversible"):
+            asyncio.run(screen.press_keys(keys))
+    assert pressed == ["Entrée"]
+    asyncio.run(screen.press_keys("Entrée", ctx=agreed("send")))
+    asyncio.run(screen.press_keys("Tab"))
+    assert pressed == ["Entrée", "Entrée", "Tab"]
+
+
 def test_act_and_see_what_changed(screen, monkeypatch):
     f = form(screen, monkeypatch)
     out = asyncio.run(screen.act(2, "Nom", "saisir", "Jean"))

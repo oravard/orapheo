@@ -53,6 +53,9 @@ class Window:
     # told by its application, not by the desktop (GNOME without its extension): some windows are
     # then missing, the one in front may be unknown, none can be brought forward nor closed
     by_app: bool = False
+    # where it is on the screen (x, y, width, height), when asked (list_windows(placed=True)) and
+    # known: the desktop's title bar left out under KDE, included elsewhere
+    frame: tuple[float, float, float, float] | None = None
     _foreign: int = 0  # object ids, within one connection
     _cosmic: int = 0
 
@@ -92,12 +95,21 @@ def _string(text: str) -> bytes:
     return _uint(len(data)) + data + b"\0" * (-len(data) % 4)
 
 
+def _int(value: int) -> bytes:
+    return struct.pack("=i", value)
+
+
 class _Reader:
     def __init__(self, payload: bytes) -> None:
         self.data, self.pos = payload, 0
 
     def uint(self) -> int:
         (value,) = struct.unpack_from("=I", self.data, self.pos)
+        self.pos += 4
+        return value
+
+    def int(self) -> int:
+        (value,) = struct.unpack_from("=i", self.data, self.pos)
         self.pos += 4
         return value
 
@@ -195,33 +207,97 @@ class Connection:
         return struct.unpack_from("=II", self._buffer)[1] >> 16
 
 
+# --- what the compositor offers -------------------------------------------------------------------
+
+
+@dataclass
+class Screen:
+    """An output, in the coordinates shared by all of them (« logical »: after the scale)."""
+
+    x: int = 0
+    y: int = 0
+    width: int = 0
+    height: int = 0
+    scale: int = 1  # rounded up: 2 for 150 %
+
+
+class Registry:
+    """The compositor's interfaces, and those used bound to objects."""
+
+    def __init__(self, conn: Connection) -> None:
+        self.conn = conn
+        self.globals: dict[str, tuple[int, int]] = {}
+        self._outputs: list[tuple[int, int]] = []  # every screen's
+        self.registry = conn.new_id(self._registry_event)
+        conn.send(1, 1, _uint(self.registry))  # wl_display.get_registry
+        conn.roundtrip()
+
+    def _registry_event(self, opcode: int, args: _Reader) -> None:
+        if opcode == 0:  # global(name, interface, version)
+            name, interface, version = args.uint(), args.string(), args.uint()
+            self.globals.setdefault(interface, (name, version))
+            if interface == "wl_output":
+                self._outputs.append((name, version))
+
+    def bind(self, interface: str, version: int, handler: Handler | None = None) -> int:
+        name, offered = self.globals[interface]
+        return self._bind_name(name, interface, min(version, offered), handler)
+
+    def _bind_name(self, name: int, interface: str, version: int, handler: Handler | None) -> int:
+        oid = self.conn.new_id(handler)
+        self.conn.send(self.registry, 0, _uint(name) + _string(interface) + _uint(version) + _uint(oid))
+        return oid
+
+    def screens(self) -> dict[int, Screen]:
+        """The screens by the id of their object; their place is known after a roundtrip."""
+        found: dict[int, Screen] = {}
+        manager = "zxdg_output_manager_v1"
+        placing = self.bind(manager, 2) if manager in self.globals else 0
+        for name, version in self._outputs:
+            screen = Screen()
+
+            def output(opcode: int, args: _Reader, screen: Screen = screen) -> None:
+                if opcode == 3:  # scale
+                    screen.scale = args.int()
+
+            def placed(opcode: int, args: _Reader, screen: Screen = screen) -> None:
+                if opcode == 0:  # logical_position
+                    screen.x, screen.y = args.int(), args.int()
+                elif opcode == 1:  # logical_size
+                    screen.width, screen.height = args.int(), args.int()
+
+            oid = self._bind_name(name, "wl_output", min(version, 2), output)
+            found[oid] = screen
+            if placing:
+                self.conn.send(placing, 1, _uint(self.conn.new_id(placed)) + _uint(oid))
+        return found
+
+
 # --- the window list ------------------------------------------------------------------------------
 
 
-class _Session:
-    """Registry, toplevel list and COSMIC's info and manager, on one connection."""
+class _Session(Registry):
+    """Registry, toplevel list and COSMIC's info and manager, on one connection. ``placed``: where
+    the windows are too."""
 
-    def __init__(self, conn: Connection, *, manage: bool = False) -> None:
-        self.conn = conn
-        self.globals: dict[str, tuple[int, int]] = {}
+    def __init__(self, conn: Connection, *, manage: bool = False, placed: bool = False) -> None:
         self.windows: dict[int, Window] = {}  # by foreign handle id
         self.watching = False  # kept open: the windows opened later are followed too
-        registry = conn.new_id(self._registry_event)
-        self.registry = registry
-        conn.send(1, 1, _uint(registry))  # wl_display.get_registry
-        conn.roundtrip()
+        super().__init__(conn)
         needed = ["ext_foreign_toplevel_list_v1", "zcosmic_toplevel_info_v1"]
         if manage:
             needed += ["zcosmic_toplevel_manager_v1", "wl_seat"]
         missing = [name for name in needed if name not in self.globals]
         if missing or self.globals["zcosmic_toplevel_info_v1"][1] < 2:
             raise NotOffered(f"window list not offered by this compositor ({', '.join(missing)})")
-        self.toplevels = self._bind("ext_foreign_toplevel_list_v1", 1, self._list_event)
+        # COSMIC only says where a window is to a client that knows the screens already
+        self._screens = self.screens() if placed else {}
+        self.toplevels = self.bind("ext_foreign_toplevel_list_v1", 1, self._list_event)
         self._info_done = False
-        self.info = self._bind("zcosmic_toplevel_info_v1", 2, self._info_event)
+        self.info = self.bind("zcosmic_toplevel_info_v1", 2, self._info_event)
         if manage:
-            self.manager = self._bind("zcosmic_toplevel_manager_v1", 1, None)
-            self.seat = self._bind("wl_seat", 1, None)
+            self.manager = self.bind("zcosmic_toplevel_manager_v1", 1)
+            self.seat = self.bind("wl_seat", 1)
         conn.roundtrip()  # the toplevels and their title, app id…
         for window in self.windows.values():
             self._follow(window)
@@ -239,18 +315,6 @@ class _Session:
     def _info_event(self, opcode: int, args: _Reader) -> None:
         if opcode == 2:  # done
             self._info_done = True
-
-    def _bind(self, interface: str, version: int, handler: Handler | None) -> int:
-        name, offered = self.globals[interface]
-        oid = self.conn.new_id(handler)
-        version = min(version, offered)
-        self.conn.send(self.registry, 0, _uint(name) + _string(interface) + _uint(version) + _uint(oid))
-        return oid
-
-    def _registry_event(self, opcode: int, args: _Reader) -> None:
-        if opcode == 0:  # global(name, interface, version)
-            name, interface, version = args.uint(), args.string(), args.uint()
-            self.globals.setdefault(interface, (name, version))
 
     def _list_event(self, opcode: int, args: _Reader) -> None:
         if opcode == 0:  # toplevel(new_id): created by the compositor
@@ -285,6 +349,11 @@ class _Session:
             if opcode == 8:  # state(array of uint32)
                 raw = args.array()
                 window.states = set(struct.unpack(f"={len(raw) // 4}I", raw))
+            elif opcode == 9:  # geometry(output, x, y, width, height), from that screen's corner
+                screen = self._screens.get(args.uint())
+                if screen is not None:
+                    x, y, width, height = args.int(), args.int(), args.int(), args.int()
+                    window.frame = (screen.x + x, screen.y + y, width, height)
 
         return handle
 
@@ -301,8 +370,9 @@ def _by_desktop(path: str | None):
     return kwin_windows if kwin_windows.is_kde() else None
 
 
-def list_windows(path: str | None = None) -> list[Window]:
-    """Open windows, the active one first (then in the compositor's order). On Windows: asked
+def list_windows(path: str | None = None, *, placed: bool = False) -> list[Window]:
+    """Open windows, the active one first (then in the compositor's order). ``placed``: with
+    where they are on the screen (``Window.frame``), when the desktop tells it. On Windows: asked
     to Windows (platform/windows/desktop.py)."""
     if sys.platform == "win32":
         if os.environ.get(NO_DESKTOP_ENV):
@@ -312,11 +382,11 @@ def list_windows(path: str | None = None) -> list[Window]:
         return windows_list()
     try:
         with Connection(path) as conn:
-            windows = list(_Session(conn).windows.values())
+            windows = list(_Session(conn, placed=placed).windows.values())
     except NotOffered:
         if (desktop := _by_desktop(path)) is None:
             raise
-        return desktop.known_windows()
+        return desktop.known_windows(placed=placed)
     return sorted(windows, key=lambda w: not w.active)
 
 

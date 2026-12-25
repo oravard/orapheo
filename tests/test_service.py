@@ -1034,8 +1034,9 @@ def asking(fakes, monkeypatch):
     service.start()
     (wake,) = FakeListener.instances
 
-    def ask():
-        return service._confirming("jette a.txt", Action("trash_path", {"path": "~/a.txt"}), "tool")
+    def ask(**options):
+        action = Action("trash_path", {"path": "~/a.txt"}, **options)
+        return service._confirming("jette a.txt", action, "tool")
 
     yield service, wake, ask, statuses
     service.stop()
@@ -1109,6 +1110,30 @@ def test_unsure_spoken_yes_is_asked_again(asking, fakes, speakers):
     fakes["engine"].transcribe_scored = lambda audio, prompt=None: ("Non, laisse tomber.", -0.78)
     wake.on_answer(np.ones(8000, dtype=np.float32))
     assert future.result(timeout=1) == "no"  # a no needs no such care
+
+
+def test_a_spoken_yes_does_not_pay(asking, fakes, speakers):
+    """Another person or a video may say yes: only a click allows it; a no still refuses."""
+    service, wake, ask, _ = asking
+    future = ask(by_click=True)
+    assert "cliquez sur Autoriser" in speakers[0].said[0]
+    fakes["engine"].text = "Oui, vas-y."
+    wake.on_answer(np.ones(8000, dtype=np.float32))
+    assert not future.done() and "ne suffit pas" in speakers[0].said[-1]
+    wake.on_answer(np.ones(8000, dtype=np.float32))  # insisted: the window stays open, in silence
+    assert not future.done() and len(speakers[0].said) == 2
+    fakes["engine"].text = "Non."  # the command key still answers
+    run_dictation(service, fakes["command_hotkey"])
+    assert future.result(timeout=1) == "no"
+
+
+def test_a_yes_with_the_command_key_does_not_pay_either(asking, fakes, speakers):
+    service, _, ask, _ = asking
+    future = ask(by_click=True)
+    fakes["engine"].text = "Oui."
+    run_dictation(service, fakes["command_hotkey"])
+    assert not future.done() and "ne suffit pas" in speakers[0].said[-1]
+    future.set_result("yes")  # the click
 
 
 # --- streaming dictation from the keyboard --------------------------------------------------------

@@ -510,6 +510,19 @@ class SettingsDialog(QDialog):
         )
         hint.setWordWrap(True)
         form.addRow("", hint)
+
+        self.replacements = QPlainTextEdit()
+        self.replacements.setPlaceholderText(tr("gite hub = GitHub"))
+        self.replacements.setMinimumHeight(80)
+        form.addRow(tr("Remplacements :"), self.replacements)
+        hint = QLabel(
+            tr(
+                "Un par ligne, « mots entendus = mots voulus » : pour un mot toujours mal transcrit, ou une "
+                "abréviation à développer. Ce qui est à droite est tapé tel quel, en dictée seulement."
+            )
+        )
+        hint.setWordWrap(True)
+        form.addRow("", hint)
         return page
 
     def _engine_tab(self) -> QWidget:
@@ -1205,6 +1218,14 @@ class SettingsDialog(QDialog):
         self.confirm_stop = QCheckBox(tr("Demander avant d'arrêter un programme"))
         self.confirm_stop.setToolTip(tr("Du travail non enregistré peut être perdu."))
         layout.addWidget(self.confirm_stop)
+        self.confirm_irreversible = QCheckBox(tr("Demander avant d'envoyer ou de supprimer dans une fenêtre"))
+        self.confirm_irreversible.setToolTip(
+            tr(
+                "Un clic ou des touches qui envoient, publient, suppriment ou ferment sans enregistrer. "
+                "Payer et signer sont toujours demandés, même sans cette case."
+            )
+        )
+        layout.addWidget(self.confirm_irreversible)
         self._update_profile_buttons()
         return page
 
@@ -2488,6 +2509,7 @@ class SettingsDialog(QDialog):
         self.apostrophe.setChecked(c.dictation.typographic_apostrophe)
         _select(self.translate_to, c.dictation.translate_to)
         self.vocabulary.setPlainText("\n".join(c.dictation.vocabulary))
+        self.replacements.setPlainText("\n".join(c.dictation.replacements))
 
         self.update_check.setChecked(c.update.check)
 
@@ -2541,6 +2563,7 @@ class SettingsDialog(QDialog):
         self.confirm_clipboard.setChecked(c.permissions.tools.get("get_clipboard", "allow") != "allow")
         self.confirm_power.setChecked(c.permissions.tools.get("power_action", "allow") != "allow")
         self.confirm_stop.setChecked(c.permissions.tools.get("signal_process", "allow") != "allow")
+        self.confirm_irreversible.setChecked(c.permissions.confirm_irreversible)
         self._update_fallback_note()
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
@@ -2567,6 +2590,7 @@ class SettingsDialog(QDialog):
         d.typographic_apostrophe = self.apostrophe.isChecked()
         d.translate_to = self.translate_to.currentData() or ""
         d.vocabulary = [t.strip() for t in self.vocabulary.toPlainText().splitlines() if t.strip()]
+        d.replacements = [t.strip() for t in self.replacements.toPlainText().splitlines() if t.strip()]
 
         c.update.check = self.update_check.isChecked()
 
@@ -2617,6 +2641,7 @@ class SettingsDialog(QDialog):
         c.permissions.tools["get_clipboard"] = "confirm" if self.confirm_clipboard.isChecked() else "allow"
         c.permissions.tools["power_action"] = "confirm" if self.confirm_power.isChecked() else "allow"
         c.permissions.tools["signal_process"] = "confirm" if self.confirm_stop.isChecked() else "allow"
+        c.permissions.confirm_irreversible = self.confirm_irreversible.isChecked()
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
         c.desktop.tidy_up = self.tidy_up.isChecked()

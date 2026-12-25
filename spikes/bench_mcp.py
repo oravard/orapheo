@@ -69,8 +69,8 @@ GIVE_UP_AFTER = 6  # consecutive errors: the model is skipped (saturated provide
 # --- what the agent sends -------------------------------------------------------------
 
 
-def snapshot() -> None:
-    """Freeze the tools as the servers declare them. No tool is called."""
+def current_tools() -> list[dict]:
+    """The tools as the servers declare them now. No tool is called."""
     import asyncio
     import tempfile
 
@@ -105,7 +105,12 @@ def snapshot() -> None:
         async with ToolHub(specs) as hub:
             return [{"server": t.server, "risky": t.risky, **t.as_openai()} for t in hub.tools]
 
-    found = asyncio.run(tools())
+    return asyncio.run(tools())
+
+
+def snapshot() -> None:
+    """Freeze the tools as the servers declare them."""
+    found = current_tools()
     TOOLS.write_text(json.dumps(found, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{len(found)} outils enregistrés dans {TOOLS.relative_to(ROOT)}")
 

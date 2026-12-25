@@ -56,7 +56,7 @@ OPENING = {
     ("apps", "open_project"): True,
 }
 # Tools whose effects follow the last opening's choice (a click opening a tab)
-FOLLOWING = {("desktop", "act"), ("desktop", "press_keys"), ("desktop", "type_text")}
+FOLLOWING = {("desktop", tool) for tool in ("act", "click_number", "press_keys", "type_text")}
 BROWSERS = ("firefox", "librewolf", "waterfox", "floorp", "zen", "chromium", "chrome", "brave", "vivaldi")
 CLOSE_WAIT_S = 2.0
 POLL_S = 0.1

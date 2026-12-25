@@ -35,6 +35,7 @@ log = logging.getLogger(__name__)
 QUICK_MODEL = "chemin rapide"  # in the journal, in place of a model
 APP_MIN_SCORE = 0.9  # an application named by the user: every word of its name, or nearly
 HOLE = re.compile(r"\{(\w+)\}")
+NUMBER_HOLES = ("numero", "number")
 CLOSE_KEYS = "alt+F4"  # closes the window, the application asking about unsaved work
 
 
@@ -58,16 +59,21 @@ def fold(text: str) -> str:
     return " ".join(text.split())
 
 
-def compile_pattern(pattern: str) -> re.Pattern[str]:
+def compile_pattern(pattern: str, number_words: Iterable[str] = ()) -> re.Pattern[str]:
     """« ouvre|lance [le|mon] dossier {dossier} » → a regex on folded text, the hole named.
     Alternatives of several words go between parentheses (required) or brackets (optional):
-    « coupe (le son|le volume) », « verrouille [l'écran|mon écran] »."""
+    « coupe (le son|le volume) », « verrouille [l'écran|mon écran] ». ``number_words``: those a
+    ``{numero}`` may be said with (« douze »); any other word there is another request (« ouvre le
+    navigateur » is not « ouvre le {numero} »)."""
+    words = "|".join(sorted({re.escape(w) for said in number_words for w in said.split()}))
+    figure = r"\d{1,3}" + (rf"|(?:{words})(?: (?:{words}))*" if words else "")
     parts = []
     for token in re.findall(r"\[[^\]]*\]|\([^)]*\)|\S+", pattern):
         optional = token.startswith("[")
         token = token.strip("[]()")
         if hole := HOLE.fullmatch(token):
-            part = rf"(?P<{hole.group(1)}>.+?) "
+            name = hole.group(1)
+            part = rf"(?P<{name}>{figure if name in NUMBER_HOLES else '.+?'}) "
         else:
             part = "(?:" + "|".join(re.escape(fold(choice)) for choice in token.split("|")) + ") "
         parts.append(f"(?:{part})?" if optional else part)
@@ -146,7 +152,8 @@ class QuickPaths:
         self._windows = windows
         self.now = now
         self.book = book  # the user's quick commands, found before the phrases of the rules
-        self.phrases = [(p, [compile_pattern(x) for x in p.patterns]) for p in rules.quick_phrases]
+        words = rules.number_words
+        self.phrases = [(p, [compile_pattern(x, words) for x in p.patterns]) for p in rules.quick_phrases]
 
     def match(self, request: str, folder: Path | None = None) -> QuickMatch | None:
         """The quick path of ``request``, or None: the model. ``folder``: the one opened just
@@ -205,6 +212,13 @@ class QuickPaths:
             return QuickMatch(phrase, answer=self.rules.quick_date.format(date=date))
         if action == "tool":
             return QuickMatch(phrase, [(phrase.tool, dict(phrase.arguments))], phrase.answer)
+        if action == "number":
+            said = next(iter(holes.values()), "")
+            number = int(said) if said.isdigit() else self.rules.number_words.get(said)
+            if number is None:
+                return None
+            call = (phrase.tool, {**phrase.arguments, "number": number})
+            return QuickMatch(phrase, [call], phrase.answer.format(name=number))
         value = self._hole(next(iter(holes.values()), ""))
         if value is None:
             return None

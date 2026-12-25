@@ -9,6 +9,8 @@ not yet open, a file already there), which a frozen series of calls would not.
 Steps may hold parameters between braces (« créer le dossier ~/Documents/TP {numéro} »),
 given when the macro is said (« prépare le TP 3 »).
 
+Some may be under a condition (« SI la page affiche un nouveau bug », agent/conditions.py).
+
 Two ways to make one, both confirmed by the user (the question reads the steps):
 
 - told: « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle… »: the model
@@ -34,6 +36,7 @@ from typing import TYPE_CHECKING, Any
 
 import tomlkit
 
+from orapheo.agent import conditions
 from orapheo.agent.plan import MAX_STEPS, PLAN_SERVER, PLAN_TOOL, STEP_TOOL
 from orapheo.agent.tools import Tool
 from orapheo.appdirs import config_dir, replace_file
@@ -58,6 +61,8 @@ HEADER = (
     'entière dite à la suite du nom s\'écrit dans le nom : name = "demande à Paul {question}".\n'
     "changes = true si une étape crée, modifie, envoie ou supprime\n"
     "quelque chose (une confirmation est alors demandée au lancement).\n"
+    "Étapes sous condition : une ligne SI et la question, en capitales, leurs étapes, une ligne\n"
+    "SINON (facultative) et les siennes, puis une ligne FIN SI.\n"
     "Ce fichier peut être modifié à la main : il est relu à chaque changement.\n"
     "\n"
     "Exemple :\n"
@@ -69,6 +74,18 @@ HEADER = (
     '    "créer le dossier ~/Documents/TP {numéro}",\n'
     '    "copier ~/Documents/Modèles/TP.odt dans ~/Documents/TP {numéro}",\n'
     '    "ouvrir ~/Documents/TP {numéro}/TP.odt",\n'
+    "]\n"
+    "\n"
+    "[[macro]]\n"
+    'name = "regarde les bugs"\n'
+    "steps = [\n"
+    '    "ouvrir la page https://exemple.org/bugs",\n'
+    '    "SI la page affiche un nouveau bug",\n'
+    '    "    envoyer à Paul un mail avec son titre",\n'
+    '    "SINON",\n'
+    "    \"    me dire qu'il n'y a rien de nouveau\",\n"
+    '    "FIN SI",\n'
+    '    "fermer l\'onglet",\n'
     "]\n"
 )
 
@@ -104,13 +121,12 @@ class Macro:
     def spoken(self) -> str:
         from orapheo.agent.plan import Plan
 
-        return Plan(list(self.steps)).spoken()
+        return Plan.of_lines(self.steps).spoken()
 
     def describe(self) -> str:
         """« « prépare le TP » (paramètre : numéro) : 1. créer… ; 2. copier… »."""
         params = f" (paramètres : {', '.join(self.params)})" if self.params else ""
-        steps = " ; ".join(f"{i}. {s}" for i, s in enumerate(self.steps, 1))
-        return f"« {self.name} »{params} : {steps}"
+        return f"« {self.name} »{params} : {conditions.listed(self.steps)}"
 
     def said(self, values: dict[str, Any]) -> str:
         """The name with the values of its parameters (« demande à Paul l'heure qu'il est »)."""
@@ -146,10 +162,12 @@ def check(name: str, steps: list[str], params: list[str]) -> str:
     """Why these steps cannot make a macro ("" when they can)."""
     if not name or not macro_key(name):
         return "Nom de la macro manquant (name) : la phrase qui la lancera."
-    if not steps:
+    if not any(conditions.kind(s)[0] == conditions.STEP for s in steps):
         return "Aucune étape (steps)."
-    if len(steps) > MAX_STEPS:
-        return f"Trop d'étapes ({len(steps)}) : {MAX_STEPS} au plus, regrouper les petites."
+    if why := conditions.problem(steps):
+        return why
+    if (count := len(conditions.parse(steps))) > MAX_STEPS:
+        return f"Trop d'étapes ({count}) : {MAX_STEPS} au plus, regrouper les petites."
     used = {name_key(m) for s in steps for m in PARAM.findall(s)}
     declared = {name_key(p) for p in params}
     if unknown := sorted((used | {name_key(m) for m in PARAM.findall(name)}) - declared):
@@ -225,7 +243,7 @@ class MacroBook:
             entry["changes"] = m.changes
             steps = tomlkit.array()
             steps.multiline(True)
-            steps.extend(m.steps)
+            steps.extend(conditions.indented(m.steps))
             entry["steps"] = steps
             table.append(entry)
         if self._macros:  # none: the explanations alone (« macro = [] » would come before them)
@@ -415,7 +433,9 @@ SAVE_SPEC = Tool(
                 "items": {"type": "string"},
                 "description": "Les étapes, à l'infinitif et précises (dossiers, fichiers, destinataires), "
                 "ce qui changera d'une fois à l'autre entre accolades, ex. « créer le dossier ~/Documents/TP "
-                "{numéro} »",
+                "{numéro} ». Une condition (« si la page affiche X, fais A et B, sinon C ; dans tous les cas "
+                "D ») prend ses propres éléments, en capitales : « SI la page affiche X », « A », « B », "
+                "« SINON », « C », « FIN SI », « D » ; SINON seulement si l'utilisateur dit quoi faire alors",
             },
             "params": {
                 "type": "array",

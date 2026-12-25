@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 SAVE_QUICK_TOOL = "save_quick_command"
 # Calls that cannot be done again as they were: an element numbered by a reading of the window
 # (the numbers change), a dictation (what is said each time), the agent's own tools.
-NOT_FROZEN = LEFT_OUT | {SAVE_QUICK_TOOL, "act", "dictate"}
+NOT_FROZEN = LEFT_OUT | {SAVE_QUICK_TOOL, "act", "click_number", "dictate"}
 
 HEADER = (
     "Commandes rapides de l'assistant vocal : une phrase (name) qui refait des appels d'outils\n"

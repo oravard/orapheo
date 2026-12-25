@@ -200,6 +200,7 @@ key_delay_ms = 0.5               # pause entre événements clavier ; à 0, des 
 [dictation]
 punctuation = "dictee"           # dictee | auto
 vocabulary = ["Orapheo", "pytest", "Jean"]  # termes et noms propres, avec leur casse
+replacements = ["gite hub = GitHub"]  # mots entendus = mots tapés à la place
 nonbreaking_spaces = true        # espaces insécables avant ; : ! ? % et dans « »
 typographic_apostrophe = true    # ’ au lieu de '
 translate_to = ""                # dictée traduite par le modèle avant d'être tapée (« en »…)
@@ -257,6 +258,7 @@ Une commande (touche Maj droite, prénom, ou `orapheo ask "…"`) part au modèl
 | `session` | `session_info`, `lock_screen`, `volume`, `keep_awake`, `power_action` ⚠, `cancel_power_action` | session, verrouillage, volume, empêcher la mise en veille, éteindre ou mettre en veille (et l'annuler) |
 | `desktop` | `list_windows`, `focus_window`, `read_window` | fenêtres ouvertes ; mettre une fenêtre au premier plan ; lire son contenu (boutons, champs, liens, textes, numérotés ; une page web entière) |
 | `desktop` | `act` ⚠, `press_keys` ⚠, `type_text` ⚠ | cliquer, saisir, cocher un élément de la dernière fenêtre lue ; remplacer, supprimer ou insérer un passage d'un document ; touches ou texte dans la bonne fenêtre |
+| `desktop` | `show_numbers`, `hide_numbers`, `click_number` ⚠ | un numéro sur tout ce qui se clique dans la fenêtre au premier plan ; cliquer celui que vous dites (Linux) |
 | `desktop` | `get_selection`, `replace_selection` ⚠, `get_clipboard`, `copy_to_clipboard` | texte sélectionné (« corrige ça », « traduis ça ») et presse-papiers |
 | `mail` | `find_contact`, `list_emails`, `read_email`, `save_attachment` | contacts (carnets de Thunderbird), messages reçus, pièces jointes |
 | `mail` | `compose_email`, `reply_email`, `send_email` ⚠, `send_open_email` ⚠ | nouveau message ou réponse remplis dans la messagerie ; l'envoyer |
@@ -270,7 +272,8 @@ Les projets sont cherchés dans `~/workspace`, `~/projets`, `~/dev`… ou dans `
 ### Commandes rapides, macros et tâches programmées
 
 - **Commandes rapides** : les demandes fréquentes et sans ambiguïté (l'heure, la date, verrouiller l'écran, le son, la mise en veille, ouvrir un dossier, lancer ou fermer une application) sont reconnues sur l'ordinateur et faites sans le modèle : réponse immédiate, aucune requête consommée, fonctionnement hors ligne. Dans le doute, la demande va au modèle. On peut en ajouter : « retiens ça comme commande rapide ».
-- **Macros** : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est traduite une fois en une suite d'étapes, montrée pour validation, puis rejouée à sa phrase. Listées, modifiées et supprimées à la voix ou dans la fenêtre « Macros… ».
+- **Numéros à l'écran** (Linux) : « montre les numéros » pose un numéro sur chaque bouton, lien ou champ de la fenêtre au premier plan ; « clique 12 », « ouvre le 12 » (double-clic), « cache les numéros ». Rien n'est envoyé au modèle. Les numéros disparaissent après le clic, dès que la fenêtre change ou défile, ou au bout d'une minute. Un clic qui enverrait, supprimerait ou paierait est demandé, comme toujours. Sans effet dans les applications COSMIC, qui ne décrivent pas leurs fenêtres ; sous GNOME, il faut l'extension Window Calls.
+- **Macros** : « quand je dis "prépare le TP", tu crées le dossier, tu copies le modèle et tu ouvres le sujet ». La macro est traduite une fois en une suite d'étapes, montrée pour validation, puis rejouée à sa phrase. Une étape peut dépendre d'une condition : « ouvre la page des bugs, si elle affiche un nouveau bug envoie un mail à…, sinon verrouille l'écran » ; si l'assistant ne peut pas vérifier la condition, il ne fait ni l'un ni l'autre et vous le dit. Listées, modifiées et supprimées à la voix ou dans la fenêtre « Macros… ».
 - **Tâches programmées** : « rappelle-moi dans 10 minutes de sortir le linge », « dans 20 minutes, ferme Firefox », « préviens-moi à chaque nouveau mail », « tous les jours à 8 h 30, vérifie… ». Gardées après un redémarrage (un rappel manqué est dit au démarrage), listées et annulées à la voix ou dans la fenêtre « Tâches programmées… ». Une tâche répétée n'appelle que des outils en lecture seule.
 - **Bureau rangé** : ce qu'une demande a ouvert seulement pour y arriver (l'onglet d'une recherche, une page lue) est refermé à la fin ; ce que l'utilisateur voulait voir reste ouvert.
 
@@ -318,6 +321,8 @@ categories = { web = "allow" }   # par serveur d'outils : web, files, documents,
 tools = { trash_path = "deny" }  # par outil : le plus précis l'emporte
 ```
 
+**Ce qui ne se rattrape pas est toujours demandé** : quand un clic ou une touche dans une fenêtre enverrait, publierait, supprimerait ou abandonnerait des modifications, l'assistant demande d'abord, même à un modèle autorisé à tout, sauf si une étape du plan approuvé ou de votre macro l'annonce. La case « Demander avant d'envoyer ou de supprimer dans une fenêtre » (`confirm_irreversible = false`) l'enlève ; payer et signer sont demandés dans tous les cas, et ne s'autorisent que d'un clic : un « oui » à la voix ne suffit pas. L'assistant se fie au nom du bouton : un bouton au nom trompeur, ou Entrée dans une messagerie instantanée, lui échappent.
+
 Un motif est accepté comme nom de modèle (`"nvidia/*"`). Quel que soit le modèle, les outils qui modifient des fichiers restent dans le dossier personnel, ne touchent pas aux fichiers et dossiers cachés et n'écrasent rien (l'ancien contenu d'un fichier modifié est gardé).
 
 ### Journal des actions
@@ -329,6 +334,7 @@ Chaque commande est enregistrée dans `~/.local/state/orapheo/actions.jsonl` (su
 - **Dictée** : rien ne sort de l'ordinateur, sauf avec un moteur de transcription en ligne.
 - **Mains libres** : le prénom est reconnu sur l'ordinateur ; ce qui est entendu en veille est aussitôt oublié, rien n'est conservé ni envoyé.
 - **Commandes vocales** : le texte de la demande, le titre de la fenêtre au premier plan et **les résultats des outils** (chemins trouvés, contenu d'une fenêtre lue, d'un mail…) sont envoyés au fournisseur du modèle. Le modèle ne reçoit ni le nom de l'utilisateur ni celui de l'ordinateur (le dossier personnel s'écrit `~`, les titres sont masqués) ; les titres des onglets non affichés ne sont pas transmis, les champs de mot de passe jamais lus, ni les programmes de `never_read` (gestionnaires de mots de passe) ; certaines pages (Pronote) ne sont lues que pour leurs boutons. Avec OpenRouter, « Serveurs européens quand le modèle en a » (onglet « Commandes vocales ») fait tourner un tel modèle en Europe (Claude chez Google ou Amazon, Mistral ; environ 10 % plus cher) ; les autres (modèles gratuits de NVIDIA) sont utilisés comme avant, et la demande passe toujours par OpenRouter, aux États-Unis. L'adresse européenne d'OpenRouter (`eu.openrouter.ai`) est réservée à ses offres Business et Enterprise.
+- **Textes piégés** : une page ou un mail peut contenir des ordres destinés à l'assistant. Le modèle a pour consigne de ne pas les suivre et de les signaler ; aucun modèle n'y est infaillible, d'où les confirmations ci-dessus.
 - **Voix en ligne** (OpenRouter, Azure) : le texte des réponses est envoyé au service choisi ; la voix locale (Pocket TTS) n'envoie rien.
 
 ## Mode mains libres
@@ -368,6 +374,7 @@ Le contexte distingue la commande du mot ordinaire : « sur ce point virgule » 
 Commandes d'édition :
 
 - « efface le dernier mot », « efface la phrase » : agissent sur ce qui vient d'être dicté, y compris lors de la dictée précédente ;
+- remplacements (onglet « Dictée ») : « gite hub = GitHub » fait taper GitHub à la place des mots entendus ;
 - « annule », dit seul : défait la dernière dictée ;
 - « ponctuation automatique » / « ponctuation dictée » : change de mode, dit seul ou dans une dictée. Dit au début, le changement s'applique tout de suite (l'enregistrement est retranscrit, environ 0,4 s de plus) ; dit à la fin, il s'applique à la dictée suivante.
 

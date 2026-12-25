@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from orapheo.agent import conditions
 from orapheo.agent.macros import (
     Macro,
     MacroBook,
@@ -53,6 +54,7 @@ from orapheo.userdirs import display_path
 NEW_LABEL = N_("(nouvelle macro)")
 ERROR_STYLE = "color: #c92a2a;"
 HINT_STYLE = "color: palette(mid);"
+STEP_INDENT = 28  # pixels, a step under a condition
 
 
 def home_path(path: str) -> str:
@@ -61,7 +63,8 @@ def home_path(path: str) -> str:
 
 
 class StepRows(QWidget):
-    """The steps, one line each, numbered: the line last in focus is the one acted on."""
+    """The steps, one line each, numbered: the line last in focus is the one acted on. Those
+    between « SI », « SINON » and « FIN SI » (agent/conditions.py) are shown indented."""
 
     def __init__(self, on_change, on_focus, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,7 +96,7 @@ class StepRows(QWidget):
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         edit = QLineEdit(text, row)
         edit.setPlaceholderText(tr("ex. créer le dossier « ~/Documents/TP {numéro} »"))
-        edit.textChanged.connect(lambda _: self._on_change())
+        edit.textChanged.connect(lambda _: self._text_changed())
         edit.returnPressed.connect(lambda e=edit: self.add_after(self.edits.index(e)))
         edit.installEventFilter(self)
         layout.addWidget(label)
@@ -113,9 +116,22 @@ class StepRows(QWidget):
         row.deleteLater()
         self._renumber()
 
+    def _text_changed(self) -> None:
+        self._renumber()  # a line may have become a condition
+        self._on_change()
+
     def _renumber(self) -> None:
-        for i, label in enumerate(self.labels, 1):
-            label.setText(f"{i}.")
+        """Numbered as the plan will be: « SINON » and « FIN SI » are no steps."""
+        lines, number = self.steps(), 0
+        for label, line, depth in zip(self.labels, lines, conditions.depths(lines), strict=True):
+            step = conditions.kind(line)[0] not in (conditions.ELSE, conditions.END)
+            number += step
+            label.setText(f"{number}." if step else "")
+            label.parentWidget().layout().setContentsMargins(STEP_INDENT * depth, 0, 0, 0)
+
+    def count(self) -> int:
+        """The steps as they count for ``MAX_STEPS``: the empty ones too."""
+        return sum(conditions.kind(s)[0] not in (conditions.ELSE, conditions.END) for s in self.steps())
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.FocusIn and watched in self.edits:
@@ -129,12 +145,29 @@ class StepRows(QWidget):
             self.edits[at].setFocus()
 
     def add_after(self, at: int | None = None) -> None:
-        if len(self.edits) >= MAX_STEPS:
+        if self.count() >= MAX_STEPS:
             return
         at = (self.current if at is None else at) + 1
         at = max(0, min(at, len(self.edits)))
         self._add_row(at)
         self._focus(at)
+        self._on_change()
+
+    def add_condition(self) -> None:
+        """« SI … », a step, « SINON », a step, « FIN SI » after the current line (in its place
+        when it is empty)."""
+        if self.count() + 3 > MAX_STEPS:
+            return
+        at = self.current
+        if 0 <= at < len(self.edits) and not self.edits[at].text().strip() and len(self.edits) > 1:
+            self._remove_row(at)
+            at -= 1
+        words = {what: tr(word) for what, word in conditions.WORDS.items()}
+        lines = [words[conditions.IF] + " ", "", words[conditions.ELSE], "", words[conditions.END]]
+        for i, line in enumerate(lines, at + 1):
+            self._add_row(i, line)
+        self._focus(at + 1)
+        self.edits[at + 1].end(False)
         self._on_change()
 
     def remove_current(self) -> None:
@@ -214,6 +247,14 @@ class MacrosWindow(QDialog):
         self.add_button = self._button(tr("+ Ajouter"), lambda: self.steps.add_after())
         step_buttons = QHBoxLayout()
         step_buttons.addWidget(self.add_button)
+        self.condition_button = self._button(tr("+ Condition"), self.steps.add_condition)
+        self.condition_button.setToolTip(
+            tr(
+                "Ajoute SI, SINON et FIN SI : les étapes placées entre ces lignes ne se font que si la "
+                "réponse le permet. Retirer SINON si rien n'est à faire dans l'autre cas."
+            )
+        )
+        step_buttons.addWidget(self.condition_button)
         step_buttons.addWidget(self._button(tr("Monter"), lambda: self.steps.move_current(-1)))
         step_buttons.addWidget(self._button(tr("Descendre"), lambda: self.steps.move_current(1)))
         step_buttons.addWidget(self._button(tr("Retirer"), self.steps.remove_current))
@@ -484,7 +525,8 @@ class MacrosWindow(QDialog):
         self.params_label.setText(
             tr("Paramètres : ") + ", ".join(macro.params) if macro.params else tr("Paramètres : aucun")
         )
-        self.add_button.setEnabled(loaded and len(self.steps.edits) < MAX_STEPS)
+        self.add_button.setEnabled(loaded and self.steps.count() < MAX_STEPS)
+        self.condition_button.setEnabled(loaded and self.steps.count() + 3 <= MAX_STEPS)
         dirty = self.dirty()
         why = self.problem() if loaded and dirty else (self.book.problem and self.problem())
         if why:
@@ -516,7 +558,7 @@ class MacrosWindow(QDialog):
         empty = next((e for e in self.steps.edits if not e.text().strip()), None)
         if empty is not None:
             return empty
-        if len(self.steps.edits) >= MAX_STEPS:
+        if self.steps.count() >= MAX_STEPS:
             return None
         self.steps.add_after(len(self.steps.edits) - 1)
         return self.steps.edits[-1]
