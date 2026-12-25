@@ -1236,6 +1236,12 @@ class DictationService:
         agent = getattr(self.agent, "agent", None)
         return getattr(agent, "scheduler", None)
 
+    @property
+    def works(self):
+        """The work handed over to Claude Code (agent/delegate.py); None without it."""
+        agent = getattr(self.agent, "agent", None)
+        return getattr(agent, "works", None)
+
     def settings_changed(self) -> None:
         if self.on_settings_changed is not None:
             self.on_settings_changed()

@@ -663,6 +663,32 @@ Décisions (3 décembre 2026) :
 - 🔄 **3.43 Remplacements fixes en dictée** (« mots entendus = mots voulus » ; idée d'Open Skydive, « éventuellement » pour l'utilisateur) :
   - ✅ **écrit le 25 décembre 2026** : zone « Remplacements » de l'onglet Dictée (`[dictation] replacements`, une ligne « gite hub = GitHub »), appliqués avant la ponctuation dictée, la phrase la plus longue d'abord, sans tenir compte des majuscules ; côté droit vide : mots supprimés ; pas dans les demandes à l'assistant ;
   - commité (bfe680d) ; ⬜ essai par l'utilisateur ;
+- 🔄 **3.44 Déléguer un travail à Claude Code** (idée retenue par l'utilisateur le 25 décembre 2026 : « corrige ce bogue », puis être prévenu à voix haute quand c'est fini) :
+  - but : confier un gros travail, pas remplacer le modèle de l'assistant. Coût actuel sur Jason, du 17 au 25 décembre 2026 : 157 demandes, 0,21 $ ; un forfait n'économiserait rien ;
+  - `claude mcp serve` n'expose que les outils de Claude Code, pas son modèle : inutile ici. Voie retenue : le `claude` installé et connecté par l'utilisateur, en `claude -p` avec des lignes JSON dans les deux sens ; compté dans son forfait ;
+  - **essayé sur un projet jetable** (`spikes/probe_claude_code.py`, Claude Code 2.1.319, Sonnet) :
+    - bogue corrigé et tests relancés en 6 à 8 s ;
+    - mode `manual` : chaque commande non autorisée arrive comme une question à laquelle l'assistant répond ; refus compris et expliqué ; en `acceptEdits`, les commandes sont encore demandées ; mode `auto` : aucune question pendant l'essai ;
+    - question à choix de Claude (`AskUserQuestion`) reçue, réponse rendue ;
+    - conversation reprise ensuite par son identifiant (`--resume`) ;
+    - résumé à dire obtenu à part (`--json-schema`, champs `spoken` et `status`) ;
+    - **arrêt** : `interrupt` arrête Claude mais laisse finir une commande passée en arrière-plan ; SIGTERM au programme arrête aussi celle-ci ;
+  - ✅ **1re version écrite le 25 décembre 2026** (mode automatique par défaut, choix de l'utilisateur ; **essai à la voix à faire**, non commité) : `agent/delegate.py`, outils `delegate_work` (`follow` : suite du dernier travail), `delegated_work_status`, `stop_delegated_work` ; section `[claude_code]` (`enabled`, `mode`, `model`) ; case et liste en bas de l'onglet « Applications pilotées » ;
+    - options **documentées** seulement, un lancement par consigne (`--permission-prompts none`, `--json-schema`, `--resume`) : ni protocole `stdio` (documenté seulement à travers la bibliothèque officielle), ni cette bibliothèque (160 Mo) ;
+    - dossier trouvé avant la question, pour qu'elle le nomme : nom du projet (dossiers de projets, et dossiers déjà ouverts dans Claude Code), chemin, ou dossier ouvert dans VSCodium ; jamais tout le dossier personnel ;
+    - toujours demandé (`ALWAYS_CONFIRM`), même à un modèle autorisé à tout ;
+    - une question de Claude arrête le travail et est dite à voix haute ; la réponse de l'utilisateur le poursuit ;
+    - ni commit ni push (refusés par Claude Code, vérifié en demandant un commit) ; sans les serveurs d'outils de l'utilisateur ; réglages du dossier ignorés s'il n'a pas été approuvé dans Claude Code ;
+    - un travail à la fois, consignes de plus gardées pour la suite ; arrêt avec ses commandes ; pas de relance de mise à jour pendant un travail ; interruption dite au démarrage suivant ;
+  - vérifié avec le vrai Claude Code à travers l'agent (projet jetable) : correction en 7 s, suite en 6 s, arrêt ; choix des outils : 21 sur 21 (7 demandes, DeepSeek, Haiku et Nemotron super) ;
+  - ⬜ essai par l'utilisateur : « demande à Claude de… » avec le projet ouvert dans VSCodium, puis nommé ; une question de Claude ; « où en est Claude ? » ; « arrête Claude » ;
+  - ⬜ annoncer la fin d'une session ouverte par l'utilisateur lui-même (hook `Stop`, qui donne le dernier message : vérifié en `-p`, pas dans VSCodium) ; à activer session par session, car il se déclenche à chaque réponse ;
+  - ⬜ Windows : écrit (arrêt par `taskkill`), jamais essayé ;
+  - limites : enregistrer les réglages de l'assistant arrête le travail en cours ; fichiers modifiés par une commande absents de la liste ; message de limite du forfait reconnu à son texte, jamais vu en vrai ;
+  - ⬜ règles d'Anthropic (page « Legal and compliance », lue le 25 décembre 2026) : une application tierce ne peut ni proposer la connexion à claude.ai ni faire passer les demandes de ses utilisateurs par leur forfait, mais un utilisateur peut se connecter lui-même au Claude Code non modifié : **à faire confirmer avant de publier une version avec la fonction** (d'où la case décochée par défaut) ;
+- ⬜ **3.45 Forfait ChatGPT comme fournisseur du modèle** (piste retenue le 25 décembre 2026, à étudier) : « Sign in with ChatGPT » d'OpenAI ouvre l'usage du forfait aux projets libres et aux projets personnels locaux, par l'API Responses ; l'assistant garderait ses outils et ses confirmations ; intérêt surtout pour qui a déjà ce forfait et ne veut pas créer de clé ;
+  - à vérifier : appel d'outils (indispensable), modèles offerts, disponibilité en Europe, compatibilité avec le futur compte Orapheo payant (applications payantes ou hébergées : accès à demander) ; notre client parle l'API « chat completions », un adaptateur serait à écrire ;
+- ⬜ **3.46 Orapheo comme serveur MCP** (piste retenue le 25 décembre 2026, après 3.44 et si le besoin apparaît) : donner à Claude Code ce qu'il n'a pas : parler à l'utilisateur et l'écouter loin de l'écran, agir sur les fenêtres sous Wayland, avec les confirmations de l'assistant ; pas les fichiers ni les commandes, qu'il a déjà ;
 - ⬜ **À vérifier et à ajouter en fin de projet** (l'utilisateur a d'autres idées à y joindre) :
   - à vérifier : applications recommandées jamais essayées (Calc : 3.37, Impress : 3.38) ;
   - limites connues : applications COSMIC (Fichiers, Éditeur, Terminal) absentes du bus d'accessibilité ; OnlyOffice illisible ; WordCraft (AccessKit) lu pour ses boutons seulement, pas le texte du document ; VSCodium lu par pages de 500 lignes autour du curseur (« à la fin » = fin de la page) ; un programme Chromium ou Electron lancé hors de l'assistant peut demander une relance, et VSCodium son mode « lecteur d'écran » (Maj+Alt+F4) ;
@@ -815,7 +841,7 @@ Décisions (3 décembre 2026) :
   - 🔄 **observation de quelques jours, commencée le 23 décembre 2026 vers 9 h 30** (choix de l'utilisateur ; ce PC : prénom « Jarvis », « plus haut, remonte, page précédente » et « plus bas, descends, page suivante ») : bonnes détections, ratés et fausses alarmes à lire ensuite dans la trace (`by_voice`, `distance`) ;
     - premiers essais (9 h 36 – 9 h 42) : la seconde chance a servi 2 fois, « Des sens. » et « les sons » pris à raison pour « descends » (0,185) ; « remonte » dit à 9 h 37 min 18 s et 20 s : deux alertes du prénom non confirmées et aucune commande, à comprendre si cela revient ;
     - **« descends » pris pour « Jason »** (remarque de l'utilisateur) : sur l'autre PC, qui entend celui-ci, 2 réveils confirmés à tort en une minute (scores 0,32 et 0,28, Whisper écrit « jason. »), demandes « Lise. » et « Descend, descend, descend. » envoyées au modèle ; impact à suivre, rien de changé pour l'instant ;
-  - 🔄 **délai réduit, écrit le 25 décembre 2026** (question de l'utilisateur : Opensky annonce 266 ms ; 1 752 tests, 16 nouveaux ; **essai à la voix à faire**) :
+  - ✅ **délai réduit, écrit le 25 décembre 2026** (question de l'utilisateur : Opensky annonce 266 ms ; 1 752 tests, 16 nouveaux ; **essayé à la voix par l'utilisateur le jour même : « beaucoup mieux »**) :
     - Opensky : Whisper `base` démarré après 120 ms de silence, action à 260 ms si tout le texte est une commande ; mesuré avec deux phrases de synthèse en anglais, sans micro ; `base` ne reconnaît que 4 des 41 commandes réelles gardées sur Jason, `small` 24 : modèle inchangé chez nous ;
     - avant, sur Jason : ~1,2 s (0,6 s de silence, retard de Silero, 0,54 s de transcription), ~1,9 s (estimé) quand la commande était d'abord prise pour le prénom (16 sur 41) ;
     - **transcription en arrière-plan dès 0,2 s de silence**, touches dès 0,3 s si tout le texte est une commande (`BareOptions.early_s`, `act_s`, `EarlyTranscription`) ; si l'on continue de parler, elle est annulée ; 39 sur 41 reconnues avec 0,2 s de silence, autant qu'avec 0,6 s ;

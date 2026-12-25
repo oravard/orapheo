@@ -321,6 +321,21 @@ def system_language() -> str:
     return language if language in SUPPORTED_LANGUAGES else "en"
 
 
+CLAUDE_CODE_MODES = ("auto", "acceptEdits")
+
+
+@dataclass
+class ClaudeCodeConfig:
+    """Work handed over by voice to the user's own Claude Code (agent/delegate.py)."""
+
+    # Off until asked for: the project's files go to Anthropic, on the user's own Claude plan.
+    enabled: bool = False
+    # Its permission mode, nobody answering it: "auto" (it judges each action) or "acceptEdits"
+    # (changes files, runs only the commands its own settings allow).
+    mode: str = "auto"
+    model: str = ""  # empty: the one chosen in Claude Code
+
+
 @dataclass
 class UpdateConfig:
     """New versions looked for on GitHub (update.py): the user is asked before installing."""
@@ -344,6 +359,7 @@ class Config:
     desktop: DesktopConfig = field(default_factory=DesktopConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
+    claude_code: ClaudeCodeConfig = field(default_factory=ClaudeCodeConfig)
     update: UpdateConfig = field(default_factory=UpdateConfig)
 
 

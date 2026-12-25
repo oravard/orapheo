@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from orapheo.agent import eu
+from orapheo.agent import delegate, eu
 from orapheo.agent.permissions import stricter_fallbacks
 from orapheo.agent.tools import ServerSpec, spec_from_entry
 from orapheo.agent.trust import (
@@ -119,6 +119,10 @@ PERMISSION_LEVELS = [
     ("allow", N_("autorisé")),
     ("confirm", N_("avec confirmation")),
     ("deny", N_("interdit")),
+]
+CLAUDE_CODE_MODE_LABELS = [
+    ("auto", N_("Automatique")),
+    ("acceptEdits", N_("Fichiers seulement")),
 ]
 BUILTIN_PROFILES = frozenset(PermissionsConfig().models)  # removing them would not last: defaults
 
@@ -1606,14 +1610,50 @@ class SettingsDialog(QDialog):
         row.addWidget(paste)
         row.addStretch()
         layout.addLayout(row)
+        layout.addSpacing(6)
+        layout.addWidget(self._claude_code_box())
         self._fill_servers()
         return page
+
+    def _claude_code_box(self) -> QWidget:
+        """Work handed over to the user's own Claude Code (agent/delegate.py)."""
+        box = QWidget()
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.claude_code = QCheckBox(tr("Confier des travaux de programmation à Claude Code"))
+        self.claude_code.setToolTip(
+            tr(
+                "« Demande à Claude de corriger ce bogue » : Claude Code, installé et connecté par vous, "
+                "travaille en arrière-plan dans le dossier du projet, et l'assistant annonce la fin à voix "
+                "haute. Les fichiers qu'il lit sont envoyés à Anthropic, et le travail compte dans votre "
+                "forfait Claude. Chaque travail vous est demandé avant ; il ne fait ni commit ni push."
+            )
+        )
+        self.claude_code_mode = _combo(list(CLAUDE_CODE_MODE_LABELS))
+        self.claude_code_mode.setToolTip(
+            tr(
+                "Automatique : Claude Code juge lui-même chacune de ses actions et lance les commandes "
+                "utiles (tests…). Fichiers seulement : il modifie les fichiers du projet, et ne lance que "
+                "les commandes déjà autorisées dans ses propres réglages."
+            )
+        )
+        row = QHBoxLayout()
+        row.addWidget(self.claude_code)
+        row.addWidget(self.claude_code_mode)
+        row.addStretch()
+        layout.addLayout(row)
+        self.claude_code.toggled.connect(self.claude_code_mode.setEnabled)
+        if not delegate.find_program():
+            missing = QLabel(tr("Claude Code n'est pas installé sur cet ordinateur."))
+            missing.setWordWrap(True)
+            layout.addWidget(missing)
+        return box
 
     def taken_server_names(self) -> set[str]:
         """Names a pasted server may not take: ours, the applications', those added."""
         from orapheo.agent.tasks import SERVER as TASKS
 
-        names = {*self._config.mcp.builtin, "assistant", TASKS, "agent", *CATALOG_BY_KEY}
+        names = {*self._config.mcp.builtin, "assistant", TASKS, delegate.SERVER, "agent", *CATALOG_BY_KEY}
         names |= {c.key for c in CONNECTORS}
         return names | {str(e.get("name", "")) for e in self._config.mcp.servers}
 
@@ -2564,6 +2604,9 @@ class SettingsDialog(QDialog):
         self.confirm_power.setChecked(c.permissions.tools.get("power_action", "allow") != "allow")
         self.confirm_stop.setChecked(c.permissions.tools.get("signal_process", "allow") != "allow")
         self.confirm_irreversible.setChecked(c.permissions.confirm_irreversible)
+        self.claude_code.setChecked(c.claude_code.enabled)
+        _select(self.claude_code_mode, c.claude_code.mode)
+        self.claude_code_mode.setEnabled(c.claude_code.enabled)
         self._update_fallback_note()
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
@@ -2642,6 +2685,8 @@ class SettingsDialog(QDialog):
         c.permissions.tools["power_action"] = "confirm" if self.confirm_power.isChecked() else "allow"
         c.permissions.tools["signal_process"] = "confirm" if self.confirm_stop.isChecked() else "allow"
         c.permissions.confirm_irreversible = self.confirm_irreversible.isChecked()
+        c.claude_code.enabled = self.claude_code.isChecked()
+        c.claude_code.mode = self.claude_code_mode.currentData()
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
         c.desktop.tidy_up = self.tidy_up.isChecked()

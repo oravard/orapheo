@@ -58,6 +58,7 @@ from orapheo.agent.macros import (
     name_key,
     with_params,
 )
+from orapheo.agent.delegate import DELEGATE_TOOL
 from orapheo.agent.permissions import (
     ALWAYS_CONFIRM,
     IRREVERSIBLE_REASON,
@@ -114,6 +115,7 @@ from orapheo.userdirs import normalize, resolve_user_path, user_dirs
 
 if TYPE_CHECKING:
     from orapheo.agent.journal import ActionJournal
+    from orapheo.agent.delegate import Works
     from orapheo.agent.tasks import Scheduler
 
 log = logging.getLogger(__name__)
@@ -188,6 +190,14 @@ TASKS_RULE = (
 )
 
 
+DELEGATE_RULE = (
+    "\nClaude Code (« Claude ») est un autre assistant, qui programme seul en arrière-plan : "
+    "delegate_work seulement si l'utilisateur demande de lui confier un travail (« demande à Claude "
+    "de… »). Une consigne de plus, ou la réponse de l'utilisateur à une question que Claude Code vient de "
+    "poser : delegate_work avec follow=true. Après l'avoir lancé, dis seulement qu'il s'y met."
+)
+
+
 PLAN_RULE = (
     "\nUne demande en plusieurs actions (« ouvre…, puis…, ensuite…, et quand c'est fait… ») dont l'une "
     "modifie, crée ou envoie quelque chose, ou en trois actions ou plus : appelle d'abord plan_steps avec "
@@ -255,6 +265,7 @@ def system_prompt(
     unavailable: str = "",
     tidy: bool = False,
     text_files: bool = False,
+    delegate: bool = False,
     language: str = "fr",
 ) -> str:
     """French system prompt (``language``: the user's, answered in). The home folder is written
@@ -266,7 +277,8 @@ def system_prompt(
     ``macros``: the user's macros and how to make one (macros.macro_rule); ``system``: the
     operating system; ``unavailable``: what cannot be done on it yet (availability.py);
     ``tidy``: what is opened as a means is closed at the end (agent/tidy.py); ``text_files``:
-    it can write a text file (files server)."""
+    it can write a text file (files server); ``delegate``: it can hand work over to Claude Code
+    (agent/delegate.py)."""
     from orapheo.i18n import get_rules
 
     now = now or datetime.now()
@@ -280,6 +292,7 @@ def system_prompt(
         (SCREEN_RULE if screen else "")
         + (SELECTION_RULE if selection else "")
         + (TASKS_RULE if tasks else "")
+        + (DELEGATE_RULE if delegate else "")
         + (PLAN_RULE if plan else "")
         + (DOCUMENT_RULE if documents else "")
         + (TEXT_FILE_RULE if text_files else "")
@@ -525,6 +538,7 @@ class Agent:
         self._serial = 0  # requests run, for their identifier
         self.session_approvals: set[tuple[str, str]] = set()  # (model, tool) approved for the session
         self.scheduler: Scheduler | None = None  # deferred and repeated tasks (agent/tasks.py)
+        self.works: Works | None = None  # handed over to Claude Code (agent/delegate.py)
         self.macros = macros  # the user's macros (agent/macros.py); None: no macro tools
         self.last_actions: list[Action] = []  # of the previous request: a macro can be made of them
         self.quick = quick  # frequent requests done without the model (agent/quick.py)
@@ -825,6 +839,7 @@ class Agent:
                 or system_prompt(
                     screen=self.hub.get("read_window") is not None,
                     tasks=self.hub.get(SCHEDULE_TOOL) is not None,
+                    delegate=self.hub.get(DELEGATE_TOOL) is not None,
                     selection=self.hub.get("get_selection") is not None,
                     commands=self.commands,
                     plan=bool(self.hub.tools),
@@ -1030,6 +1045,12 @@ class Agent:
             action.decision, action.result = INVALID, f"Outil inconnu : {call.name}"
         elif isinstance(target := self._target(tool, call.arguments), str):
             action.decision, action.result = INVALID, target  # refused before asking the user
+        elif (
+            call.name == DELEGATE_TOOL
+            and self.works is not None
+            and (refused := await self.works.prepare(call.arguments))
+        ):
+            action.decision, action.result = INVALID, refused  # else its folder is found: the question names it
         elif (refused := await self._unasked_save(tool, call.arguments)) or (
             refused := self._unaccepted(tool)
         ):

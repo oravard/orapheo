@@ -131,6 +131,9 @@ TOOL_LABELS = {
     "schedule_request": N_("demande programmée"),
     "list_tasks": N_("liste des tâches programmées"),
     "cancel_task": N_("annulation de tâche programmée"),
+    "delegate_work": N_("travail confié à Claude Code"),
+    "delegated_work_status": N_("état du travail de Claude Code"),
+    "stop_delegated_work": N_("arrêt de Claude Code"),
 }
 ACT_VERBS = {
     "cliquer": N_("cliquer sur"), "saisir": N_("saisir"), "remplacer": N_("remplacer"),
@@ -248,6 +251,7 @@ FAMILY_BY_SERVER = {
     "desktop": "Fenêtres, presse-papiers", "files": "Fichiers, documents",
     "documents": "Fichiers, documents", "web": "Web", "apps": "Lancement d'applications",
     "assistant": "Réglages de l'assistant", "tasks": "Tâches programmées",
+    "claude_code": "Claude Code",
     "processes": "Système", "system": "Système", "session": "Système",
 }  # fmt: skip
 MACRO_TOOLS = {"run_macro", "save_macro", "list_macros", "delete_macro", "save_quick_command"}
@@ -432,7 +436,9 @@ def action_label(action: Action | dict[str, Any]) -> str:
         return tr("{label} : toutes").format(label=label)
     if a["tool"] == "open_path" and args.get("path") and args.get("app"):
         return tr("{label} « {target} » avec {app}").format(label=label, target=args["path"], app=args["app"])
-    keys = ("message", "request", "path", "source", "project", "name", "window", "query", "folder", "to")
+    keys = (
+        "message", "request", "work", "path", "source", "project", "name", "window", "query", "folder", "to",
+    )  # fmt: skip
     value = next((args[k] for k in keys if args.get(k)), "")
     target = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
     return tr("{label} « {target} »").format(label=label, target=target) if target else label
@@ -481,6 +487,8 @@ POWER_VERBS = {
     "poweroff": N_("éteindre l'ordinateur"), "reboot": N_("redémarrer l'ordinateur"),
     "logout": N_("fermer la session"),
 }  # fmt: skip
+
+MAX_WORK_CHARS = 200  # of a work handed over, in its question: whole in the window
 
 PERMISSION_VERBS = {
     "allow": N_("autoriser sans confirmation"), "confirm": N_("demander confirmation pour"),
@@ -578,6 +586,13 @@ def action_request(action: Action | dict[str, Any]) -> str:
         return tr("envoyer le message en cours de rédaction") + (
             tr(" « {window} »").format(window=args["window"]) if args.get("window") else ""
         )
+    if tool == "delegate_work" and args.get("work"):  # its folder found before asking (delegate.py)
+        work = " ".join(str(args["work"]).split())
+        work = work if len(work) <= MAX_WORK_CHARS else work[:MAX_WORK_CHARS].rstrip() + "…"
+        said = N_("confier à Claude Code, dans « {folder} » : « {work} »")
+        if args.get("follow"):
+            said = N_("dire à Claude Code, dans « {folder} » : « {work} »")
+        return tr(said).format(folder=args.get("folder") or "?", work=work)
     if tool == "copy_path" and args.get("source") and args.get("destination"):
         return tr("copier « {source} » vers « {destination} »").format(
             source=args["source"], destination=args["destination"]

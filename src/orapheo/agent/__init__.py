@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from orapheo.agent import eu
+from orapheo.agent import delegate, eu
 from orapheo.agent.agent import Action, Agent, AgentResult, ConfirmCallback
 from orapheo.agent.availability import hidden_tools
 from orapheo.agent.conversation import Conversation
@@ -132,6 +132,12 @@ async def open_agent(
                     announce=controls.announce_task, submit=getattr(controls, "submit_task_request", None)
                 )
                 specs.append(ServerSpec(tasks.SERVER, "", instance=tasks.build_server(scheduler)))
+        works = None
+        if config.claude_code.enabled and hasattr(controls, "announce_task") and delegate.find_program():
+            works = delegate.Works(
+                announce=controls.announce_task, config=config.claude_code, language=config.language
+            )
+            specs.append(ServerSpec(delegate.SERVER, "", instance=delegate.build_server(works)))
         async with ToolHub(
             specs, call_timeout_s=config.mcp.call_timeout_s, hidden=hidden_tools(), trust=TrustStore()
         ) as hub:
@@ -167,10 +173,17 @@ async def open_agent(
 
             scheduler.attach(hub, level, agent.journal, agent.conversation)
             agent.scheduler = scheduler
+            if works is not None:
+                works.journal, works.conversation = agent.journal, agent.conversation
+                works.editor_state = lambda: hub.peek("vscode", "editor_state", {})
+                agent.works = works
+                works.opened()
             running = asyncio.create_task(scheduler.run(), name="scheduled-tasks")
             try:
                 yield agent
             finally:
+                if works is not None:
+                    await works.close()
                 running.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await running

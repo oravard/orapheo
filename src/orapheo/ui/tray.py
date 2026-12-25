@@ -651,6 +651,9 @@ class TrayApp(QObject):
         service = self.service
         if service is not None and service.busy():
             return False
+        works = getattr(service, "works", None)
+        if works is not None and works.running:
+            return False  # Claude Code would be stopped
         scheduler = getattr(service, "scheduler", None)
         if scheduler is not None:
             soon = time.time() + TASK_MARGIN_S

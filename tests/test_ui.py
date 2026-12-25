@@ -445,6 +445,15 @@ def test_settings_always_asked_and_stricter_fallbacks(qapp):
     assert not dialog.result_config().permissions.confirm_irreversible
 
 
+def test_settings_claude_code_off_until_asked(qapp):
+    dialog = SettingsDialog(Config(), microphones=[])
+    assert not dialog.claude_code.isChecked() and not dialog.claude_code_mode.isEnabled()
+    dialog.claude_code.setChecked(True)
+    assert dialog.claude_code_mode.isEnabled()
+    r = dialog.result_config().claude_code
+    assert r.enabled and r.mode == "auto"
+
+
 def test_confirm_dialog_says_why_and_hides_the_session_button_when_it_holds_once(qapp):
     from orapheo.agent.agent import Action
     from orapheo.agent.tools import Tool

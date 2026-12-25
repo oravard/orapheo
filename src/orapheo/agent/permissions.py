@@ -29,8 +29,9 @@ log = logging.getLogger(__name__)
 
 # Tools changing what the assistant may do (its model, that model's permissions): confirmed
 # every time, whatever the settings, and never approved for the session. Otherwise a model, or
-# a web page it reads, could grant itself more rights.
-ALWAYS_CONFIRM = frozenset({"set_model", "set_model_permission"})
+# a web page it reads, could grant itself more rights. So is a work handed over to Claude Code,
+# which then acts by itself (agent/delegate.py).
+ALWAYS_CONFIRM = frozenset({"set_model", "set_model_permission", "delegate_work"})
 
 Level = Literal["deny", "confirm", "allow"]
 LEVELS: tuple[Level, ...] = ("deny", "confirm", "allow")
@@ -133,8 +134,17 @@ ALWAYS_REASON = N_(
 )
 
 
+DELEGATE_REASON = N_(
+    "Confier un travail à Claude Code est toujours demandé, quels que soient les réglages : il modifie "
+    "les fichiers de ce dossier et y lance des commandes sans autre question. Ces fichiers sont envoyés "
+    "à Anthropic, et le travail compte dans votre forfait Claude."
+)
+
+
 def rule_reason(model: str, tool: str, category: str, risky: bool, source: Source) -> str:
     """« Le modèle X fait ses actions à risque avec confirmation (onglet Autorisations). »"""
+    if tool == "delegate_work":
+        return tr(DELEGATE_REASON)
     if tool in ALWAYS_CONFIRM:
         return tr(ALWAYS_REASON)
     if source == "global":

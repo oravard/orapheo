@@ -385,6 +385,16 @@ Décidé :
 
 **Plateformes.** Linux (paquets natifs des distributions) et Windows. Les logiciels installés en **Flatpak** ne sont pas visés (décision du 16 décembre 2026) : les distributions fournissent ces logiciels en paquets natifs.
 
+### 6.12 Travaux confiés à Claude Code [décidé et fait le 25 décembre 2026]
+
+L'assistant n'essaie pas de programmer lui-même un gros travail : il le confie au Claude Code de l'utilisateur (`agent/delegate.py`), qui travaille seul en arrière-plan dans le dossier d'un projet, et il en annonce la fin à voix haute.
+
+- **Désactivé par défaut** ; mode automatique (Claude Code juge ses actions) ou « fichiers seulement ».
+- **Toujours demandé avant**, avec le dossier et le travail, même à un modèle autorisé à tout ; jamais programmé d'avance.
+- Personne ne répond à Claude Code pendant le travail : ce qui demanderait un accord est refusé ; une décision à prendre arrête le travail, la question est dite, et la réponse le poursuit.
+- Ni commit, ni push, ni serveurs d'outils de l'utilisateur (messagerie, Drive…) ; réglages du dossier ignorés tant que l'utilisateur ne lui a pas fait confiance dans Claude Code.
+- Un travail à la fois ; quitter l'assistant l'arrête, ce qui est dit au démarrage suivant.
+
 ## 7. Interface
 
 - **Icône dans la barre système** (SNI, compatible COSMIC), dont l'aspect reflète l'état (§4.2), avec un menu : état, dictée et commandes actives / en pause, mode de ponctuation, mains libres, réponses à voix haute, nouvelle conversation, tâches programmées (une entrée par tâche, annuler, tout annuler), journal des actions, configuration, relancer (après une erreur), quitter.
