@@ -61,7 +61,7 @@ class FakeInjector:
 class FakeRunner:
     instances: ClassVar[list["FakeRunner"]] = []
 
-    def __init__(self, config, *, confirm=None, on_event=None, controls=None):
+    def __init__(self, config, *, confirm=None, on_event=None, controls=None, indicator=None):
         self.confirm, self.submitted = confirm, []
         self.started = self.stopped = False
         FakeRunner.instances.append(self)

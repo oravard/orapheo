@@ -508,10 +508,11 @@ def test_settings_desktop(qapp):
     dialog.read_windows.setChecked(False)
     assert dialog.never_read.isEnabled()  # also for the window in front given with a request
     dialog.window_context.setChecked(False)
+    dialog.show_activity.setChecked(False)
     assert not dialog.never_read.isEnabled()
     r = dialog.result_config()
     assert r.desktop.apps == {"browser": "system"} and not r.desktop.read_windows
-    assert not r.desktop.window_context
+    assert not r.desktop.window_context and not r.desktop.show_activity
     assert r.desktop.never_read == ["keepassxc", "Bitwarden"]
     assert r.permissions.tools["read_window"] == "allow"
     assert "L'assistant lit ses fenêtres et agit dedans" not in dialog.app_status["browser"].text()

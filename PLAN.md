@@ -689,6 +689,19 @@ Décisions (3 décembre 2026) :
 - ⬜ **3.45 Forfait ChatGPT comme fournisseur du modèle** (piste retenue le 25 décembre 2026, à étudier) : « Sign in with ChatGPT » d'OpenAI ouvre l'usage du forfait aux projets libres et aux projets personnels locaux, par l'API Responses ; l'assistant garderait ses outils et ses confirmations ; intérêt surtout pour qui a déjà ce forfait et ne veut pas créer de clé ;
   - à vérifier : appel d'outils (indispensable), modèles offerts, disponibilité en Europe, compatibilité avec le futur compte Orapheo payant (applications payantes ou hébergées : accès à demander) ; notre client parle l'API « chat completions », un adaptateur serait à écrire ;
 - ⬜ **3.46 Orapheo comme serveur MCP** (piste retenue le 25 décembre 2026, après 3.44 et si le besoin apparaît) : donner à Claude Code ce qu'il n'a pas : parler à l'utilisateur et l'écouter loin de l'écran, agir sur les fenêtres sous Wayland, avec les confirmations de l'assistant ; pas les fichiers ni les commandes, qu'il a déjà ;
+- 🔄 **3.47 Voir dans quelle fenêtre l'assistant travaille** (idée de l'utilisateur, 25 décembre 2026 : une fenêtre qui bouge sans qu'on sache qui agit) :
+  - ✅ **1re version écrite le 25 décembre 2026, Linux** (`desktop/indicator.py`, dessin par `desktop/overlay.py --frame`) : cadre autour de la fenêtre et étiquette en bas, « Orapheo lit » (bleu), « Orapheo agit » (orange), « Orapheo attend votre accord » (violet) ; la souris passe au travers ; case « Entourer la fenêtre où l'assistant travaille » de l'onglet Bureau (`[desktop] show_activity`, cochée par défaut) ;
+  - règles :
+    - seulement si la fenêtre concernée est **au premier plan** : le dessin passe au-dessus de tout, il tromperait sur une fenêtre recouverte ;
+    - le cadre suit la fenêtre, disparaît si l'utilisateur passe à une autre, et reste au moins 1,2 s ;
+    - la question de confirmation n'est jamais recouverte ; une question sans rapport avec une fenêtre (mettre un fichier à la corbeille) n'en entoure aucune ;
+    - une lecture refusée n'est pas annoncée comme faite ;
+  - fenêtre visée : celle de l'outil (nom donné, premier plan, ou dernière lue pour un clic) ; navigateur pour le web, Thunderbird ou Gmail pour le courrier, fenêtre de l'application pour les applications pilotées ;
+  - une action n'attend jamais l'indicateur ; programme de dessin gardé prêt 5 min après une demande (environ 45 à 60 Mo) ;
+  - vérifié sur captures dans des sessions invisibles KDE, COSMIC et GNOME ; de bout en bout sous KDE avec les vrais outils et un modèle simulé (lecture, puis clic) ;
+  - ✅ **validé par l'utilisateur** le 25 décembre 2026 (« très bien et très utile » : on sait ce que l'assistant fait, et dans quelle fenêtre) ;
+  - ⬜ suite possible, à décider avec l'utilisateur : entourer brièvement le bouton ou le champ visé (place connue depuis 3.41) ;
+  - ⬜ plusieurs écrans, Windows ; actions programmées directes (sans demande au modèle) et ouverture d'une application ou d'un fichier : pas de cadre pour l'instant ;
 - ⬜ **À vérifier et à ajouter en fin de projet** (l'utilisateur a d'autres idées à y joindre) :
   - à vérifier : applications recommandées jamais essayées (Calc : 3.37, Impress : 3.38) ;
   - limites connues : applications COSMIC (Fichiers, Éditeur, Terminal) absentes du bus d'accessibilité ; OnlyOffice illisible ; WordCraft (AccessKit) lu pour ses boutons seulement, pas le texte du document ; VSCodium lu par pages de 500 lignes autour du curseur (« à la fin » = fin de la page) ; un programme Chromium ou Electron lancé hors de l'assistant peut demander une relance, et VSCodium son mode « lecteur d'écran » (Maj+Alt+F4) ;

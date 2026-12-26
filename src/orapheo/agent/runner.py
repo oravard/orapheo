@@ -22,7 +22,7 @@ from typing import Any
 
 from orapheo.agent.agent import Action, Agent, AgentResult, EventCallback
 from orapheo.agent.ticket import RequestWithdrawn, Ticket
-from orapheo.agent.tools import Tool
+from orapheo.agent.tools import Tool, reads_only
 from orapheo.config import Config
 
 from orapheo.translations import tr
@@ -53,6 +53,7 @@ class AgentRunner:
         opener: Callable[..., Any] = _default_opener,
         confirm_timeout_s: float = CONFIRM_TIMEOUT_S,
         controls: Any = None,
+        indicator: Any = None,
     ) -> None:
         self.config = config
         self.agent: Agent | None = None
@@ -61,6 +62,7 @@ class AgentRunner:
         self._on_event = on_event
         self._opener = opener
         self._controls = controls  # the service: its settings can be changed by voice
+        self._indicator = indicator  # shows the window worked in (desktop/indicator.py)
         self.confirm_timeout_s = confirm_timeout_s
         self._loop = asyncio.new_event_loop()
         self._queue: asyncio.Queue[tuple[str, DoneCallback, dict | None, Ticket, str] | None] | None = None
@@ -97,6 +99,7 @@ class AgentRunner:
         if self._thread.is_alive():
             log.warning("Agent thread did not stop in time")
         self._thread = None
+        self._indicate("stop")
 
     def submit(
         self,
@@ -169,8 +172,10 @@ class AgentRunner:
                     if ticket.stopped:  # before it started
                         result = self._stopped(ticket, request, voice)
                     else:
+                        self._indicate("begin")
                         result = await self._handle(stack, request, voice, ticket, desktop)
                 finally:
+                    self._indicate("end")
                     self.busy = False
                     with self._tickets_lock:
                         self._tickets.discard(ticket)
@@ -239,7 +244,29 @@ class AgentRunner:
         result.cancelled = True
         return result
 
+    def _indicate(self, what: str, *args: Any, **kwargs: Any) -> None:
+        """Tell the indicator, which never waits and never makes a request fail."""
+        if self._indicator is not None:
+            try:
+                getattr(self._indicator, what)(*args, **kwargs)
+            except Exception:
+                log.exception("Window indicator failed")
+
+    def _indicate_action(self, kind: str, action: Action) -> None:
+        if self._indicator is None or self.agent is None:
+            return
+        hub = self.agent.hub
+        spec = next((s for s in getattr(hub, "specs", []) if s.name == action.server), None)
+        tool = next((t for t in hub.tools if t.name == action.tool), None)
+        reads = tool is not None and (
+            tool.read_only
+            or (spec is not None and reads_only(spec, hub.server_name(tool.name), action.arguments))
+        )
+        application = spec if spec is not None and spec.outside else None
+        self._indicate("event", kind, action, application, reads=reads)
+
     def _event(self, kind: str, action: Action) -> None:
+        self._indicate_action(kind, action)
         if self._on_event is not None:
             try:
                 self._on_event(kind, action)
@@ -249,6 +276,13 @@ class AgentRunner:
     async def _ask(self, action: Action, tool: Tool) -> str:
         if self._confirm is None:
             return "no"
+        self._indicate("asking", True)
+        try:
+            return await self._answer(action, tool)
+        finally:
+            self._indicate("asking", False)
+
+    async def _answer(self, action: Action, tool: Tool) -> str:
         future = self._confirm(self._request, action, tool)
         self._confirmation = future
         try:

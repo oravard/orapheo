@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import os
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -1435,6 +1436,17 @@ class SettingsDialog(QDialog):
             )
         )
         used_layout.addWidget(self.tidy_up)
+        self.show_activity = QCheckBox(tr("Entourer la fenêtre où l'assistant travaille"))
+        self.show_activity.setToolTip(
+            tr(
+                "Pendant une demande, un cadre et une étiquette sur la fenêtre au premier plan : "
+                "« Orapheo lit », « Orapheo agit » ou « Orapheo attend votre accord ». La souris passe "
+                "au travers. Une fenêtre cachée par une autre n'est pas entourée. Sous GNOME, il faut "
+                "l'extension Window Calls."
+            )
+        )
+        self.show_activity.setVisible(sys.platform == "linux")
+        used_layout.addWidget(self.show_activity)
         layout.addStretch()
         return page
 
@@ -2611,6 +2623,7 @@ class SettingsDialog(QDialog):
         self.hide_tabs.setChecked(c.desktop.hide_background_tabs)
         self.window_context.setChecked(c.desktop.window_context)
         self.tidy_up.setChecked(c.desktop.tidy_up)
+        self.show_activity.setChecked(c.desktop.show_activity)
         self.never_read.setText(", ".join(c.desktop.never_read))
         self.buttons_only.setText(", ".join(c.desktop.buttons_only))
         for key, combo in self.app_choices.items():
@@ -2690,6 +2703,7 @@ class SettingsDialog(QDialog):
         c.desktop.hide_background_tabs = self.hide_tabs.isChecked()
         c.desktop.window_context = self.window_context.isChecked()
         c.desktop.tidy_up = self.tidy_up.isChecked()
+        c.desktop.show_activity = self.show_activity.isChecked()
         c.desktop.never_read = [p.strip() for p in self.never_read.text().split(",") if p.strip()]
         c.desktop.buttons_only = [p.strip() for p in self.buttons_only.text().split(",") if p.strip()]
         c.desktop.apps = {

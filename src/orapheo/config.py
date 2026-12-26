@@ -227,6 +227,8 @@ class DesktopConfig:
     # What a request opens only as a means (a search's tab, a page read) closed at its end
     # (agent/tidy.py); what the user wants to see stays.
     tidy_up: bool = True
+    # A frame around the window the assistant reads, acts in or asks about (desktop/indicator.py).
+    show_activity: bool = True
     # Applications driven through their own tools (connectors.py) in their window rather than
     # without one: their keys (« wordcraft »). Experimental: needs the application's agents on.
     app_windows: list[str] = field(default_factory=list)

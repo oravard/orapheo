@@ -258,9 +258,16 @@ class DictationService:
         )
         if self._command_hotkey is not None or config.wake.enabled:
             from orapheo.agent.runner import AgentRunner
+            from orapheo.desktop import indicator
 
             confirm = self._confirming if self._confirm is not None else None
-            self.agent = AgentRunner(config, confirm=confirm, on_event=self._on_agent_event, controls=self)
+            self.agent = AgentRunner(
+                config,
+                confirm=confirm,
+                on_event=self._on_agent_event,
+                controls=self,
+                indicator=indicator.create(lambda: self.config.desktop.show_activity),
+            )
             self.agent.start()  # the tool servers start in the background
             self.set_speech(config.tts.enabled)
 
