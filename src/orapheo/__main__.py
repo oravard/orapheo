@@ -164,6 +164,12 @@ def cmd_tray(args: argparse.Namespace) -> int:
     return run(args.config)
 
 
+def cmd_wizard(args: argparse.Namespace) -> int:
+    from orapheo.ui.wizard import run
+
+    return run(args.config)
+
+
 def cmd_transcribe(args: argparse.Namespace) -> int:
     from orapheo.audio import read_wav
     from orapheo.dictation.service import make_formatter
@@ -546,6 +552,9 @@ def main(argv: list[str] | None = None) -> int:
         "(a controlled test only: never among other people)",
     )
     p.set_defaults(func=cmd_tray)
+
+    p = sub.add_parser("wizard", help="the guide of the first launch, explained aloud (being written)")
+    p.set_defaults(func=cmd_wizard)
 
     p = sub.add_parser("transcribe", help="transcribe WAV files (16 kHz mono)")
     p.add_argument("files", nargs="+", type=Path)

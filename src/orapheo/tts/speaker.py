@@ -25,6 +25,7 @@ from typing import Protocol
 import numpy as np
 
 from orapheo.audio import devices
+from orapheo.audio.wav import StreamResampler
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ class Speaker:
         self.prepare = prepare
         self.output_device = output_device
         self.error = ""  # why the engine could not be loaded
+        self.failure = ""  # why the last text was not read (an output that refuses it…)
         self.ready = threading.Event()  # loaded (or failed: see error)
         self._clock = clock
         self._jobs: queue.Queue[tuple[str, bool] | None] = queue.Queue()  # (text, filler)
@@ -90,6 +92,8 @@ class Speaker:
         self._output = None  # the open audio output (sounddevice OutputStream)
         self._output_lock = threading.Lock()
         self._opened_at = float("-inf")
+        self._asked_rate = 0  # the engine's when it was opened
+        self._rate = 0  # of the open output: the engine's, or its own when it refuses that one
         self._latency = 0.0  # of the open output (s): what it was given is heard this much later
         self._last_pull = float("-inf")  # the output last asked for audio
         self._hold_until = float("-inf")  # the output stays open until then (and while in use)
@@ -213,8 +217,10 @@ class Speaker:
                 self._busy, self._filler = True, filler
             try:
                 self._speak(text)
-            except Exception:
+                self.failure = ""
+            except Exception as exc:
                 log.exception("Reading aloud failed")
+                self.failure = str(exc) or type(exc).__name__
             finally:
                 with self._jobs_lock:
                     self._busy = self._filler = False
@@ -231,12 +237,13 @@ class Speaker:
             time.sleep(WAKE_LEAD_S)
         with self._lock:
             if self._clock() >= self._signal_until:  # no tone: a short silence first
-                self._buffer.append(np.zeros(int(LEAD_S * self.engine.sample_rate), dtype=np.float32))
+                self._buffer.append(np.zeros(int(LEAD_S * self._rate), dtype=np.float32))
         quiet: list[np.ndarray] = []  # silence so far at the end: played only if sound follows
+        resample = StreamResampler(self._rate)
         for chunk in self.engine.stream(spoken, self._stop):
             if self._stop.is_set():
                 break
-            chunk = np.asarray(chunk, dtype=np.float32).reshape(-1)
+            chunk = resample(np.asarray(chunk, dtype=np.float32).reshape(-1), self.engine.sample_rate)
             loud = np.flatnonzero(np.abs(chunk) >= SILENT_LEVEL)
             if not len(loud):
                 quiet.append(chunk)
@@ -246,7 +253,7 @@ class Speaker:
                 self._buffer.extend([*quiet, chunk[:end]])
                 self._signal_until = float("-inf")  # the speech follows the tone
             quiet = [chunk[end:]] if end < len(chunk) else []
-        kept = int(TAIL_KEPT_S * self.engine.sample_rate)
+        kept = int(TAIL_KEPT_S * self._rate)
         if quiet and kept and not self._stop.is_set():
             with self._lock:
                 self._buffer.append(np.concatenate(quiet)[:kept])
@@ -278,20 +285,13 @@ class Speaker:
     def _open_output(self) -> float:
         """Open the audio output if needed (it then plays silence until there is speech).
         Returns when it was opened."""
-        import sounddevice as sd
-
         with self._output_lock:
             rate = self.engine.sample_rate
-            if self._output is not None and self._output.samplerate != rate:
+            if self._output is not None and self._asked_rate != rate:
                 self._close_locked()
             if self._output is None:
-                stream = sd.OutputStream(
-                    samplerate=rate,
-                    channels=1,
-                    dtype="float32",
-                    device=self.output_device,
-                    callback=self._callback,
-                )
+                stream, self._rate = self._new_stream(rate)
+                self._asked_rate = rate
                 devices.opened()  # the list of devices is not read again while it is open
                 try:
                     stream.start()
@@ -303,6 +303,29 @@ class Speaker:
                 self._last_pull = self._opened_at  # (its first request comes a little later)
                 log.debug("Audio output opened")
             return self._opened_at
+
+    def _new_stream(self, rate: int):
+        """(stream, its rate). An output chosen by its name takes one rate only (PipeWire's JACK:
+        48 kHz; WASAPI: the device's own), and the voices have another: it is then opened at its
+        own, and the voice brought to it."""
+        import sounddevice as sd
+
+        device = devices.find_output(self.output_device)
+
+        def opened(rate: int):
+            return sd.OutputStream(
+                samplerate=rate, channels=1, dtype="float32", device=device, callback=self._callback
+            )
+
+        try:
+            return opened(rate), rate
+        except Exception:
+            if device is None:
+                raise
+            own = int(sd.query_devices(device, "output")["default_samplerate"])
+            if own == rate:
+                raise
+            return opened(own), own
 
     def _close_if_quiet(self) -> None:
         """Close the output once nothing is read, nothing waits and it has been quiet."""
@@ -375,7 +398,7 @@ class Speaker:
 
     def _tone(self, start: int, count: int) -> np.ndarray:
         hz, db = self.wake_signal
-        rate = self.engine.sample_rate
+        rate = self._rate
         n = np.arange(start, start + count, dtype=np.float64)
         fade = np.minimum(1.0, n / (SIGNAL_FADE_S * rate))
         return (10 ** (db / 20) * fade * np.sin(2 * np.pi * hz * n / rate)).astype(np.float32)

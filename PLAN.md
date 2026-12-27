@@ -673,7 +673,7 @@ Décisions (3 décembre 2026) :
     - conversation reprise ensuite par son identifiant (`--resume`) ;
     - résumé à dire obtenu à part (`--json-schema`, champs `spoken` et `status`) ;
     - **arrêt** : `interrupt` arrête Claude mais laisse finir une commande passée en arrière-plan ; SIGTERM au programme arrête aussi celle-ci ;
-  - ✅ **1re version écrite le 25 décembre 2026** (mode automatique par défaut, choix de l'utilisateur ; **essai à la voix à faire**, non commité) : `agent/delegate.py`, outils `delegate_work` (`follow` : suite du dernier travail), `delegated_work_status`, `stop_delegated_work` ; section `[claude_code]` (`enabled`, `mode`, `model`) ; case et liste en bas de l'onglet « Applications pilotées » ;
+  - ✅ **1re version écrite le 25 décembre 2026** (mode automatique par défaut, choix de l'utilisateur ; commitée, c1f9fa8) : `agent/delegate.py`, outils `delegate_work` (`follow` : suite du dernier travail), `delegated_work_status`, `stop_delegated_work` ; section `[claude_code]` (`enabled`, `mode`, `model`) ; case et liste en bas de l'onglet « Applications pilotées » ;
     - options **documentées** seulement, un lancement par consigne (`--permission-prompts none`, `--json-schema`, `--resume`) : ni protocole `stdio` (documenté seulement à travers la bibliothèque officielle), ni cette bibliothèque (160 Mo) ;
     - dossier trouvé avant la question, pour qu'elle le nomme : nom du projet (dossiers de projets, et dossiers déjà ouverts dans Claude Code), chemin, ou dossier ouvert dans VSCodium ; jamais tout le dossier personnel ;
     - toujours demandé (`ALWAYS_CONFIRM`), même à un modèle autorisé à tout ;
@@ -681,7 +681,7 @@ Décisions (3 décembre 2026) :
     - ni commit ni push (refusés par Claude Code, vérifié en demandant un commit) ; sans les serveurs d'outils de l'utilisateur ; réglages du dossier ignorés s'il n'a pas été approuvé dans Claude Code ;
     - un travail à la fois, consignes de plus gardées pour la suite ; arrêt avec ses commandes ; pas de relance de mise à jour pendant un travail ; interruption dite au démarrage suivant ;
   - vérifié avec le vrai Claude Code à travers l'agent (projet jetable) : correction en 7 s, suite en 6 s, arrêt ; choix des outils : 21 sur 21 (7 demandes, DeepSeek, Haiku et Nemotron super) ;
-  - ⬜ essai par l'utilisateur : « demande à Claude de… » avec le projet ouvert dans VSCodium, puis nommé ; une question de Claude ; « où en est Claude ? » ; « arrête Claude » ;
+  - ✅ **essayé à la voix par l'utilisateur** (retour du 26 décembre 2026 : « ça a bien fonctionné » ; cas essayés non précisés) ; à surveiller à l'usage : une question de Claude, « où en est Claude ? », « arrête Claude » ;
   - ⬜ annoncer la fin d'une session ouverte par l'utilisateur lui-même (hook `Stop`, qui donne le dernier message : vérifié en `-p`, pas dans VSCodium) ; à activer session par session, car il se déclenche à chaque réponse ;
   - ⬜ Windows : écrit (arrêt par `taskkill`), jamais essayé ;
   - limites : enregistrer les réglages de l'assistant arrête le travail en cours ; fichiers modifiés par une commande absents de la liste ; message de limite du forfait reconnu à son texte, jamais vu en vrai ;
@@ -700,7 +700,7 @@ Décisions (3 décembre 2026) :
   - une action n'attend jamais l'indicateur ; programme de dessin gardé prêt 5 min après une demande (environ 45 à 60 Mo) ;
   - vérifié sur captures dans des sessions invisibles KDE, COSMIC et GNOME ; de bout en bout sous KDE avec les vrais outils et un modèle simulé (lecture, puis clic) ;
   - ✅ **validé par l'utilisateur** le 25 décembre 2026 (« très bien et très utile » : on sait ce que l'assistant fait, et dans quelle fenêtre) ;
-  - ⬜ suite possible, à décider avec l'utilisateur : entourer brièvement le bouton ou le champ visé (place connue depuis 3.41) ;
+  - écarté par l'utilisateur (26 décembre 2026) : entourer aussi le bouton visé ; par un serveur MCP, l'action ne correspond souvent à aucun bouton, le contour manquerait donc la plupart du temps ;
   - ⬜ plusieurs écrans, Windows ; actions programmées directes (sans demande au modèle) et ouverture d'une application ou d'un fichier : pas de cadre pour l'instant ;
 - ⬜ **À vérifier et à ajouter en fin de projet** (l'utilisateur a d'autres idées à y joindre) :
   - à vérifier : applications recommandées jamais essayées (Calc : 3.37, Impress : 3.38) ;
@@ -864,7 +864,7 @@ Décisions (3 décembre 2026) :
     - **rejoué en temps réel** sur Jason (vrai code, modèle int8_float16, sans la seconde chance au son) : 38 sur 40 ; touches 0,42 s après la fin de la parole pour les trois quarts (31), ~0,9 s pour les autres ; fausses alarmes : aucune sur 236 énoncés transcrits parmi les 912 que donnerait en plus une pause de 0,2 ou 0,3 s ;
     - trace : `after_s` (délai ressenti), `stt_s`, `alerted`, `cut_short` (parole aussitôt après : une phrase, peut-être), et une ligne de `orapheo journal --stats` ; à garder pour des touches sans danger : pour copier ou coller, une pause plus longue ;
   - ⬜ essai à la voix (ce PC, puis Jason par la 0.2.3) : dans un long document ou une page web, « plus bas », « plus haut » en veille et juste après une réponse ; à surveiller : les deux PC de la même pièce réagissent ensemble ; plus tard : copier, coller, sauver (plus risqués), commandes rapides « sans prénom », l'aide-mémoire qui les cite ;
-- ⬜ **Assistant de premier lancement** (SPEC §10, précisé le 9 décembre 2026) : pages successives (dépendances, langue et micro avec son test, transcription, voix et clé OpenRouter, prénom et enregistrement de la voix, premiers essais guidés), chaque page expliquée à voix haute par la voix locale (que l'on peut couper), étapes passables et reprises plus tard depuis le menu.
+- 🔄 **Assistant de premier lancement** (SPEC §10) : **plan détaillé et avancement : [starting_wizard_plan.md](starting_wizard_plan.md)** (validé par l'utilisateur le 26 décembre 2026) ; ✅ pages 1 et 2 écrites, essayées le 27 décembre 2026 et corrigées (phrases enregistrées et voix fabriquée mieux expliquées, case où taper une phrase à faire lire, voix anglaise Anna au lieu de Javert), ✅ validées par l'utilisateur le même jour (essai : `uv run python scripts/try_wizard.py`) ; Cosette reste la voix anglaise par défaut d'Orapheo ; ⬜ suite : pages micro et transcription ; idée de l'utilisateur : le guide explique tout à voix haute, donc le son et la voix locale d'abord, puis le choix de la voix (OpenRouter ou Azure), le micro, la transcription, la dictée, les commandes, ce que l'assistant peut voir, le mains libres, et les petites questions à la fin.
 
 ## Étape 5 — Portage Windows 🔄
 

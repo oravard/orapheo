@@ -1,0 +1,5 @@
+Sentences read by Pocket TTS (Kyutai; code MIT, model CC BY 4.0), recorded by scripts/record_wizard.py.
+
+fr/  voice "estelle", Kyutai (unmute-prod-website), CC0
+en/  voice "anna", speaker p228 of the CSTR VCTK Corpus (University of Edinburgh), CC BY 4.0,
+     https://creativecommons.org/licenses/by/4.0/ : speech synthesized from this speaker's voice

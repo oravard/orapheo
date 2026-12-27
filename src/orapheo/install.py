@@ -461,6 +461,20 @@ def _groups() -> set[str]:
     return {grp.getgrgid(g).gr_name for g in os.getgroups()}
 
 
+def session_to_reopen() -> bool:
+    """The user was put in the ``input`` group during this session: the keyboard can only be read
+    once it is closed and opened again."""
+    if not sys.platform.startswith("linux"):
+        return False
+    import getpass
+    import grp
+
+    try:
+        return getpass.getuser() in grp.getgrnam("input").gr_mem and "input" not in _groups()
+    except (KeyError, OSError):
+        return False
+
+
 def _microphone_check(config: Config) -> Check:
     try:
         import sounddevice as sd

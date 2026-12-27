@@ -276,9 +276,10 @@ def test_without_a_desktop_the_frame_s_program_says_so(tmp_path):
 
 
 def test_the_frame_drawn():
-    from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from PySide6.QtWidgets import QApplication
 
-    app = QGuiApplication.instance() or QGuiApplication([])
+    app = QApplication.instance() or QApplication([])  # the next tests' windows need this kind
     image = QImage(400, 300, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(0)
     painter = QPainter(image)

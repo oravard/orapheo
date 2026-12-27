@@ -461,3 +461,51 @@ def test_zeros_of_a_remote_desktop_microphone_leave_the_stream_open(open_mic, mo
         assert not rec.check()
     rec.clock.t += 2.5  # no audio block at all: opened again
     assert rec.check() and len(OpenStream.instances) == 2
+
+
+def _outputs(monkeypatch, names, platform="linux"):
+    import sys
+    import types
+
+    from orapheo.audio import devices
+
+    listed = [
+        {"name": name, "hostapi": api, "max_output_channels": 2, "max_input_channels": 0}
+        for name, api in names
+    ]
+
+    def query_devices(name=None, kind=None):
+        if name is None:
+            return listed
+        found = [d for d in listed if name in d["name"]]
+        if len(found) != 1:
+            raise ValueError("none or several")
+        return found[0]
+
+    fake = types.SimpleNamespace(
+        query_devices=query_devices,
+        query_hostapis=lambda: [{"name": n} for n in ("MME", "Windows DirectSound", "Windows WASAPI")],
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    monkeypatch.setattr(devices.sys, "platform", platform)
+    return devices
+
+
+def test_outputs_offered(monkeypatch):
+    devices = _outputs(
+        monkeypatch,
+        [("HDA NVidia: HDMI 0 (hw:0,3)", 0), ("hdmi", 0), ("pipewire", 0), ("default", 0),
+         ("Speaker", 1), ("HDMI / DisplayPort 1", 1), ("PortAudio", 1)],
+    )  # fmt: skip
+    assert devices.output_names() == ["Speaker", "HDMI / DisplayPort 1"]
+    assert devices.find_output("Speaker") == "Speaker"
+    assert devices.find_output("Headphones unplugged") is None  # the default one, not silence
+    assert devices.find_output(None) is None
+
+
+def test_outputs_offered_once_on_windows(monkeypatch):
+    names = [("Haut-parleurs (Razer Seiren V3 Mi", 0), ("Haut-parleurs (Razer Seiren V3 Mini)", 1),
+             ("Haut-parleurs (Razer Seiren V3 Mini)", 2)]  # fmt: skip
+    devices = _outputs(monkeypatch, names, "win32")
+    assert devices.output_names() == ["Haut-parleurs (Razer Seiren V3 Mini)"]
+    assert devices.find_output("Haut-parleurs (Razer Seiren V3 Mini)") == 1

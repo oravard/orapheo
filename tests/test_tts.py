@@ -255,6 +255,42 @@ def test_output_still_frozen_abandons_the_reading(card, monkeypatch):
     speaker.close()
 
 
+def test_output_chosen_by_name_that_takes_its_own_rate_only(card, monkeypatch):
+    """PipeWire's JACK outputs take 48 kHz only: opened so, the voice brought to it."""
+
+    def output(samplerate, **kw):
+        if samplerate != 48000:
+            raise OSError("Invalid sample rate")
+        return FakeOutput(samplerate, **kw)
+
+    fake = types.SimpleNamespace(
+        OutputStream=output, query_devices=lambda *a: {"name": "Casque", "default_samplerate": 48000.0}
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    speaker = Speaker(FakeEngine(), output_device="Casque")
+    speaker.start()
+    speaker.say("bonjour")
+    assert wait_for(lambda: sum(int((b > 0.4).sum()) for b in card.played) > 4700)  # twice the samples
+    assert wait_for(lambda: not speaker.busy)
+    assert card.opened[0].samplerate == 48000 and speaker.failure == ""
+    speaker.say("encore")
+    assert wait_for(lambda: len(speaker.engine.texts) == 2)
+    assert len(card.opened) == 1  # the same output, not opened again for its rate
+    speaker.close()
+
+
+def test_output_that_refuses_everything_is_told(monkeypatch):
+    def broken(**kw):
+        raise OSError("no audio device")
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=broken))
+    speaker = Speaker(FakeEngine())
+    speaker.start()
+    speaker.say("bonjour")
+    assert wait_for(lambda: speaker.failure == "no audio device")
+    speaker.close()
+
+
 def test_wake_output_failure_is_harmless(monkeypatch):
     import types
 

@@ -1,0 +1,103 @@
+"""Try the guide of the first launch as on a computer where nothing was ever installed.
+
+    uv run python scripts/try_wizard.py             # a new environment, then the guide
+    uv run python scripts/try_wizard.py --again     # the same one: the guide starts where it stopped
+    uv run python scripts/try_wizard.py --no-voice  # without the local voice installed
+    uv run python scripts/try_wizard.py --remove    # delete it
+
+Everything is in one folder (``~/orapheo-essai-guide``): a Python environment made by uv, the
+settings, the keys, the models. The user's own Orapheo, its settings and its models are neither
+read nor changed, and it may run meanwhile. The Python packages come from uv's cache when they are
+there (``--no-cache``: downloaded again too, about 1 GB); the models are always downloaded.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FOLDER = Path.home() / "orapheo-essai-guide"
+MARK = "made-by-try_wizard"  # only a folder made here is ever deleted
+WINDOWS = os.name == "nt"
+
+
+def environment(folder: Path) -> dict[str, str]:
+    """The current environment, with every folder of Orapheo and of the models moved."""
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith(("ORAPHEO_", "AIVC_", "HF_", "HUGGINGFACE_")) and name != "VIRTUAL_ENV"
+    }
+    for name in ("CONFIG", "STATE", "DATA", "CACHE"):
+        env[f"XDG_{name}_HOME"] = str(folder / name.lower())
+    env["HF_HOME"] = str(folder / "models")
+    env["ORAPHEO_WIZARD_TRIAL"] = "1"
+    return env
+
+
+def remove(folder: Path) -> None:
+    if not folder.exists():
+        return
+    if not (folder / MARK).is_file():
+        sys.exit(f"{folder} n'a pas été créé par ce script : je n'y touche pas.")
+    shutil.rmtree(folder)
+    print(f"Supprimé : {folder}")
+
+
+def build(folder: Path, *, voice: bool, cache: bool) -> None:
+    folder.mkdir(parents=True)
+    (folder / MARK).write_text("scripts/try_wizard.py\n", encoding="utf-8")
+    python = folder / "python"
+    options = [] if cache else ["--no-cache"]
+    subprocess.run(["uv", "venv", "--quiet", "--python", "3.12", str(python)], check=True)
+    # the versions of the lock file, as the installer does
+    constraints = folder / "constraints.txt"
+    subprocess.run(
+        ["uv", "export", "--quiet", "--frozen", "--no-dev", "--all-extras", "--no-emit-project",
+         "--no-hashes", "--no-header", "--output-file", str(constraints)],
+        cwd=ROOT, check=True, stdout=subprocess.DEVNULL,
+    )  # fmt: skip
+    # built from the working tree, changes not committed included; not editable: a real installation
+    what = f"orapheo[tts] @ {ROOT.as_uri()}" if voice else f"orapheo @ {ROOT.as_uri()}"
+    subprocess.run(
+        ["uv", "pip", "install", *options, "--python", str(python), "--constraints", str(constraints),
+         "--reinstall-package", "orapheo", what],
+        cwd=ROOT, check=True,
+    )  # fmt: skip
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--folder", type=Path, default=FOLDER)
+    parser.add_argument("--again", action="store_true", help="keep what the last trial downloaded")
+    parser.add_argument("--no-voice", action="store_true", help="the local voice is not installed")
+    parser.add_argument("--no-cache", action="store_true", help="download the Python packages again")
+    parser.add_argument("--remove", action="store_true", help="delete the trial's folder")
+    parser.add_argument("--install-only", action="store_true", help="do not open the guide")
+    args = parser.parse_args()
+    folder = args.folder.expanduser().resolve()
+    if args.remove:
+        remove(folder)
+        return 0
+    if not (args.again and folder.exists()):
+        remove(folder)
+        print(f"Nouvel environnement dans {folder}…")
+        build(folder, voice=not args.no_voice, cache=not args.no_cache)
+    if args.install_only:
+        return 0
+    program = folder / "python" / ("Scripts/orapheo.exe" if WINDOWS else "bin/orapheo")
+    code = subprocess.run([str(program), "-v", "wizard"], env=environment(folder), cwd=folder).returncode
+    print("\nRouvrir le guide là où il s'est arrêté : uv run python scripts/try_wizard.py --again")
+    print("Tout supprimer : uv run python scripts/try_wizard.py --remove")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

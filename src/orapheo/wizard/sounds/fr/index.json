@@ -1,0 +1,16 @@
+{
+ "hello": "Bonjour, je suis Orapheo, votre assistant vocal.",
+ "guide": "Je vais vous guider à voix haute : vous n'avez rien à lire.",
+ "hear-me": "Si vous m'entendez, cliquez sur le bouton « Oui, j'entends ».",
+ "hear-me-now": "Et maintenant, est-ce que vous m'entendez ?",
+ "session": "Avant de continuer, fermez votre session puis ouvrez-la de nouveau : l'accès au clavier, donné pendant l'installation, ne marchera qu'ensuite. Le guide reprendra ici.",
+ "short": "Parfait. En quelques mots, voici ce que je sais faire.",
+ "dictation": "D'abord, j'écris ce que vous dictez, dans toutes vos applications.",
+ "actions": "Ensuite, je réponds à vos questions, et j'agis à votre demande : ouvrir un document, chercher un fichier, lire vos mails.",
+ "control": "Vous gardez la main : je demande votre accord avant une action importante.",
+ "choice": "Et quand c'est possible, vous choisirez entre un traitement sur votre ordinateur et un service en ligne.",
+ "recorded-so-far": "Ce que vous entendez là, ce sont des phrases enregistrées à l'avance, comme sur un disque.",
+ "getting-ready": "Pendant ce temps, votre ordinateur se prépare à parler lui-même.",
+ "waiting": "Encore un peu de patience : votre ordinateur prendra la parole dès qu'il sera prêt.",
+ "failed": "Votre ordinateur n'a pas pu préparer sa voix. La raison est écrite dans cette fenêtre. Vous pouvez réessayer, ou continuer par écrit."
+}

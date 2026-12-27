@@ -51,6 +51,28 @@ def available() -> bool:
     return importlib.util.find_spec("pocket_tts") is not None
 
 
+def files(voice: str, language: str) -> list[tuple[str, str, str | None]]:
+    """What ``load()`` downloads the first time: (repository, file, revision), to download it
+    beforehand with its progress (wizard/download.py). Imports PyTorch: not on the interface's
+    thread."""
+    from pocket_tts.utils.config import CONFIGS_DIR, load_config
+    from pocket_tts.utils.utils import get_predefined_voice
+
+    name = LANGUAGES.get(language, "english")
+    config = load_config(CONFIGS_DIR / f"{name}.yaml")
+    addresses = [
+        config.flow_lm.lookup_table.tokenizer_path,
+        config.weights_path_without_voice_cloning,
+        get_predefined_voice(name, voice),
+    ]
+    found = []
+    for address in addresses:
+        path, _, revision = str(address).removeprefix("hf://").partition("@")
+        owner, repository, file = path.split("/", 2)
+        found.append((f"{owner}/{repository}", file, revision or None))
+    return found
+
+
 class PocketEngine:
     label = "Pocket TTS"
 

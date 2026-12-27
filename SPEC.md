@@ -457,15 +457,7 @@ Les interfaces de plateforme (raccourci, saisie) sont définies dès le départ 
 - **Linux, ensuite** : Flatpak ou AppImage (version processeur ou cloud, sans GPU).
 - **Windows** : `.exe` produit avec PyInstaller ou Nuitka.
 - **Modèles non inclus** dans le paquet : téléchargés au premier lancement, versions figées (Whisper, Smart Turn, encodeur de Whisper base, voix).
-- **Assistant de premier lancement** **[à faire]** (précisé le 9 décembre 2026) : une suite de pages (« wizard ») ouverte au premier lancement, et plus tard depuis le menu :
-  1. vérification des dépendances système (clavier virtuel, `/dev/uinput`, carte graphique, bibliothèques CUDA), avec les commandes à lancer ;
-  2. langue, puis micro avec son test (vumètre, §7) ;
-  3. transcription : moteur et modèle (téléchargement suivi) ;
-  4. voix des réponses, avec son test ; clé OpenRouter (lien pour en créer une) et modèle ;
-  5. prénom et enregistrement de la voix pour le réveil ; mains libres activé ou non ;
-  6. premiers essais guidés : une dictée, une commande, avec l'aide-mémoire.
-
-  **Une voix accompagne l'assistant** : dès que la synthèse locale est chargée (Pocket TTS, sans réseau), chaque page est expliquée à voix haute en quelques phrases (ce que fait l'assistant, à quoi sert l'étape), ce qui fait aussi entendre la voix ; un bouton la coupe, et tout reste écrit sur la page. Chaque étape peut être passée (valeurs par défaut) et reprise plus tard.
+- **Assistant de premier lancement** **[à faire]** (précisé le 9, puis le 26 décembre 2026) : une suite de pages ouverte au premier lancement, et plus tard depuis le menu, **expliquée à voix haute** ; tout reste aussi écrit, et un bouton coupe la voix. Ordre : son, voix locale, choix de la voix, micro, transcription, dictée, commandes, ce que l'assistant peut voir et faire, mains libres, petites questions. Les vérifications du système se font en silence et n'apparaissent que si quelque chose manque. Chaque étape peut être passée et reprise plus tard. Détail : [starting_wizard_plan.md](starting_wizard_plan.md).
 
 ## 11. Déroulé
 

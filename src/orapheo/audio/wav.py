@@ -36,20 +36,21 @@ def to_wav_bytes(audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
 
 
 class StreamResampler:
-    """Blocks of a stream at any rate to 16 kHz; one resampler kept per rate, so that no click
-    is heard at the blocks' boundaries."""
+    """Blocks of a stream at any rate to ``target`` (16 kHz); one resampler kept per rate, so that
+    no click is heard at the blocks' boundaries."""
 
-    def __init__(self) -> None:
+    def __init__(self, target: int = SAMPLE_RATE) -> None:
+        self.target = target
         self._resamplers: dict[int, object] = {}
 
     def __call__(self, chunk: np.ndarray, rate: int) -> np.ndarray:
-        if rate == SAMPLE_RATE:
+        if rate == self.target:
             return chunk
         import av
 
         resampler = self._resamplers.get(rate)
         if resampler is None:
-            resampler = av.AudioResampler(format="flt", layout="mono", rate=SAMPLE_RATE)
+            resampler = av.AudioResampler(format="flt", layout="mono", rate=self.target)
             self._resamplers[rate] = resampler
         frame = av.AudioFrame.from_ndarray(
             np.ascontiguousarray(chunk, dtype=np.float32)[None, :], format="flt", layout="mono"

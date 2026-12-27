@@ -42,9 +42,10 @@ def _play(kind: str, device: str | int | None) -> None:
         import sounddevice as sd
 
         data = tone(kind)
+        output = devices.find_output(device)
         devices.opened()  # the list of devices is not read again meanwhile
         try:
-            with sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", device=device) as stream:
+            with sd.OutputStream(samplerate=RATE, channels=1, dtype="float32", device=output) as stream:
                 stream.write(np.concatenate([data, np.zeros(int(0.05 * RATE), dtype=np.float32)]))
         finally:
             devices.closed()

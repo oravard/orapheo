@@ -1,0 +1,16 @@
+{
+ "hello": "Hello, I am Orapheo, your voice assistant.",
+ "guide": "I will guide you aloud: you have nothing to read.",
+ "hear-me": "If you can hear me, click the button “Yes, I hear you”.",
+ "hear-me-now": "And now, can you hear me?",
+ "session": "Before going on, log out, then log in again: the access to the keyboard, given during the installation, will only work afterwards. The guide will start again from here.",
+ "short": "Perfect. In a few words, here is what I can do.",
+ "dictation": "First, I write what you dictate, in all your applications.",
+ "actions": "Then, I answer your questions, and I act when you ask me to: open a document, look for a file, read your emails.",
+ "control": "You stay in control: I ask for your approval before an important action.",
+ "choice": "And whenever possible, you will choose between working on your computer and an online service.",
+ "recorded-so-far": "What you are hearing now are sentences recorded beforehand, as on a record.",
+ "getting-ready": "Meanwhile, your computer is getting ready to speak by itself.",
+ "waiting": "A little more patience: your computer will start speaking as soon as it is ready.",
+ "failed": "Your computer could not prepare its voice. The reason is written in this window. You can try again, or continue in writing."
+}

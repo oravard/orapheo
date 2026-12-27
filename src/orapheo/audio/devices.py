@@ -1,4 +1,4 @@
-"""Audio devices: the microphones offered, the one opened for a name, the list read again.
+"""Audio devices: the microphones and the outputs offered, the one opened for a name, the list read again.
 
 Windows shows each microphone several times, once per sound interface of PortAudio (MME,
 DirectSound, WASAPI, WDM-KS), under the same name (MME cuts it at 31 characters). A name
@@ -41,6 +41,15 @@ ALIASES = {
     "pilote de capture audio principal",
 }
 _GENERIC = {"default", "sysdefault", "pipewire", "pulse", "dmix", "dsnoop"}
+# ... and for « the default output »; « PortAudio »: a microphone opened by a program (this one),
+# shown by PipeWire's JACK among the outputs
+OUTPUT_ALIASES = {
+    "microsoft sound mapper - output",
+    "mappeur de sons microsoft - output",
+    "primary sound driver",
+    "pilote audio principal",
+}
+_NOT_OUTPUTS = _GENERIC | {"hdmi", "PortAudio"}
 
 _lock = threading.Lock()
 _open = 0  # streams of this process open now
@@ -95,14 +104,14 @@ def remote_session() -> bool:
         return False
 
 
-def _inputs(sd) -> list[tuple[int, str, str]]:
-    """(index, name, interface) of the input devices."""
+def _inputs(sd, channels: str = "max_input_channels") -> list[tuple[int, str, str]]:
+    """(index, name, interface) of the input devices (of the outputs: ``_outputs``)."""
     apis = [a["name"] for a in sd.query_hostapis()]
-    return [
-        (i, d["name"], apis[d["hostapi"]])
-        for i, d in enumerate(sd.query_devices())
-        if d["max_input_channels"] > 0
-    ]
+    return [(i, d["name"], apis[d["hostapi"]]) for i, d in enumerate(sd.query_devices()) if d[channels] > 0]
+
+
+def _outputs(sd) -> list[tuple[int, str, str]]:
+    return _inputs(sd, "max_output_channels")
 
 
 def microphone_names() -> list[str]:
@@ -126,6 +135,44 @@ def microphone_names() -> list[str]:
     return [n for n in names if "(hw:" not in n] or names
 
 
+def output_names() -> list[str]:
+    """Names of the audio outputs worth offering, each once (as ``microphone_names``)."""
+    try:
+        import sounddevice as sd
+
+        outputs = _outputs(sd)
+        if sys.platform == "win32":
+            for api in WINDOWS_LIST_ORDER:
+                names = [n for _, n, a in outputs if a == api and n.lower() not in OUTPUT_ALIASES]
+                if names:
+                    return list(dict.fromkeys(names))
+            return []
+    except Exception:
+        return []
+    names = [n for _, n, _ in outputs if n not in _NOT_OUTPUTS]
+    return list(dict.fromkeys([n for n in names if "(hw:" not in n] or names))
+
+
+def find_output(name: str | int | None) -> str | int | None:
+    """What to give PortAudio for the output ``name`` (or part of a name); ``None``, the default
+    output, when it is nowhere: headphones unplugged must not silence every answer."""
+    if not isinstance(name, str) or not name:
+        return name
+    import sounddevice as sd
+
+    if sys.platform == "win32":
+        found = _one_interface(_outputs(sd), name)
+    else:
+        try:
+            sd.query_devices(name, "output")
+            found = name
+        except ValueError:  # none of that name, or several
+            found = next((i for i, n, _ in _outputs(sd) if n == name), None)
+    if found is None:
+        log.warning("Audio output %r not found: the default output is used", name)
+    return found
+
+
 def _same(listed: str, api: str, name: str) -> bool:
     listed, name = listed.lower(), name.lower()
     if listed == name:
@@ -141,11 +188,17 @@ def find_input(name: str | int | None) -> str | int | None:
         return name
     import sounddevice as sd
 
-    inputs = _inputs(sd)
+    found = _one_interface(_inputs(sd), name)
+    if found is None:
+        log.warning("Microphone %r not found: the default microphone is used", name)
+    return found
+
+
+def _one_interface(devices: list[tuple[int, str, str]], name: str) -> int | None:
+    """Windows: the index of the device ``name`` through the first interface that has it."""
     for match in (_same, lambda listed, api, name: name.lower() in listed.lower()):
         for api in WINDOWS_OPEN_ORDER:
-            found = [i for i, n, a in inputs if a == api and match(n, a, name)]
+            found = [i for i, n, a in devices if a == api and match(n, a, name)]
             if len(found) == 1:
                 return found[0]
-    log.warning("Microphone %r not found: the default microphone is used", name)
     return None
