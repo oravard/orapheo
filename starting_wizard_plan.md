@@ -165,7 +165,7 @@ Tout fonctionne : le guide devient une **conversation**. Il pose une question co
 
 ## 5. Les téléchargements, pendant que le guide parle
 
-Aujourd'hui, environ 2 Go arrivent au premier lancement sans que rien ne l'explique. Le guide les commence dès la page 1, dans l'ordre où ils servent (la voix seulement, pour l'instant) :
+Aujourd'hui, environ 2 Go arrivent au premier lancement sans que rien ne l'explique. Le guide les commence dès la page 1, dans l'ordre où ils servent (pour l'instant la voix, puis la transcription, l'une après l'autre) :
 
 | Ordre | Élément | Taille | Nécessaire à la page |
 |---|---|---|---|
@@ -176,7 +176,7 @@ Aujourd'hui, environ 2 Go arrivent au premier lancement sans que rien ne l'expli
 
 - Une petite barre en bas du guide montre l'avancement sans gêner.
 - Si l'utilisateur va plus vite que le téléchargement, la page 5 dit combien il reste et propose de régler les pages 3 et 4 en attendant.
-- La page 1 affiche la taille totale et permet de reporter (connexion par téléphone).
+- ⬜ La page 1 affiche la taille totale et permet de reporter (connexion par téléphone) : pas encore écrit, les téléchargements partent sans demander.
 - Un téléchargement interrompu recommence au lancement suivant ; les fichiers déjà complets sont gardés (vérifié : un fichier coupé repart de zéro).
 
 ## 6. Les parcours particuliers
@@ -223,7 +223,14 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
    - **essai sur un environnement neuf** : `uv run python scripts/try_wizard.py` (dossier `~/orapheo-essai-guide`, Python, réglages et modèles à part ; `--again`, `--no-voice`, `--no-cache`, `--remove`) ;
    - sortie audio choisie par son nom : elle refusait la voix sous PipeWire (24 kHz, elle n'accepte que 48) ; corrigé pour toutes les réponses d'Orapheo, et une sortie débranchée ne rend plus muet (retour à celle du système) ;
    - vérifié en silence, avec le vrai téléchargement (227 Mo) dans un environnement neuf, sans Internet, et fermé en plein téléchargement ; pas essayé sous Windows ;
-2. ⬜ **Micro et transcription** : pages 4 et 5, suivi des téléchargements.
+2. 🔄 **Micro et transcription** : pages 4 et 5 écrites le 27 décembre 2026, **essai par l'utilisateur à faire** :
+   - code : `ui/wizard_hearing.py` (les deux pages), `ui/wizard_parts.py` (ce que toutes les pages partagent), `wizard/ear.py` (écoute, verdict, fin de phrase), `wizard/hearing.py` (choix du modèle, téléchargement, chargement, mesure) ;
+   - le guide n'écoute que lorsqu'il s'est tu, et cesse d'écouter dès qu'il reparle ;
+   - **micro** : un avis à la première pause après quelques mots ; chaque remarque dite une seule fois, puis seulement affichée ; micro muet ou personne d'entendu → tous les micros sont écoutés ensemble et celui qui entend le mieux est choisi ; les sorties audio, que PipeWire présente aussi comme des micros, sont écartées ;
+   - **transcription** : grand modèle sur une carte NVIDIA récente d'au moins 3 Go, sinon petit modèle ; si la carte est trop pleine, modèle plus léger puis processeur ; « Ce n'est pas ça » propose de recommencer, de vérifier le micro, ou un modèle plus précis quand l'ordinateur est assez rapide ;
+   - « c'est lent » se juge sur la phrase de l'utilisateur, pas sur la mesure faite pendant que l'ordinateur est occupé ;
+   - le service en ligne est annoncé (« pourra être choisi plus tard ») mais pas encore proposé : il viendra avec la connexion à OpenRouter (étape 4) ;
+   - vérifié en silence avec un faux micro et les vrais modèles, sur le processeur, en français et en anglais (téléchargement réel de 486 Mo) ; **pas encore essayé** : la carte graphique dans le guide, un vrai micro, Windows.
 3. ⬜ **Dictée** : page 6, démarrage d'Orapheo depuis le guide. L'essentiel est complet.
 4. ⬜ **Compte et voix en ligne** : connexion à OpenRouter, page 3 ; la connexion en un clic sert aussi dans la fenêtre de configuration.
 5. ⬜ **Commandes et autorisations** : pages 7 et 8.

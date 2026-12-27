@@ -47,7 +47,60 @@ LIVE_WHY = N_(
 )
 TRY = N_("Essayez : tapez une phrase dans la case ci-dessous, et je la lirai.")
 
-THE_END = N_("Très bien, nous pouvons nous parler. La suite du guide est en cours d'écriture : à bientôt !")
+MIC_TURN = N_("Maintenant, à vous de parler.")
+MIC_SPEAK = N_("Quand je me tairai, dites quelques mots, comme si vous me parliez.")
+MIC_GOOD = N_("Je vous entends bien.")
+MIC_NEXT = N_("Vous pouvez réécouter vos paroles, ou continuer.")
+MIC_LOW = N_(
+    "Je vous entends, mais faiblement. Rapprochez-vous du micro, ou montez son volume, puis dites encore "
+    "quelques mots."
+)
+MIC_NOISY = N_(
+    "Je vous entends, mais au milieu de beaucoup de bruit. Rapprochez-vous du micro, ou faites le silence "
+    "autour de vous, puis dites encore quelques mots."
+)
+MIC_LOUD = N_(
+    "C'est trop fort pour ce micro. Éloignez-vous un peu, ou baissez son volume, puis dites encore "
+    "quelques mots."
+)
+MIC_SEARCH = N_(
+    "Je ne vous entends pas avec ce micro. Je vais tous les écouter à la fois : dites quelques mots, et "
+    "je verrai lequel vous entend."
+)
+MIC_FOUND = N_("J'ai trouvé : un autre micro vous entend, et je l'ai choisi. Dites encore quelques mots.")
+MIC_NOTHING = N_(
+    "Je n'entends rien. Vérifiez que le micro est branché et qu'il n'est pas coupé, puis dites quelques mots."
+)
+MIC_NONE = N_(
+    "Je ne trouve aucun micro, et j'en ai besoin pour la suite. Branchez-en un, puis cliquez sur "
+    "« Chercher à nouveau »."
+)
+
+WRITE_WAIT = N_(
+    "Votre ordinateur se prépare à écrire ce que vous dites. C'est un gros téléchargement : il peut "
+    "prendre plusieurs minutes. Je vous parlerai dès que ce sera prêt."
+)
+WRITE_LOADING = N_("Encore un instant : votre ordinateur finit de se préparer à écrire ce que vous dites.")
+WRITE_FAILED = N_(
+    "La transcription n'a pas pu être préparée. La raison est écrite dans cette fenêtre. Vous pouvez "
+    "réessayer, ou revenir plus tard."
+)
+WRITE_TURN = N_("Maintenant, votre ordinateur écrit ce que vous dites, lui-même et sans Internet.")
+WRITE_SAY = N_("Dites par exemple : demain, je dois appeler le dentiste à dix heures.")
+WRITE_NOTHING = N_("Je n'ai entendu aucune parole. Essayez encore, un peu plus près du micro.")
+WRITE_RESULT = N_("Voici ce que j'ai compris. Est-ce bien ce que vous avez dit ?")
+WRITE_SLOW = N_(
+    "C'est lent sur cet ordinateur. Un service en ligne, plus rapide, pourra être choisi plus tard : le "
+    "son de vos dictées lui serait alors envoyé."
+)
+WRITE_WRONG = N_(
+    "La cause est souvent un micro trop loin, ou une pièce bruyante. Vous pouvez recommencer, ou vérifier "
+    "le micro."
+)
+
+THE_END = N_(
+    "Très bien, je vous parle et je vous comprends. La suite du guide est en cours d'écriture : à bientôt !"
+)
 
 RECORDED = {
     "hello": HELLO,

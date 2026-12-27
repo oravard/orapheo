@@ -97,6 +97,21 @@ class LevelBar(QWidget):
             painter.drawLine(int(x), int(rect.y() + 2), int(x), int(rect.bottom() - 2))
 
 
+def play_back(audio: np.ndarray, rate: int, output: str | None) -> None:
+    """What the microphone recorded, heard back (returns at once)."""
+    import sounddevice as sd
+
+    from orapheo.audio.devices import find_output
+
+    device = find_output(output)
+    try:
+        sd.play(audio, rate, device=device)
+    except Exception:  # the output refuses this rate: the usual one of PipeWire
+        from orapheo.audio.wav import resample
+
+        sd.play(resample(audio, rate, 48000), 48000, device=device)
+
+
 class _Signals(QObject):
     transcribed = Signal(object)  # text, or an Exception
 
@@ -307,17 +322,10 @@ class MicTester(QWidget):
     def _play(self) -> None:
         if self.sentence is None:
             return
-        import sounddevice as sd
-
         try:
-            sd.play(self.sentence, self.sentence_rate, device=self._output_device)
-        except Exception as exc:  # the output refuses this rate: the usual one of PipeWire
-            from orapheo.audio.wav import resample
-
-            try:
-                sd.play(resample(self.sentence, self.sentence_rate, 48000), 48000, device=self._output_device)
-            except Exception:
-                self.heard.setText(tr("Lecture impossible : {error}").format(error=exc))
+            play_back(self.sentence, self.sentence_rate, self._output_device)
+        except Exception as exc:
+            self.heard.setText(tr("Lecture impossible : {error}").format(error=exc))
 
 
 class _Reporting:

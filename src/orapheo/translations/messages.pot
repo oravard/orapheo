@@ -3340,64 +3340,64 @@ msgid "« Jason, ouvre le dossier Documents et cherche le rapport de mars. »"
 msgstr ""
 
 #. en: Test the microphone
-#: orapheo/ui/audio_test.py:138 orapheo/ui/audio_test.py:230
+#: orapheo/ui/audio_test.py:153 orapheo/ui/audio_test.py:245
 msgid "Tester le micro"
 msgstr ""
 
 #. en: Shows the level of the chosen microphone, and what the transcription understands of it.
-#: orapheo/ui/audio_test.py:142
+#: orapheo/ui/audio_test.py:157
 msgid ""
 "Montre le niveau du micro choisi, et ce que la transcription en comprend."
 msgstr ""
 
 #. en: Record a sentence
-#: orapheo/ui/audio_test.py:144 orapheo/ui/audio_test.py:233 orapheo/ui/audio_test.py:270
+#: orapheo/ui/audio_test.py:159 orapheo/ui/audio_test.py:248 orapheo/ui/audio_test.py:285
 msgid "Enregistrer une phrase"
 msgstr ""
 
 #. en: Play back
-#: orapheo/ui/audio_test.py:152 orapheo/ui/wizard.py:748
+#: orapheo/ui/audio_test.py:167 orapheo/ui/wizard.py:590
 msgid "Réécouter"
 msgstr ""
 
 #. en: Stop the test
-#: orapheo/ui/audio_test.py:204
+#: orapheo/ui/audio_test.py:219
 msgid "Arrêter le test"
 msgstr ""
 
 #. en: Transcribing…
-#: orapheo/ui/audio_test.py:281 orapheo/ui/icons.py:34
+#: orapheo/ui/audio_test.py:296 orapheo/ui/icons.py:34 orapheo/ui/wizard_hearing.py:492
 msgid "Transcription…"
 msgstr ""
 
 #. en: Test the voice
-#: orapheo/ui/audio_test.py:367
+#: orapheo/ui/audio_test.py:375
 msgid "Tester la voix"
 msgstr ""
 
 #. en: Nothing was received from the microphone.
-#: orapheo/ui/audio_test.py:272
+#: orapheo/ui/audio_test.py:287
 msgid "Rien n'a été reçu du micro."
 msgstr ""
 
 #. en: Sentence recorded. (The transcription needs the assistant to be running.)
-#: orapheo/ui/audio_test.py:278
+#: orapheo/ui/audio_test.py:293
 msgid ""
 "Phrase enregistrée. (La transcription demande que l'assistant soit lancé.)"
 msgstr ""
 
 #. en: Loading the voice…
-#: orapheo/ui/audio_test.py:402
+#: orapheo/ui/audio_test.py:410
 msgid "Chargement de la voix…"
 msgstr ""
 
 #. en: Reading…
-#: orapheo/ui/audio_test.py:402 orapheo/ui/audio_test.py:423
+#: orapheo/ui/audio_test.py:410 orapheo/ui/audio_test.py:431
 msgid "Lecture…"
 msgstr ""
 
 #. en: ✓ Sentence read. You don't like it? Choose another voice and try again.
-#: orapheo/ui/audio_test.py:430
+#: orapheo/ui/audio_test.py:438
 msgid ""
 "✓ Phrase lue. Elle ne vous plaît pas ? Choisissez une autre voix et réessayez."
 msgstr ""
@@ -3410,66 +3410,66 @@ msgid ""
 msgstr ""
 
 #. en: Up to {seconds} s; say for example {sentence}
-#: orapheo/ui/audio_test.py:147
+#: orapheo/ui/audio_test.py:162
 #, python-brace-format
 msgid "Jusqu'à {seconds} s ; dites par exemple {sentence}"
 msgstr ""
 
 #. en: The transcription heard no speech: speak louder or closer.
-#: orapheo/ui/audio_test.py:302
+#: orapheo/ui/audio_test.py:317
 msgid ""
 "La transcription n'a entendu aucune parole : parlez plus fort ou plus près."
 msgstr ""
 
 #. en: The voice did not load in time.
-#: orapheo/ui/audio_test.py:413
+#: orapheo/ui/audio_test.py:421
 msgid "La voix ne s'est pas chargée à temps."
 msgstr ""
 
 #. en: Stop ({seconds} s)
-#: orapheo/ui/audio_test.py:250
+#: orapheo/ui/audio_test.py:265
 #, python-brace-format
 msgid "Arrêter ({seconds} s)"
 msgstr ""
 
 #. en: Speak, for example: {sentence}
-#: orapheo/ui/audio_test.py:262
+#: orapheo/ui/audio_test.py:277
 #, python-brace-format
 msgid "Parlez, par exemple : {sentence}"
 msgstr ""
 
 #. en: Transcription impossible: {error}
-#: orapheo/ui/audio_test.py:299
+#: orapheo/ui/audio_test.py:314 orapheo/ui/wizard_hearing.py:510
 #, python-brace-format
 msgid "Transcription impossible : {error}"
 msgstr ""
 
 #. en: Voice unavailable: {error}
-#: orapheo/ui/audio_test.py:417
+#: orapheo/ui/audio_test.py:425
 #, python-brace-format
 msgid "Voix indisponible : {error}"
 msgstr ""
 
 #. en: Reading failed: {error}
-#: orapheo/ui/audio_test.py:428
+#: orapheo/ui/audio_test.py:436
 #, python-brace-format
 msgid "Échec de la lecture : {error}"
 msgstr ""
 
 #. en: The microphone cannot be opened: {error}
-#: orapheo/ui/audio_test.py:201
+#: orapheo/ui/audio_test.py:216 orapheo/ui/wizard_hearing.py:208 orapheo/ui/wizard_hearing.py:446
 #, python-brace-format
 msgid "Micro impossible à ouvrir : {error}"
 msgstr ""
 
 #. en: The transcription understood: “{text}”
-#: orapheo/ui/audio_test.py:305
+#: orapheo/ui/audio_test.py:320
 #, python-brace-format
 msgid "La transcription a compris : « {text} »"
 msgstr ""
 
 #. en: Playback impossible: {error}
-#: orapheo/ui/audio_test.py:320
+#: orapheo/ui/audio_test.py:328 orapheo/ui/wizard_hearing.py:257
 #, python-brace-format
 msgid "Lecture impossible : {error}"
 msgstr ""
@@ -4453,12 +4453,12 @@ msgid "rapide"
 msgstr ""
 
 #. en: System's default microphone
-#: orapheo/ui/settings.py:783
+#: orapheo/ui/settings.py:783 orapheo/ui/wizard_hearing.py:138
 msgid "Micro par défaut du système"
 msgstr ""
 
 #. en: Microphone:
-#: orapheo/ui/settings.py:786
+#: orapheo/ui/settings.py:786 orapheo/ui/wizard_hearing.py:87
 msgid "Micro :"
 msgstr ""
 
@@ -6222,7 +6222,7 @@ msgid "● Enregistrement en cours…"
 msgstr ""
 
 #. en: Start again
-#: orapheo/ui/voice.py:187
+#: orapheo/ui/voice.py:187 orapheo/ui/wizard_hearing.py:104 orapheo/ui/wizard_hearing.py:352
 msgid "Recommencer"
 msgstr ""
 
@@ -6345,236 +6345,337 @@ msgid ""
 "{found} « {name} » entendu(s) : recommencez, avec une pause d'une seconde entre chaque."
 msgstr ""
 
-#. en: There is not enough room left on the disk.
-#: orapheo/ui/wizard.py:230
-msgid "Il n'y a plus assez de place sur le disque."
-msgstr ""
-
 #. en: Welcome
-#: orapheo/ui/wizard.py:644
+#: orapheo/ui/wizard.py:493
 msgid "Bienvenue"
 msgstr ""
 
 #. en: Your computer's voice
-#: orapheo/ui/wizard.py:756
+#: orapheo/ui/wizard.py:598
 msgid "La voix de votre ordinateur"
 msgstr ""
 
 #. en: That's all for now
-#: orapheo/ui/wizard.py:861
+#: orapheo/ui/wizard.py:703
 msgid "C'est tout pour l'instant"
 msgstr ""
 
 #. en: Orapheo is running: quit it first (icon menu), then open the guide again.
-#: orapheo/ui/wizard.py:892
+#: orapheo/ui/wizard.py:733
 msgid ""
 "Orapheo est lancé : quittez-le d'abord (menu de l'icône), puis rouvrez le guide."
 msgstr ""
 
-#. en: The local voice is not installed with this version of Orapheo.
-#: orapheo/ui/wizard.py:236
-msgid "La voix locale n'est pas installée avec cette version d'Orapheo."
-msgstr ""
-
-#. en: The Internet does not answer (huggingface.co, where the voice comes from).
-#: orapheo/ui/wizard.py:242
-msgid "Internet ne répond pas (huggingface.co, d'où vient la voix)."
-msgstr ""
-
 #. en: Orapheo — Getting started
-#: orapheo/ui/wizard.py:385
+#: orapheo/ui/wizard.py:202
 msgid "Orapheo — Guide de démarrage"
 msgstr ""
 
 #. en: Language
-#: orapheo/ui/wizard.py:386
+#: orapheo/ui/wizard.py:203
 msgid "Langue"
 msgstr ""
 
 #. en: Try again
-#: orapheo/ui/wizard.py:387
+#: orapheo/ui/wizard.py:204
 msgid "Réessayer"
 msgstr ""
 
 #. en: Repeat
-#: orapheo/ui/wizard.py:388
+#: orapheo/ui/wizard.py:205
 msgid "Répéter"
 msgstr ""
 
 #. en: Back
-#: orapheo/ui/wizard.py:389
+#: orapheo/ui/wizard.py:206
 msgid "Retour"
 msgstr ""
 
+#. en: The transcription is downloaded, the computer is getting it ready…
+#: orapheo/ui/wizard.py:416
+msgid "La transcription est téléchargée, l'ordinateur la prépare…"
+msgstr ""
+
+#. en: Downloading the transcription…
+#: orapheo/ui/wizard.py:427
+msgid "Téléchargement de la transcription…"
+msgstr ""
+
+#. en: Downloading the computer's voice: {done} MB of {total}
+#: orapheo/ui/wizard.py:429
+#, python-brace-format
+msgid "Téléchargement de la voix de l'ordinateur : {done} Mo sur {total}"
+msgstr ""
+
+#. en: Downloading the transcription: {done} MB of {total}
+#: orapheo/ui/wizard.py:431
+#, python-brace-format
+msgid "Téléchargement de la transcription : {done} Mo sur {total}"
+msgstr ""
+
 #. en: Audio output
-#: orapheo/ui/wizard.py:625
+#: orapheo/ui/wizard.py:474
 msgid "Sortie audio"
 msgstr ""
 
 #. en: Yes, I hear you
-#: orapheo/ui/wizard.py:647
+#: orapheo/ui/wizard.py:496
 msgid "Oui, j'entends"
 msgstr ""
 
 #. en: I hear nothing
-#: orapheo/ui/wizard.py:647
+#: orapheo/ui/wizard.py:496
 msgid "Je n'entends rien"
 msgstr ""
 
 #. en: The system's default output
-#: orapheo/ui/wizard.py:684
+#: orapheo/ui/wizard.py:533
 msgid "Sortie par défaut du système"
 msgstr ""
 
 #. en: Sentence to read
-#: orapheo/ui/wizard.py:732
+#: orapheo/ui/wizard.py:574
 msgid "Phrase à lire"
 msgstr ""
 
 #. en: For example: tomorrow, the weather will be fine in London.
-#: orapheo/ui/wizard.py:733
+#: orapheo/ui/wizard.py:575
 msgid "Par exemple : demain, il fera beau à Lyon."
 msgstr ""
 
 #. en: Skip the introduction
-#: orapheo/ui/wizard.py:760
+#: orapheo/ui/wizard.py:602
 msgid "Passer la présentation"
 msgstr ""
 
 #. en: Continue
-#: orapheo/ui/wizard.py:799 orapheo/ui/wizard.py:849
+#: orapheo/ui/wizard.py:641 orapheo/ui/wizard.py:691 orapheo/ui/wizard_hearing.py:234
 msgid "Continuer"
 msgstr ""
 
 #. en: I can't hear well
-#: orapheo/ui/wizard.py:799
+#: orapheo/ui/wizard.py:641
 msgid "J'entends mal"
 msgstr ""
 
 #. en: Your computer makes the voice at {factor} times the speed of speech: this is too slow, gaps may be heard.
-#: orapheo/ui/wizard.py:817
+#: orapheo/ui/wizard.py:659
 #, python-brace-format
 msgid ""
 "Votre ordinateur fabrique la voix à {factor} fois la vitesse de la parole : c'est trop lent, des coupures peuvent s'entendre."
 msgstr ""
 
 #. en: The voice is broken up because this computer makes it too slowly. An online voice can be chosen later; the computer's voice remains possible.
-#: orapheo/ui/wizard.py:838
+#: orapheo/ui/wizard.py:680
 msgid ""
 "La voix est coupée parce que cet ordinateur la fabrique trop lentement. Une voix en ligne pourra être choisie plus tard ; la voix de l'ordinateur reste possible."
 msgstr ""
 
 #. en: Listen to it again, or try another audio output. If you do not like it, you can choose another one later.
-#: orapheo/ui/wizard.py:843
+#: orapheo/ui/wizard.py:685
 msgid ""
 "Réécoutez-la, ou essayez une autre sortie audio. Si elle ne vous plaît pas, vous pourrez en choisir une autre plus tard."
 msgstr ""
 
 #. en: Turn the voice back on
-#: orapheo/ui/wizard.py:393
+#: orapheo/ui/wizard.py:210
 msgid "Remettre la voix"
 msgstr ""
 
 #. en: Turn the voice off
-#: orapheo/ui/wizard.py:393
+#: orapheo/ui/wizard.py:210
 msgid "Couper la voix"
 msgstr ""
 
-#. en: Downloading the computer's voice…
-#: orapheo/ui/wizard.py:531
-msgid "Téléchargement de la voix de l'ordinateur…"
+#. en: The computer's voice is ready.
+#: orapheo/ui/wizard.py:411
+msgid "La voix de l'ordinateur est prête."
+msgstr ""
+
+#. en: The transcription is ready.
+#: orapheo/ui/wizard.py:411
+msgid "La transcription est prête."
 msgstr ""
 
 #. en: The voice is downloaded, the computer is getting it ready…
-#: orapheo/ui/wizard.py:540
+#: orapheo/ui/wizard.py:415
 msgid "La voix est téléchargée, l'ordinateur la prépare…"
 msgstr ""
 
+#. en: The voice could not be prepared. {reason}
+#: orapheo/ui/wizard.py:419
+#, python-brace-format
+msgid "La voix n'a pas pu être préparée. {reason}"
+msgstr ""
+
+#. en: The transcription could not be prepared. {reason}
+#: orapheo/ui/wizard.py:421
+#, python-brace-format
+msgid "La transcription n'a pas pu être préparée. {reason}"
+msgstr ""
+
+#. en: Downloading the computer's voice…
+#: orapheo/ui/wizard.py:426
+msgid "Téléchargement de la voix de l'ordinateur…"
+msgstr ""
+
+#. en: nothing arrives any more, check the Internet connection.
+#: orapheo/ui/wizard.py:434
+msgid "plus rien n'arrive, vérifiez la connexion à Internet."
+msgstr ""
+
 #. en: Check that the sound is not muted and that the headphones or speakers are plugged in. Then try another output: I speak through it at once.
-#: orapheo/ui/wizard.py:618
+#: orapheo/ui/wizard.py:467
 msgid ""
 "Vérifiez que le son n'est pas coupé et que le casque ou les haut-parleurs sont branchés. Puis essayez une autre sortie : je parle aussitôt dedans."
 msgstr ""
 
 #. en: Refresh the list
-#: orapheo/ui/wizard.py:631
+#: orapheo/ui/wizard.py:480 orapheo/ui/wizard_hearing.py:89
 msgid "Actualiser la liste"
 msgstr ""
 
 #. en: Continue without the voice
-#: orapheo/ui/wizard.py:637
+#: orapheo/ui/wizard.py:486
 msgid "Continuer sans la voix"
 msgstr ""
 
 #. en: Continue anyway
-#: orapheo/ui/wizard.py:660
+#: orapheo/ui/wizard.py:509 orapheo/ui/wizard_hearing.py:472 orapheo/ui/wizard_hearing.py:544
 msgid "Continuer quand même"
 msgstr ""
 
 #. en: Close the guide
-#: orapheo/ui/wizard.py:660
+#: orapheo/ui/wizard.py:509 orapheo/ui/wizard_hearing.py:147
 msgid "Fermer le guide"
 msgstr ""
 
 #. en: Read my sentence
-#: orapheo/ui/wizard.py:736
+#: orapheo/ui/wizard.py:578
 msgid "Lire ma phrase"
 msgstr ""
 
 #. en: Change the audio output
-#: orapheo/ui/wizard.py:749
+#: orapheo/ui/wizard.py:591
 msgid "Changer de sortie audio"
 msgstr ""
 
 #. en: Your computer is fast enough: {factor} times the speed of speech.
-#: orapheo/ui/wizard.py:815
+#: orapheo/ui/wizard.py:657
 #, python-brace-format
 msgid ""
 "Votre ordinateur est assez rapide : {factor} fois la vitesse de la parole."
 msgstr ""
 
-#. en: nothing arrives any more, check the Internet connection.
-#: orapheo/ui/wizard.py:537
-msgid "plus rien n'arrive, vérifiez la connexion à Internet."
-msgstr ""
-
 #. en: This output refused the sound: {error}
-#: orapheo/ui/wizard.py:673
+#: orapheo/ui/wizard.py:522
 #, python-brace-format
 msgid "Cette sortie a refusé le son : {error}"
 msgstr ""
 
 #. en: Continue in writing
-#: orapheo/ui/wizard.py:783
+#: orapheo/ui/wizard.py:625
 msgid "Continuer par écrit"
 msgstr ""
 
 #. en: One moment…
-#: orapheo/ui/wizard.py:787
+#: orapheo/ui/wizard.py:629 orapheo/ui/wizard_hearing.py:493 orapheo/ui/wizard_hearing.py:389
 msgid "Un instant…"
 msgstr ""
 
 #. en: Step {number} of {total}
-#: orapheo/ui/wizard.py:413
+#: orapheo/ui/wizard.py:231
 #, python-brace-format
 msgid "Étape {number} sur {total}"
 msgstr ""
 
-#. en: Downloading the computer's voice: {done} MB of {total}
-#: orapheo/ui/wizard.py:533
+#. en: (about {minutes} min left)
+#: orapheo/ui/wizard.py:436
 #, python-brace-format
-msgid "Téléchargement de la voix de l'ordinateur : {done} Mo sur {total}"
+msgid "(encore {minutes} min environ)"
 msgstr ""
 
-#. en: The computer's voice is ready.
-#: orapheo/ui/wizard.py:542
-msgid "La voix de l'ordinateur est prête."
+#. en: Your microphone
+#: orapheo/ui/wizard_hearing.py:110
+msgid "Votre micro"
 msgstr ""
 
-#. en: The voice could not be prepared. {reason}
-#: orapheo/ui/wizard.py:545
+#. en: Your voice, in writing
+#: orapheo/ui/wizard_hearing.py:365
+msgid "Votre voix, écrite"
+msgstr ""
+
+#. en: Search again
+#: orapheo/ui/wizard_hearing.py:147
+msgid "Chercher à nouveau"
+msgstr ""
+
+#. en: Skip this step
+#: orapheo/ui/wizard_hearing.py:277 orapheo/ui/wizard_hearing.py:417 orapheo/ui/wizard_hearing.py:178
+msgid "Passer cette étape"
+msgstr ""
+
+#. en: I am listening…
+#: orapheo/ui/wizard_hearing.py:450
+msgid "Je vous écoute…"
+msgstr ""
+
+#. en: I have finished speaking
+#: orapheo/ui/wizard_hearing.py:452
+msgid "J'ai fini de parler"
+msgstr ""
+
+#. en: That's right
+#: orapheo/ui/wizard_hearing.py:525
+msgid "C'est bien ça"
+msgstr ""
+
+#. en: That's not it
+#: orapheo/ui/wizard_hearing.py:525
+msgid "Ce n'est pas ça"
+msgstr ""
+
+#. en: Hear my words again
+#: orapheo/ui/wizard_hearing.py:103
+msgid "Réécouter mes paroles"
+msgstr ""
+
+#. en: Check the microphone
+#: orapheo/ui/wizard_hearing.py:353
+msgid "Vérifier le micro"
+msgstr ""
+
+#. en: No speech heard.
+#: orapheo/ui/wizard_hearing.py:479
+msgid "Aucune parole entendue."
+msgstr ""
+
+#. en: Try a more accurate model ({size} GB)
+#: orapheo/ui/wizard_hearing.py:355
 #, python-brace-format
-msgid "La voix n'a pas pu être préparée. {reason}"
+msgid "Essayer un modèle plus précis ({size} Go)"
+msgstr ""
+
+#. en: Written in {seconds} s, on your computer.
+#: orapheo/ui/wizard_hearing.py:523
+#, python-brace-format
+msgid "Écrit en {seconds} s, sur votre ordinateur."
+msgstr ""
+
+#. en: There is not enough room left on the disk.
+#: orapheo/ui/wizard_parts.py:210
+msgid "Il n'y a plus assez de place sur le disque."
+msgstr ""
+
+#. en: The local voice is not installed with this version of Orapheo.
+#: orapheo/ui/wizard_parts.py:216
+msgid "La voix locale n'est pas installée avec cette version d'Orapheo."
+msgstr ""
+
+#. en: The Internet does not answer (huggingface.co, where the voice and the transcription come from).
+#: orapheo/ui/wizard_parts.py:222
+msgid ""
+"Internet ne répond pas (huggingface.co, d'où viennent la voix et la transcription)."
 msgstr ""
 
 #. en: installation failed
@@ -6837,8 +6938,122 @@ msgstr ""
 msgid "Essayez : tapez une phrase dans la case ci-dessous, et je la lirai."
 msgstr ""
 
-#. en: Very well, we can talk to each other. The rest of the guide is being written: see you soon!
+#. en: Now, it's your turn to speak.
 #: orapheo/wizard/texts.py:50
+msgid "Maintenant, à vous de parler."
+msgstr ""
+
+#. en: When I stop talking, say a few words, as if you were speaking to me.
+#: orapheo/wizard/texts.py:51
+msgid "Quand je me tairai, dites quelques mots, comme si vous me parliez."
+msgstr ""
+
+#. en: I hear you well.
+#: orapheo/wizard/texts.py:52
+msgid "Je vous entends bien."
+msgstr ""
+
+#. en: You can listen to your words again, or continue.
+#: orapheo/wizard/texts.py:53
+msgid "Vous pouvez réécouter vos paroles, ou continuer."
+msgstr ""
+
+#. en: I hear you, but faintly. Move closer to the microphone, or turn its volume up, then say a few more words.
+#: orapheo/wizard/texts.py:54
 msgid ""
-"Très bien, nous pouvons nous parler. La suite du guide est en cours d'écriture : à bientôt !"
+"Je vous entends, mais faiblement. Rapprochez-vous du micro, ou montez son volume, puis dites encore quelques mots."
+msgstr ""
+
+#. en: I hear you, but with a lot of noise around. Move closer to the microphone, or make the room quieter, then say a few more words.
+#: orapheo/wizard/texts.py:58
+msgid ""
+"Je vous entends, mais au milieu de beaucoup de bruit. Rapprochez-vous du micro, ou faites le silence autour de vous, puis dites encore quelques mots."
+msgstr ""
+
+#. en: This is too loud for this microphone. Move back a little, or turn its volume down, then say a few more words.
+#: orapheo/wizard/texts.py:62
+msgid ""
+"C'est trop fort pour ce micro. Éloignez-vous un peu, ou baissez son volume, puis dites encore quelques mots."
+msgstr ""
+
+#. en: I can't hear you with this microphone. I will listen to all of them at once: say a few words, and I will see which one hears you.
+#: orapheo/wizard/texts.py:66
+msgid ""
+"Je ne vous entends pas avec ce micro. Je vais tous les écouter à la fois : dites quelques mots, et je verrai lequel vous entend."
+msgstr ""
+
+#. en: Found it: another microphone hears you, and I have chosen it. Say a few more words.
+#: orapheo/wizard/texts.py:70
+msgid ""
+"J'ai trouvé : un autre micro vous entend, et je l'ai choisi. Dites encore quelques mots."
+msgstr ""
+
+#. en: I can't hear anything. Check that the microphone is plugged in and not muted, then say a few words.
+#: orapheo/wizard/texts.py:71
+msgid ""
+"Je n'entends rien. Vérifiez que le micro est branché et qu'il n'est pas coupé, puis dites quelques mots."
+msgstr ""
+
+#. en: I can't find any microphone, and I need one to go on. Plug one in, then click “Search again”.
+#: orapheo/wizard/texts.py:74
+msgid ""
+"Je ne trouve aucun micro, et j'en ai besoin pour la suite. Branchez-en un, puis cliquez sur « Chercher à nouveau »."
+msgstr ""
+
+#. en: Your computer is getting ready to write what you say. It is a big download: it may take several minutes. I will speak to you as soon as it is ready.
+#: orapheo/wizard/texts.py:79
+msgid ""
+"Votre ordinateur se prépare à écrire ce que vous dites. C'est un gros téléchargement : il peut prendre plusieurs minutes. Je vous parlerai dès que ce sera prêt."
+msgstr ""
+
+#. en: One more moment: your computer is almost ready to write what you say.
+#: orapheo/wizard/texts.py:83
+msgid ""
+"Encore un instant : votre ordinateur finit de se préparer à écrire ce que vous dites."
+msgstr ""
+
+#. en: The transcription could not be prepared. The reason is written in this window. You can try again, or come back later.
+#: orapheo/wizard/texts.py:84
+msgid ""
+"La transcription n'a pas pu être préparée. La raison est écrite dans cette fenêtre. Vous pouvez réessayer, ou revenir plus tard."
+msgstr ""
+
+#. en: Now, your computer writes what you say, by itself and without the Internet.
+#: orapheo/wizard/texts.py:88
+msgid ""
+"Maintenant, votre ordinateur écrit ce que vous dites, lui-même et sans Internet."
+msgstr ""
+
+#. en: Say for example: tomorrow, I have to call the dentist at ten o'clock.
+#: orapheo/wizard/texts.py:89
+msgid "Dites par exemple : demain, je dois appeler le dentiste à dix heures."
+msgstr ""
+
+#. en: I did not hear any speech. Try again, a little closer to the microphone.
+#: orapheo/wizard/texts.py:90
+msgid ""
+"Je n'ai entendu aucune parole. Essayez encore, un peu plus près du micro."
+msgstr ""
+
+#. en: Here is what I understood. Is it what you said?
+#: orapheo/wizard/texts.py:91
+msgid "Voici ce que j'ai compris. Est-ce bien ce que vous avez dit ?"
+msgstr ""
+
+#. en: It is slow on this computer. An online service, faster, can be chosen later: the sound of your dictations would then be sent to it.
+#: orapheo/wizard/texts.py:92
+msgid ""
+"C'est lent sur cet ordinateur. Un service en ligne, plus rapide, pourra être choisi plus tard : le son de vos dictées lui serait alors envoyé."
+msgstr ""
+
+#. en: The cause is often a microphone too far away, or a noisy room. You can start again, or check the microphone.
+#: orapheo/wizard/texts.py:96
+msgid ""
+"La cause est souvent un micro trop loin, ou une pièce bruyante. Vous pouvez recommencer, ou vérifier le micro."
+msgstr ""
+
+#. en: Very good, I can speak to you and I understand you. The rest of the guide is being written: see you soon!
+#: orapheo/wizard/texts.py:101
+msgid ""
+"Très bien, je vous parle et je vous comprends. La suite du guide est en cours d'écriture : à bientôt !"
 msgstr ""

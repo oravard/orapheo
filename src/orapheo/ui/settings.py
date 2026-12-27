@@ -113,7 +113,7 @@ LOCAL_MODELS = [
     ("base", N_("base — rapide, moins précis")),
 ]
 MODEL_GB = {"large-v3-turbo": 1.6, "large-v3": 3.1, "medium": 1.5, "small": 0.5, "base": 0.1}  # downloads
-QUICK_S, SLOW_S = 1.0, 2.5  # a sentence of 5 s transcribed: at once under the first, a wait over the second
+QUICK_S, SLOW_S = speed.QUICK_S, speed.LONG_S
 DEVICES = [("auto", N_("Automatique")), ("cuda", N_("Carte graphique (CUDA)")), ("cpu", N_("Processeur"))]
 
 PERMISSION_LEVELS = [

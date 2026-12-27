@@ -16,13 +16,19 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from orapheo.audio import level
+from orapheo.audio.capture import CaptureError
 from orapheo.config import LANGUAGE_VOICES, Config, load_config, save_config
 from orapheo.translations import set_language, tr
 from orapheo.ui import wizard as ui
+from orapheo.ui import wizard_hearing as hearing_ui
+from orapheo.ui import wizard_parts as parts
 from orapheo.wizard import download as download_module
+from orapheo.wizard import ear as ear_module
 from orapheo.wizard import state as wizard_state
 from orapheo.wizard import texts
 from orapheo.wizard.download import Download, Progress
+from orapheo.wizard.hearing import Choice
 from orapheo.wizard.voice import (
     RATE,
     SOUNDS,
@@ -239,12 +245,88 @@ class FakePreparation:
         self.stage, self.error = Stage.FAILED, ImportError("pocket_tts")
 
 
+class FakeEar:
+    """A microphone: ``hears`` gives, by name, the verdict of the meter (None: cannot be opened)."""
+
+    hears: dict = {}  # noqa: RUF012
+    listening: list = []  # noqa: RUF012
+
+    def __init__(self, device):
+        self.device = device
+        self.meter = types.SimpleNamespace(read=self._read)
+
+    def _read(self):
+        assert self in FakeEar.listening
+        verdict = FakeEar.hears.get(self.device, level.GOOD)
+        voice = {level.LOW: -45.0, level.NOISY: -50.0, level.GOOD: -25.0}.get(verdict)
+        return level.Reading(-60.0, -20.0, -60.0, voice, verdict, verdict)
+
+    def start(self):
+        if FakeEar.hears.get(self.device, "") is None:
+            raise CaptureError("busy")
+        FakeEar.listening.append(self)
+
+    def stop(self):
+        if self in FakeEar.listening:
+            FakeEar.listening.remove(self)
+
+    def take(self):
+        return [(np.zeros(800, dtype=np.float32), 16_000)]
+
+    def last(self, seconds):
+        return np.ones(1600, dtype=np.float32), 16_000
+
+
+class FakeSentence:
+    """Over at once; ``silent``: nobody speaks."""
+
+    silent = False
+
+    def __init__(self):
+        self.seconds, self.audio = 0.0, np.zeros(16_000, dtype=np.float32)
+
+    def feed(self, chunk, rate):
+        self.seconds += len(chunk) / rate
+
+    @property
+    def spoken(self):
+        return not FakeSentence.silent and self.seconds > 0
+
+    over = spoken
+
+
+class FakeHearing(FakePreparation):
+    text = "Demain, je dois appeler le dentiste à dix heures."
+
+    def __init__(self, quiet):
+        super().__init__("")
+        self.quiet, self.choice, self.seconds = quiet, Choice("large-v3-turbo"), 0.42
+        self.can_improve = self.closed = self.improved = False
+
+    def improve(self):
+        self.improved, self.can_improve, self.stage = True, False, Stage.DOWNLOADING
+
+    def transcribe(self, audio, language):
+        return FakeHearing.text, self.seconds
+
+    def close(self):
+        self.closed = True
+
+
 @pytest.fixture
 def opened(app, monkeypatch):
-    monkeypatch.setattr(ui, "TICK_MS", 1)
+    monkeypatch.setattr(parts, "TICK_MS", 1)
+    monkeypatch.setattr(hearing_ui, "LISTEN_MS", 1)
     monkeypatch.setattr(ui, "FOLLOW_MS", 5)
     monkeypatch.setattr(ui, "FIRST_WORDS_MS", 1)
     FakeSpeaker.made, FakeSpeaker.refuses = [], False
+    FakeEar.hears, FakeEar.listening, FakeSentence.silent = {}, [], False
+    for name in ("WORDS_S", "PAUSE_S", "DEAD_S"):
+        monkeypatch.setattr(ear_module, name, 0.0)
+    monkeypatch.setattr(ear_module, "NOTHING_S", 0.02)
+    monkeypatch.setattr(hearing_ui, "OTHERS_S", 0.005)
+    monkeypatch.setattr(hearing_ui, "SEARCH_S", 0.05)
+    monkeypatch.setattr(hearing_ui, "SPEECH_WAITED_S", 0.02)
     windows = []
 
     def open_window(config=None, *, reopen=False, **kwargs):
@@ -254,7 +336,10 @@ def opened(app, monkeypatch):
             session_to_reopen=lambda: reopen,
             speaker_factory=FakeSpeaker,
             preparation_factory=FakePreparation,
-            **kwargs,
+            ear_factory=FakeEar,
+            sentence_factory=FakeSentence,
+            hearing_factory=FakeHearing,
+            **{"microphones": lambda: ["Micro interne", "Casque"], **kwargs},
         )
         windows.append(window)
         window.show()
@@ -264,6 +349,7 @@ def opened(app, monkeypatch):
     yield open_window
     for window in windows:
         window.close()
+        assert FakeEar.listening == []  # no microphone left open
         window.deleteLater()
     app.processEvents()
 
@@ -301,8 +387,7 @@ def test_from_the_first_words_to_the_live_voice(app, opened):
     assert until(app, lambda: "fois la vitesse de la parole" in window.page.speed.text())
     assert window.page.speed.text().startswith("✔")
     window.first.click()
-    assert window.page.key == "end" and shown(window) == [texts.THE_END]
-    assert wizard_state.load().page == ""  # next time, from the start
+    assert window.page.key == "mic"
 
 
 def test_presentation_heard_before_the_live_voice_unless_skipped(app, opened):
@@ -347,7 +432,7 @@ def test_voice_that_cannot_be_prepared(app, opened):
     window.preparation.fail()
     assert until(app, lambda: shown(window) == [texts.FAILED])
     window.first.click()  # « Continuer par écrit »
-    assert window.page.key == "end" and window.narrator.silent
+    assert window.page.key == "mic" and window.narrator.silent
 
 
 def test_another_output_is_heard_at_once_and_kept(app, opened, tmp_path):
@@ -376,10 +461,11 @@ def test_without_the_voice_the_guide_stays_written(app, opened):
     window = opened()
     window.second.click()
     window.page._without_voice()
-    assert window.page.key == "end" and window.cut.text() == "Remettre la voix"
+    assert window.page.key == "mic" and window.cut.text() == "Remettre la voix"
     before = len(said(window))
-    assert until(app, lambda: window.narrator._next is None)
-    assert shown(window) == [texts.THE_END] and len(said(window)) == before
+    assert until(app, lambda: shown(window) == [texts.MIC_GOOD, texts.MIC_NEXT])
+    assert len(said(window)) == before and window.preparation is None
+    assert window.hearing.starts == 1  # not waiting for a voice nobody wants
     assert wizard_state.load().silent
 
 
@@ -445,3 +531,178 @@ def test_slow_computer(app, opened):
     assert "0,8 fois" in window.page.speed.text() and "✔" not in window.page.speed.text()
     window.second.click()  # « J'entends mal »
     assert "trop lentement" in window.page.advice_text.text() and window.page.advice.isVisible()
+
+
+# --- the microphone and the transcription ----------------------------------------------------------
+
+
+def at(app, window, page):
+    """The guide on ``page``, its voice ready."""
+    window.go(page)
+    window.preparation.ready()
+    return window.page
+
+
+def test_the_transcription_is_prepared_after_the_voice(app, opened):
+    window = opened()
+    window.go("voice")
+    assert until(app, lambda: "50 Mo sur 200" in window.download_text.text()) and window.hearing is None
+    window.preparation.ready()
+    assert until(app, lambda: window.hearing is not None and window.hearing.starts == 1)
+    window.hearing.progress = Progress(300_000_000, 1_620_000_000, left_s=130)
+    assert until(app, lambda: "transcription : 300 Mo sur 1620" in window.download_text.text())
+    assert window.download_text.text().endswith("(encore 2 min environ)")
+    window.first.click()  # the voice page goes on, whatever the other download does
+    assert until(app, lambda: shown(window)[0] == texts.LIVE)
+    window.close()
+    assert window.hearing.closed
+
+
+def test_microphone_that_hears_well(app, opened, monkeypatch):
+    played = []
+    monkeypatch.setattr(hearing_ui, "play_back", lambda *args: played.append(args))
+    window = opened()
+    page = at(app, window, "mic")
+    assert shown(window) == [texts.MIC_TURN, texts.MIC_SPEAK] and not page.replay.isVisible()
+    assert until(app, lambda: shown(window) == [texts.MIC_GOOD, texts.MIC_NEXT])
+    assert FakeEar.listening == [] and page.replay.isVisible()
+    page._play()
+    assert len(played) == 1 and len(played[0][0]) == 1600
+    window.first.click()
+    assert window.page.key == "transcription"
+
+
+def test_the_guide_never_listens_while_it_speaks(app, opened):
+    FakeEar.hears = {None: level.OPENING}  # never a verdict
+    window = opened()
+    at(app, window, "mic")
+    assert until(app, lambda: len(FakeEar.listening) == 1)
+    assert not window.narrator.speaking
+    window.repeat.click()
+    assert until(app, lambda: said(window)[-1:] == [texts.MIC_TURN])
+    assert FakeEar.listening == []
+    assert until(app, lambda: len(FakeEar.listening) == 1)  # said again, it listens again
+    window.go("sound")
+    assert FakeEar.listening == []
+
+
+def test_faint_voice_is_told_once(app, opened):
+    FakeEar.hears = {None: level.LOW}
+    window = opened()
+    at(app, window, "mic")
+    assert until(app, lambda: shown(window) == [texts.MIC_LOW])
+    assert window.first.text() == "Continuer quand même"
+    assert until(app, lambda: len(FakeEar.listening) == 1)
+    until(app, lambda: False, timeout=0.1)
+    assert said(window).count(texts.MIC_LOW) == 1 and len(FakeEar.listening) == 1  # the bar still moves
+    FakeEar.hears = {None: level.WAITING}  # a silence: this microphone works, no other is looked for
+    until(app, lambda: False, timeout=0.1)
+    assert texts.MIC_SEARCH not in said(window) and texts.MIC_NOTHING not in said(window)
+    FakeEar.hears = {}
+    assert until(app, lambda: shown(window) == [texts.MIC_GOOD, texts.MIC_NEXT])
+
+
+def test_the_microphone_that_hears_the_user_is_found(app, opened, tmp_path):
+    path = tmp_path / "config.toml"
+    FakeEar.hears = {None: level.MUTED, "Micro interne": None, "Casque": level.GOOD}
+    window = opened(config_path=path)
+    page = at(app, window, "mic")
+    assert until(app, lambda: texts.MIC_SEARCH in said(window))
+    assert until(app, lambda: texts.MIC_FOUND in said(window))
+    assert window.config.audio.input_device == page.choice.currentData() == "Casque"
+    assert until(app, lambda: shown(window) == [texts.MIC_GOOD, texts.MIC_NEXT])
+    window.first.click()
+    assert load_config(path).audio.input_device == "Casque"
+
+
+def test_no_microphone_hears_anything(app, opened):
+    FakeEar.hears = {None: level.WAITING, "Micro interne": level.WAITING, "Casque": level.MUTED}
+    window = opened()
+    at(app, window, "mic")
+    assert until(app, lambda: texts.MIC_NOTHING in said(window))
+    assert until(app, lambda: len(FakeEar.listening) == 1)
+    until(app, lambda: False, timeout=0.1)
+    assert said(window).count(texts.MIC_NOTHING) == said(window).count(texts.MIC_SEARCH) == 1
+
+
+def test_without_any_microphone(app, opened):
+    names = []
+    window = opened(microphones=lambda: names)
+    at(app, window, "mic")
+    assert shown(window) == [texts.MIC_NONE] and window.first.text() == "Chercher à nouveau"
+    names.append("Casque")
+    window.first.click()
+    assert until(app, lambda: shown(window) == [texts.MIC_GOOD, texts.MIC_NEXT])
+
+
+def test_a_sentence_is_written(app, opened, tmp_path):
+    path = tmp_path / "config.toml"
+    window = opened(config_path=path)
+    page = at(app, window, "transcription")
+    assert shown(window) == [texts.WRITE_WAIT] and not window.first.isEnabled()
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.choice = Choice("small")
+    window.hearing.ready()
+    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT])
+    assert said(window)[-3:-1] == [texts.WRITE_TURN, texts.WRITE_SAY] or texts.WRITE_SAY in said(window)
+    assert page.written.text() == FakeHearing.text
+    assert page.speed.text() == "✔ Écrit en 0,4 s, sur votre ordinateur."
+    assert FakeEar.listening == []
+    window.first.click()  # « C'est bien ça »
+    assert window.page.key == "end" and shown(window) == [texts.THE_END]
+    assert wizard_state.load().page == ""  # next time, from the start
+    stt = load_config(path).stt
+    assert (stt.engine, stt.model, stt.device) == ("local", "small", "auto")
+
+
+def test_badly_written(app, opened):
+    window = opened()
+    page = at(app, window, "transcription")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    window.hearing.can_improve, window.hearing.seconds = True, 4.0
+    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT, texts.WRITE_SLOW])
+    window.second.click()  # « Ce n'est pas ça »
+    assert shown(window) == [texts.WRITE_WRONG] and page.help.isVisible() and page.better.isVisible()
+    page._improve()
+    assert window.hearing.improved and shown(window) == [texts.WRITE_WAIT] and page.written.text() == ""
+    window.hearing.ready()
+    assert until(app, lambda: page.written.text() == FakeHearing.text)
+
+
+def test_nothing_said_is_not_transcribed(app, opened):
+    FakeSentence.silent = True
+    window = opened()
+    page = at(app, window, "transcription")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    assert until(app, lambda: "Aucune parole" in page.speed.text())  # after a second try
+    assert said(window).count(texts.WRITE_NOTHING) == 1 and page.help.isVisible()
+    assert page.written.text() == "" and FakeEar.listening == []
+
+
+def test_transcription_that_cannot_be_prepared(app, opened, tmp_path):
+    path = tmp_path / "config.toml"
+    window = opened(config_path=path)
+    at(app, window, "transcription")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.fail()
+    assert until(app, lambda: shown(window) == [texts.WRITE_FAILED])
+    assert "transcription n'a pas pu" in window.download_text.text() and window.retry.isVisible()
+    window.retry.click()
+    assert window.hearing.starts == 2 and shown(window) == [texts.WRITE_WAIT]
+    window.hearing.fail()
+    assert until(app, lambda: shown(window) == [texts.WRITE_FAILED])
+    window.first.click()
+    assert window.page.key == "end" and not path.exists()  # no model tried: none written
+
+
+def test_started_again_on_a_page_whose_lines_need_the_voice(app, opened):
+    """The computer's voice is not loaded yet: the lines wait for it."""
+    wizard_state.save(wizard_state.WizardState("mic"))
+    window = opened()
+    assert window.page.key == "mic" and window.preparation.starts == 1
+    until(app, lambda: False, timeout=0.05)
+    assert said(window) == [] and FakeEar.listening == []
+    window.preparation.ready()
+    assert until(app, lambda: said(window)[:2] == [texts.MIC_TURN, texts.MIC_SPEAK])

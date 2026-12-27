@@ -55,6 +55,11 @@ def gpu_name() -> str | None:
     return _ask_card(_read_name)
 
 
+def gpu_memory_gb() -> float | None:
+    """All the card's memory; None when unknown, or with several cards."""
+    return _ask_card(_read_memory)
+
+
 def _ask_card[T](read: Callable[[ctypes.CDLL, ctypes.c_void_p], T | None]) -> T | None:
     """``read(nvml, device)`` on the only card."""
     try:
@@ -85,6 +90,17 @@ def _read_name(nvml, device: ctypes.c_void_p) -> str | None:
     if nvml.nvmlDeviceGetName(device, name, len(name)) != 0:
         return None
     return name.value.decode(errors="replace") or None
+
+
+class _Memory(ctypes.Structure):  # nvmlMemory_t
+    _fields_ = [(name, ctypes.c_ulonglong) for name in ("total", "free", "used")]
+
+
+def _read_memory(nvml, device: ctypes.c_void_p) -> float | None:
+    memory = _Memory()
+    if nvml.nvmlDeviceGetMemoryInfo(device, ctypes.byref(memory)) != 0:
+        return None
+    return memory.total / 1e9
 
 
 def _read(nvml, device: ctypes.c_void_p) -> GpuState | None:

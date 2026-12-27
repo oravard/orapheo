@@ -1,25 +1,21 @@
 """The guide of the first launch (starting_wizard_plan.md): a window that explains each step aloud.
 
-What is said is shown as well, the line being said brighter: subtitles. Two pages so far: the
-sound (« Do you hear me? »), then the computer's voice, downloaded while recorded sentences
-present the assistant. Each page changes two buttons at the bottom right; the rest of the
-window (repeat, cut the voice, language, download) is the same everywhere.
+What is said is shown as well, the line being said brighter: subtitles. The pages so far: the
+sound (« Do you hear me? »), the computer's voice, downloaded while recorded sentences present
+the assistant, then the microphone and the transcription (ui/wizard_hearing.py), whose model
+follows the voice in the downloads. Each page changes two buttons at the bottom right; the rest
+of the window (repeat, cut the voice, language, download) is the same everywhere.
 """
 
 from __future__ import annotations
 
-import errno
 import logging
-import math
 import os
 import sys
-import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -27,9 +23,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QProgressBar,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -39,216 +33,30 @@ from PySide6.QtWidgets import (
 from orapheo.config import Config, load_config, save_config
 from orapheo.translations import set_language, tr
 from orapheo.tts.speaker import Speaker
+from orapheo.ui.wizard_hearing import MicPage, WritePage
+from orapheo.ui.wizard_parts import (
+    Narrator,
+    Page,
+    SentenceField,
+    Subtitles,
+    Waves,
+    button,
+    explain,
+    megabytes,
+)
 from orapheo.wizard import state as wizard_state
 from orapheo.wizard import texts
+from orapheo.wizard.ear import Ear, Sentence
+from orapheo.wizard.hearing import HearingPreparation
 from orapheo.wizard.voice import GuideEngine, Stage, VoicePreparation
 
 log = logging.getLogger(__name__)
 
 STEPS = 10  # of the whole guide, once written
-TICK_MS = 80
 FOLLOW_MS = 200
 FIRST_WORDS_MS = 600  # the window is seen first
 LANGUAGES = [("fr", "Français"), ("en", "English")]  # each in its own language
 TRIAL_ENV = "ORAPHEO_WIZARD_TRIAL"  # its own folders (scripts/try_wizard.py): beside a running Orapheo
-
-
-class Narrator(QObject):
-    """Says lines one after the other, and tells which one: the subtitles follow."""
-
-    line = Signal(int)  # the line being said; -1: none any more
-    finished = Signal()  # all said (at once when the voice is cut)
-    trouble = Signal(str)  # the output refused the sound
-
-    def __init__(self, speaker_factory: Callable[..., Speaker], silent: bool = False) -> None:
-        super().__init__()
-        self._new_speaker = speaker_factory
-        self.speaker: Speaker | None = None
-        self.silent = silent
-        self.lines: list[str] = []
-        self._next: int | None = None  # the line to say next; None: nothing under way
-        self._timer = QTimer(self)
-        self._timer.setInterval(TICK_MS)
-        self._timer.timeout.connect(self._tick)
-
-    @property
-    def speaking(self) -> bool:
-        return self._next is not None and not self.silent
-
-    def use(self, engine: GuideEngine, output: str | None) -> None:
-        """Another language or another output."""
-        self._drop_speaker()
-        self.speaker = self._new_speaker(engine, output)
-        self.speaker.start()
-
-    def tell(self, lines: list[str]) -> None:
-        self.lines = list(lines)
-        self.repeat()
-
-    def repeat(self) -> None:
-        self.hush()
-        self._next = 0
-        self._timer.start()  # not at once: ``finished`` never comes before ``tell`` returns
-
-    def hush(self) -> None:
-        """Stop speaking, without ``finished``."""
-        self._timer.stop()
-        self._next = None
-        if self.speaker is not None:
-            self.speaker.stop()
-        self.line.emit(-1)
-
-    def set_silent(self, silent: bool) -> None:
-        self.silent = silent
-        if silent and self.speaker is not None:
-            self.speaker.stop()  # the rest is not said: the next tick ends
-
-    def _tick(self) -> None:
-        if self._next is None or self.speaker is None:
-            return
-        if self.silent:
-            self._end()
-            return
-        if self.speaker.busy:
-            return
-        if self._next and self.speaker.failure:
-            self.trouble.emit(self.speaker.failure)
-        if self._next >= len(self.lines):
-            self._end()
-            return
-        index, self._next = self._next, self._next + 1
-        self.line.emit(index)
-        self.speaker.say(self.lines[index])
-
-    def _end(self) -> None:
-        self._timer.stop()
-        self._next = None
-        self.line.emit(-1)
-        self.finished.emit()
-
-    def _drop_speaker(self) -> None:
-        old, self.speaker = self.speaker, None
-        if old is not None:
-            old.stop()
-            threading.Thread(target=old.close, name="guide-voice-close", daemon=True).start()
-
-    def close(self) -> None:
-        self.hush()
-        self._drop_speaker()
-
-
-class SentenceField(QLineEdit):
-    """Enter reads the sentence, without pressing the window's main button."""
-
-    def keyPressEvent(self, event) -> None:
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self.returnPressed.emit()
-            event.accept()
-            return
-        super().keyPressEvent(event)
-
-
-class Waves(QWidget):
-    """Bars moving while the guide speaks: seen by who hears nothing."""
-
-    BARS = 5
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setFixedSize(QSize(44, 32))
-        self._timer = QTimer(self)
-        self._timer.setInterval(60)
-        self._timer.timeout.connect(self.update)
-
-    def set_moving(self, moving: bool) -> None:
-        if moving:
-            self._timer.start()
-        else:
-            self._timer.stop()
-        self.update()
-
-    def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        moving = self._timer.isActive()
-        role = QPalette.ColorRole.Highlight if moving else QPalette.ColorRole.PlaceholderText
-        painter.setBrush(self.palette().color(role))
-        step = self.width() / self.BARS
-        now = time.monotonic()
-        for i in range(self.BARS):
-            level = 0.55 + 0.45 * math.sin(now * (7 + 1.7 * i) + 2.1 * i) if moving else 0.0
-            height = 4 + level * (self.height() - 4)
-            painter.drawRoundedRect(
-                QRectF(i * step + 1.5, (self.height() - height) / 2, step - 3, height), 2, 2
-            )
-
-
-class Subtitles(QWidget):
-    """The lines being told; the current one bright, the others dimmed."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(12)
-        self.labels: list[QLabel] = []
-
-    def show_lines(self, lines: list[str]) -> None:
-        for label in self.labels:
-            self._layout.removeWidget(label)
-            label.hide()
-            label.deleteLater()
-        self.labels = []
-        for line in lines:
-            label = QLabel(tr(line))
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setWordWrap(True)
-            font = label.font()
-            font.setPointSizeF(font.pointSizeF() * 1.35)
-            label.setFont(font)
-            self._layout.addWidget(label)
-            self.labels.append(label)
-
-    def highlight(self, index: int) -> None:
-        for i, label in enumerate(self.labels):
-            role = (
-                QPalette.ColorRole.PlaceholderText if index >= 0 and i != index else QPalette.ColorRole.Text
-            )
-            palette = label.palette()
-            palette.setColor(QPalette.ColorRole.WindowText, self.palette().color(role))
-            label.setPalette(palette)
-
-
-def megabytes(size: int) -> str:
-    return f"{size / 1e6:.0f}"
-
-
-def explain(error: Exception | None) -> str:
-    """Why the voice could not be prepared, for the user."""
-    if isinstance(error, OSError) and error.errno == errno.ENOSPC:
-        return tr("Il n'y a plus assez de place sur le disque.")
-    chain, seen = error, []
-    while chain is not None and chain not in seen:
-        seen.append(chain)
-        name = type(chain).__name__
-        if isinstance(chain, ImportError):
-            return tr("La voix locale n'est pas installée avec cette version d'Orapheo.")
-        if (
-            name in ("LocalEntryNotFoundError", "OfflineModeIsEnabled")
-            or "Connect" in name
-            or "Timeout" in name
-        ):
-            return tr("Internet ne répond pas (huggingface.co, d'où vient la voix).")
-        chain = chain.__cause__ or chain.__context__
-    return f"{type(error).__name__} : {error}"
-
-
-def _button(text: str, action: Callable[[], None]) -> QPushButton:
-    button = QPushButton(text)
-    button.setAutoDefault(False)
-    button.clicked.connect(lambda _checked=False: action())
-    return button
 
 
 class WizardWindow(QDialog):
@@ -265,9 +73,13 @@ class WizardWindow(QDialog):
         engine_factory: Callable[[str], GuideEngine] = GuideEngine,
         speaker_factory: Callable[..., Speaker] | None = None,
         preparation_factory: Callable[[str], VoicePreparation] = VoicePreparation,
+        microphones: Callable[[], list[str]] | None = None,
+        ear_factory: Callable[[str | None], Ear] = Ear,
+        sentence_factory: Callable[[], Sentence] = Sentence,
+        hearing_factory: Callable[[Callable[[], bool]], HearingPreparation] = HearingPreparation,
     ) -> None:
         super().__init__()
-        from orapheo.audio.devices import output_names
+        from orapheo.audio.devices import likely_microphones, output_names
         from orapheo.install import session_to_reopen as reopen
 
         self.config, self.config_path = config, config_path
@@ -276,13 +88,18 @@ class WizardWindow(QDialog):
         self._session_to_reopen = session_to_reopen or reopen
         self._new_engine = engine_factory
         self._new_preparation = preparation_factory
+        self.microphones = microphones or likely_microphones
+        self.new_ear = ear_factory
+        self.new_sentence = sentence_factory
+        self._new_hearing = hearing_factory
+        self.hearing: HearingPreparation | None = None
         self.engine: GuideEngine | None = None
         self.preparation: VoicePreparation | None = None
         self.page: Page | None = None
         self._ended = False
         self._own_words = False  # what is read was typed by the user
 
-        self.narrator = Narrator(speaker_factory or self._speaker, self.state.silent)
+        self.narrator = Narrator(speaker_factory or self._speaker, self.state.silent, self._soon_said)
         self.narrator.line.connect(self._on_line)
         self.narrator.finished.connect(lambda: self.page.told() if self.page else None)
         self.narrator.trouble.connect(lambda text: self.page.trouble(text) if self.page else None)
@@ -346,7 +163,7 @@ class WizardWindow(QDialog):
         self.download_bar = QProgressBar()
         self.download_bar.setTextVisible(False)
         self.download_bar.setFixedHeight(8)
-        self.retry = _button("", self._retry)
+        self.retry = button("", self._retry)
         line = QHBoxLayout()
         line.addWidget(self.download_text, 1)
         line.addWidget(self.retry)
@@ -357,19 +174,19 @@ class WizardWindow(QDialog):
         strip.addWidget(self.download_bar)
         self.download.hide()
 
-        self.repeat = _button("", self.narrator.repeat)
-        self.cut = _button("", lambda: self.set_silent(not self.narrator.silent))
-        self.back = _button("", lambda: self.page.back() if self.page else None)
-        self.second = _button("", lambda: self.page.second() if self.page else None)
-        self.first = _button("", lambda: self.page.first() if self.page else None)
+        self.repeat = button("", self.narrator.repeat)
+        self.cut = button("", lambda: self.set_silent(not self.narrator.silent))
+        self.back = button("", lambda: self.page.back() if self.page else None)
+        self.second = button("", lambda: self.page.second() if self.page else None)
+        self.first = button("", lambda: self.page.first() if self.page else None)
         self.first.setAutoDefault(True)
         self.first.setDefault(True)
         buttons = QHBoxLayout()
         buttons.addWidget(self.repeat)
         buttons.addWidget(self.cut)
         buttons.addStretch()
-        for button in (self.back, self.second, self.first):
-            buttons.addWidget(button)
+        for choice in (self.back, self.second, self.first):
+            buttons.addWidget(choice)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
@@ -403,6 +220,7 @@ class WizardWindow(QDialog):
     def go(self, key: str, **options) -> None:
         self.narrator.hush()
         if self.page is not None:
+            self.page.leave()
             self._place.removeWidget(self.page)
             self.page.hide()
             self.page.deleteLater()
@@ -417,6 +235,8 @@ class WizardWindow(QDialog):
         self.title.setText(self.page.title())
         self.state.page = "" if key == EndPage.key else key
         wizard_state.save(self.state)
+        if self.page.number > SoundPage.number and not self.narrator.silent:
+            self.prepare()  # already under way, unless the guide starts again on this page
         self._followed()
         self.page.enter()
 
@@ -449,17 +269,39 @@ class WizardWindow(QDialog):
         if not self._own_words:
             self.subtitles.highlight(index)
         self.waves.set_moving(index >= 0)
+        if index >= 0 and self.page is not None:
+            self.page.interrupted()
+
+    def _soon_said(self, line: str) -> bool:
+        """The voice is on its way: the line waits for it rather than being lost."""
+        return (
+            self.stage in (Stage.DOWNLOADING, Stage.LOADING)
+            and self.engine is not None
+            and not self.engine.can_say(line)
+        )
 
     def set_silent(self, silent: bool) -> None:
         self.narrator.set_silent(silent)
         self.state.silent = silent
         wizard_state.save(self.state)
         self._show_cut()
+        if not silent and self.page is not None and self.page.number > SoundPage.number:
+            self.prepare()  # not done while the guide was only written
         if not silent and self.narrator.lines:
             self.narrator.repeat()
 
     def set_output(self, name: str | None) -> None:
         self.config.tts.output_device = name
+        self._use_voice()
+
+    def refresh_devices(self) -> None:
+        """Something just plugged in: PortAudio reads its list again only with nothing open."""
+        from orapheo.audio import devices
+
+        self.narrator.hush()
+        if (speaker := self.narrator.speaker) is not None:
+            speaker.close()
+        devices.refresh()
         self._use_voice()
 
     def _language_chosen(self, _index: int) -> None:
@@ -470,15 +312,12 @@ class WizardWindow(QDialog):
         self.go(SoundPage.key)  # the voice is another one: heard again from the start
 
     def save(self) -> None:
-        """The language and the output, in the configuration file (only when they change it)."""
+        """What the guide sets, in the configuration file (only when it changes it)."""
         from orapheo.config import _with_language_voice
 
         saved = load_config(self.config_path)
         set_language(self.config.language)  # load_config took the file's
-        if (saved.language, saved.tts.output_device) == (
-            self.config.language,
-            self.config.tts.output_device,
-        ):
+        if self._settings(saved) == self._settings(self.config):
             return
         default = _with_language_voice(Config(language=saved.language)).tts.voice
         if saved.language != self.config.language and self.config.tts.voice == default:
@@ -486,7 +325,18 @@ class WizardWindow(QDialog):
             self.config.tts.voice, self.config.tts.fallback_voice = own.voice, own.fallback_voice
         save_config(self.config, self.config_path)
 
-    # --- the voice's download ------------------------------------------------------------------
+    @staticmethod
+    def _settings(config: Config) -> tuple:
+        return (
+            config.language,
+            config.tts.output_device,
+            config.audio.input_device,
+            config.stt.engine,
+            config.stt.model,
+            config.stt.device,
+        )
+
+    # --- the downloads: the voice, then the transcription ----------------------------------------
 
     def prepare(self) -> None:
         """Download the computer's voice for this language, unless it is under way."""
@@ -496,8 +346,8 @@ class WizardWindow(QDialog):
             self._followed()
 
     def _retry(self) -> None:
-        if self.preparation is not None:
-            self.preparation.start()
+        if (shown := self._shown) is not None:
+            shown.start()
             self._followed()
             if self.page is not None:
                 self.page.retried()
@@ -515,39 +365,76 @@ class WizardWindow(QDialog):
         ):
             self.engine.live = self.preparation.engine
 
-    def _followed(self) -> None:
-        """Show the download, and give the voice to the guide once it is there."""
-        stage = self.stage
-        self.download.setVisible(stage is not None and self.page is not None and self.page.number > 0)
-        if stage is None:
+    def _prepare_hearing(self) -> None:
+        """The transcription, once the voice is there, or without it."""
+        if self.hearing is not None or self.page is None or self.page.number < VoicePage.number:
             return
+        if self.stage in (Stage.READY, Stage.FAILED) or self.narrator.silent:
+            self.hearing = self._new_hearing(lambda: not self.narrator.speaking)
+            self.hearing.start()
+
+    @property
+    def _shown(self) -> VoicePreparation | HearingPreparation | None:
+        """The preparation told at the bottom: the voice's until it is there, then the other's."""
+        voice = self.preparation
+        if self.hearing is None or voice is None:
+            return self.hearing or voice
+        failed_before = voice.stage is Stage.FAILED and self.page.number > VoicePage.number
+        if voice.stage is Stage.READY or failed_before or self.narrator.silent:
+            return self.hearing
+        return voice
+
+    def _followed(self) -> None:
+        """Show the downloads, and give the voice to the guide once it is there."""
+        self.give_voice()
+        self._prepare_hearing()
+        shown = self._shown
+        self.download.setVisible(shown is not None and self.page is not None and self.page.number > 0)
+        if shown is None:
+            return
+        stage = shown.stage
         self.retry.setVisible(stage is Stage.FAILED)
         self.download_bar.setVisible(stage in (Stage.DOWNLOADING, Stage.LOADING))
         if stage is Stage.DOWNLOADING:
-            progress = self.preparation.progress
-            self.download_bar.setRange(0, 1000 if progress.total else 0)
-            self.download_bar.setValue(int(1000 * progress.fraction))
-            if not progress.total:
-                text = tr("Téléchargement de la voix de l'ordinateur…")
-            else:
-                text = tr("Téléchargement de la voix de l'ordinateur : {done} Mo sur {total}").format(
-                    done=megabytes(progress.done), total=megabytes(progress.total)
-                )
-            if progress.stalled:
-                text += " — " + tr("plus rien n'arrive, vérifiez la connexion à Internet.")
+            total = shown.progress.total
+            self.download_bar.setRange(0, 1000 if total else 0)
+            self.download_bar.setValue(int(1000 * shown.progress.fraction))
         elif stage is Stage.LOADING:
             self.download_bar.setRange(0, 0)
-            text = tr("La voix est téléchargée, l'ordinateur la prépare…")
-        elif stage is Stage.READY:
-            text = "✔ " + tr("La voix de l'ordinateur est prête.")
-            self.give_voice()
-        else:
-            text = tr("La voix n'a pas pu être préparée. {reason}").format(
-                reason=explain(self.preparation.error)
-            )
-        self.download_text.setText(text)
+        self.download_text.setText(self._stage_text(shown))
         if self.page is not None:
-            self.page.followed(stage)
+            self.page.followed()
+
+    def _stage_text(self, shown: VoicePreparation | HearingPreparation) -> str:
+        voice, stage = shown is self.preparation, shown.stage
+        if stage is Stage.READY:
+            text = tr("La voix de l'ordinateur est prête.") if voice else tr("La transcription est prête.")
+            return "✔ " + text
+        if stage is Stage.LOADING:
+            if voice:
+                return tr("La voix est téléchargée, l'ordinateur la prépare…")
+            return tr("La transcription est téléchargée, l'ordinateur la prépare…")
+        if stage is Stage.FAILED:
+            if voice:
+                text = tr("La voix n'a pas pu être préparée. {reason}")
+            else:
+                text = tr("La transcription n'a pas pu être préparée. {reason}")
+            return text.format(reason=explain(shown.error))
+        progress = shown.progress
+        if not progress.total:
+            if voice:
+                return tr("Téléchargement de la voix de l'ordinateur…")
+            return tr("Téléchargement de la transcription…")
+        if voice:
+            text = tr("Téléchargement de la voix de l'ordinateur : {done} Mo sur {total}")
+        else:
+            text = tr("Téléchargement de la transcription : {done} Mo sur {total}")
+        text = text.format(done=megabytes(progress.done), total=megabytes(progress.total))
+        if progress.stalled:
+            return text + " — " + tr("plus rien n'arrive, vérifiez la connexion à Internet.")
+        if progress.left_s is not None and progress.left_s >= 60:
+            text += " " + tr("(encore {minutes} min environ)").format(minutes=round(progress.left_s / 60))
+        return text
 
     # --- the end -----------------------------------------------------------------------------
 
@@ -555,50 +442,12 @@ class WizardWindow(QDialog):
         if not self._ended:
             self._ended = True
             self._follow.stop()
+            if self.page is not None:
+                self.page.leave()
             self.narrator.close()
+            if self.hearing is not None:
+                self.hearing.close()
         super().done(result)
-
-
-class Page(QWidget):
-    """One step. ``first`` and ``second``: the buttons at the bottom right."""
-
-    key = ""
-    number = 0
-
-    def __init__(self, window: WizardWindow) -> None:
-        super().__init__()
-        self.wizard = window
-        self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(0, 0, 0, 0)
-        self.box.setSpacing(12)
-
-    def title(self) -> str:
-        return ""
-
-    def enter(self) -> None: ...
-
-    def told(self) -> None:
-        """All the lines were said."""
-
-    def trouble(self, text: str) -> None:
-        """The audio output refused the sound."""
-
-    def followed(self, stage: Stage) -> None:
-        """The voice's preparation, several times a second."""
-
-    def retried(self) -> None: ...
-
-    def first(self) -> None: ...
-
-    def second(self) -> None: ...
-
-    def back(self) -> None: ...
-
-    def _text(self, text: str = "") -> QLabel:
-        label = QLabel(text)
-        label.setWordWrap(True)
-        label.setTextFormat(Qt.TextFormat.PlainText)
-        return label
 
 
 class SoundPage(Page):
@@ -628,13 +477,13 @@ class SoundPage(Page):
         self.outputs.activated.connect(self._output_chosen)
         row = QHBoxLayout()
         row.addWidget(self.outputs, 1)
-        row.addWidget(_button(tr("Actualiser la liste"), self._refresh))
+        row.addWidget(button(tr("Actualiser la liste"), self._refresh))
         help_box.addLayout(row)
         self.problem = self._text()
         self.problem.hide()
         help_box.addWidget(self.problem)
         without = QHBoxLayout()
-        without.addWidget(_button(tr("Continuer sans la voix"), self._without_voice))
+        without.addWidget(button(tr("Continuer sans la voix"), self._without_voice))
         without.addStretch()
         help_box.addLayout(without)
         self.box.addWidget(self.help)
@@ -687,15 +536,8 @@ class SoundPage(Page):
         self.outputs.setCurrentIndex(max(0, self.outputs.findData(chosen)))
 
     def _refresh(self) -> None:
-        """Headphones just plugged in: PortAudio reads its list again only with nothing open."""
-        from orapheo.audio import devices
-
-        self.wizard.narrator.hush()
-        if (speaker := self.wizard.narrator.speaker) is not None:
-            speaker.close()
-        devices.refresh()
+        self.wizard.refresh_devices()
         self._fill()
-        self.wizard._use_voice()
 
     def _output_chosen(self, _index: int) -> None:
         self.problem.hide()
@@ -706,7 +548,7 @@ class SoundPage(Page):
         self.wizard.set_output(None)
         self.wizard.set_silent(True)
         self.wizard.save()
-        self.wizard.go(EndPage.key)
+        self.wizard.go(MicPage.key)
 
 
 class VoicePage(Page):
@@ -733,7 +575,7 @@ class VoicePage(Page):
         self.sentence.setPlaceholderText(tr("Par exemple : demain, il fera beau à Lyon."))
         self.sentence.returnPressed.connect(self._read)
         row.addWidget(self.sentence, 1)
-        row.addWidget(_button(tr("Lire ma phrase"), self._read))
+        row.addWidget(button(tr("Lire ma phrase"), self._read))
         self.box.addWidget(self.try_box)
         self.try_box.hide()
         self.speed = self._text()
@@ -745,8 +587,8 @@ class VoicePage(Page):
         self.advice_text = self._text()
         advice.addWidget(self.advice_text)
         row = QHBoxLayout()
-        row.addWidget(_button(tr("Réécouter"), self._live))
-        row.addWidget(_button(tr("Changer de sortie audio"), lambda: self.wizard.go("sound", no_sound=True)))
+        row.addWidget(button(tr("Réécouter"), self._live))
+        row.addWidget(button(tr("Changer de sortie audio"), lambda: self.wizard.go("sound", no_sound=True)))
         row.addStretch()
         advice.addLayout(row)
         self.box.addWidget(self.advice)
@@ -769,9 +611,9 @@ class VoicePage(Page):
             self._speed = self.wizard.engine.speed
             self._show_speed()
 
-    def followed(self, stage: Stage) -> None:
+    def followed(self) -> None:
         self.try_box.setEnabled(not self.wizard.narrator.silent)
-        if self._heard and self._part == "waiting" and stage in (Stage.READY, Stage.FAILED):
+        if self._heard and self._part == "waiting" and self.wizard.stage in (Stage.READY, Stage.FAILED):
             self._go_on()
 
     def _go_on(self) -> None:
@@ -828,9 +670,9 @@ class VoicePage(Page):
             self._go_on()
         elif self._part == "failed":
             self.wizard.set_silent(True)
-            self.wizard.go(EndPage.key)
+            self.wizard.go(MicPage.key)
         elif self._part == "live":
-            self.wizard.go(EndPage.key)
+            self.wizard.go(MicPage.key)
 
     def second(self) -> None:
         speed = self._speed
@@ -868,13 +710,12 @@ class EndPage(Page):
         self.wizard.close()
 
     def back(self) -> None:
-        if self.wizard.stage is Stage.READY:
-            self.wizard.go(VoicePage.key)
-        else:
-            self.wizard.go(SoundPage.key)
+        self.wizard.go(WritePage.key)
 
 
-PAGES: dict[str, type[Page]] = {page.key: page for page in (SoundPage, VoicePage, EndPage)}
+PAGES: dict[str, type[Page]] = {
+    page.key: page for page in (SoundPage, VoicePage, MicPage, WritePage, EndPage)
+}
 
 
 def run(config_path: Path | None = None) -> int:

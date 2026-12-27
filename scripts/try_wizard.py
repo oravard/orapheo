@@ -3,12 +3,15 @@
     uv run python scripts/try_wizard.py             # a new environment, then the guide
     uv run python scripts/try_wizard.py --again     # the same one: the guide starts where it stopped
     uv run python scripts/try_wizard.py --no-voice  # without the local voice installed
+    uv run python scripts/try_wizard.py --no-gpu    # as on a computer without an NVIDIA card
     uv run python scripts/try_wizard.py --remove    # delete it
 
 Everything is in one folder (``~/orapheo-essai-guide``): a Python environment made by uv, the
 settings, the keys, the models. The user's own Orapheo, its settings and its models are neither
-read nor changed, and it may run meanwhile. The Python packages come from uv's cache when they are
-there (``--no-cache``: downloaded again too, about 1 GB); the models are always downloaded.
+read nor changed. Better quit it meanwhile: hands-free, it hears the user too, and its model may
+leave too little room on the graphics card for the guide's. The Python packages come from uv's cache
+when they are there (``--no-cache``: downloaded again too, 1 to 2 GB); the models are always
+downloaded (up to 2 GB).
 """
 
 from __future__ import annotations
@@ -49,7 +52,12 @@ def remove(folder: Path) -> None:
     print(f"Supprimé : {folder}")
 
 
-def build(folder: Path, *, voice: bool, cache: bool) -> None:
+def has_nvidia() -> bool:
+    """An NVIDIA card with its driver, as the installers see it."""
+    return Path("/proc/driver/nvidia/version").exists() or shutil.which("nvidia-smi") is not None
+
+
+def build(folder: Path, *, voice: bool, gpu: bool, cache: bool) -> None:
     folder.mkdir(parents=True)
     (folder / MARK).write_text("scripts/try_wizard.py\n", encoding="utf-8")
     python = folder / "python"
@@ -63,7 +71,8 @@ def build(folder: Path, *, voice: bool, cache: bool) -> None:
         cwd=ROOT, check=True, stdout=subprocess.DEVNULL,
     )  # fmt: skip
     # built from the working tree, changes not committed included; not editable: a real installation
-    what = f"orapheo[tts] @ {ROOT.as_uri()}" if voice else f"orapheo @ {ROOT.as_uri()}"
+    extras = [name for name, wanted in (("cuda", gpu), ("tts", voice)) if wanted]
+    what = f"orapheo[{','.join(extras)}] @ {ROOT.as_uri()}" if extras else f"orapheo @ {ROOT.as_uri()}"
     subprocess.run(
         ["uv", "pip", "install", *options, "--python", str(python), "--constraints", str(constraints),
          "--reinstall-package", "orapheo", what],
@@ -78,6 +87,7 @@ def main() -> int:
     parser.add_argument("--folder", type=Path, default=FOLDER)
     parser.add_argument("--again", action="store_true", help="keep what the last trial downloaded")
     parser.add_argument("--no-voice", action="store_true", help="the local voice is not installed")
+    parser.add_argument("--no-gpu", action="store_true", help="the graphics card's libraries left out")
     parser.add_argument("--no-cache", action="store_true", help="download the Python packages again")
     parser.add_argument("--remove", action="store_true", help="delete the trial's folder")
     parser.add_argument("--install-only", action="store_true", help="do not open the guide")
@@ -89,7 +99,7 @@ def main() -> int:
     if not (args.again and folder.exists()):
         remove(folder)
         print(f"Nouvel environnement dans {folder}…")
-        build(folder, voice=not args.no_voice, cache=not args.no_cache)
+        build(folder, voice=not args.no_voice, gpu=has_nvidia() and not args.no_gpu, cache=not args.no_cache)
     if args.install_only:
         return 0
     program = folder / "python" / ("Scripts/orapheo.exe" if WINDOWS else "bin/orapheo")

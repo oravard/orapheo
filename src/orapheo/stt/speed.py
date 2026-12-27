@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 SAMPLE = Path(__file__).with_name("speed_sample.wav")
 SAMPLE_LANGUAGE = "fr"
+QUICK_S, LONG_S = 1.0, 2.5  # the sample transcribed: at once under the first, a wait over the second
 AGAIN_S = 3.0  # the first transcription also warms the model up: done twice when this short
 
 
@@ -119,14 +120,21 @@ def measure(
 
 def _loaded_and_timed(engine: FasterWhisperEngine) -> Speed:
     try:
+        return load_and_time(engine)
+    finally:
+        engine.close()
+
+
+def load_and_time(engine: FasterWhisperEngine) -> Speed:
+    """The speed of ``engine``, left loaded; closed when it cannot work here."""
+    try:
         engine.load()
         return _timed(engine)
     except Exception as exc:
+        engine.close()
         if "out of memory" in str(exc).lower():
             raise TooBig(str(exc)) from None
         raise
-    finally:
-        engine.close()
 
 
 def _timed(engine: FasterWhisperEngine) -> Speed:

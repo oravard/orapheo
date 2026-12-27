@@ -135,6 +135,13 @@ def microphone_names() -> list[str]:
     return [n for n in names if "(hw:" not in n] or names
 
 
+def likely_microphones() -> list[str]:
+    """The microphones without the outputs that PipeWire lists as inputs too (what they play,
+    recorded); everything when nothing is left: a headset may have one name for both."""
+    names, outputs = microphone_names(), {*output_names(), "speech-dispatcher-dummy"}
+    return [n for n in names if n not in outputs] or names
+
+
 def output_names() -> list[str]:
     """Names of the audio outputs worth offering, each once (as ``microphone_names``)."""
     try:

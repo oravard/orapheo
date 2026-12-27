@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 
+SPEED_KNOWN_S = 3.0  # the time left is told after this long
 STALLED_S = 20.0  # nothing received for this long: the connection is probably lost
 
 File = tuple[str, str, str | None]  # repository, file, revision
@@ -27,6 +28,7 @@ class Progress:
     done: int = 0  # bytes
     total: int = 0  # 0: not known yet
     stalled: bool = False
+    left_s: float | None = None  # at the speed seen so far; None: not known yet
 
     @property
     def fraction(self) -> float:
@@ -45,12 +47,17 @@ class Download:
         self._complete = 0  # bytes of the files finished
         self._current = 0  # ... received of the one under way
         self._moved_at = clock()
+        self._began_at = clock()
         self._running = False
 
     def progress(self) -> Progress:
         with self._lock:
-            stalled = self._running and self._clock() - self._moved_at > STALLED_S
-            return Progress(self._complete + self._current, self._total, stalled)
+            now, done = self._clock(), self._complete + self._current
+            stalled = self._running and now - self._moved_at > STALLED_S
+            left = None
+            if self._running and done and (elapsed := now - self._began_at) >= SPEED_KNOWN_S:
+                left = (self._total - done) * elapsed / done
+            return Progress(done, self._total, stalled, left)
 
     def run(self) -> None:
         """Download what is missing. Raises when it is impossible (no connection…)."""
@@ -71,6 +78,7 @@ class Download:
             sizes = [hf_hub_download(r, f, revision=v, dry_run=True).file_size for r, f, v in missing]
             with self._lock:
                 self._total = sum(sizes)
+                self._began_at = self._clock()
             for (repository, file, revision), size in zip(missing, sizes, strict=True):
                 hf_hub_download(repository, file, revision=revision, tqdm_class=self._bar(size))
                 with self._lock:
