@@ -19,8 +19,11 @@ from PySide6.QtWidgets import QApplication
 from orapheo.audio import level
 from orapheo.audio.capture import CaptureError
 from orapheo.config import LANGUAGE_VOICES, Config, load_config, save_config
+from orapheo.dictation.pipeline import Stage as Doing
+from orapheo.dictation.pipeline import Status
 from orapheo.translations import set_language, tr
 from orapheo.ui import wizard as ui
+from orapheo.ui import wizard_dictation as dictation_ui
 from orapheo.ui import wizard_hearing as hearing_ui
 from orapheo.ui import wizard_parts as parts
 from orapheo.wizard import download as download_module
@@ -312,6 +315,35 @@ class FakeHearing(FakePreparation):
     def close(self):
         self.closed = True
 
+    def ready(self, voice=None):
+        super().ready(types.SimpleNamespace(language="fr", closed=False))
+
+    def give_up(self):
+        engine, self.engine = self.engine, None
+        return engine
+
+
+class FakeService:
+    """The dictation: ``fails``: its loading raises."""
+
+    made: list = []  # noqa: RUF012
+    fails: Exception | None = None
+
+    def __init__(self, config, on_status, *, engine=None):
+        self.config, self.on_status, self.engine = config, on_status, engine
+        self.speaker, self.started, self.stopped = None, False, None
+        FakeService.made.append(self)
+
+    def load(self):
+        if FakeService.fails is not None:
+            raise FakeService.fails
+
+    def start(self):
+        self.started = True
+
+    def stop(self, *, keep_engine=False):
+        self.stopped = keep_engine
+
 
 @pytest.fixture
 def opened(app, monkeypatch):
@@ -319,7 +351,9 @@ def opened(app, monkeypatch):
     monkeypatch.setattr(hearing_ui, "LISTEN_MS", 1)
     monkeypatch.setattr(ui, "FOLLOW_MS", 5)
     monkeypatch.setattr(ui, "FIRST_WORDS_MS", 1)
+    monkeypatch.setattr(dictation_ui, "ARRIVED_MS", 1)
     FakeSpeaker.made, FakeSpeaker.refuses = [], False
+    FakeService.made, FakeService.fails = [], None
     FakeEar.hears, FakeEar.listening, FakeSentence.silent = {}, [], False
     for name in ("WORDS_S", "PAUSE_S", "DEAD_S"):
         monkeypatch.setattr(ear_module, name, 0.0)
@@ -339,7 +373,12 @@ def opened(app, monkeypatch):
             ear_factory=FakeEar,
             sentence_factory=FakeSentence,
             hearing_factory=FakeHearing,
-            **{"microphones": lambda: ["Micro interne", "Casque"], **kwargs},
+            service_factory=FakeService,
+            **{
+                "microphones": lambda: ["Micro interne", "Casque"],
+                "keyboard_commands": lambda: [],
+                **kwargs,
+            },
         )
         windows.append(window)
         window.show()
@@ -643,16 +682,34 @@ def test_a_sentence_is_written(app, opened, tmp_path):
     assert until(app, lambda: window.hearing is not None)
     window.hearing.choice = Choice("small")
     window.hearing.ready()
-    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT])
-    assert said(window)[-3:-1] == [texts.WRITE_TURN, texts.WRITE_SAY] or texts.WRITE_SAY in said(window)
+    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT, texts.WRITE_OFFER])
+    assert texts.WRITE_SAY in said(window)
     assert page.written.text() == FakeHearing.text
     assert page.speed.text() == "✔ Écrit en 0,4 s, sur votre ordinateur."
     assert FakeEar.listening == []
     window.first.click()  # « C'est bien ça »
-    assert window.page.key == "end" and shown(window) == [texts.THE_END]
-    assert wizard_state.load().page == ""  # next time, from the start
+    assert window.page.key == "dictation" and wizard_state.load().page == "dictation"
     stt = load_config(path).stt
     assert (stt.engine, stt.model, stt.device) == ("local", "small", "auto")
+
+
+def test_another_sentence_as_often_as_wanted(app, opened, monkeypatch):
+    """The first one was given by the guide: read back, it proves little."""
+    window = opened()
+    page = at(app, window, "transcription")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT, texts.WRITE_OFFER])
+    for sentence in ("Le chat dort sur le radiateur.", "Il pleut depuis ce matin."):
+        monkeypatch.setattr(FakeHearing, "text", sentence)
+        assert page.other.isVisible()
+        page.other.click()
+        assert shown(window) == [texts.WRITE_OTHER]
+        assert page.written.text() == "" and not page.other.isVisible()
+        assert until(app, lambda: shown(window) == [texts.WRITE_RESULT])  # not offered aloud again
+        assert page.written.text() == sentence
+    window.first.click()
+    assert window.page.key == "dictation"
 
 
 def test_badly_written(app, opened):
@@ -661,9 +718,10 @@ def test_badly_written(app, opened):
     assert until(app, lambda: window.hearing is not None)
     window.hearing.ready()
     window.hearing.can_improve, window.hearing.seconds = True, 4.0
-    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT, texts.WRITE_SLOW])
+    assert until(app, lambda: shown(window) == [texts.WRITE_RESULT, texts.WRITE_SLOW, texts.WRITE_OFFER])
     window.second.click()  # « Ce n'est pas ça »
     assert shown(window) == [texts.WRITE_WRONG] and page.help.isVisible() and page.better.isVisible()
+    assert not page.other.isVisible()
     page._improve()
     assert window.hearing.improved and shown(window) == [texts.WRITE_WAIT] and page.written.text() == ""
     window.hearing.ready()
@@ -706,3 +764,206 @@ def test_started_again_on_a_page_whose_lines_need_the_voice(app, opened):
     assert said(window) == [] and FakeEar.listening == []
     window.preparation.ready()
     assert until(app, lambda: said(window)[:2] == [texts.MIC_TURN, texts.MIC_SPEAK])
+
+
+# --- the dictation -------------------------------------------------------------------------------
+
+
+HOLD = "Tenez la touche Contrôle de droite enfoncée, dites une phrase, puis relâchez."
+
+
+def at_the_key(app, opened, **kwargs):
+    """The page of the dictation, the service started; the user is asked to hold the key."""
+    window = opened(**kwargs)
+    page = at(app, window, "dictation")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    assert shown(window) == [texts.PUNCTUATION, texts.PUNCTUATION_ASK] and page.examples.isVisible()
+    window.first.click()  # « Automatique »
+    assert until(app, lambda: page._part == "key")
+    return window, page, FakeService.made[-1]
+
+
+def dictate(page, service, text):
+    """The key held, a sentence said, the text typed where the cursor is."""
+    page.wizard.isActiveWindow = lambda: True  # offscreen, no window manager says so
+    service.on_status(Status(Doing.LISTENING))
+    service.on_status(Status(Doing.PROCESSING))
+    if text:
+        page.field.insertPlainText(text)
+    service.on_status(Status(Doing.TYPED, text="Bonjour.", latency_s=0.42))
+
+
+def test_from_the_punctuation_to_the_first_dictation(app, opened, tmp_path):
+    path = tmp_path / "config.toml"
+    window, page, service = at_the_key(app, opened, config_path=path)
+    assert load_config(path).dictation.punctuation == "auto"
+    assert service.started and service.engine is window.hearing.engine
+    assert service.config.hotkey.command_key == "" and window.config.hotkey.command_key  # its copy only
+    assert shown(window) == [HOLD, texts.HOLD_WHERE] and page.keyboard.isVisible()
+    assert not window.download.isVisible()  # « the transcription is ready »: known
+    page.wizard.isActiveWindow = lambda: True
+    service.on_status(Status(Doing.LISTENING))
+    assert until(app, lambda: page.keyboard.held)
+    service.on_status(Status(Doing.PROCESSING))
+    page.field.insertPlainText("Bonjour.")
+    service.on_status(Status(Doing.TYPED, text="Bonjour.", latency_s=0.42))
+    assert until(app, lambda: shown(window) == [texts.DICTATION_DONE, texts.DICTATION_TRY])
+    assert not page.keyboard.held and page.status.text() == "✔ Écrit 0,4 s après la fin de l'appui."
+    assert page.editor.isVisible() and not page.other_key.isVisible()
+    window.first.click()
+    assert window.page.key == "end" and shown(window)[0] == texts.READY
+    assert service.stopped is None  # it goes on: another application can be tried
+    engine = window.hearing.engine
+    window.first.click()  # « Terminer »
+    assert service.stopped is True and window.engine_left is engine  # kept for Orapheo
+    assert wizard_state.load().page == ""
+
+
+def test_the_guide_hushes_when_the_key_is_held(app, opened):
+    window, _page, service = at_the_key(app, opened)
+    window.narrator.speaker.busy = True
+    window.tell(texts.HOLD_WHERE, texts.DICTATION_TRY)
+    window.narrator.speaker.stop = lambda: True
+    answers = []
+    thread = threading.Thread(target=lambda: answers.append(service.speaker.stop()))  # the key's
+    thread.start()
+    thread.join(2)
+    assert answers == [True] and not service.speaker.busy  # what was heard just before is dropped
+    window.narrator.speaker.busy = False
+    count = len(said(window))
+    until(app, lambda: False, timeout=0.05)
+    assert len(said(window)) == count  # the next line does not come over the user's words
+
+
+def test_text_that_does_not_arrive_is_told(app, opened):
+    window, page, service = at_the_key(app, opened)
+    dictate(page, service, "")
+    assert until(app, lambda: shown(window) == [texts.DICTATION_LOST])
+    assert not window.dictation.worked
+    dictate(page, service, "Bonjour.")
+    assert until(app, lambda: window.dictation.worked)
+
+
+def test_dictated_in_another_application_at_once(app, opened):
+    window, page, service = at_the_key(app, opened)
+    page.wizard.isActiveWindow = lambda: False
+    service.on_status(Status(Doing.LISTENING))
+    service.on_status(Status(Doing.TYPED, text="Bonjour."))
+    assert until(app, lambda: window.dictation.worked and page.editor.isVisible())
+
+
+def test_key_tapped_or_nothing_said(app, opened):
+    window, _page, service = at_the_key(app, opened)
+    for _ in range(2):
+        service.on_status(Status(Doing.LISTENING))
+        service.on_status(Status(Doing.CANCELLED))
+    assert until(app, lambda: shown(window) == [texts.HOLD_LONGER])
+    service.on_status(Status(Doing.LISTENING))
+    service.on_status(Status(Doing.NO_SPEECH))
+    assert until(app, lambda: shown(window) == [texts.DICTATION_NOTHING])
+
+
+def test_key_not_seen_then_another_one(app, opened, monkeypatch, tmp_path):
+    monkeypatch.setattr(dictation_ui, "KEY_WAITED_MS", 5)
+    path = tmp_path / "config.toml"
+    window, page, service = at_the_key(app, opened, config_path=path)
+    assert until(app, lambda: page.keys.isVisible())
+    assert shown(window) == [texts.named(texts.HOLD_UNSEEN, "KEY_RIGHTCTRL")]
+    assert page.keys.findData("KEY_RIGHTSHIFT") < 0  # the commands' key
+    page.keys.setCurrentIndex(page.keys.findData("KEY_RIGHTALT"))
+    page.keys.activated.emit(page.keys.currentIndex())
+    assert until(app, lambda: page._part == "key" and len(FakeService.made) == 2)
+    assert service.stopped is True and FakeService.made[1].config.hotkey.dictation_key == "KEY_RIGHTALT"
+    assert "Alt Gr" in shown(window)[0] and page.keyboard.key == "KEY_RIGHTALT"
+    assert load_config(path).hotkey.dictation_key == "KEY_RIGHTALT"
+
+
+def test_every_key_offered_is_drawn_and_named():
+    from orapheo.config import HOTKEYS
+
+    keys = {name for name, _label in HOTKEYS}
+    assert keys == set(texts.KEYS) == set(dictation_ui.KeyboardView.KEYS)
+
+
+def test_keyboard_access_missing(app, opened):
+    commands = ["sudo usermod -aG input $USER"]
+    window = opened(keyboard_commands=lambda: commands)
+    page = at(app, window, "dictation")
+    assert shown(window) == [texts.ACCESS, texts.ACCESS_HOW]
+    assert page.command_text.toPlainText() == commands[0]
+    window.first.click()  # « C'est fait », and it is not
+    assert page.problem.isVisible()
+    commands.clear()
+    window.first.click()
+    assert shown(window) == [texts.PUNCTUATION, texts.PUNCTUATION_ASK] and not page.commands.isVisible()
+
+
+def test_session_to_reopen_before_dictating(app, opened):
+    window = opened(reopen=True, keyboard_commands=lambda: ["sudo usermod -aG input $USER"])
+    at(app, window, "dictation")
+    assert shown(window) == [texts.SESSION] and wizard_state.load().page == "dictation"
+
+
+def test_another_orapheo_running(app, opened):
+    alone = [False]
+    window = opened(alone=lambda: alone[0])
+    page = at(app, window, "dictation")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    window.second.click()  # « Je la dicte »
+    assert window.config.dictation.punctuation == "dictee"
+    assert shown(window) == [texts.ALREADY_RUNNING] and FakeService.made == []
+    alone[0] = True
+    window.first.click()
+    assert until(app, lambda: page._part == "key")
+
+
+def test_dictation_that_cannot_start(app, opened):
+    window = opened()
+    page = at(app, window, "dictation")
+    assert until(app, lambda: window.hearing is not None)
+    window.hearing.ready()
+    FakeService.fails = CaptureError("Cannot open microphone")
+    window.first.click()
+    assert until(app, lambda: shown(window) == [texts.DICTATION_FAILED])
+    assert "Cannot open microphone" in page.problem.text()
+    FakeService.fails = None
+    window.first.click()
+    assert until(app, lambda: page._part == "key")
+
+
+def test_dictation_waits_for_the_model_chosen_before(app, opened):
+    config = Config(language="fr")
+    config.stt.model, config.stt.device = "small", "cpu"
+    window = opened(config)
+    page = at(app, window, "dictation")
+    window.first.click()
+    assert shown(window) == [texts.WRITE_WAIT]
+    assert until(app, lambda: window.hearing is not None)
+    assert window.hearing.choice == Choice("small", "cpu")  # not chosen again
+    window.hearing.ready()
+    assert until(app, lambda: page._part == "key")
+
+
+def test_microphone_checked_again_stops_the_dictation(app, opened):
+    window, _page, service = at_the_key(app, opened)
+    window.back.click()
+    assert shown(window) == [texts.PUNCTUATION, texts.PUNCTUATION_ASK] and service.stopped is True
+    window.back.click()
+    assert window.page.key == "transcription" and not window.dictation.running
+
+
+def test_guide_closed_without_a_dictation_starts_nothing(app, opened):
+    window, _page, service = at_the_key(app, opened)
+    window.close()
+    assert service.stopped is True and window.engine_left is None and window.hearing.closed
+
+
+def test_editor_opened_on_request(app, opened):
+    asked = []
+    _window, page, service = at_the_key(app, opened, open_editor=lambda: asked.append(1))
+    dictate(page, service, "Bonjour.")
+    assert until(app, lambda: page.editor.isVisible())
+    page.editor.click()
+    assert until(app, lambda: "Cliquez dans l'éditeur" in page.status.text()) and asked == [1]

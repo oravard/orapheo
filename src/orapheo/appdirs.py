@@ -2,7 +2,9 @@
 
 platformdirs, without an author folder on Windows (``%LOCALAPPDATA%\\orapheo``, not
 ``…\\orapheo\\orapheo``). The XDG variables are followed wherever they are set,
-on Windows too: one way to move the folders (tests, a portable setup).
+on Windows too: one way to move the folders (tests, a portable setup). ``ORAPHEO_HOME`` moves
+Orapheo's alone, all under one folder: the desktop's settings (the keyboard layout, the default
+applications) are still read where they are (scripts/try_wizard.py).
 """
 
 from __future__ import annotations
@@ -20,7 +22,12 @@ OLD_APP = "aivoicecontrol"  # the application's name until 19 December 2026 (AIV
 log = logging.getLogger(__name__)
 
 
+HOME_ENV = "ORAPHEO_HOME"
+
+
 def _folder(variable: str, default, app: str = APP) -> Path:
+    if (home := os.environ.get(HOME_ENV)) and variable != "XDG_RUNTIME_DIR":  # one instance per session
+        return Path(home) / variable.split("_")[1].lower() / app  # « config », « state »…
     if value := os.environ.get(variable):
         return Path(value) / app
     return Path(default(app, appauthor=False))

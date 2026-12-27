@@ -178,5 +178,7 @@ def release_from_dict(data: dict) -> Release | None:
 
 
 def automatic_checks_allowed() -> bool:
-    """Not from the repository (``uv run``: updated by git) nor in the test suite."""
-    return not build_info().from_checkout and "PYTEST_CURRENT_TEST" not in os.environ
+    """Not from the repository (``uv run``: updated by git), nor in the test suite, nor in a trial
+    of the guide (scripts/try_wizard.py)."""
+    away = "PYTEST_CURRENT_TEST" in os.environ or "ORAPHEO_WIZARD_TRIAL" in os.environ
+    return not build_info().from_checkout and not away

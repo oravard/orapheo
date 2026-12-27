@@ -3,8 +3,10 @@
 What is said is shown as well, the line being said brighter: subtitles. The pages so far: the
 sound (« Do you hear me? »), the computer's voice, downloaded while recorded sentences present
 the assistant, then the microphone and the transcription (ui/wizard_hearing.py), whose model
-follows the voice in the downloads. Each page changes two buttons at the bottom right; the rest
-of the window (repeat, cut the voice, language, download) is the same everywhere.
+follows the voice in the downloads, and the dictation (ui/wizard_dictation.py): Orapheo's own,
+which goes on in the notification area once the guide is closed (``run``). Each page changes two
+buttons at the bottom right; the rest of the window (repeat, cut the voice, language, download)
+is the same everywhere.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from PySide6.QtWidgets import (
 from orapheo.config import Config, load_config, save_config
 from orapheo.translations import set_language, tr
 from orapheo.tts.speaker import Speaker
+from orapheo.ui.wizard_dictation import DictatePage, Dictation
 from orapheo.ui.wizard_hearing import MicPage, WritePage
 from orapheo.ui.wizard_parts import (
     Narrator,
@@ -46,8 +49,9 @@ from orapheo.ui.wizard_parts import (
 )
 from orapheo.wizard import state as wizard_state
 from orapheo.wizard import texts
+from orapheo.wizard.dictation import GuideService, open_text_editor
 from orapheo.wizard.ear import Ear, Sentence
-from orapheo.wizard.hearing import HearingPreparation
+from orapheo.wizard.hearing import Choice, HearingPreparation
 from orapheo.wizard.voice import GuideEngine, Stage, VoicePreparation
 
 log = logging.getLogger(__name__)
@@ -77,15 +81,23 @@ class WizardWindow(QDialog):
         ear_factory: Callable[[str | None], Ear] = Ear,
         sentence_factory: Callable[[], Sentence] = Sentence,
         hearing_factory: Callable[[Callable[[], bool]], HearingPreparation] = HearingPreparation,
+        service_factory: Callable = GuideService,
+        keyboard_commands: Callable[[], list[str]] | None = None,
+        alone: Callable[[], bool] = lambda: True,
+        open_editor: Callable[[], None] = open_text_editor,
     ) -> None:
+        """``alone()``: no other Orapheo runs, which would type each dictation too."""
         super().__init__()
         from orapheo.audio.devices import likely_microphones, output_names
+        from orapheo.install import keyboard_commands as missing
         from orapheo.install import session_to_reopen as reopen
 
         self.config, self.config_path = config, config_path
         self.state = wizard_state.load()
         self._outputs = outputs or output_names
-        self._session_to_reopen = session_to_reopen or reopen
+        self.session_to_reopen = session_to_reopen or reopen
+        self.keyboard_commands = keyboard_commands or missing
+        self.alone, self.open_editor = alone, open_editor
         self._new_engine = engine_factory
         self._new_preparation = preparation_factory
         self.microphones = microphones or likely_microphones
@@ -98,11 +110,16 @@ class WizardWindow(QDialog):
         self.page: Page | None = None
         self._ended = False
         self._own_words = False  # what is read was typed by the user
+        self.interrupted = False  # closed by a signal: nothing is started after it
+        self.engine_left = None  # the transcription, for Orapheo to go on with
 
         self.narrator = Narrator(speaker_factory or self._speaker, self.state.silent, self._soon_said)
         self.narrator.line.connect(self._on_line)
         self.narrator.finished.connect(lambda: self.page.told() if self.page else None)
         self.narrator.trouble.connect(lambda text: self.page.trouble(text) if self.page else None)
+
+        self.dictation = Dictation(self.narrator, service_factory)
+        self.dictation.status.connect(lambda status: self.page.dictated(status) if self.page else None)
 
         self._build()
         self._follow = QTimer(self)
@@ -224,6 +241,8 @@ class WizardWindow(QDialog):
             self._place.removeWidget(self.page)
             self.page.hide()
             self.page.deleteLater()
+        if 0 < PAGES[key].number < DictatePage.number:
+            self.dictation.stop()  # these pages use the microphone and the transcription themselves
         self.page = PAGES[key](self, **options)
         self._place.addWidget(self.page)
         self.page.show()  # now, not at the next turn of the event loop
@@ -334,6 +353,8 @@ class WizardWindow(QDialog):
             config.stt.engine,
             config.stt.model,
             config.stt.device,
+            config.hotkey.dictation_key,
+            config.dictation.punctuation,
         )
 
     # --- the downloads: the voice, then the transcription ----------------------------------------
@@ -371,7 +392,17 @@ class WizardWindow(QDialog):
             return
         if self.stage in (Stage.READY, Stage.FAILED) or self.narrator.silent:
             self.hearing = self._new_hearing(lambda: not self.narrator.speaking)
+            stt = self.config.stt
+            if self.page.number > WritePage.number and stt.engine == "local":
+                self.hearing.choice = Choice(stt.model, stt.device)  # started again: chosen already
             self.hearing.start()
+
+    def start_dictation(self) -> None:
+        """Orapheo's dictation, with the transcription loaded by the guide."""
+        engine, choice, stt = self.hearing.engine, self.hearing.choice, self.config.stt
+        stt.engine, stt.model, stt.device = "local", choice.model, choice.device
+        engine.language = self.config.language
+        self.dictation.start(self.config, engine)
 
     @property
     def _shown(self) -> VoicePreparation | HearingPreparation | None:
@@ -389,10 +420,13 @@ class WizardWindow(QDialog):
         self.give_voice()
         self._prepare_hearing()
         shown = self._shown
-        self.download.setVisible(shown is not None and self.page is not None and self.page.number > 0)
+        stage = shown.stage if shown is not None else None
+        told = self.page is not None and self.page.number > WritePage.number and stage is Stage.READY
+        self.download.setVisible(
+            shown is not None and self.page is not None and self.page.number > 0 and not told
+        )
         if shown is None:
             return
-        stage = shown.stage
         self.retry.setVisible(stage is Stage.FAILED)
         self.download_bar.setVisible(stage in (Stage.DOWNLOADING, Stage.LOADING))
         if stage is Stage.DOWNLOADING:
@@ -445,6 +479,9 @@ class WizardWindow(QDialog):
             if self.page is not None:
                 self.page.leave()
             self.narrator.close()
+            self.dictation.stop()
+            if self.dictation.worked and not self.interrupted:
+                self.engine_left = self.hearing.give_up()
             if self.hearing is not None:
                 self.hearing.close()
         super().done(result)
@@ -503,7 +540,7 @@ class SoundPage(Page):
 
     def first(self) -> None:
         self.wizard.save()
-        if not self._must_reopen and self.wizard._session_to_reopen():
+        if not self._must_reopen and self.wizard.session_to_reopen():
             self._must_reopen = True
             self.help.hide()
             self.wizard.set_buttons(tr("Continuer quand même"), tr("Fermer le guide"))
@@ -700,36 +737,56 @@ class EndPage(Page):
     key = "end"
 
     def title(self) -> str:
-        return tr("C'est tout pour l'instant")
+        return tr("L'essentiel est prêt") if self._worked else tr("C'est tout pour l'instant")
 
     def enter(self) -> None:
-        self.wizard.set_buttons(tr("Fermer"), back=True)
-        self.wizard.tell(texts.THE_END)
+        self.wizard.set_buttons(tr("Terminer") if self._worked else tr("Fermer"), back=True)
+        if self._worked:
+            self.wizard.tell(texts.READY, texts.READY_STAYS, texts.READY_MORE)
+        else:
+            self.wizard.tell(texts.THE_END)
+
+    @property
+    def _worked(self) -> bool:
+        return self.wizard.dictation.worked
 
     def first(self) -> None:
         self.wizard.close()
 
     def back(self) -> None:
-        self.wizard.go(WritePage.key)
+        self.wizard.go(DictatePage.key)
 
 
 PAGES: dict[str, type[Page]] = {
-    page.key: page for page in (SoundPage, VoicePage, MicPage, WritePage, EndPage)
+    page.key: page for page in (SoundPage, VoicePage, MicPage, WritePage, DictatePage, EndPage)
 }
 
 
 def run(config_path: Path | None = None) -> int:
     import signal
 
+    from orapheo.dictation.service import engine_reusable
+    from orapheo.install import startup_problem
     from orapheo.instance import acquire_instance_lock
 
     app = QApplication(sys.argv)
     app.setApplicationName("Orapheo")
     app.setDesktopFileName("orapheo")
     config = load_config(config_path)
-    if not os.environ.get(TRIAL_ENV) and not acquire_instance_lock():
-        from PySide6.QtWidgets import QMessageBox
+    held = acquire_instance_lock()
 
+    def alone() -> bool:
+        nonlocal held
+        held = held or acquire_instance_lock()
+        return held
+
+    from PySide6.QtWidgets import QMessageBox
+
+    if problem := startup_problem():  # before anything loads onnxruntime
+        print(problem, file=sys.stderr)
+        QMessageBox.critical(None, "Orapheo", problem)
+        return 1
+    if not held and not os.environ.get(TRIAL_ENV):  # a trial needs it only for the dictation
         message = tr("Orapheo est lancé : quittez-le d'abord (menu de l'icône), puis rouvrez le guide.")
         print(message, file=sys.stderr)
         QMessageBox.information(None, "Orapheo", message)
@@ -737,8 +794,24 @@ def run(config_path: Path | None = None) -> int:
     from orapheo.ui.theme import SystemTheme
 
     SystemTheme(app)
-    window = WizardWindow(config, config_path)
+    window = WizardWindow(config, config_path, alone=alone)
+
+    def stop(*_) -> None:
+        window.interrupted = True
+        window.close()
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
     window.show()
-    signal.signal(signal.SIGINT, lambda *_: window.close())
-    signal.signal(signal.SIGTERM, lambda *_: window.close())
-    return app.exec()
+    code = app.exec()
+    engine, used = window.engine_left, window.config
+    window.deleteLater()
+    window = None  # the voice's memory: Orapheo loads its own
+    if engine is None:
+        return code
+    from orapheo.ui.tray import serve
+
+    if not engine_reusable(used, load_config(config_path)):
+        engine.close()
+        engine = None
+    return serve(app, config_path, engine)

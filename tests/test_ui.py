@@ -164,6 +164,16 @@ def tray(qapp, tmp_path):
     app.tray.hide()
 
 
+def test_started_with_the_transcription_of_the_guide(qapp, tmp_path):
+    FakeService.instances = []
+    engine = object()
+    app = TrayApp(tmp_path / "config.toml", service_factory=FakeService, load_in_thread=False)
+    app.start(engine)
+    qapp.processEvents()
+    assert app.service.engine is engine  # not loaded a second time
+    app.tray.hide()
+
+
 def test_update_result_said_by_the_tray_at_start(qapp, tmp_path, monkeypatch):
     """Said once the tray icon exists: said before, it stopped the version put back."""
     from orapheo import update_install

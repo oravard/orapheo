@@ -123,3 +123,17 @@ def test_second_instance_is_refused(tmp_path):
         capture_output=True, text=True, check=True,
     )  # fmt: skip
     assert other.stdout.strip() == "False"
+
+
+def test_commands_for_the_keyboard_access(monkeypatch):
+    evdev_hotkey = pytest.importorskip("orapheo.platform.linux.evdev_hotkey")
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    keyboards, typing, groups = [("/dev/input/event3", "Keyboard")], [True], {"input"}
+    monkeypatch.setattr(evdev_hotkey, "list_keyboards", lambda: keyboards)
+    monkeypatch.setattr(install.os, "access", lambda *_: typing[0])
+    monkeypatch.setattr(install, "_groups", lambda: groups)
+    assert install.keyboard_commands() == []
+    typing[0] = False
+    assert install.keyboard_commands() == install.udev_commands()
+    keyboards.clear()
+    assert install.keyboard_commands() == [install.INPUT_GROUP_COMMAND, *install.udev_commands()]

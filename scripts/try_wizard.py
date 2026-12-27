@@ -1,17 +1,18 @@
 """Try the guide of the first launch as on a computer where nothing was ever installed.
 
     uv run python scripts/try_wizard.py             # a new environment, then the guide
-    uv run python scripts/try_wizard.py --again     # the same one: the guide starts where it stopped
+    uv run python scripts/try_wizard.py --again     # the same one, today's code: starts where it stopped
     uv run python scripts/try_wizard.py --no-voice  # without the local voice installed
     uv run python scripts/try_wizard.py --no-gpu    # as on a computer without an NVIDIA card
     uv run python scripts/try_wizard.py --remove    # delete it
 
 Everything is in one folder (``~/orapheo-essai-guide``): a Python environment made by uv, the
 settings, the keys, the models. The user's own Orapheo, its settings and its models are neither
-read nor changed. Better quit it meanwhile: hands-free, it hears the user too, and its model may
-leave too little room on the graphics card for the guide's. The Python packages come from uv's cache
-when they are there (``--no-cache``: downloaded again too, 1 to 2 GB); the models are always
-downloaded (up to 2 GB).
+read nor changed. Quit it first: both would type what is dictated (the guide then waits for it),
+hands-free it hears the user too, and its model may leave too little room on the graphics card.
+Once the guide is closed, the trial's Orapheo goes on in the notification area, until « Quitter ».
+The Python packages come from uv's cache when they are there (``--no-cache``: downloaded again
+too, 1 to 2 GB); the models are always downloaded (up to 2 GB).
 """
 
 from __future__ import annotations
@@ -30,14 +31,14 @@ WINDOWS = os.name == "nt"
 
 
 def environment(folder: Path) -> dict[str, str]:
-    """The current environment, with every folder of Orapheo and of the models moved."""
+    """The current environment, with every folder of Orapheo and of the models moved; not those
+    of the desktop, where the keyboard layout and the default applications are read."""
     env = {
         name: value
         for name, value in os.environ.items()
         if not name.startswith(("ORAPHEO_", "AIVC_", "HF_", "HUGGINGFACE_")) and name != "VIRTUAL_ENV"
     }
-    for name in ("CONFIG", "STATE", "DATA", "CACHE"):
-        env[f"XDG_{name}_HOME"] = str(folder / name.lower())
+    env["ORAPHEO_HOME"] = str(folder)
     env["HF_HOME"] = str(folder / "models")
     env["ORAPHEO_WIZARD_TRIAL"] = "1"
     return env
@@ -80,6 +81,15 @@ def build(folder: Path, *, voice: bool, gpu: bool, cache: bool) -> None:
     )  # fmt: skip
 
 
+def update(folder: Path) -> None:
+    """Orapheo as it is now in the working tree; its packages and the models are kept."""
+    subprocess.run(
+        ["uv", "pip", "install", "--quiet", "--python", str(folder / "python"), "--no-deps",
+         "--reinstall-package", "orapheo", f"orapheo @ {ROOT.as_uri()}"],
+        cwd=ROOT, check=True,
+    )  # fmt: skip
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -96,12 +106,15 @@ def main() -> int:
     if args.remove:
         remove(folder)
         return 0
-    if not (args.again and folder.exists()):
+    if args.again and (folder / MARK).is_file():
+        update(folder)
+    else:
         remove(folder)
         print(f"Nouvel environnement dans {folder}…")
         build(folder, voice=not args.no_voice, gpu=has_nvidia() and not args.no_gpu, cache=not args.no_cache)
     if args.install_only:
         return 0
+    print("Quittez d'abord votre Orapheo. Après le guide, celui de l'essai continue : icône › Quitter.")
     program = folder / "python" / ("Scripts/orapheo.exe" if WINDOWS else "bin/orapheo")
     code = subprocess.run([str(program), "-v", "wizard"], env=environment(folder), cwd=folder).returncode
     print("\nRouvrir le guide là où il s'est arrêté : uv run python scripts/try_wizard.py --again")

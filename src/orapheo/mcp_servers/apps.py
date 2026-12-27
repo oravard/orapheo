@@ -205,6 +205,12 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
     if close:
         raise ToolError(_several(name, app, close))
     before, since = _window_ids(), time.time()
+    start_app(app)
+    return f"Lancé : {app.name}.{_observe_launch(app, before)}{wait_for_agents(app, since)}"
+
+
+def start_app(app: App) -> None:
+    """Start an application, as from the desktop's menu."""
     if os.name == "nt":
         from orapheo.platform.windows.apps import launch_command
 
@@ -215,7 +221,6 @@ l'application choisie pour cet usage. Le résultat indique la fenêtre ouverte."
         _detached(["gtk-launch", app.id], app)
     else:
         raise ToolError("ni gio ni gtk-launch disponible pour lancer l'application")
-    return f"Lancé : {app.name}.{_observe_launch(app, before)}{wait_for_agents(app, since)}"
 
 
 def gmail_url() -> str | None:

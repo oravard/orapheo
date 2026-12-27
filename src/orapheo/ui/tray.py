@@ -226,8 +226,9 @@ class TrayApp(QObject):
 
     # --- service lifecycle -------------------------------------------------------------
 
-    def start(self) -> None:
-        self._launch(self.config, engine=None)
+    def start(self, engine=None) -> None:
+        """``engine``: the transcription already loaded, by the guide of the first launch."""
+        self._launch(self.config, engine)
 
     def _launch(self, config: Config, engine) -> None:
         if self._loading is not None:  # a load is in progress: apply once it is done
@@ -766,15 +767,12 @@ class TrayApp(QObject):
 
 
 def run(config_path: Path | None = None) -> int:
-    import signal
-
-    from orapheo.instance import acquire_instance_lock, ask_to_show, listen_to_show, running_pid
+    from orapheo.instance import acquire_instance_lock, ask_to_show, running_pid
 
     token = os.environ.pop("XDG_ACTIVATION_TOKEN", "")  # for one window: not for our children
     app = QApplication(sys.argv)
     app.setApplicationName("Orapheo")
     app.setDesktopFileName("orapheo")  # matches the launcher installed by ``orapheo setup``
-    app.setQuitOnLastWindowClosed(False)
     if not acquire_instance_lock():
         if ask_to_show(token):
             return 0
@@ -795,6 +793,16 @@ def run(config_path: Path | None = None) -> int:
     from orapheo.ui.theme import SystemTheme
 
     SystemTheme(app)  # parented to the application: follows the desktop's light/dark theme
+    return serve(app, config_path)
+
+
+def serve(app: QApplication, config_path: Path | None = None, engine=None) -> int:
+    """The icon and the service, until « Quitter ». The instance's lock is held already."""
+    import signal
+
+    from orapheo.instance import listen_to_show
+
+    app.setQuitOnLastWindowClosed(False)
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log.warning("No system tray found: the icon may not be visible")
     tray = TrayApp(config_path)
@@ -803,7 +811,7 @@ def run(config_path: Path | None = None) -> int:
         channel = listen_to_show(tray.started_again)
     except OSError:
         log.exception("Starting Orapheo again will not open its settings")
-    tray.start()
+    tray.start(engine)
     QTimer.singleShot(TRAY_CHECK_MS, tray.offer_gnome_tray)
 
     # Ctrl+C in the terminal: Qt's event loop must wake up regularly for Python to see it.

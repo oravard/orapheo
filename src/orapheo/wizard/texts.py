@@ -7,7 +7,8 @@ be recorded again (a test tells it). The others are read by the computer's voice
 
 from __future__ import annotations
 
-from orapheo.translations import N_
+from orapheo.config import key_label
+from orapheo.translations import N_, tr
 
 HELLO = N_("Bonjour, je suis Orapheo, votre assistant vocal.")
 GUIDE = N_("Je vais vous guider à voix haute : vous n'avez rien à lire.")
@@ -89,6 +90,9 @@ WRITE_TURN = N_("Maintenant, votre ordinateur écrit ce que vous dites, lui-mêm
 WRITE_SAY = N_("Dites par exemple : demain, je dois appeler le dentiste à dix heures.")
 WRITE_NOTHING = N_("Je n'ai entendu aucune parole. Essayez encore, un peu plus près du micro.")
 WRITE_RESULT = N_("Voici ce que j'ai compris. Est-ce bien ce que vous avez dit ?")
+# The sentence was given by the guide: only one of their own proves that it is really understood.
+WRITE_OFFER = N_("Pour en être sûr, vous pouvez dire une autre phrase, que je ne connais pas.")
+WRITE_OTHER = N_("Dites maintenant la phrase de votre choix.")
 WRITE_SLOW = N_(
     "C'est lent sur cet ordinateur. Un service en ligne, plus rapide, pourra être choisi plus tard : le "
     "son de vos dictées lui serait alors envoyé."
@@ -97,6 +101,59 @@ WRITE_WRONG = N_(
     "La cause est souvent un micro trop loin, ou une pièce bruyante. Vous pouvez recommencer, ou vérifier "
     "le micro."
 )
+
+PUNCTUATION = N_("Avant de dicter, une question : la ponctuation.")
+PUNCTUATION_ASK = N_(
+    "Voulez-vous que je mette moi-même les points et les virgules, ou préférez-vous les dire en dictant ?"
+)
+# {key}: one of KEYS, in full; the keyboard drawn shows it as well.
+HOLD = N_("Tenez {key} enfoncée, dites une phrase, puis relâchez.")
+HOLD_WHERE = N_("C'est la touche en couleur sur ce clavier. Votre phrase s'écrira dans la case.")
+HOLD_UNSEEN = N_(
+    "Je n'ai pas vu la touche. Tenez {key} enfoncée pendant que vous parlez, ou choisissez-en une autre."
+)
+HOLD_LONGER = N_("Gardez la touche enfoncée pendant toute la phrase, et relâchez-la seulement à la fin.")
+DICTATION_NOTHING = N_(
+    "Je n'ai entendu aucune parole. Recommencez : tenez la touche, parlez, puis relâchez à la fin."
+)
+DICTATION_LOST = N_(
+    "Je vous ai compris, mais le texte n'est pas arrivé dans la case. Cliquez dedans, puis recommencez."
+)
+DICTATION_DONE = N_("Bravo : c'est ainsi que vous dicterez, partout où l'on peut taper du texte.")
+DICTATION_TRY = N_(
+    "Essayez dans une vraie application : ouvrez l'éditeur de texte avec le bouton ci-dessous, et dictez "
+    "dedans."
+)
+DICTATION_FAILED = N_(
+    "La dictée n'a pas pu démarrer. La raison est écrite dans cette fenêtre. Vous pouvez réessayer, ou "
+    "revenir plus tard."
+)
+ACCESS = N_(
+    "Pour voir la touche et taper à votre place, j'ai besoin d'un accès au clavier que Linux n'a pas "
+    "encore donné."
+)
+ACCESS_HOW = N_("Copiez les commandes ci-dessous dans un terminal, puis cliquez sur « C'est fait ».")
+ALREADY_RUNNING = N_(
+    "Orapheo est déjà lancé, et la dictée s'écrirait deux fois. Quittez-le par le menu de son icône, puis "
+    "cliquez sur « Réessayer »."
+)
+
+# A key as it is said (config.key_label: as it is written on the keyboard)
+KEYS = {
+    "KEY_RIGHTCTRL": N_("la touche Contrôle de droite"),
+    "KEY_RIGHTSHIFT": N_("la touche Majuscule de droite"),
+    "KEY_RIGHTALT": N_("la touche Alt Gr"),
+    "KEY_RIGHTMETA": N_("la touche Windows de droite"),
+    "KEY_COMPOSE": N_("la touche Menu"),
+    "KEY_CAPSLOCK": N_("la touche Verrouillage des majuscules"),
+    "KEY_SCROLLLOCK": N_("la touche Arrêt défilement"),
+    "KEY_PAUSE": N_("la touche Pause"),
+    "KEY_INSERT": N_("la touche Insertion"),
+}
+
+READY = N_("L'essentiel est prêt : vous pouvez dicter dans toutes vos applications.")
+READY_STAYS = N_("Quand vous fermerez ce guide, je resterai actif : tenez la touche, et dictez.")
+READY_MORE = N_("La suite du guide, avec les commandes, est en cours d'écriture. À bientôt !")
 
 THE_END = N_(
     "Très bien, je vous parle et je vous comprends. La suite du guide est en cours d'écriture : à bientôt !"
@@ -123,6 +180,12 @@ RECORDED = {
 # from the VCTK corpus (CC BY 4.0, credited in sounds/LICENSES.txt); « cosette » comes from a corpus for
 # non-commercial use (Expresso, CC BY-NC), and « javert » (CC0) was found gravelly by the user.
 VOICES = {"fr": "estelle", "en": "anna"}
+
+
+def named(line: str, key: str) -> str:
+    """``line`` in the user's language, with the key's name in full."""
+    name = tr(KEYS[key]) if key in KEYS else tr("la touche {key}").format(key=key_label(key))
+    return tr(line).format(key=name)
 
 
 def spoken(text: str) -> str:

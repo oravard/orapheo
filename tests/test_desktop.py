@@ -219,7 +219,7 @@ def test_windows_followed_on_one_connection(compositor):
         compositor.open(("w4", "Coffre — KeePassXC", "org.keepassxc.KeePassXC", []))
         wait_for(lambda: len(watcher.windows()) == 4)
         compositor.update({0: [], 3: [wayland.ACTIVATED]})  # states of a window opened later
-        wait_for(lambda: watcher.front().title == "Coffre — KeePassXC")
+        wait_for(lambda: (front := watcher.front()) is not None and front.title == "Coffre — KeePassXC")
         compositor.close_window(3)
         wait_for(lambda: len(watcher.windows()) == 3)
         assert watcher.front() is None  # none in front until the compositor says which

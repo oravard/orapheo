@@ -329,6 +329,7 @@ class WritePage(Page):
         self._sentence: Sentence | None = None
         self._waited_s = 0.0
         self._silences = 0
+        self._offered = False  # another sentence, proposed aloud once
         self._signals = _Signals()
         self._signals.written.connect(self._written)
         self._timer = QTimer(self)
@@ -346,6 +347,9 @@ class WritePage(Page):
         self.box.addWidget(self.written)
         self.speed = self._text()
         self.box.addWidget(self.speed)
+        self.other = button(tr("Dire une autre phrase"), self._another)
+        self.box.addWidget(self.other, 0, Qt.AlignmentFlag.AlignLeft)
+        self.other.hide()
         self.help = QWidget()
         row = QHBoxLayout(self.help)
         row.setContentsMargins(0, 0, 0, 0)
@@ -400,9 +404,7 @@ class WritePage(Page):
             self._begin()
 
     def _improve(self) -> None:
-        self.written.clear()
-        self.speed.clear()
-        self.help.hide()
+        self._clear()
         self.wizard.hearing.improve()
         self._begin()
 
@@ -411,15 +413,24 @@ class WritePage(Page):
     def _ask(self, *lines: str) -> None:
         self._close_ear()
         self._part = "ask"
-        self.written.clear()
-        self.speed.clear()
-        self.help.hide()
+        self._clear()
         self.wizard.set_buttons(tr("Passer cette étape"), back=True)
         self.wizard.tell(*lines)
+
+    def _clear(self) -> None:
+        self.written.clear()
+        self.speed.clear()
+        self.other.hide()
+        self.help.hide()
 
     def _again(self) -> None:
         self._silences = 0
         self._ask(texts.WRITE_SAY)
+
+    def _another(self) -> None:
+        self._silences = 0
+        self._offered = True
+        self._ask(texts.WRITE_OTHER)
 
     def interrupted(self) -> None:
         if self._part == "listening":
@@ -523,7 +534,10 @@ class WritePage(Page):
             ("" if slow else "✔ ") + tr("Écrit en {seconds} s, sur votre ordinateur.").format(seconds=shown)
         )
         self.wizard.set_buttons(tr("C'est bien ça"), tr("Ce n'est pas ça"), back=True)
-        self.wizard.tell(texts.WRITE_RESULT, *([texts.WRITE_SLOW] if slow else []))
+        self.other.show()
+        offer = [] if self._offered else [texts.WRITE_OFFER]
+        self._offered = True
+        self.wizard.tell(texts.WRITE_RESULT, *([texts.WRITE_SLOW] if slow else []), *offer)
 
     def first(self) -> None:
         if self._part == "listening":
@@ -537,9 +551,10 @@ class WritePage(Page):
             stt = self.wizard.config.stt
             stt.engine, stt.model, stt.device = "local", hearing.choice.model, hearing.choice.device
         self.wizard.save()
-        self.wizard.go("end")
+        self.wizard.go("dictation" if hearing is not None and hearing.stage is Stage.READY else "end")
 
     def second(self) -> None:
+        self.other.hide()  # « Recommencer » is among the offers
         self._offer_help()
         self.wizard.set_buttons(tr("Continuer quand même"), back=True)
         self.wizard.tell(texts.WRITE_WRONG)

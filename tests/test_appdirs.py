@@ -83,3 +83,11 @@ def test_old_key_variables_still_read(monkeypatch):
     assert resolve_llm_api_key(LlmConfig()) == "old-key"
     monkeypatch.setenv("ORAPHEO_LLM_API_KEY", "new-key")
     assert resolve_llm_api_key(LlmConfig()) == "new-key"
+
+
+def test_one_folder_for_all_but_the_running_instance(tmp_path, monkeypatch):
+    """A trial (scripts/try_wizard.py): the desktop's own XDG folders are not moved."""
+    monkeypatch.setenv("ORAPHEO_HOME", str(tmp_path / "trial"))
+    assert appdirs.config_dir() == tmp_path / "trial" / "config" / "orapheo"
+    assert appdirs.state_dir() == tmp_path / "trial" / "state" / "orapheo"
+    assert appdirs.runtime_dir() == tmp_path / "run" / "orapheo"

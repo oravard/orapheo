@@ -28,6 +28,7 @@ APP_ID = "orapheo"
 UDEV_RULE_NAME = "70-orapheo-uinput.rules"
 UDEV_RULE = 'KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"\n'
 UDEV_DIRS = (Path("/etc/udev/rules.d"), Path("/usr/lib/udev/rules.d"), Path("/lib/udev/rules.d"))
+INPUT_GROUP_COMMAND = "sudo usermod -aG input $USER"
 WINDOWS = os.name == "nt"
 SHORTCUT = "Orapheo.lnk"
 OLD_APP_ID = "aivoicecontrol"  # the name until 19 December 2026: its entries are removed
@@ -233,12 +234,29 @@ def udev_rules_granting_uinput(dirs: tuple[Path, ...] = UDEV_DIRS) -> list[Path]
     return found
 
 
+def udev_commands() -> list[str]:
+    return [
+        f"echo '{UDEV_RULE.strip()}' | sudo tee /etc/udev/rules.d/{UDEV_RULE_NAME}",
+        "sudo udevadm control --reload && sudo udevadm trigger --name-match=uinput",
+    ]
+
+
 def udev_fix() -> str:
-    return (
-        tr("Installer la règle udev d'Orapheo :") + "\n"
-        f"  echo '{UDEV_RULE.strip()}' | sudo tee /etc/udev/rules.d/{UDEV_RULE_NAME}\n"
-        "  sudo udevadm control --reload && sudo udevadm trigger --name-match=uinput"
-    )
+    return tr("Installer la règle udev d'Orapheo :") + "".join(f"\n  {line}" for line in udev_commands())
+
+
+def keyboard_commands() -> list[str]:
+    """What the user must run in a terminal for the dictation's key to be read and its text to be
+    typed; empty: nothing. The group's one works once the session is opened again."""
+    if not sys.platform.startswith("linux"):
+        return []
+    from orapheo.platform.linux.evdev_hotkey import list_keyboards
+
+    typing = os.access("/dev/uinput", os.W_OK)
+    commands = []
+    if not list_keyboards() or (not typing and "input" not in _groups()):
+        commands.append(INPUT_GROUP_COMMAND)
+    return commands if typing else commands + udev_commands()
 
 
 def check_system(config: Config) -> list[Check]:
@@ -368,7 +386,7 @@ def _linux_checks(config: Config) -> list[Check]:
 
     group_fix = (
         tr("Ajouter l'utilisateur au groupe input, puis fermer et rouvrir la session :") + "\n"
-        "  sudo usermod -aG input $USER"
+        f"  {INPUT_GROUP_COMMAND}"
     )
     checks = []
     keyboards = list_keyboards()

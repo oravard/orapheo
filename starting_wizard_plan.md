@@ -105,7 +105,8 @@ Les phrases ci-dessous sont des brouillons, à relire à l'oreille.
   - carte trop petite, ou pas de carte : petit modèle (490 Mo) ;
   - la vitesse est mesurée et dite ; un service en ligne est toujours proposé à côté, et conseillé si l'ordinateur est trop lent, en disant que le son des dictées lui est alors envoyé.
 - **Dit** : « Dites une phrase, comme : demain, je dois appeler le dentiste à dix heures. Je vais l'écrire. »
-- **À l'écran** : le texte compris, « C'est bien ça », « Recommencer ».
+- **À l'écran** : le texte compris, « C'est bien ça », « Ce n'est pas ça », « Dire une autre phrase ».
+- **Une phrase à soi** : la première est donnée par le guide, la relire ne prouve donc pas grand-chose ; il propose ensuite d'en dire une autre, « que je ne connais pas », autant de fois qu'on veut.
 - **Si le résultat est mauvais** : le guide renvoie d'abord au micro (page 4), cause la plus fréquente, puis propose un autre modèle.
 - **Enregistre** : moteur et modèle.
 
@@ -223,15 +224,25 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
    - **essai sur un environnement neuf** : `uv run python scripts/try_wizard.py` (dossier `~/orapheo-essai-guide`, Python, réglages et modèles à part ; `--again`, `--no-voice`, `--no-cache`, `--remove`) ;
    - sortie audio choisie par son nom : elle refusait la voix sous PipeWire (24 kHz, elle n'accepte que 48) ; corrigé pour toutes les réponses d'Orapheo, et une sortie débranchée ne rend plus muet (retour à celle du système) ;
    - vérifié en silence, avec le vrai téléchargement (227 Mo) dans un environnement neuf, sans Internet, et fermé en plein téléchargement ; pas essayé sous Windows ;
-2. 🔄 **Micro et transcription** : pages 4 et 5 écrites le 27 décembre 2026, **essai par l'utilisateur à faire** :
+2. ✅ **Micro et transcription** : pages 4 et 5 écrites, essayées et **validées par l'utilisateur** le 27 décembre 2026 ; à sa demande, bouton « Dire une autre phrase » ajouté ensuite, validé aussi ; essai complet refait avec `--no-gpu` (petit modèle, sans carte graphique), validé :
    - code : `ui/wizard_hearing.py` (les deux pages), `ui/wizard_parts.py` (ce que toutes les pages partagent), `wizard/ear.py` (écoute, verdict, fin de phrase), `wizard/hearing.py` (choix du modèle, téléchargement, chargement, mesure) ;
    - le guide n'écoute que lorsqu'il s'est tu, et cesse d'écouter dès qu'il reparle ;
    - **micro** : un avis à la première pause après quelques mots ; chaque remarque dite une seule fois, puis seulement affichée ; micro muet ou personne d'entendu → tous les micros sont écoutés ensemble et celui qui entend le mieux est choisi ; les sorties audio, que PipeWire présente aussi comme des micros, sont écartées ;
    - **transcription** : grand modèle sur une carte NVIDIA récente d'au moins 3 Go, sinon petit modèle ; si la carte est trop pleine, modèle plus léger puis processeur ; « Ce n'est pas ça » propose de recommencer, de vérifier le micro, ou un modèle plus précis quand l'ordinateur est assez rapide ;
    - « c'est lent » se juge sur la phrase de l'utilisateur, pas sur la mesure faite pendant que l'ordinateur est occupé ;
    - le service en ligne est annoncé (« pourra être choisi plus tard ») mais pas encore proposé : il viendra avec la connexion à OpenRouter (étape 4) ;
-   - vérifié en silence avec un faux micro et les vrais modèles, sur le processeur, en français et en anglais (téléchargement réel de 486 Mo) ; **pas encore essayé** : la carte graphique dans le guide, un vrai micro, Windows.
-3. ⬜ **Dictée** : page 6, démarrage d'Orapheo depuis le guide. L'essentiel est complet.
+   - vérifié en silence avec un faux micro et les vrais modèles, sur le processeur, en français et en anglais (téléchargement réel de 486 Mo) ; essayé par l'utilisateur avec un vrai micro ; **pas encore essayé** : Windows ;
+   - `scripts/try_wizard.py --again` reprend le code du jour sans rien retélécharger (guide fermé d'abord).
+3. 🔄 **Dictée** : page 6 écrite le 27 décembre 2026, **essai par l'utilisateur à faire** :
+   - code : `ui/wizard_dictation.py` (page, clavier dessiné, suivi du service), `wizard/dictation.py` (service réduit à la dictée, éditeur de texte) ;
+   - le guide démarre la **vraie dictée d'Orapheo** (`DictationService`, sans commandes ni mains libres) avec le modèle qu'il a déjà chargé ; il se tait dès que la touche est tenue ;
+   - ponctuation demandée d'abord, puis touche en couleur sur un clavier dessiné, qui s'allume à l'appui ; touche pas vue au bout de 20 s → liste des touches ; deux appuis trop courts → « gardez la touche enfoncée » ; texte compris mais pas arrivé dans la case → dit ;
+   - accès au clavier manquant : commandes à copier, puis vérifiées par « C'est fait » ; autre Orapheo déjà lancé : le guide demande de le quitter, sinon tout s'écrirait deux fois ;
+   - **relais** : une fois le guide fermé, Orapheo continue dans la zone de notification avec le même modèle de transcription (`tray.serve`), si une dictée a réussi ; sa voix est rechargée (reprise de celle du guide : plus tard) ;
+   - la dictée en continu (double appui) est coupée dans le guide ;
+   - l'essai (`try_wizard.py`) ne déplace plus que les dossiers d'Orapheo (`ORAPHEO_HOME`) : la disposition du clavier du bureau est lue au bon endroit ;
+   - vérifié en silence avec un faux micro, un faux clavier et le vrai modèle, en français et en anglais ; **pas encore essayé** : la vraie touche, la frappe réelle, l'éditeur de texte, Windows ;
+   - reste pour compléter l'essentiel : ouvrir le guide au premier lancement et depuis le menu de l'icône, page « Plus tard / Continuer » quand la page 7 existera.
 4. ⬜ **Compte et voix en ligne** : connexion à OpenRouter, page 3 ; la connexion en un clic sert aussi dans la fenêtre de configuration.
 5. ⬜ **Commandes et autorisations** : pages 7 et 8.
 6. ⬜ **Mains libres, petites questions, fin** : pages 9 et 10.

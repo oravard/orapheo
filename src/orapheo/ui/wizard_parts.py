@@ -30,6 +30,7 @@ class Narrator(QObject):
     line = Signal(int)  # the line being said; -1: none any more
     finished = Signal()  # all said (at once when the voice is cut)
     trouble = Signal(str)  # the output refused the sound
+    _was_cut = Signal()
 
     def __init__(
         self,
@@ -45,6 +46,8 @@ class Narrator(QObject):
         self.silent = silent
         self.lines: list[str] = []
         self._next: int | None = None  # the line to say next; None: nothing under way
+        self._lock = threading.RLock()  # ``cut`` comes from another thread
+        self._was_cut.connect(self._after_cut)
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
@@ -71,10 +74,25 @@ class Narrator(QObject):
     def hush(self) -> None:
         """Stop speaking, without ``finished``."""
         self._timer.stop()
-        self._next = None
-        if self.speaker is not None:
-            self.speaker.stop()
+        with self._lock:
+            self._next = None
+            if self.speaker is not None:
+                self.speaker.stop()
         self.line.emit(-1)
+
+    def cut(self) -> bool:
+        """Hush, from any thread: the user speaks, and the microphone must not hear the guide.
+        True when it was speaking just before."""
+        with self._lock:
+            speaking, self._next = self.speaking, None
+            recent = self.speaker.stop() if self.speaker is not None else False
+        self._was_cut.emit()
+        return bool(recent) or speaking
+
+    def _after_cut(self) -> None:
+        if self._next is None:  # nothing new to say since
+            self._timer.stop()
+            self.line.emit(-1)
 
     def set_silent(self, silent: bool) -> None:
         self.silent = silent
@@ -82,23 +100,22 @@ class Narrator(QObject):
             self.speaker.stop()  # the rest is not said: the next tick ends
 
     def _tick(self) -> None:
-        if self._next is None or self.speaker is None:
-            return
-        if self.silent:
+        with self._lock:
+            index = self._next
+            if index is None or self.speaker is None:
+                return
+            ended = self.silent or (not self.speaker.busy and index >= len(self.lines))
+            if not ended and (self.speaker.busy or self._hold(self.lines[index])):
+                return
+            failure = "" if self.silent or not index else self.speaker.failure
+            if failure:
+                self.trouble.emit(failure)
+            if not ended:
+                self._next = index + 1
+                self.line.emit(index)  # first: the page stops listening
+                self.speaker.say(self.lines[index])
+        if ended:
             self._end()
-            return
-        if self.speaker.busy:
-            return
-        if self._next and self.speaker.failure:
-            self.trouble.emit(self.speaker.failure)
-        if self._next >= len(self.lines):
-            self._end()
-            return
-        if self._hold(self.lines[self._next]):
-            return
-        index, self._next = self._next, self._next + 1
-        self.line.emit(index)
-        self.speaker.say(self.lines[index])
 
     def _end(self) -> None:
         self._timer.stop()
@@ -265,6 +282,9 @@ class Page(QWidget):
         """Several times a second: the preparations (``wizard.stage``, ``wizard.hearing``)."""
 
     def retried(self) -> None: ...
+
+    def dictated(self, status) -> None:
+        """What the dictation does, once the guide has started it (a pipeline ``Status``)."""
 
     def first(self) -> None: ...
 

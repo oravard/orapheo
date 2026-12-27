@@ -176,6 +176,11 @@ class HearingPreparation:
         text = self.engine.transcribe(audio, language=language)
         return text, time.monotonic() - started
 
+    def give_up(self):
+        """The engine, loaded, for Orapheo itself: no longer closed with the guide."""
+        engine, self.engine = self.engine, None
+        return engine
+
     def close(self) -> None:
         self._closed = True
         engine, self.engine = self.engine, None

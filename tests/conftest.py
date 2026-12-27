@@ -25,6 +25,7 @@ def isolated_state_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     # Nor their cache (LibreOffice's profile for conversions, the connectors' servers).
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.delenv("ORAPHEO_HOME", raising=False)
     # The default language follows the system's (config.system_language): French in tests.
     for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
         monkeypatch.delenv(name, raising=False)
