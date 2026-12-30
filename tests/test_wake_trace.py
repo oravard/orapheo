@@ -94,6 +94,7 @@ def test_confirmed_alert_and_its_request_without_text_nor_sound(tmp_path):
     assert capture["start"] == "name" and capture["end"] == "request" and capture["alert"] == alert["id"]
     assert capture["duration_s"] > 1.0
     assert h.listener.last_capture == capture["id"]
+    assert h.listener.last_start == "name" and h.listener.last_score == 0.3  # (FakeMatcher's)
     assert "heard" not in alert and "sound" not in alert and "sound" not in capture
     assert not (tmp_path / "sounds").exists()
 
@@ -187,13 +188,18 @@ def test_service_notes_what_the_transcription_made_of_a_request(tmp_path):
             wake=SimpleNamespace(name="Jason"), dictation=SimpleNamespace(vocabulary=["AIVoiceControl"])
         ),
         _wake_trace=trace,
+        _dropped_requests=set(),
     )
-    for raw, ident in (("Jason, AIVoiceControl.", "a"), ("Teddy, il est parti.", "b")):
+    calls = (("Jason, AIVoiceControl.", "a"), ("Teddy, il est parti.", "b"), ("Salut !", "c"))
+    for raw, ident in calls:
         ticket = Ticket()
+        if ident == "c":
+            service._dropped_requests.add(ticket)
         trace.link(ticket, ident)
         status = Status(Stage.REQUEST, text=raw, raw=raw, wake=True, ticket=ticket)
         DictationService._trace_result(service, status)
-    first, second = [json.loads(x) for x in trace.path.read_text().splitlines()]
+    first, second, third = [json.loads(x) for x in trace.path.read_text().splitlines()]
+    assert third["stage"] == "not_called" and first["stage"] == "request"
     assert first["vocabulary_only"] and first["name_in_text"]
     assert not second["vocabulary_only"] and not second["name_in_text"] and second["words"] == 4
 

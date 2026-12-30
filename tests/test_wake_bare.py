@@ -419,6 +419,8 @@ def test_the_users_words_replace_the_languages():
     assert bare_command("Descends !", own).keys == "pagedown" and bare_command("Plus bas.", own) is None
     assert user_commands(commands, {"pagedown": "descends, en bas"})[1].phrases == ("descends", "en bas")
     assert user_commands(commands, {}) == commands
+    assert bare_command("Descend.", own).keys == "pagedown"  # as Whisper writes it at times
+    assert bare_command("Descendre", own) is None and bare_command("Décent.", own) is None
 
 
 def tone_encoder(audio):

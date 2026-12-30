@@ -39,6 +39,13 @@ def starts_with_name(text: str, name: str) -> bool:
     return bool(wanted) and len(found) == len(wanted) and all(map(_same_word, found, wanted))
 
 
+def has_name(text: str, name: str) -> bool:
+    """True when ``name`` is anywhere in ``text``, a close spelling included."""
+    wanted, words = tokens(name), tokens(text)
+    n = len(wanted)
+    return bool(n) and any(all(map(_same_word, words[i:], wanted)) for i in range(len(words) - n + 1))
+
+
 def strip_name(text: str, name: str) -> str:
     """``text`` without the name at its start and the punctuation after it; unchanged if the
     name is not there. The rest starts with a capital: « Jason, ouvre… » -> « Ouvre… »."""

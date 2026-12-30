@@ -90,6 +90,7 @@ class DictationPipeline:
         vad: Callable[[np.ndarray], np.ndarray] = trim_silence,
         on_status: StatusCallback = lambda status: None,
         on_command: Callable[[Status], None] | None = None,
+        not_called: Callable[[str, Ticket], bool] | None = None,
     ) -> None:
         self.engine = engine
         self.injector = injector
@@ -98,6 +99,8 @@ class DictationPipeline:
         self.vad = vad
         self.on_status = on_status
         self.on_command = on_command
+        # A hands-free request's text shows that nobody called: dropped, as nothing said.
+        self.not_called = not_called
         self._command = False  # the current capture is a voice command
         self._queue: queue.Queue[tuple[np.ndarray, float, bool, str | None] | None] = queue.Queue()
         self._worker: threading.Thread | None = None
@@ -260,7 +263,12 @@ class DictationPipeline:
             return self._emit(
                 Status(Stage.ERROR, error=repr(exc), audio_s=audio_s, command=True, wake=wake, ticket=ticket)
             )
-        request = self.formatter.clean_request(strip_name(from_name(raw, name), name) if wake else raw)
+        dropped = ticket is not None and self.not_called is not None and self.not_called(raw, ticket)
+        request = (
+            ""
+            if dropped
+            else self.formatter.clean_request(strip_name(from_name(raw, name), name) if wake else raw)
+        )
         if ticket is not None and ticket.stopped:
             return Status(Stage.CANCELLED, command=True, wake=wake)
         if not request:

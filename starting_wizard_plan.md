@@ -233,7 +233,7 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
    - le service en ligne est annoncé (« pourra être choisi plus tard ») mais pas encore proposé : il viendra avec la connexion à OpenRouter (étape 4) ;
    - vérifié en silence avec un faux micro et les vrais modèles, sur le processeur, en français et en anglais (téléchargement réel de 486 Mo) ; essayé par l'utilisateur avec un vrai micro ; **pas encore essayé** : Windows ;
    - `scripts/try_wizard.py --again` reprend le code du jour sans rien retélécharger (guide fermé d'abord).
-3. 🔄 **Dictée** : page 6 écrite le 27 décembre 2026, **essai par l'utilisateur à faire** :
+3. 🔄 **Dictée** : ✅ page 6 écrite le 27 décembre 2026, essayée sur Jarvis et **validée par l'utilisateur** le 30 décembre 2026 :
    - code : `ui/wizard_dictation.py` (page, clavier dessiné, suivi du service), `wizard/dictation.py` (service réduit à la dictée, éditeur de texte) ;
    - le guide démarre la **vraie dictée d'Orapheo** (`DictationService`, sans commandes ni mains libres) avec le modèle qu'il a déjà chargé ; il se tait dès que la touche est tenue ;
    - ponctuation demandée d'abord, puis touche en couleur sur un clavier dessiné, qui s'allume à l'appui ; touche pas vue au bout de 20 s → liste des touches ; deux appuis trop courts → « gardez la touche enfoncée » ; texte compris mais pas arrivé dans la case → dit ;
@@ -241,7 +241,7 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
    - **relais** : une fois le guide fermé, Orapheo continue dans la zone de notification avec le même modèle de transcription (`tray.serve`), si une dictée a réussi ; sa voix est rechargée (reprise de celle du guide : plus tard) ;
    - la dictée en continu (double appui) est coupée dans le guide ;
    - l'essai (`try_wizard.py`) ne déplace plus que les dossiers d'Orapheo (`ORAPHEO_HOME`) : la disposition du clavier du bureau est lue au bon endroit ;
-   - vérifié en silence avec un faux micro, un faux clavier et le vrai modèle, en français et en anglais ; **pas encore essayé** : la vraie touche, la frappe réelle, l'éditeur de texte, Windows ;
+   - vérifié en silence avec un faux micro, un faux clavier et le vrai modèle, en français et en anglais ; essayé ensuite par l'utilisateur avec un vrai micro et la vraie touche ; **pas encore essayé** : Windows ;
    - reste pour compléter l'essentiel : ouvrir le guide au premier lancement et depuis le menu de l'icône, page « Plus tard / Continuer » quand la page 7 existera.
 4. ⬜ **Compte et voix en ligne** : connexion à OpenRouter, page 3 ; la connexion en un clic sert aussi dans la fenêtre de configuration.
 5. ⬜ **Commandes et autorisations** : pages 7 et 8.

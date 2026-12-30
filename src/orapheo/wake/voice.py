@@ -53,6 +53,10 @@ POSITION_LABELS = {  # translated where shown
     "near": N_("près du micro"), "usual": N_("à votre place habituelle"), "far": N_("loin du micro"),
 }  # fmt: skip
 THRESHOLD = 0.36  # alert under this mean distance (spike 4.4: 50/50 names with the confirmation)
+# From this score on, a request without the name in its text was not for the assistant (a laptop
+# hearing the household, 20-28 December 2026: 39 of 41 such requests were conversations or the
+# television; the real calls scored 0.11 to 0.31, their text holding the name but twice).
+DOUBTFUL_SCORE = 0.28
 MAX_THRESHOLD = 0.40  # beyond, alerts on almost any word (Whisper confirms them all: costly)
 COOLDOWN_S = 1.0  # one alert per name: the next ones this close are the same name
 # A take that looks like the room's noise more than like a word: a far take where the name was

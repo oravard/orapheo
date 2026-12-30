@@ -52,7 +52,9 @@ microphone): a command written drops the alert; other words are held until Whisp
 it, and compared by their sound only if the name was not heard.
 
 Nothing is analysed while the assistant speaks: its own voice must not wake it. Durations are
-counted in audio time (samples received), which keeps the logic testable without a clock.
+counted in audio time (samples received), which keeps the logic testable without a clock. Hence
+one exception: after a suspend, no time has passed for them; what was under way is abandoned
+(``GAP_S``), else a follow-up window still open would send whatever is said in the room.
 """
 
 from __future__ import annotations
@@ -83,6 +85,11 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 FRAME_S = FRAME / SAMPLE_RATE
+
+# No audio for this long (by the clock): the computer was suspended, or the microphone closed.
+# Longer than the follow-up window, over by then for the user.
+GAP_S = 10.0
+_GAP = object()  # in the queue, where the audio stopped
 
 
 class WakeEvent(Enum):
@@ -210,7 +217,8 @@ class WakeListener:
         self._bare_done: tuple[Said, object, dict] | None = None
         self.last_capture: str | None = None  # the trace's id of the capture just ended
         self._dictation: StreamingDictation | None = None
-        self._queue: queue.Queue[tuple[np.ndarray, int] | None] = queue.Queue()
+        self._queue: queue.Queue[tuple[np.ndarray, int] | object | None] = queue.Queue()
+        self._last_push: float | None = None  # clock time of the last audio (audio thread)
         self._thread: threading.Thread | None = None
         self._to_16k = StreamResampler()
         self._leftover = np.zeros(0, dtype=np.float32)
@@ -240,6 +248,10 @@ class WakeListener:
 
     def push(self, chunk: np.ndarray, rate: int = SAMPLE_RATE) -> None:
         """Audio from the microphone (called on the audio thread: returns at once)."""
+        now = time.time()  # (the monotonic clock stops during a suspend on Linux)
+        if self._last_push is not None and now - self._last_push > GAP_S:
+            self._queue.put(_GAP)
+        self._last_push = now
         self._queue.put((chunk, rate))
 
     def reset(self) -> None:
@@ -247,6 +259,10 @@ class WakeListener:
         self._follow_up_wanted = False
         self._generation += 1
         self._queue.put((np.zeros(0, dtype=np.float32), SAMPLE_RATE))  # a dictation ends at once
+
+    def dismiss(self) -> None:
+        """The request just sent was not for the assistant: speech going on is not its end."""
+        self._dismissed = True
 
     def follow_up(self) -> None:
         """An answer was given: once it has been read aloud, a request may follow without the
@@ -300,9 +316,12 @@ class WakeListener:
         log.info("Standby listening for « %s »", self.name)
         self._trace_start()
         while (item := self._queue.get()) is not None:
-            chunk, rate = item
             try:
                 self._sync()
+                if item is _GAP:
+                    self._interrupted()
+                    continue
+                chunk, rate = item
                 self.feed(self._to_16k(chunk, rate))
             except Exception:
                 log.exception("Standby listening failed on a block")
@@ -339,6 +358,24 @@ class WakeListener:
         for frame, prob in zip(frames, probs, strict=True):
             self._frame(frame, float(prob))
 
+    def _interrupted(self) -> None:
+        """The audio stopped for a while (``GAP_S``): follow-up window, capture and expected answer
+        are over; a question gets « nothing said ». A streaming dictation goes on."""
+        if self._dictation is not None:
+            return
+        waiting = [self._answer_to] if self._answer_to is not None else []
+        while not self._commands.empty():  # a question that was being read
+            command = self._commands.get()
+            waiting = [command[0]] if command is not None else []
+        under_way = self._capture is not None or self._follow_until is not None
+        self._follow_up_wanted = False
+        self._clear("suspend")
+        if under_way or waiting:
+            log.info("No audio for a while (suspend?): back to standby")
+            self.on_event(WakeEvent.STANDBY, None)
+        for on_answer in waiting:
+            on_answer(None)
+
     def _clear(self, why: str = "key") -> None:
         """Everything under way abandoned (``why``: for the trace of a capture in progress)."""
         self._end_capture_trace(why)
@@ -362,11 +399,14 @@ class WakeListener:
         self._answering = False  # the capture is an answer
         self._named = False  # ... started with the name recognized in the user's voice
         self._kind = "name"  # how the capture under way started (WakeListener._start_capture)
+        self._score: float | None = None  # ... after a name alert: its score
+        self._dismissed = False  # dismiss() was called
         # The capture ended last: how it started (« name », « transcribed », « follow_up »,
         # « catch_back ») and ended (« request », « too_long », « alone », « bare »: a command
         # without the name, as a follow-up).
         self.last_start: str | None = None
         self.last_end: str | None = None
+        self.last_score: float | None = None  # the name alert's score (None: no alert)
         self._time = 0.0
         self._loud = LevelGate(self.options.loud_db, self.options.loud_frames)  # the loud rule
         # In the user's voice: recent audio (the name and what precedes it), the pending alert.
@@ -402,6 +442,8 @@ class WakeListener:
         o = self.options
         self._sync()
         self._time += FRAME_S
+        if self._dismissed:
+            self._dismissed, self._sent = False, None
         busy = self.busy()
         if self._trace is not None:
             self._trace.floor_db = self._loud.floor
@@ -725,7 +767,7 @@ class WakeListener:
         # The name alone: nothing said after it (Whisper, given a second after the name, may
         # hear only « Jason ? » while the request has started, said faintly from afar).
         alone = not text.strip() and self._last_sound <= end + 0.2
-        self._start_capture(frames, awaiting=alone, named=True, kind="name", alert=alert)
+        self._start_capture(frames, awaiting=alone, named=True, kind="name", alert=alert, score=score)
 
     def _trace_alert(
         self,
@@ -894,11 +936,13 @@ class WakeListener:
         named: bool = False,
         kind: str = "name",
         alert: str | None = None,
+        score: float | None = None,
     ) -> None:
-        """``kind``, ``alert``: how the capture started, and the alert it follows (trace)."""
+        """``kind``, ``alert``: how the capture started, and the alert it follows (trace);
+        ``score``: that alert's."""
         self._capture = list(frames)
         self._named = named
-        self._kind = kind
+        self._kind, self._score = kind, score
         self._answering = False
         self._awaiting = awaiting
         self._needed = None
@@ -1011,7 +1055,7 @@ class WakeListener:
 
     def _end(self, event: WakeEvent, why: str = "request") -> None:
         audio = np.concatenate(self._capture) if event is WakeEvent.REQUEST else None
-        self.last_start, self.last_end = self._kind, why
+        self.last_start, self.last_end, self.last_score = self._kind, why, self._score
         self._end_capture_trace(why, audio)
         if event is WakeEvent.REQUEST and self.options.recover_s > 0:
             self._sent, self._sent_at = self._capture, self._time

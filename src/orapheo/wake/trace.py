@@ -30,6 +30,8 @@ Lines (``kind``):
   ``by_voice`` when that told the command; the transcription's time (``stt_s``); for a command
   done, the silence before its keys (``after_s``: the delay felt), ``alerted`` (first taken for
   the name) and ``cut_short`` (speech again within the 0.6 s after it: a sentence, maybe).
+- ``result`` may also be ``not_called``: a doubtful alert (wake/voice.py, DOUBTFUL_SCORE), then no
+  name in the request's text: dropped, nothing sent.
 - ``muted``: a template set aside for the session (it sounds like the room's noise).
 
 Each line has the wall-clock ``time`` (milliseconds), to put two computers' traces side by side.
@@ -270,8 +272,14 @@ END_LABELS = {
     "answered_otherwise": "répondu autrement",
     "error": "erreur de la veille",
     "bare": "commande sans prénom",
+    "suspend": "mise en veille du PC",
 }
-RESULT_LABELS = {"request": "envoyées", "no_speech": "rien de compris", "error": "erreur"}
+RESULT_LABELS = {
+    "request": "envoyées",
+    "no_speech": "rien de compris",
+    "not_called": "écartées (prénom absent du texte)",
+    "error": "erreur",
+}
 
 
 def wake_stats(records: list[dict[str, Any]]) -> list[str]:

@@ -234,13 +234,18 @@ def user_commands(commands: tuple, phrases: Mapping[str, object]) -> tuple:
     return tuple(out)
 
 
+def _spelling(text: str) -> list[str]:
+    return [w[:-1] if len(w) >= 4 and w.endswith("s") else w for w in tokens(text)]
+
+
 def bare_command(text: str, commands) -> object | None:
     """The command (``LanguageRules.bare_commands``) that ``text`` is entirely made of, case,
-    accents and punctuation ignored; None otherwise (« plus bas, voilà » is not one)."""
-    words = tokens(text)
+    accents and punctuation ignored; None otherwise (« plus bas, voilà » is not one). A silent
+    final « s » does not count: Whisper writes « descend » for « descends »."""
+    words = _spelling(text)
     if not words:
         return None
     for command in commands:
-        if any(words == tokens(p) for p in command.phrases):
+        if any(words == _spelling(p) for p in command.phrases):
             return command
     return None

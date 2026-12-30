@@ -208,6 +208,8 @@ class DictationService:
         self._ticket: Ticket | None = None  # last hands-free request, while it can be taken back
         self._wake_trace = None  # the alerts and captures noted for the statistics (wake/trace.py)
         self._unnamed_requests: weakref.WeakSet = weakref.WeakSet()  # hands-free, without the name
+        self._doubtful_requests: weakref.WeakSet = weakref.WeakSet()  # after a name barely alike
+        self._dropped_requests: weakref.WeakSet = weakref.WeakSet()  # ... and absent from the text
         self._question: Question | None = None  # an action awaiting the user's confirmation
         self._feeder: StreamFeeder | None = None  # streaming dictation started from the keyboard
         self._dictation_stopped_at = -1e9  # a key press ended a streaming dictation (monotonic)
@@ -255,6 +257,7 @@ class DictationService:
             formatter=self.formatter,
             on_status=self._on_status,
             on_command=self._on_request,
+            not_called=self._not_called,
         )
         if self._command_hotkey is not None or config.wake.enabled:
             from orapheo.agent.runner import AgentRunner
@@ -930,6 +933,7 @@ class DictationService:
         """Called on the listening thread."""
         from orapheo.audio import tones
         from orapheo.wake.listener import WakeEvent
+        from orapheo.wake.voice import DOUBTFUL_SCORE
 
         sounds = self.config.wake.tones
         device = self.config.tts.output_device
@@ -954,6 +958,8 @@ class DictationService:
             wake = self._wake
             if wake is not None and wake.last_start in ("follow_up", "catch_back"):
                 self._unnamed_requests.add(ticket)
+            elif wake is not None and wake.last_score is not None and wake.last_score >= DOUBTFUL_SCORE:
+                self._doubtful_requests.add(ticket)
             if self._wake_trace is not None and wake is not None:
                 self._wake_trace.link(ticket, wake.last_capture)
             if self.pipeline is not None:
@@ -973,6 +979,22 @@ class DictationService:
             self._on_status(Status(Stage.STANDBY, command=True, wake=True))
         elif event is WakeEvent.DICTATION:  # announced by _dictation_for
             pass
+
+    def _not_called(self, raw: str, ticket) -> bool:
+        """The name was recognized with a doubtful score and the request's text (``raw``) does not
+        hold it: a conversation or the television, not a call. Nothing is sent nor said, and no
+        follow-up window opens: the model's answer to it used to catch the rest of the
+        conversation. False if the request was taken back meanwhile (its capture goes on)."""
+        from orapheo.wake.names import has_name
+
+        if ticket not in self._doubtful_requests or has_name(raw, self.config.wake.name):
+            return False
+        if not ticket.commit():
+            return False
+        self._dropped_requests.add(ticket)
+        if self._wake is not None:
+            self._wake.dismiss()
+        return True
 
     def _cancel_request(self, request: str, ticket=None) -> bool:
         """« Laisse tomber », « annule »… (alone, or ending the request): stop the requests under
@@ -1296,7 +1318,9 @@ class DictationService:
         if status.wake and status.ticket is not None and self._wake_trace is not None:
             self._trace_result(status)
         if status.stage is Stage.NO_SPEECH and status.wake:
-            if status.ticket is not None and status.ticket in self._unnamed_requests:
+            if status.ticket is not None and status.ticket in self._dropped_requests:
+                log.info("Name not in the request's text: not for the assistant, back to standby")
+            elif status.ticket is not None and status.ticket in self._unnamed_requests:
                 # Started without the name (follow-up window): most often a noise, transcribed
                 # as nothing or as the vocabulary alone. Back to standby, silently: saying it
                 # and listening again chained false requests (test day of 20 December 2026).
@@ -1333,7 +1357,7 @@ class DictationService:
         vocabulary = [tokens(v) for v in self.config.dictation.vocabulary]
         self._wake_trace.result(
             status.ticket,
-            status.stage.value,
+            "not_called" if status.ticket in self._dropped_requests else status.stage.value,
             raw=raw,
             audio_s=round(status.audio_s, 2),
             speech_s=round(status.speech_s, 2),

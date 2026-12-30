@@ -528,6 +528,62 @@ def test_answer_given_otherwise():
     assert answers == []
 
 
+# --- the computer suspended -------------------------------------------------------------------
+
+
+def through_the_queue(h, monkeypatch, *blocks):
+    """The blocks pushed as the microphone does, each at its clock time, then analysed."""
+    clock = {"now": 0.0}
+    monkeypatch.setattr("orapheo.wake.listener.time.time", lambda: clock["now"])
+    for at, audio in blocks:
+        clock["now"] = at
+        h.listener.push(audio)
+    h.listener._queue.put(None)
+    h.listener._run()
+
+
+def test_follow_up_window_does_not_outlive_a_suspend(monkeypatch):
+    h = Harness(follow_up_s=6)
+    h.listener.follow_up()
+    through_the_queue(h, monkeypatch, (0.0, silence(1)), (1600.0, silence(0.5)), (1601.0, speech(1)))
+    assert h.kinds == [WakeEvent.FOLLOW_UP, WakeEvent.STANDBY]
+
+
+def test_answer_still_being_read_at_the_suspend_opens_no_window(monkeypatch):
+    h = Harness(follow_up_s=6, busy=True)
+    h.listener.follow_up()
+    through_the_queue(h, monkeypatch, (0.0, silence(1)), (1600.0, silence(0.5)))
+    h.is_busy = False  # the end of the answer is read after the resume
+    h.feed(silence(0.5), speech(1), silence(2))
+    assert h.kinds == []
+
+
+def test_short_interruption_keeps_the_follow_up_window(monkeypatch):
+    h = Harness(follow_up_s=6)
+    h.listener.follow_up()
+    through_the_queue(h, monkeypatch, (0.0, silence(1)), (4.0, speech(1)), (5.0, silence(2)))
+    assert h.kinds == [WakeEvent.FOLLOW_UP, WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
+@pytest.mark.parametrize("read", [True, False])  # the question already read, or being read
+def test_expected_answer_is_over_after_a_suspend(monkeypatch, read):
+    answers = []
+    h = Harness(busy=not read)
+    h.listener.expect_answer(answers.append, timeout_s=30)
+    through_the_queue(h, monkeypatch, (0.0, silence(1)), (1600.0, silence(0.5)))
+    h.is_busy = False
+    h.feed(speech(1), silence(1))  # « oui », said in the room: not an answer
+    assert answers == [None]
+
+
+def test_dismissed_request_is_not_taken_back():
+    h = Harness("Jason, ouvre le dossier.", retract=lambda: pytest.fail("taken back"), recover_s=2)
+    h.feed(speech(1), silence(1.6))
+    h.listener.dismiss()  # nobody called
+    h.feed(speech(1), silence(2))
+    assert h.kinds == [WakeEvent.WAKE, WakeEvent.REQUEST]
+
+
 # --- streaming dictation ------------------------------------------------------------------
 
 

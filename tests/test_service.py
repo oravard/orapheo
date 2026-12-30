@@ -545,10 +545,10 @@ class FakeListener:
         self.bare, self.bare_commands, self.on_bare = bare, bare_commands, on_bare
         self.bare_voice = bare_voice
         self.last_capture = None
-        self.last_start = self.last_end = None
+        self.last_start = self.last_end = self.last_score = None
         self.named = self.dictating = False
         self.started = self.stopped = False
-        self.resets = self.follow_ups = 0
+        self.resets = self.follow_ups = self.dismissals = 0
         FakeListener.instances.append(self)
 
     def start(self):
@@ -565,6 +565,9 @@ class FakeListener:
 
     def follow_up(self):
         self.follow_ups += 1
+
+    def dismiss(self):
+        self.dismissals += 1
 
     def expect_answer(self, on_answer, timeout_s):
         self.on_answer, self.answer_timeout = on_answer, timeout_s
@@ -822,6 +825,55 @@ def test_nothing_understood_in_a_follow_up_goes_back_to_standby(hands_free, fake
     assert status.stage is Stage.NO_SPEECH
     assert speakers[0].said == [] and wake.follow_ups == 0  # silent, no new follow-up window
     assert isinstance(sent[0], Ticket)
+
+
+@pytest.mark.parametrize(
+    ("score", "text", "sent"),
+    [
+        (0.33, "Salut, ça va ? Oh, arrêtez-moi.", False),  # a conversation taken for the name
+        (0.33, "Jazon, ouvre le dossier.", True),  # a real call, said from afar
+        (0.33, "Tu m'entends, Jason ? Ouvre le dossier.", True),
+        (0.20, "Les zones, ouvre le dossier.", True),  # surely the user's voice: Whisper is wrong
+        (None, "Ouvre le dossier.", True),  # no alert (transcribed standby, follow-up)
+    ],
+)
+def test_request_without_the_name_after_a_doubtful_alert(hands_free, fakes, speakers, score, text, sent):
+    from orapheo.wake.listener import WakeEvent
+
+    service, wake, _ = hands_free
+    tickets = []
+    service.pipeline.submit_command = lambda audio, name, ticket=None: tickets.append(ticket)
+    wake.last_start, wake.last_score = "name", score
+    service._on_wake_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+    fakes["engine"].text = text
+    status = service.pipeline.process_command(
+        np.ones(16000, dtype=np.float32), name="Jason", ticket=tickets[0]
+    )
+    assert len(FakeRunner.instances[0].submitted) == sent
+    assert status.stage is (Stage.REQUEST if sent else Stage.NO_SPEECH)
+    if not sent:  # silent, no follow-up window, and speech going on does not take it back
+        assert speakers[0].said == [] and wake.follow_ups == 0
+        assert wake.dismissals == 1 and not tickets[0].retract()
+
+
+def test_doubtful_request_taken_back_is_not_dropped(hands_free, fakes):
+    from orapheo.wake.listener import WakeEvent
+
+    service, wake, _ = hands_free
+    tickets = []
+    service.pipeline.submit_command = lambda audio, name, ticket=None: tickets.append(ticket)
+    wake.last_start, wake.last_score = "name", 0.33
+    service._on_wake_event(WakeEvent.REQUEST, np.ones(16000, dtype=np.float32))
+
+    def transcribe(audio, **kw):  # speech resumes meanwhile: the capture goes on
+        tickets[0].retract()
+        return "Oui, c'est ça."
+
+    fakes["engine"].transcribe = transcribe
+    status = service.pipeline.process_command(
+        np.ones(16000, dtype=np.float32), name="Jason", ticket=tickets[0]
+    )
+    assert status.stage is Stage.CANCELLED and wake.dismissals == 0
 
 
 def test_too_long_hands_free_request(hands_free, speakers):
