@@ -49,8 +49,10 @@ After the installation
      AppIndicator extension: without it, GNOME does not show its icon (starting Orapheo
      a second time then opens its settings). It then offers the Window Calls extension:
      without it, it knows little of the open windows and cannot switch between them.
-  3. At the first start, the models are downloaded (about 2 GB in all). Internet is
-     needed, and the first dictation takes a while to come.
+  3. At the very first start, a guide opens and explains everything aloud: the sound, the
+     computer's voice, the microphone, the transcription, then a first dictation. The
+     models are downloaded meanwhile (about 2 GB in all, Internet is needed).
+     To open it again later: icon > « Getting-started guide… ».
   4. Icon in the system tray > « Settings… »:
        - « Listening » tab: choose the microphone, then « Test the microphone »;
        - « Voice commands » tab: enter the OpenRouter key (see below).

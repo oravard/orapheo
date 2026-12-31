@@ -186,5 +186,5 @@ if ((RELOGIN)); then
 else
     info "$(t "Lancer Orapheo depuis le menu des applications (ou : $ORAPHEO tray)." "Start Orapheo from the applications menu (or: $ORAPHEO tray).")"
 fi
-info "$(t "Au premier lancement, les modèles se téléchargent (environ 2 Go) : la première dictée est lente." "At the first start, the models are downloaded (about 2 GB): the first dictation is slow.")"
-info "$(t "Choisir le micro dans la fenêtre de configuration (icône de la barre système)." "Choose the microphone in the settings window (system tray icon).")"
+info "$(t "Au premier lancement, un guide parlé s'ouvre ; les modèles se téléchargent pendant ce temps (environ 2 Go)." "At the first start, a spoken guide opens; the models are downloaded meanwhile (about 2 GB).")"
+info "$(t "Le rouvrir plus tard : icône de la barre système > Guide de démarrage…" "To open it again later: system tray icon > Getting-started guide…")"

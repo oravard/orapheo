@@ -117,7 +117,7 @@ class MicPage(Page):
         self._close_ears()
 
     def back(self) -> None:
-        self.wizard.go("voice" if self.wizard.stage is not None else "sound")
+        self.wizard.go("voices" if self.wizard.stage is not None else "sound")
 
     def first(self) -> None:
         if self._part == "none":

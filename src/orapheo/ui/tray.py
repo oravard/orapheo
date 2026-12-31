@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import contextlib
+import copy
 import logging
 import os
 import sys
@@ -100,6 +101,7 @@ class TrayApp(QObject):
         self._macros_window = None
         self._tasks_window = None
         self._help = None
+        self._guide = None  # the guide opened again: the service is stopped meanwhile
         self._gnome_tray = None
         self._gnome_offered = 0  # GNOME extensions offered since the start: tray, then windows
         self._thinking = 0  # voice commands handed to the agent and not answered yet
@@ -189,6 +191,7 @@ class TrayApp(QObject):
         menu.addAction(tr("Configuration…")).triggered.connect(self.open_settings)
         menu.addAction(tr("Journal des actions…")).triggered.connect(self.open_journal)
         menu.addAction(tr("Aide-mémoire…")).triggered.connect(self.open_help)
+        menu.addAction(tr("Guide de démarrage…")).triggered.connect(self.open_guide)
         menu.addAction(tr("Nouvelle conversation")).triggered.connect(self.new_conversation)
         # the tasks listed and told in full in their window: COSMIC's tray opens no submenu of
         # a submenu and cuts long lines
@@ -304,6 +307,10 @@ class TrayApp(QObject):
         self._launch(config, engine)
 
     def quit(self) -> None:
+        if self._guide is not None:
+            window, self._guide = self._guide, None
+            window.interrupted = True
+            window.close()
         for dialog in list(self._confirmations.values()):
             dialog.reject()  # pending questions: refused
         self._close_notices()
@@ -399,7 +406,53 @@ class TrayApp(QObject):
             self.service.set_translation(target)
         self._refresh()
 
+    def open_guide(self) -> None:
+        """The guide of the first launch, again. It uses the microphone, the transcription and the
+        dictation itself: the service is stopped, and starts again once the guide is closed."""
+        if self._guide is not None:
+            self._show_guide()
+            return
+        if self._loading is not None or self._occupied():
+            self._announce(
+                "Orapheo", tr("Je suis occupé : rouvrez le guide de démarrage quand j'aurai fini.")
+            )
+            return
+        from orapheo.ui.wizard import WizardWindow
+
+        if self.service is not None:
+            self.service.stop()
+            self.service = None
+        self._guide = window = WizardWindow(copy.deepcopy(self.config), self.config_path, again=True)
+        window.finished.connect(self._guide_closed)
+        menu = QMenu()  # nothing else can be changed meanwhile
+        menu.addAction(tr("Revenir au guide de démarrage")).triggered.connect(self._show_guide)
+        menu.addSeparator()
+        menu.addAction(tr("Quitter")).triggered.connect(self.quit)
+        self._guide_menu = menu
+        self.tray.setContextMenu(menu)
+        self._set_state(TrayState.PAUSED)
+        window.show()
+
+    def _show_guide(self) -> None:
+        self._guide.raise_()
+        self._guide.activateWindow()
+
+    def _guide_closed(self, _result: int) -> None:
+        if self._guide is None:  # Orapheo is quitting
+            return
+        from orapheo.ui.wizard import engine_for_orapheo
+
+        window, self._guide = self._guide, None
+        engine = engine_for_orapheo(window, self.config_path)
+        window.deleteLater()
+        self.config = load_config(self.config_path)  # what the guide changed; its language
+        self.tray.setContextMenu(self._build_menu())
+        self._launch(self.config, engine)
+
     def open_settings(self) -> None:
+        if self._guide is not None:
+            self._show_guide()
+            return
         from orapheo.ui.settings import SettingsDialog
 
         if self._settings is not None:
@@ -456,7 +509,7 @@ class TrayApp(QObject):
     def offer_gnome_tray(self) -> None:
         """GNOME shows no tray icon by itself, and does not give the open windows: offer the
         extensions that do, one after the other."""
-        if sys.platform != "linux" or self._gnome_tray is not None:
+        if sys.platform != "linux" or self._gnome_tray is not None or self._guide is not None:
             return
         from orapheo.ui.gnome_tray import GnomeTrayWindow, GnomeWindowsWindow, wanted, windows_wanted
 
@@ -645,22 +698,26 @@ class TrayApp(QObject):
         request, conversation, question or voice, no task due soon, no settings being changed."""
         if self.state not in (TrayState.READY, TrayState.PAUSED, TrayState.ERROR):
             return False  # loading, listening, dictating, thinking, follow-up of a conversation
-        if self._thinking or self._confirmations or self._settings is not None:
+        if self._guide is not None or self._occupied():
             return False
-        if self._macros_window is not None and self._macros_window.isVisible():
-            return False
-        service = self.service
-        if service is not None and service.busy():
-            return False
-        works = getattr(service, "works", None)
-        if works is not None and works.running:
-            return False  # Claude Code would be stopped
-        scheduler = getattr(service, "scheduler", None)
+        scheduler = getattr(self.service, "scheduler", None)
         if scheduler is not None:
             soon = time.time() + TASK_MARGIN_S
             if any(task.next_run <= soon for task in scheduler.tasks()):
                 return False
         return True
+
+    def _occupied(self) -> bool:
+        """Something the user does or waits for would be lost with the service."""
+        if self._thinking or self._confirmations or self._settings is not None:
+            return True
+        if self._macros_window is not None and self._macros_window.isVisible():
+            return True
+        service = self.service
+        if service is not None and service.busy():
+            return True
+        works = getattr(service, "works", None)
+        return works is not None and works.running  # Claude Code would be stopped
 
     def _announce(self, title: str, body: str) -> None:
         self.tray.showMessage(title, body, make_icon(TrayState.READY), NOTIFY_MS)
@@ -761,6 +818,8 @@ class TrayApp(QObject):
         return self.service is not None and self.service.wake_active and not self._paused
 
     def _label(self) -> str:
+        if self._guide is not None:
+            return tr("Guide de démarrage ouvert")
         if self.state is TrayState.READY and self._wake_active():
             return tr("Veille (« {name} »)").format(name=self.config.wake.name)
         return tr(LABELS[self.state])
@@ -793,7 +852,22 @@ def run(config_path: Path | None = None) -> int:
     from orapheo.ui.theme import SystemTheme
 
     SystemTheme(app)  # parented to the application: follows the desktop's light/dark theme
-    return serve(app, config_path)
+    from orapheo.wizard import state as wizard_state
+
+    engine = None
+    if wizard_state.opening() is not wizard_state.Opening.NO:
+        from orapheo.ui.wizard import first_launch
+
+        if token and sys.platform == "linux":
+            os.putenv("XDG_ACTIVATION_TOKEN", token)  # the guide's window (as _started_again)
+        try:
+            start, engine = first_launch(app, config_path)
+        except Exception:  # Orapheo starts all the same
+            log.exception("The guide of the first launch failed")
+            start = True
+        if not start:
+            return 0
+    return serve(app, config_path, engine)
 
 
 def serve(app: QApplication, config_path: Path | None = None, engine=None) -> int:

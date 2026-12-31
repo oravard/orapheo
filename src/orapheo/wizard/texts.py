@@ -48,6 +48,33 @@ LIVE_WHY = N_(
 )
 TRY = N_("Essayez : tapez une phrase dans la case ci-dessous, et je la lirai.")
 
+CHOICE_KEEP = N_("Vous pouvez garder cette voix, celle de votre ordinateur. Rien n'est alors envoyé.")
+CHOICE_ONLINE = N_(
+    "D'autres voix, plus naturelles, existent en ligne. Elles sont gratuites, mais demandent un compte "
+    "OpenRouter, et mes réponses leur sont envoyées pour être lues."
+)
+CHOICE_SLOW = N_(
+    "Votre ordinateur fabrique la voix trop lentement : une voix en ligne serait plus agréable à écouter."
+)
+CHOICE_NO_VOICE = N_(
+    "Votre ordinateur n'a pas pu préparer sa voix. Une voix en ligne peut lire mes réponses à sa place."
+)
+CHOICE_OWN = N_("Vous avez déjà choisi votre voix. Vous pouvez la garder, ou en essayer d'autres.")
+ACCOUNT = N_(
+    "OpenRouter est un service qui donne accès à beaucoup de voix et de modèles, avec un seul compte. Le "
+    "créer est gratuit."
+)
+ACCOUNT_HOW = N_(
+    "Cliquez sur « Se connecter à OpenRouter » : votre navigateur s'ouvre. Connectez-vous, donnez votre "
+    "accord, puis revenez ici. Je m'occupe du reste."
+)
+ACCOUNT_WAIT = N_("Votre navigateur s'est ouvert. Je vous attends : revenez ici quand vous aurez accepté.")
+ACCOUNT_FAILED = N_(
+    "La connexion n'a pas abouti. La raison est écrite dans cette fenêtre. Vous pouvez réessayer."
+)
+ACCOUNT_DONE = N_("C'est fait. Cette même connexion me servira aussi à comprendre vos commandes.")
+VOICES_TRY = N_("Choisissez une voix dans la liste, écoutez-la, et gardez celle que vous préférez.")
+
 MIC_TURN = N_("Maintenant, à vous de parler.")
 MIC_SPEAK = N_("Quand je me tairai, dites quelques mots, comme si vous me parliez.")
 MIC_GOOD = N_("Je vous entends bien.")

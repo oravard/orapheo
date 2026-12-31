@@ -40,10 +40,12 @@ Après l'installation
      l'extension AppIndicator : sans elle, GNOME n'affiche pas son icône (lancer Orapheo
      une seconde fois ouvre alors sa configuration). Il propose ensuite l'extension Window
      Calls : sans elle, il connaît mal les fenêtres ouvertes et ne peut pas en changer.
-  3. Au premier lancement, les modèles se téléchargent (environ 2 Go en tout). Il faut
-     Internet, et la première dictée met du temps à arriver.
+  3. Au tout premier lancement, un guide s'ouvre et explique tout à voix haute : le son,
+     la voix de l'ordinateur, le micro, la transcription, puis une première dictée. Les
+     modèles se téléchargent pendant ce temps (environ 2 Go en tout, il faut Internet).
+     Le rouvrir plus tard : icône > « Guide de démarrage… ».
   4. Icône dans la barre système > « Configuration… » :
-       - onglet « Écoute » : choisir le micro, puis « Tester le micro » ;
+       - onglet « Écoute » : changer de micro au besoin, puis « Tester le micro » ;
        - onglet « Commandes vocales » : saisir la clé OpenRouter (voir ci-dessous).
   5. Vérifier à tout moment : ~/.local/bin/orapheo setup --check-only
 

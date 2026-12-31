@@ -219,9 +219,9 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
 1. ✅ **Le guide parle** : pages 1 et 2 écrites le 26 décembre 2026, premier essai par l'utilisateur le 27 décembre 2026, deux corrections demandées, écrites et **validées par l'utilisateur** le même jour :
    - différence entre phrases enregistrées et voix fabriquée incompréhensible → textes réécrits, et une case où taper une phrase à faire lire ;
    - voix anglaise « Javert » bien trop rocailleuse → « Anna » (corpus VCTK, CC BY 4.0, crédit dans `wizard/sounds/LICENSES.txt`) ;
-   - code : `ui/wizard.py` (fenêtre), `wizard/` (textes, voix, téléchargement, reprise), commande `orapheo wizard` ; pas encore ouvert au premier lancement ni dans le menu, tant que l'essentiel (pages 1 à 6) n'est pas fini ;
+   - code : `ui/wizard.py` (fenêtre), `wizard/` (textes, voix, téléchargement, reprise), commande `orapheo wizard` ;
    - 14 phrases enregistrées par langue : `scripts/record_wizard.py` fait jusqu'à trois prises et garde celle que Whisper comprend le mieux ; un test signale une phrase changée sans être réenregistrée ;
-   - **essai sur un environnement neuf** : `uv run python scripts/try_wizard.py` (dossier `~/orapheo-essai-guide`, Python, réglages et modèles à part ; `--again`, `--no-voice`, `--no-cache`, `--remove`) ;
+   - **essai sur un environnement neuf** : `uv run python scripts/try_wizard.py` (dossier `~/orapheo-essai-guide`, Python, réglages et modèles à part ; `--first`, `--again`, `--no-voice`, `--no-cache`, `--remove`) ;
    - sortie audio choisie par son nom : elle refusait la voix sous PipeWire (24 kHz, elle n'accepte que 48) ; corrigé pour toutes les réponses d'Orapheo, et une sortie débranchée ne rend plus muet (retour à celle du système) ;
    - vérifié en silence, avec le vrai téléchargement (227 Mo) dans un environnement neuf, sans Internet, et fermé en plein téléchargement ; pas essayé sous Windows ;
 2. ✅ **Micro et transcription** : pages 4 et 5 écrites, essayées et **validées par l'utilisateur** le 27 décembre 2026 ; à sa demande, bouton « Dire une autre phrase » ajouté ensuite, validé aussi ; essai complet refait avec `--no-gpu` (petit modèle, sans carte graphique), validé :
@@ -242,8 +242,22 @@ Chaque étape s'essaie seule, avec un dossier de réglages à part : les vrais r
    - la dictée en continu (double appui) est coupée dans le guide ;
    - l'essai (`try_wizard.py`) ne déplace plus que les dossiers d'Orapheo (`ORAPHEO_HOME`) : la disposition du clavier du bureau est lue au bon endroit ;
    - vérifié en silence avec un faux micro, un faux clavier et le vrai modèle, en français et en anglais ; essayé ensuite par l'utilisateur avec un vrai micro et la vraie touche ; **pas encore essayé** : Windows ;
-   - reste pour compléter l'essentiel : ouvrir le guide au premier lancement et depuis le menu de l'icône, page « Plus tard / Continuer » quand la page 7 existera.
-4. ⬜ **Compte et voix en ligne** : connexion à OpenRouter, page 3 ; la connexion en un clic sert aussi dans la fenêtre de configuration.
+   - ✅ **ouverture au premier lancement et depuis le menu**, écrite, essayée et **validée par l'utilisateur** le 31 décembre 2026 :
+     - Orapheo ouvre le guide avant de démarrer quand il n'a jamais servi ici (aucun journal, aucune dictée ; le fichier de réglages ne compte pas, l'installateur Windows en écrit un) ; jamais après une mise à jour ;
+     - fermé en cours de route : « Continuer le guide », « Démarrer Orapheo » (sans lui, il reste dans le menu) ou « Quitter » (reprise proposée au lancement suivant) ; aucune question après une dictée réussie ;
+     - fermé pour rouvrir la session : reprend seul, à la même page ;
+     - menu de l'icône : « Guide de démarrage… », refusé pendant une demande ; il part du début, une liste mène à l'étape voulue ; Orapheo s'arrête pendant ce temps et redémarre ensuite ; une transcription en ligne déjà choisie est gardée ;
+     - un guide qui échoue n'empêche pas Orapheo de démarrer ;
+     - essai : `uv run python scripts/try_wizard.py` lance maintenant Orapheo lui-même ; `--first` refait un premier lancement sans rien retélécharger, `--again` est le lancement suivant ; Orapheo doit être quitté avant ;
+   - reste pour compléter l'essentiel : page « Plus tard / Continuer » quand la page 7 existera.
+4. 🔄 **Compte et voix en ligne** : page 3 et connexion à OpenRouter écrites le 31 décembre 2026, ⬜ à essayer par l'utilisateur (accord réel dans le navigateur) :
+   - code : `openrouter_account.py` (connexion, demandes gratuites restantes), `ui/wizard_voices.py` (page 3), `ui/openrouter.py` (bouton « Se connecter à OpenRouter… » de la configuration) ;
+   - connexion en un clic : la page d'OpenRouter s'ouvre, l'accord revient à un petit serveur qui n'écoute que cet ordinateur, et la clé est échangée contre un secret qui n'a jamais quitté Orapheo ; ni le code ni la clé ne sont écrits dans les journaux ; coller une clé existante reste possible ;
+   - **le guide garde la voix de l'ordinateur pour ses propres phrases**, même si une voix en ligne est choisie, sauf si l'ordinateur n'en a pas ou la fabrique trop lentement (écart avec le §4) : sans crédit, OpenRouter accorde 50 demandes gratuites par jour en tout, dont les commandes auront besoin ;
+   - ⬜ à vérifier pendant l'essai : une phrase lue compte-t-elle dans ces 50 demandes ? La page affiche ce qui reste, et le recompte après chaque écoute ;
+   - en anglais, « Garder cette voix » enregistre Anna, ajoutée à la liste des voix ; la voix de secours est celle que le guide a téléchargée ;
+   - Azure : la page renvoie à la fenêtre de configuration, au lieu du bouton « Autre service » prévu ;
+   - ⬜ reste : la transcription en ligne, annoncée à la page 5.
 5. ⬜ **Commandes et autorisations** : pages 7 et 8.
 6. ⬜ **Mains libres, petites questions, fin** : pages 9 et 10.
 7. ⬜ **Essais larges** : KDE, GNOME, COSMIC, Windows ; sans carte graphique ; en anglais ; et surtout **une personne qui ne connaît pas Orapheo**, observée sans l'aider.
@@ -266,7 +280,7 @@ Décidé par l'utilisateur le 27 décembre 2026 :
 
 ## 10. À vérifier pendant le développement
 
-- Connexion à OpenRouter en un clic : documentée pour les programmes locaux (retour sur `localhost`), pas encore essayée.
+- Connexion à OpenRouter en un clic : écrite, pas encore essayée avec un vrai compte.
 - Durée réelle des téléchargements et du chargement de la voix sur un PC modeste.
 - Vitesse à partir de laquelle proposer la transcription en ligne.
 - Dictée dans la fenêtre du guide elle-même, sous Linux et sous Windows.

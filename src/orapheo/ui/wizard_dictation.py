@@ -531,7 +531,7 @@ class DictatePage(Page):
         if self._part == "access":
             self._check_access()
         elif self._part == "reopen":
-            self.wizard.close()
+            self.wizard.close_to_reopen(self.key)
         elif self._part == "punctuation":
             self._punctuation("auto")
         elif self._part in ("busy", "broken"):

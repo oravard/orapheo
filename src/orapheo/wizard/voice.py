@@ -74,25 +74,56 @@ class GuideEngine:
         self.recordings = recordings(language)
         self.live = None  # the computer's voice, once loaded
         self.speed: VoiceSpeed | None = None  # ... measured on its last line
+        self.online = None  # an online voice speaking instead of the computer's (``speak_online``)
+
+    def speak_online(self, online) -> None:
+        """An online voice chosen because the computer has none, or a slow one: the guide speaks
+        with it. Before the engine is used. The computer's voice, if any, reads when it fails."""
+        self.online = online
+        self.sample_rate = online.sample_rate
+        self.recordings = {}  # another voice, another rate
 
     def load(self) -> None:
         pass
 
     def can_say(self, text: str) -> bool:
-        return self.live is not None or text in self.recordings
+        return self.online is not None or self.live is not None or text in self.recordings
 
     def stream(self, text: str, stop: threading.Event) -> Iterator[np.ndarray]:
         if text in self.recordings:
             yield read_sound(self.recordings[text])
+        elif self.online is not None:
+            yield from self._online(text, stop)
         elif self.live is not None:
             yield from self._live(self.live, text, stop)
 
-    def _live(self, live, text: str, stop: threading.Event) -> Iterator[np.ndarray]:
+    def _online(self, text: str, stop: threading.Event) -> Iterator[np.ndarray]:
+        from orapheo.tts.azure import OnlineVoiceError
+        from orapheo.tts.fallback import _resample
+
+        spoke = False
+        try:
+            for chunk in self.online.stream(self._prepared(text), stop):
+                spoke = True
+                yield chunk
+            return
+        except OnlineVoiceError as exc:
+            log.warning("The guide's online voice failed: %s", exc)
+            if self.live is None or spoke:
+                raise
+        for chunk in self._live(self.live, text, stop):
+            yield _resample(chunk, self.live.sample_rate, self.sample_rate)
+
+    def _prepared(self, text: str) -> str:
         text = spoken(text)
         if self.language == "fr":
             from orapheo.tts.fr import speakable
 
             text = speakable(text)
+        return text
+
+    def _live(self, live, text: str, stop: threading.Event) -> Iterator[np.ndarray]:
+        text = self._prepared(text)
         started = time.monotonic()
         first, samples = 0.0, 0
         for chunk in live.stream(text, stop):

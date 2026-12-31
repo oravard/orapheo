@@ -1246,3 +1246,83 @@ def test_settings_wheel_scrolls_the_page_not_the_values(qapp):
     assert combo.currentIndex() == 0
     assert page.verticalScrollBar().value() > 0
     dialog.close()
+
+
+# --- the guide of the first launch, again ---------------------------------------------------------
+
+
+@pytest.fixture
+def guide(monkeypatch):
+    from PySide6.QtWidgets import QDialog
+
+    from orapheo.ui import wizard
+
+    class Guide(QDialog):
+        made = []  # noqa: RUF012
+
+        def __init__(self, config, config_path, *, again):
+            super().__init__()
+            assert again
+            self.config, self.interrupted, self.engine_left = config, False, None
+            Guide.made.append(self)
+
+    monkeypatch.setattr(wizard, "WizardWindow", Guide)
+    return Guide
+
+
+def test_guide_opened_from_the_menu_takes_the_place_of_the_service(qapp, tray, guide):
+    tray.service.busy = lambda: False
+    before, menu = tray.service, tray.tray.contextMenu()
+    assert "Guide de démarrage…" in [action.text() for action in menu.actions()]
+    tray.open_guide()
+    assert tray.service is None and tray.config is not guide.made[0].config
+    assert [a.text() for a in tray.tray.contextMenu().actions() if a.text()] == [
+        "Revenir au guide de démarrage",
+        "Quitter",
+    ]
+    assert not tray.free_for_restart()  # no update meanwhile
+    tray.open_guide()
+    tray.open_settings()
+    assert len(guide.made) == 1 and tray._settings is None
+    guide.made[0].close()
+    qapp.processEvents()
+    assert tray.service is not before and tray.service.started and tray.state is TrayState.READY
+    assert len(tray.tray.contextMenu().actions()) > 5
+
+
+def test_guide_not_opened_while_a_request_is_answered(qapp, tray, guide):
+    tray._thinking = 1
+    tray.open_guide()
+    assert guide.made == [] and tray.service is not None
+
+
+def test_quitting_closes_the_guide(qapp, tray, guide, monkeypatch):
+    tray.service.busy = lambda: False
+    monkeypatch.setattr(QtWidgets.QApplication, "quit", lambda *_: None)
+    tray.open_guide()
+    tray.quit()
+    assert guide.made[0].interrupted and not guide.made[0].isVisible() and tray.service is None
+
+
+@pytest.mark.parametrize(
+    ("guide", "served"),
+    [((True, "engine"), ["engine"]), ((False, None), []), (OSError("no display"), [None])],
+)
+def test_first_launch_opens_the_guide_before_orapheo(qapp, monkeypatch, guide, served):
+    from orapheo.ui import theme, wizard
+    from orapheo.ui import tray as module
+
+    def first_launch(app, config_path):
+        if isinstance(guide, Exception):
+            raise guide
+        return guide
+
+    started = []
+    monkeypatch.setattr(module, "QApplication", lambda argv: qapp)
+    monkeypatch.setattr("orapheo.instance.acquire_instance_lock", lambda: True)
+    monkeypatch.setattr("orapheo.install.startup_problem", lambda: "")
+    monkeypatch.setattr(theme, "SystemTheme", lambda app: None)
+    monkeypatch.setattr(wizard, "first_launch", first_launch)
+    monkeypatch.setattr(module, "serve", lambda app, path, engine=None: started.append(engine) or 0)
+    assert module.run() == 0
+    assert started == served  # a guide that fails does not prevent Orapheo from starting

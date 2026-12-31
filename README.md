@@ -99,11 +99,11 @@ On Windows, starting GIMP and its plugin on demand, starting Blender and install
 
 1. Linux: if the script asks for it, log out and log in again (`input` group).
 2. Start Orapheo from the applications menu.
-3. At the first start, the models are downloaded (about 2 GB, 4 GB with an NVIDIA card on Windows): the first dictation is slow.
-4. Icon › “Settings…”: “Listening” tab to choose the microphone (“Test the microphone”), “Voice commands” tab for the OpenRouter key.
+3. At the very first start, a guide opens and explains everything aloud: the sound, the computer's voice, the microphone, the transcription, then a first dictation. The models are downloaded meanwhile (about 2 GB, 4 GB with an NVIDIA card on Windows). Closed on the way, it is offered again at the next start; later, icon › “Getting-started guide…”, where any step can be chosen.
+4. Icon › “Settings…”: “Voice commands” tab for the OpenRouter key; the microphone can be changed in the “Listening” tab.
 5. Check at any time (Linux): `~/.local/bin/orapheo setup --check-only`.
 
-**OpenRouter key** (voice commands only; dictation does not need it): create an account on <https://openrouter.ai>, account menu › “Keys” › “Create Key”, paste the key (`sk-or-…`) in “Settings…” › “Voice commands”. Free models cost nothing, but the number of requests per day is limited.
+**OpenRouter key** (voice commands only; dictation does not need it): create an account on <https://openrouter.ai>, account menu › “Keys” › “Create Key”, paste the key (`sk-or-…`) in “Settings…” › “Voice commands”. Or, without copying anything: “Connect to OpenRouter…” (same tab, or the guide's “Choice of the voice” step) opens the browser, and the key comes by itself once you agree. Free models cost nothing, but the number of requests per day is limited.
 
 **Without an NVIDIA card**, local transcription is slow: choose the `small` model (“Transcription” tab, which tells whether the graphics card is used and measures each model's speed), or the “Cloud (OpenAI-compatible API)” engine, for example Groq (free key on <https://console.groq.com>; the sound of the dictations is then sent to it).
 

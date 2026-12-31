@@ -178,7 +178,7 @@ if ($LASTEXITCODE -ne 0) { Warn "« orapheo setup » signale un problème (voir 
 
 Step 'Terminé'
 Info "Orapheo est dans le menu Démarrer et démarrera avec Windows."
-Info "Au premier lancement, les modèles se téléchargent (1 à 2 Go) : la première dictée est lente."
+Info "Au premier lancement, un guide parlé s'ouvre ; les modèles se téléchargent pendant ce temps (1 à 2 Go)."
 Info "Ensuite : icône près de l'horloge > Configuration… > onglet « Commandes vocales » : saisir votre clé OpenRouter."
 Info "Voir LISEZMOI.txt pour la suite."
 if (Ask 'Lancer Orapheo maintenant ?') {

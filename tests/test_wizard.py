@@ -12,16 +12,26 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
 from orapheo.audio import level
 from orapheo.audio.capture import CaptureError
-from orapheo.config import LANGUAGE_VOICES, Config, load_config, save_config
+from orapheo.config import (
+    LANGUAGE_VOICES,
+    Config,
+    load_config,
+    resolve_llm_api_key,
+    save_config,
+    store_llm_api_key,
+)
 from orapheo.dictation.pipeline import Stage as Doing
 from orapheo.dictation.pipeline import Status
+from orapheo.openrouter_account import Account, AccountError, Step
 from orapheo.translations import set_language, tr
+from orapheo.tts import openrouter_ready
+from orapheo.tts.azure import OnlineVoiceError
 from orapheo.ui import wizard as ui
 from orapheo.ui import wizard_dictation as dictation_ui
 from orapheo.ui import wizard_hearing as hearing_ui
@@ -201,6 +211,35 @@ def test_state_kept_and_a_damaged_file_ignored(tmp_path):
     assert wizard_state.load(path) == wizard_state.WizardState("voice", True)
     path.write_text("{")
     assert wizard_state.load(path) == wizard_state.WizardState()
+
+
+@pytest.mark.parametrize(
+    ("files", "state", "expected"),
+    [
+        ([], None, "FIRST"),
+        (["actions.jsonl"], None, "NO"),  # an update: Orapheo was used before the guide existed
+        (["latency.csv"], None, "NO"),
+        ([], ("voice",), "ASK"),
+        (["latency.csv"], ("dictation",), "ASK"),  # dictated in the guide itself
+        ([], ("voice", False, False, True), "GO_ON"),
+        ([], ("voice", False, True), "NO"),  # left for Orapheo itself
+        ([], ("",), "NO"),
+        (["update.json"], ("voice",), "NO"),
+    ],
+)
+def test_the_guide_opens_at_the_first_launch_only(tmp_path, files, state, expected):
+    for name in files:
+        (tmp_path / name).touch()
+    path = tmp_path / "wizard.json"
+    if state is not None:
+        wizard_state.save(wizard_state.WizardState(*state), path)
+    assert wizard_state.opening(path) is wizard_state.Opening[expected]
+
+
+def test_state_of_the_first_version_still_read(tmp_path):
+    path = tmp_path / "wizard.json"
+    path.write_text('{"page": "mic", "silent": false, "finished": false}')
+    assert wizard_state.load(path) == wizard_state.WizardState("mic")
 
 
 # --- the window ----------------------------------------------------------------------------------
@@ -426,7 +465,7 @@ def test_from_the_first_words_to_the_live_voice(app, opened):
     assert until(app, lambda: "fois la vitesse de la parole" in window.page.speed.text())
     assert window.page.speed.text().startswith("✔")
     window.first.click()
-    assert window.page.key == "mic"
+    assert window.page.key == "voices" and window.step.text() == "Étape 3 sur 10"
 
 
 def test_presentation_heard_before_the_live_voice_unless_skipped(app, opened):
@@ -470,6 +509,9 @@ def test_voice_that_cannot_be_prepared(app, opened):
     assert until(app, lambda: shown(window) == [texts.WAITING])
     window.preparation.fail()
     assert until(app, lambda: shown(window) == [texts.FAILED])
+    window.first.click()  # « Continuer par écrit »
+    assert window.page.key == "voices" and window.narrator.silent
+    assert shown(window) == [texts.CHOICE_NO_VOICE, texts.CHOICE_ONLINE]
     window.first.click()  # « Continuer par écrit »
     assert window.page.key == "mic" and window.narrator.silent
 
@@ -967,3 +1009,309 @@ def test_editor_opened_on_request(app, opened):
     assert until(app, lambda: page.editor.isVisible())
     page.editor.click()
     assert until(app, lambda: "Cliquez dans l'éditeur" in page.status.text()) and asked == [1]
+
+
+# --- the first launch, and again from the menu ---------------------------------------------------
+
+
+def test_closed_before_its_end_the_user_says_what_then(app, opened):
+    answers = [ui.Leave.STAY, ui.Leave.START]
+    window = opened(first_launch=True, ask_leave=lambda parent: answers.pop(0))
+    window.go("voice")
+    window.close()
+    assert window.isVisible() and not wizard_state.load().finished  # « Continuer le guide »
+    window.close()
+    assert not window.isVisible() and window.leave is ui.Leave.START
+    assert wizard_state.load().finished  # in the menu from now on
+
+
+def test_left_for_later_it_is_offered_at_the_next_launch(app, opened):
+    window = opened(first_launch=True, ask_leave=lambda parent: ui.Leave.QUIT)
+    window.go("voice")
+    window.close()
+    assert window.leave is ui.Leave.QUIT
+    assert wizard_state.opening() is wizard_state.Opening.ASK
+
+
+def test_no_question_once_the_user_dictated(app, opened):
+    answers = [ui.Leave.STAY]  # asked once, before: the answer is not kept
+    window, page, service = at_the_key(app, opened, first_launch=True, ask_leave=lambda parent: answers.pop())
+    window.close()
+    assert window.isVisible()
+    dictate(page, service, "Bonjour.")
+    assert until(app, lambda: window.dictation.worked)
+    window.close()
+    assert not window.isVisible() and window.leave is ui.Leave.START
+    assert window.engine_left is not None and wizard_state.load().finished
+
+
+def test_stopped_by_the_system_nothing_is_asked(app, opened):
+    window = opened(first_launch=True, ask_leave=lambda parent: pytest.fail("asked"))
+    window.go("voice")
+    window.interrupted = True
+    window.close()
+    assert window.leave is ui.Leave.QUIT and wizard_state.opening() is wizard_state.Opening.ASK
+
+
+def test_closed_to_reopen_the_session_it_goes_on_by_itself(app, opened):
+    window = opened(first_launch=True, reopen=True, ask_leave=lambda parent: pytest.fail("asked"))
+    assert until(app, lambda: window.page._must_reopen or window.first.click())
+    window.second.click()
+    assert not window.isVisible() and window.leave is ui.Leave.QUIT
+    assert wizard_state.opening() is wizard_state.Opening.GO_ON
+    assert opened(first_launch=True, ask_leave=lambda p: ui.Leave.QUIT).page.key == "voice"
+    assert wizard_state.opening() is wizard_state.Opening.ASK  # once
+
+
+def test_opened_again_any_page_can_be_chosen(app, opened):
+    wizard_state.save(wizard_state.WizardState("mic", finished=True))
+    config = Config(language="fr")
+    config.stt.model, config.stt.device = "medium", "cpu"
+    window = opened(config, again=True)
+    assert window.page.key == "sound" and window.pages.isVisible() and not window.step.isVisible()
+    window.pages.setCurrentIndex(window.pages.findText("Transcription"))
+    window.pages.activated.emit(window.pages.currentIndex())
+    assert window.page.key == "transcription"
+    window.preparation.ready()
+    assert until(app, lambda: window.hearing is not None)
+    assert window.hearing.choice == Choice("medium", "cpu")  # the user's
+    assert wizard_state.load() == wizard_state.WizardState("mic", finished=True)  # not followed
+    window.close()
+    assert not window.isVisible()
+
+
+def test_opened_again_the_online_transcription_stays(app, opened, tmp_path):
+    path = tmp_path / "config.toml"
+    config = Config(language="fr")
+    config.stt.engine = "cloud"
+    save_config(config, path)
+    window, page, service = at_the_key(app, opened, config=load_config(path), config_path=path, again=True)
+    assert load_config(path).stt.engine == "cloud" and load_config(path).dictation.punctuation == "auto"
+    dictate(page, service, "Bonjour.")
+    assert until(app, lambda: window.dictation.worked)
+    window.close()
+    assert window.engine_left is not None
+    window.engine_left = types.SimpleNamespace(close=lambda: closed.append(True))
+    closed = []
+    assert ui.engine_for_orapheo(window, path) is None and closed == [True]
+
+
+@pytest.mark.parametrize("go_on", [True, False])
+def test_first_launch_then_orapheo(app, monkeypatch, tmp_path, go_on):
+    """The guide left on the way: gone on with, or Orapheo without it."""
+
+    class Window(ui.QDialog):
+        def __init__(self, config, config_path, *, first_launch):
+            super().__init__()
+            assert first_launch
+            self.leave, self.engine_left, self.interrupted = ui.Leave.START, None, False
+            made.append(self)
+            ui.QTimer.singleShot(0, self.close)
+
+    made = []
+    monkeypatch.setattr(ui, "WizardWindow", Window)
+    monkeypatch.setattr(ui, "ask_go_on", lambda: go_on)
+    monkeypatch.setattr(
+        "orapheo.instance.listen_to_show", lambda show: types.SimpleNamespace(stop=lambda: None)
+    )
+    monkeypatch.setattr("signal.signal", lambda *_: None)
+    wizard_state.save(wizard_state.WizardState("voice"))
+    assert ui.first_launch(app, tmp_path / "config.toml") == (True, None)
+    assert len(made) == int(go_on) and wizard_state.load().finished is not go_on
+
+
+# --- the choice of the voice, and the OpenRouter account ------------------------------------------
+
+
+class FakeConnection:
+    made: list = []  # noqa: RUF012
+
+    def __init__(self):
+        self.url, self.step, self.key, self.error, self.closed = "https://auth", Step.WAITING, "", "", False
+        FakeConnection.made.append(self)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeTester(QWidget):
+    finished = Signal()
+
+    def __init__(self, settings):
+        super().__init__()
+        self.settings, self.button, self.stops, self.closed = settings, QPushButton(self), 0, False
+
+    def stop(self):
+        self.stops += 1
+
+    def close_voices(self):
+        self.closed = True
+
+
+class FakeOnline:
+    sample_rate = 44_100
+
+    def __init__(self, config=None):
+        self.said, self.fails = [], False
+
+    def stream(self, text, stop):
+        if self.fails:
+            raise OnlineVoiceError("quota")
+        self.said.append(text)
+        yield np.zeros(441, dtype=np.float32)
+
+
+@pytest.fixture
+def choice(app, opened, tmp_path, monkeypatch):
+    """The guide on the page of the choice of the voice."""
+    monkeypatch.delenv("ORAPHEO_LLM_API_KEY", raising=False)
+    monkeypatch.setattr(FakeConnection, "made", [])
+    asked, pages, answers = [], [], {}
+
+    def look_up(key, base):
+        asked.append(key)
+        if key in answers:
+            raise answers[key]
+        return Account(44, 50)
+
+    def open_choice(config=None, *, voice=True, **kwargs):
+        window = opened(
+            config,
+            config_path=tmp_path / "config.toml",
+            connection_factory=FakeConnection,
+            account_lookup=look_up,
+            voice_tester=FakeTester,
+            online_factory=FakeOnline,
+            open_page=pages.append,
+            **kwargs,
+        )
+        window.go("voices")
+        window.preparation.ready() if voice else window.preparation.fail()
+        window.go("voices")
+        window.asked, window.opened_pages, window.answers = asked, pages, answers
+        return window
+
+    return open_choice
+
+
+def test_the_computers_voice_kept(app, choice, tmp_path):
+    window = choice()
+    assert shown(window) == [texts.CHOICE_KEEP, texts.CHOICE_ONLINE]
+    window.first.click()  # « Garder cette voix »
+    assert window.page.key == "mic"
+    window.page.back()
+    assert window.page.key == "voices"
+    window.back.click()
+    assert window.page.key == "voice"
+
+
+def test_in_english_the_voice_kept_is_the_one_heard(app, choice, tmp_path):
+    set_language("en")
+    save_config(Config(language="en"), tmp_path / "config.toml")
+    window = choice(load_config(tmp_path / "config.toml"))
+    window.first.click()
+    saved = load_config(tmp_path / "config.toml").tts
+    assert (saved.voice, saved.fallback_voice) == ("anna", "anna")
+    window.config.language = "fr"  # the language changed afterwards: its own voice
+    window.save()
+    assert load_config(tmp_path / "config.toml").tts.voice == "estelle"
+
+
+def test_connected_from_the_browser_then_a_voice_chosen(app, choice, tmp_path):
+    window = choice()
+    window.second.click()  # « Essayer les voix en ligne »
+    assert shown(window) == [texts.ACCOUNT, texts.ACCOUNT_HOW] and window.opened_pages == []
+    window.first.click()  # « Se connecter à OpenRouter »
+    connection = FakeConnection.made[0]
+    assert window.opened_pages == ["https://auth"] and window.page.link.isVisible()
+    window.first.click()  # « Rouvrir la page »: the same one
+    assert len(FakeConnection.made) == 1 and len(window.opened_pages) == 2
+    connection.key, connection.step = "sk-or-1", Step.DONE
+    assert until(app, lambda: shown(window) == [texts.ACCOUNT_DONE, texts.VOICES_TRY])
+    assert connection.closed
+    config = load_config(tmp_path / "config.toml")
+    assert resolve_llm_api_key(config.llm) == "sk-or-1"
+    assert "sk-or" not in (tmp_path / "config.toml").read_text()
+    page = window.page
+    assert until(app, lambda: page.left.isVisible()) and "44 sur 50" in page.left.text()
+    page.voice.setCurrentIndex(page.voice.findData("openrouter/heygen-bram"))
+    assert page.tester.settings()[0].tts.voice == "openrouter/heygen-bram"
+    assert window.config.tts.voice == "estelle"  # only heard
+    page.tester.finished.emit()
+    assert until(app, lambda: len(window.asked) == 2)  # what the voice heard has cost
+    window.first.click()  # « Choisir cette voix »
+    saved = load_config(tmp_path / "config.toml").tts
+    assert (saved.voice, saved.fallback_voice) == ("openrouter/heygen-bram", "estelle")
+    assert window.page.key == "mic" and page.tester.closed
+    assert window.engine.online is None  # the guide keeps the computer's: free requests are few
+
+
+def test_connection_refused_then_a_key_typed(app, choice, tmp_path):
+    window = choice()
+    window.second.click()
+    window.first.click()
+    connection = FakeConnection.made[0]
+    connection.error, connection.step = "Refusé.", Step.FAILED
+    assert until(app, lambda: shown(window) == [texts.ACCOUNT_FAILED])
+    page = window.page
+    assert page.note.isVisible() and page.note.text() == "Refusé." and connection.closed
+    window.answers["bad"] = AccountError("Clé refusée.", refused=True)
+    page.own_key.setText("bad")
+    page.use_key.click()
+    assert until(app, lambda: page.note.text() == "Clé refusée.")
+    assert not openrouter_ready(window.config)  # not kept
+    page.own_key.setText(" sk-or-2 ")
+    page.own_key.returnPressed.emit()
+    assert until(app, lambda: page.voices_box.isVisible())
+    assert resolve_llm_api_key(load_config(tmp_path / "config.toml").llm) == "sk-or-2"
+    assert page.own_key.text() == ""
+
+
+def test_connection_given_up(app, choice):
+    window = choice()
+    window.second.click()
+    window.first.click()
+    window.second.click()  # « Garder la voix de l'ordinateur »
+    assert window.page.key == "mic" and FakeConnection.made[0].closed
+
+
+def test_the_guide_speaks_online_when_the_computer_cannot(app, choice):
+    window = choice(voice=False)
+    window.voiceless = True
+    window.set_silent(True)
+    store_llm_api_key(window.config.llm, "sk-or-1")
+    window.second.click()
+    assert until(app, lambda: window.page.voices_box.isVisible())  # the key was there
+    window.first.click()
+    assert window.page.key == "mic" and not window.narrator.silent
+    assert window.engine.online is not None and window.engine.sample_rate == 44_100
+    window.go("voice")  # the page of the computer's voice, with it
+    assert window.engine.online is None
+
+
+def test_a_voice_already_chosen_is_not_replaced(app, choice, tmp_path):
+    config = Config(language="fr")
+    config.tts.voice = "fr-FR-DeniseNeural"
+    window = choice(config, again=True)
+    assert shown(window) == [texts.CHOICE_OWN] and window.first.text() == "Garder ma voix"
+    window.first.click()
+    assert window.page.key == "mic" and window.config.tts.voice == "fr-FR-DeniseNeural"
+
+
+def test_no_online_voice_without_openrouter(app, choice):
+    config = Config(language="fr")
+    config.llm.api_base_url = "http://localhost:11434/v1"
+    window = choice(config)
+    assert not window.second.isVisible() and window.page.note.isVisible()
+
+
+def test_online_voice_of_the_guide_replaced_by_the_computers_when_it_fails():
+    engine, online = GuideEngine("fr"), FakeOnline()
+    engine.speak_online(online)
+    stop = threading.Event()
+    assert len(np.concatenate(list(engine.stream(texts.HELLO, stop)))) == 441 and engine.can_say("x")
+    online.fails = True
+    with pytest.raises(OnlineVoiceError):
+        list(engine.stream("Bonjour.", stop))
+    engine.live = FakeVoice(seconds=1.0)
+    assert sum(len(chunk) for chunk in engine.stream("Bonjour.", stop)) == pytest.approx(44_100, rel=0.01)

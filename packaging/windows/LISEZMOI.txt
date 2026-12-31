@@ -35,10 +35,13 @@ Installation
          automatique avec Windows.
      Orapheo s'appelait avant AIVoiceControl : cette version est remplacée, ses
      réglages, ses clés et son journal sont gardés.
-  4. À la fin, accepter de lancer Orapheo. Une icône apparaît près de l'horloge
-     (au besoin dans la flèche « ^ » des icônes cachées).
-  5. Au premier lancement, les modèles de reconnaissance vocale et de voix se
-     téléchargent : la première dictée peut prendre une ou deux minutes.
+  4. À la fin, accepter de lancer Orapheo.
+  5. Au tout premier lancement, un guide s'ouvre et explique tout à voix haute : le
+     son, la voix de l'ordinateur, le micro, la transcription, puis une première
+     dictée. Les modèles se téléchargent pendant ce temps.
+  6. Une fois le guide fermé, une icône apparaît près de l'horloge (au besoin dans la
+     flèche « ^ » des icônes cachées). Rouvrir le guide : clic droit sur l'icône >
+     « Guide de démarrage… ».
 
 Pour une nouvelle version : extraire la nouvelle archive et relancer son Installer.cmd.
 Les réglages sont conservés.
@@ -47,8 +50,8 @@ Les réglages sont conservés.
 Premiers réglages
 -----------------
 Clic droit sur l'icône > « Configuration… » :
-  - onglet « Écoute » : choisir le micro, puis « Tester le micro » (le niveau doit
-    rester dans la zone verte quand vous parlez) ;
+  - onglet « Écoute » : changer de micro au besoin, puis « Tester le micro » (le niveau
+    doit rester dans la zone verte quand vous parlez) ;
   - onglet « Commandes vocales » : saisir la clé OpenRouter (voir ci-dessous).
 
 Clé OpenRouter (pour les commandes vocales) :

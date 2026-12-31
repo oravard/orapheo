@@ -358,6 +358,8 @@ class _Reporting:
 class VoiceTester(QWidget):
     """« Tester la voix »: the voice chosen in the list reads a sentence like an answer."""
 
+    finished = Signal()  # read, or not
+
     def __init__(
         self, settings: Callable[[], tuple[object, str | None]], parent: QWidget | None = None
     ) -> None:
@@ -442,6 +444,16 @@ class VoiceTester(QWidget):
         self._current = None
         self.status.setText(message)
         self.button.setEnabled(True)
+        self.finished.emit()
+
+    def stop(self) -> None:
+        """Hush: something else speaks."""
+        if self._current is not None:
+            self._current[0].stop()
+            self._timer.stop()
+            self._current = None
+            self.status.setText("")
+            self.button.setEnabled(True)
 
     def close_voices(self) -> None:
         """The window closes: the voices loaded for the test are released (in the background:

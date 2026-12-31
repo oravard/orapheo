@@ -455,7 +455,7 @@ def test_extensions_offered_one_after_the_other(qapp, shell, window_calls):
 
     shell()
     window_calls.there = False
-    app = SimpleNamespace(_gnome_tray=None, _gnome_offered=0)
+    app = SimpleNamespace(_gnome_tray=None, _gnome_offered=0, _guide=None)
     app.offer_gnome_tray = lambda: TrayApp.offer_gnome_tray(app)
     app.offer_gnome_tray()
     assert type(app._gnome_tray) is GnomeTrayWindow

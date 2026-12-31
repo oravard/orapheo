@@ -33,6 +33,7 @@ LANGUAGES = {
 # Voices of the catalogue: (label, note). Only « estelle » is a native French speaker.
 VOICES = {
     "estelle": N_("Estelle (voix française)"),
+    "anna": N_("Anna (accent anglais)"),
     "javert": N_("Javert (accent anglais)"),
     "charles": N_("Charles (accent anglais)"),
     "cosette": N_("Cosette (accent anglais)"),

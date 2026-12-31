@@ -1,16 +1,17 @@
 """Try the guide of the first launch as on a computer where nothing was ever installed.
 
     uv run python scripts/try_wizard.py             # a new environment, then the guide
-    uv run python scripts/try_wizard.py --again     # the same one, today's code: starts where it stopped
+    uv run python scripts/try_wizard.py --first     # a first launch again, nothing downloaded again
+    uv run python scripts/try_wizard.py --again     # the next launch: goes on where the last one stopped
     uv run python scripts/try_wizard.py --no-voice  # without the local voice installed
     uv run python scripts/try_wizard.py --no-gpu    # as on a computer without an NVIDIA card
     uv run python scripts/try_wizard.py --remove    # delete it
 
 Everything is in one folder (``~/orapheo-essai-guide``): a Python environment made by uv, the
 settings, the keys, the models. The user's own Orapheo, its settings and its models are neither
-read nor changed. Quit it first: both would type what is dictated (the guide then waits for it),
-hands-free it hears the user too, and its model may leave too little room on the graphics card.
-Once the guide is closed, the trial's Orapheo goes on in the notification area, until « Quitter ».
+read nor changed, but only one Orapheo runs at a time: it must be quit first. What is started is
+Orapheo itself, as from the applications menu: it opens its guide the first time, then goes on in
+the notification area, until « Quitter ».
 The Python packages come from uv's cache when they are there (``--no-cache``: downloaded again
 too, 1 to 2 GB); the models are always downloaded (up to 2 GB).
 """
@@ -90,12 +91,29 @@ def update(folder: Path) -> None:
     )  # fmt: skip
 
 
+def forget(folder: Path) -> None:
+    """The settings and the state of the trial deleted: as if Orapheo had never been started."""
+    for name in ("config", "state", "data", "cache"):
+        shutil.rmtree(folder / name, ignore_errors=True)
+
+
+def another_runs() -> bool:
+    """An Orapheo holds the lock of the session (looked at, then given back)."""
+    from orapheo import instance
+
+    if not instance.acquire_instance_lock():
+        return True
+    os.close(instance._held.pop())
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--folder", type=Path, default=FOLDER)
     parser.add_argument("--again", action="store_true", help="keep what the last trial downloaded")
+    parser.add_argument("--first", action="store_true", help="the same, its settings and state deleted")
     parser.add_argument("--no-voice", action="store_true", help="the local voice is not installed")
     parser.add_argument("--no-gpu", action="store_true", help="the graphics card's libraries left out")
     parser.add_argument("--no-cache", action="store_true", help="download the Python packages again")
@@ -106,18 +124,23 @@ def main() -> int:
     if args.remove:
         remove(folder)
         return 0
-    if args.again and (folder / MARK).is_file():
+    if not args.install_only and another_runs():
+        sys.exit("Un Orapheo est lancé : quittez-le d'abord (icône › Quitter), puis relancez l'essai.")
+    if (args.again or args.first) and (folder / MARK).is_file():
         update(folder)
+        if args.first:
+            forget(folder)
     else:
         remove(folder)
         print(f"Nouvel environnement dans {folder}…")
         build(folder, voice=not args.no_voice, gpu=has_nvidia() and not args.no_gpu, cache=not args.no_cache)
     if args.install_only:
         return 0
-    print("Quittez d'abord votre Orapheo. Après le guide, celui de l'essai continue : icône › Quitter.")
+    print("Après le guide, l'Orapheo de l'essai continue : icône › Quitter pour finir.")
     program = folder / "python" / ("Scripts/orapheo.exe" if WINDOWS else "bin/orapheo")
-    code = subprocess.run([str(program), "-v", "wizard"], env=environment(folder), cwd=folder).returncode
-    print("\nRouvrir le guide là où il s'est arrêté : uv run python scripts/try_wizard.py --again")
+    code = subprocess.run([str(program), "-v", "tray"], env=environment(folder), cwd=folder).returncode
+    print("\nLancement suivant (reprise du guide) : uv run python scripts/try_wizard.py --again")
+    print("Un premier lancement à nouveau : uv run python scripts/try_wizard.py --first")
     print("Tout supprimer : uv run python scripts/try_wizard.py --remove")
     return code
 

@@ -93,6 +93,7 @@ from orapheo.pasted_servers import PasteError, parse_servers
 from orapheo.stt import SttEngine, speed
 from orapheo.translations import N_, language, tr
 from orapheo.tts import azure, openrouter, pocket
+from orapheo.ui.openrouter import OpenRouterButton
 from orapheo.userdirs import normalize
 from orapheo.version import version_label
 
@@ -454,6 +455,7 @@ class SettingsDialog(QDialog):
     def _release_tests(self, _result: int = 0) -> None:
         self.mic_test.stop()
         self.voice_test.close_voices()
+        self.openrouter_connect.stop()
 
     # --- tabs --------------------------------------------------------------------------
 
@@ -1066,6 +1068,12 @@ class SettingsDialog(QDialog):
         self.llm_api_key_note = QLabel()
         self.llm_api_key_note.setWordWrap(True)
         form.addRow("", self.llm_api_key_note)
+        self.openrouter_connect = OpenRouterButton()
+        self.openrouter_connect.received.connect(self.llm_api_key.setText)
+        form.addRow("", self.openrouter_connect)
+        self.llm_api_base_url.textChanged.connect(
+            lambda url: self.openrouter_connect.setEnabled(openrouter.is_openrouter(url))
+        )
         self.max_turns = QSpinBox()
         self.max_turns.setRange(2, 40)
         form.addRow(tr("Échanges au plus :"), self.max_turns)
@@ -2843,7 +2851,8 @@ class SettingsDialog(QDialog):
         from orapheo.config import LANGUAGE_VOICES
 
         voice = LANGUAGE_VOICES.get(self.language.currentData() or "", LANGUAGE_VOICES["en"])
-        if self.voice.currentData() in LANGUAGE_VOICES.values() and self.voice.currentData() != voice:
+        own = {*LANGUAGE_VOICES.values(), "anna"}  # « anna »: the first-launch guide's, in English
+        if self.voice.currentData() in own and self.voice.currentData() != voice:
             _select(self.voice, voice)
 
     def _capture_hotkey(self, combo: QComboBox | None = None) -> None:

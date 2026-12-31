@@ -553,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.set_defaults(func=cmd_tray)
 
-    p = sub.add_parser("wizard", help="the guide of the first launch, explained aloud (being written)")
+    p = sub.add_parser("wizard", help="the guide of the first launch, explained aloud")
     p.set_defaults(func=cmd_wizard)
 
     p = sub.add_parser("transcribe", help="transcribe WAV files (16 kHz mono)")

@@ -99,11 +99,11 @@ Sous Windows, le démarrage de GIMP et de son greffon à la demande, celui de Bl
 
 1. Linux : si le script le demande, fermer la session puis la rouvrir (groupe `input`).
 2. Lancer Orapheo depuis le menu des applications.
-3. Au premier lancement, les modèles se téléchargent (environ 2 Go, 4 Go avec une carte NVIDIA sous Windows) : la première dictée est lente.
-4. Icône › « Configuration… » : onglet « Écoute » pour choisir le micro (« Tester le micro »), onglet « Commandes vocales » pour la clé OpenRouter.
+3. Au tout premier lancement, un guide s'ouvre et explique tout à voix haute : le son, la voix de l'ordinateur, le micro, la transcription, puis une première dictée. Les modèles se téléchargent pendant ce temps (environ 2 Go, 4 Go avec une carte NVIDIA sous Windows). Fermé en cours de route, il est proposé de nouveau au lancement suivant ; plus tard, icône › « Guide de démarrage… », où l'on peut choisir une étape.
+4. Icône › « Configuration… » : onglet « Commandes vocales » pour la clé OpenRouter ; le micro se change dans l'onglet « Écoute ».
 5. Vérifier à tout moment (Linux) : `~/.local/bin/orapheo setup --check-only`.
 
-**Clé OpenRouter** (commandes vocales seulement ; la dictée n'en a pas besoin) : créer un compte sur <https://openrouter.ai>, menu du compte › « Keys » › « Create Key », coller la clé (`sk-or-…`) dans « Configuration… » › « Commandes vocales » › « Clé API ». Les modèles gratuits ne coûtent rien, mais le nombre de demandes par jour est limité.
+**Clé OpenRouter** (commandes vocales seulement ; la dictée n'en a pas besoin) : créer un compte sur <https://openrouter.ai>, menu du compte › « Keys » › « Create Key », coller la clé (`sk-or-…`) dans « Configuration… » › « Commandes vocales » › « Clé API ». Ou, sans rien copier : « Se connecter à OpenRouter… » (même onglet, ou étape « Choix de la voix » du guide) ouvre le navigateur, et la clé arrive toute seule une fois l'accord donné. Les modèles gratuits ne coûtent rien, mais le nombre de demandes par jour est limité.
 
 **Sans carte NVIDIA**, la transcription locale est lente : choisir le modèle `small` (onglet « Transcription », qui indique si la carte graphique est utilisée et mesure la vitesse de chaque modèle), ou le moteur « Cloud (API compatible OpenAI) », par exemple Groq (clé gratuite sur <https://console.groq.com> ; le son des dictées lui est alors envoyé).
 
